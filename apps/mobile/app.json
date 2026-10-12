@@ -1,0 +1,148 @@
+{
+  "expo": {
+    "name": "Choply",
+    "slug": "choply",
+    "version": "0.1.0",
+    "scheme": "choply",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#DDF4C6"
+    },
+    "assetBundlePatterns": [
+      "assets/**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.choply",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio",
+          "location",
+          "processing",
+          "voip"
+        ],
+        "NSCameraUsageDescription": "Choply uses the camera to scan receipts, show you what's in your kitchen during Cooking Partner sessions, and stream 1 FPS video frames to the AI cooking partner for real-time guidance.",
+        "NSMicrophoneUsageDescription": "Choply uses the microphone for Cooking Partner voice conversation and voice-note capture.",
+        "NSPhotoLibraryUsageDescription": "Choply can save recipe photos to your library and read receipt photos to add pantry items.",
+        "NSPhotoLibraryAddUsageDescription": "Choply can save recipe photos and session summaries to your library."
+      }
+    },
+    "android": {
+      "package": "app.choply",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#DDF4C6"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_AUDIO_SESSION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "android.intent.action.SEND",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "text/plain"
+          }
+        },
+        {
+          "action": "android.intent.action.SEND",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "image/*"
+          }
+        },
+        {
+          "action": "android.intent.action.SEND",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "video/*"
+          }
+        },
+        {
+          "action": "android.intent.action.SEND_MULTIPLE",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "image/*"
+          }
+        },
+        {
+          "action": "android.intent.action.SEND_MULTIPLE",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "video/*"
+          }
+        },
+        {
+          "action": "android.intent.action.SEND_MULTIPLE",
+          "category": [
+            "android.intent.category.DEFAULT"
+          ],
+          "data": {
+            "mimeType": "text/plain"
+          }
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-localization",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-share-intent",
+      "expo-audio",
+      "expo-camera",
+      "expo-image-picker",
+      "expo-notifications",
+      "expo-splash-screen"
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "certPins": {
+        "api": {
+          "domain": "api.choply.app",
+          "pins": [
+            "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "sha256/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
+          ]
+        },
+        "powersync": {
+          "domain": "sync.choply.app",
+          "pins": [
+            "sha256/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC="
+          ]
+        },
+        "_howTo": "PLACEHOLDERS \u2014 do NOT invent SHA pins. After the prod domain/TLS cert is live, run scripts/extract-cert-pins.sh <domain> [port] (openssl s_client -> SPKI sha256) and replace each AAAA/BBBB/CCCC entry with the printed sha256/... lines (leaf = primary, intermediate = backup), per docs/CERT_PINS.md rotation procedure. Keep enforceInProdOnly until pins are verified on device."
+      },
+      "revenuecat": {
+        "apiKey": "M6_REVENUECAT_STUB_KEY"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

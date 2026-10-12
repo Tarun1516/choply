@@ -1,0 +1,85 @@
+# Choply CI — the M0 gate from docs/12-Development-Roadmap.md §2:
+# typecheck, lint, unit tests, handbook-sync guard (plans/pricing/error codes
+# must never drift from docs/01-PRD.md §8/§9).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 2 * * *' # nightly E2E + eval window
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm turbo run typecheck
+
+      - name: Lint
+        run: pnpm turbo run lint
+
+      - name: Unit + contract tests
+        run: pnpm turbo run test
+
+      # Migration journal integrity guard (verify-journal-integrity.ts). A
+      # migration SQL file present on disk but absent from _journal.json is
+      # silently skipped by `drizzle-kit migrate` on a fresh deploy — this guard
+      # was written but never wired into CI, which let 0024 ship that way.
+      - name: Migration journal integrity (no journal/SQL drift)
+        run: npx tsx scripts/verify-journal-integrity.ts
+
+      # CI guard per packages/shared/constants/plans.ts and scripts/ header.
+      - name: Handbook sync guard (PRD §8/§9 vs constants)
+        run: npx tsx scripts/check-handbook-sync.ts
+
+      # docs/10 §8.2 security gates. Both were specified in the handbook but
+      # were never wired into CI, so a table could ship without row-level
+      # security, or a route could accept an unvalidated body, undetected.
+      - name: RLS coverage gate (every table has RLS + a policy)
+        run: npx tsx scripts/check-rls-coverage.ts
+
+      - name: Zod coverage gate (no unvalidated request bodies)
+        run: npx tsx scripts/check-zod-coverage.ts
+
+  # C5 — Maestro device-farm E2E (docs/12 §4). Runs the .maestro/ flows on an
+  # API-35 emulator against the staging API. Nightly + manual dispatch only
+  # (too slow for every PR); PRs still run typecheck/lint/unit above.
+  e2e:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Maestro
+        run: curl -Ls https://get.maestro.mobile.dev | bash
+
+      - name: Run Maestro flows on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install -r staging-app.apk
+            ~/.maestro/bin/maestro test .maestro/

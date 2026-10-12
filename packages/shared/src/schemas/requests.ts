@@ -1,0 +1,519 @@
+// zod schemas for API request bodies — drives middleware/validate.ts.
+import { z } from 'zod';
+import { recipeSchema } from './recipe';
+
+// ── Auth & Profile ──
+export const refreshTokenSchema = z.object({ refreshToken: z.string().min(1) });
+export const patchProfileSchema = z.object({
+  displayName: z.string().min(1).max(60).optional(),
+  avatarUrl: z.string().url().optional(),
+  bio: z.string().max(280).optional(),
+});
+export const patchSettingsSchema = z.object({
+  language: z.string().optional(),
+  units: z.enum(['metric', 'imperial']).optional(),
+  dietary: z.object({
+    diets: z.array(z.string()),
+    allergies: z.array(z.string()),
+    dislikes: z.array(z.string()),
+    cuisinePrefs: z.array(z.string()),
+    skillLevel: z.enum(['beginner', 'home', 'pro']),
+  }).optional(),
+  voice: z.object({ partnerVoice: z.string(), speechLocale: z.string() }).optional(),
+  consentToggles: z.object({ pantryContext: z.boolean(), memoryPersonalization: z.boolean() }).optional(),
+  // Per-type push opt-outs (docs/05 §13 inbox routing; PRD §10 preferences).
+  notificationPrefs: z.object({
+    mealReminders: z.boolean().optional(),
+    importUpdates: z.boolean().optional(),
+    workspaceActivity: z.boolean().optional(),
+    budgetAlerts: z.boolean().optional(),
+    pantryAlerts: z.boolean().optional(),
+  }).optional(),
+  // FR-11.4 per-category memory toggles (preferences / cook_history /
+  // session_summaries) stored in user_settings.memory_toggles.
+  memoryCategoryToggles: z.object({
+    preferences: z.boolean(),
+    cook_history: z.boolean(),
+    session_summaries: z.boolean(),
+  }).optional(),
+  expiringSoonDays: z.number().int().min(1).max(30).optional(),
+});
+export const deleteAccountSchema = z.object({ confirm: z.string() });
+
+// ── Recipes & Imports ──
+export const createRecipeSchema = recipeSchema.omit({ id: true, version: true });
+export const scaleRecipeSchema = z.object({ servings: z.number().positive() });
+// docs/10 §2.8 finalize-encryption: the DEVICE uploads ciphertext + wrapped RCK
+// only. Strict — raw key material (dekB64/rckB64 plaintext) is rejected 400.
+// New finalizations remain guarded until a complete archive commit contract
+// exists. Do not accept speculative timestamp tokens or per-version uploads.
+export const finalizeEncryptionSchema = z.strictObject({
+  bodyCiphertextB64: z.string().min(1),
+  wrappedRckB64: z.string().min(1),
+  titleCiphertextB64: z.string().min(1).optional(),
+  dekWrappedB64: z.string().min(1),
+});
+// docs/10 §2.8 step 2 (migration): the DEVICE seals the FULL snapshot (body +
+// structured children + every historical version) into one ciphertext archive
+// and uploads it with a SHA-256 concurrency token taken from
+// /recipes/:id/migration-snapshot. The server stores the opaque archive +
+// wrapped key and wipes plaintext only after the encrypted copy is durable.
+// The token proves the archive was sealed against the current plaintext: any
+// concurrent edit changes it → 409, never a data-loss overwrite.
+export const finalizeArchiveSchema = z.strictObject({
+  archiveCiphertextB64: z.string().min(1),
+  wrappedArchiveKeyB64: z.string().min(1),
+  dekWrappedB64: z.string().min(1),
+  token: z.string().length(64).regex(/^[0-9a-f]+$/),
+  titleCiphertextB64: z.string().min(1).optional(),
+});
+// FR-6.3 vault activation: client seals the body + RCK wrapper to the server.
+export const sealRecipeBodySchema = z.object({
+  bodyCiphertextB64: z.string().min(1),
+  wrappedRckB64: z.string().min(1),
+  titleCiphertextB64: z.string().min(1).optional(),
+  dekWrappedB64: z.string().min(1),
+});
+export const createImportSchema = z.object({
+  kind: z.enum(['url', 'text', 'media']),
+  url: z.string().url().optional(),
+  text: z.string().optional(),
+  mediaUploadId: z.string().uuid().optional(),
+  mediaDataUrl: z.string().startsWith('data:image/').optional(),
+}).refine(d => (d.kind === 'url' && d.url) || (d.kind === 'text' && d.text) || (d.kind === 'media' && (d.mediaUploadId || d.mediaDataUrl)), {
+  message: 'url/text/mediaUploadId required matching kind',
+});
+
+// ── AI Discovery ──
+export const createChatSchema = z.object({ title: z.string().optional() });
+export const sendMessageSchema = z.object({
+  content: z.string().min(1).max(4000),
+  contextRecipeId: z.string().uuid().optional(),
+});
+// CONTEXT §Discovery Chat — variant ask on an existing proposal ("make it vegan").
+export const variantSchema = z.object({ instruction: z.string().min(1).max(500) });
+
+// ── Cooking Partner ──
+export const createPartnerSessionSchema = z.object({
+  recipeId: z.string().uuid(),
+  servings: z.number().positive().optional(),
+  camera: z.boolean(),
+  language: z.string(),
+  voice: z.string().optional(),
+  dietaryTweaks: z.string().optional(),
+  resumeSessionId: z.string().uuid().optional(),
+});
+export const endPartnerSessionSchema = z.object({
+  reason: z.enum(['user', 'auto', 'error']),
+  rating: z.number().int().min(1).max(5).optional(),
+  notes: z.string().optional(),
+});
+export const patchTaskSchema = z.object({ status: z.enum(['done', 'skipped', 'active']) });
+/** FR-3.11 — post-hoc rating of a finished session. The end call composes the
+ *  summary card, but the cook rates it *after* reading that card, so the write
+ *  needs its own endpoint rather than riding the `end` body. */
+export const rateSessionSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  notes: z.string().max(2000).optional(),
+});
+export const sessionEventSchema = z.object({
+  type: z.enum(['substitution', 'barge_in', 'replan', 'safety_warning', 'off_path_flag']),
+  payload: z.record(z.unknown()),
+});
+// Minute heartbeat (PRD §9.3 metering) — its own schema, not sessionEventSchema:
+// the client posts {type:'heartbeat'} which the event enum deliberately excludes.
+export const heartbeatSchema = z.object({
+  type: z.literal('heartbeat'),
+  payload: z.object({ minutes: z.number().positive().max(5) }).default({ minutes: 1 }),
+});
+export const createSessionTimerSchema = z.object({
+  label: z.string().min(1).max(120),
+  durationSec: z.number().int().min(5).max(4 * 60 * 60),
+});
+export const patchSessionTimerSchema = z.object({ state: z.enum(['cancelled', 'paused', 'running']) });
+export const sessionMessageSchema = z.object({ text: z.string().min(1).max(1000) });
+export const replanSubstitutionSchema = z.object({
+  fromIngredient: z.string().min(1).max(200),
+  toIngredient: z.string().min(1).max(200),
+  quantityRatio: z.number().positive().max(10).optional(),
+  technique: z.string().max(500).optional(),
+  allergens: z.array(z.string().min(1).max(80)).max(20).optional(),
+  note: z.string().max(500).optional(),
+  // FR-3.5/§11 allergen double-confirm: when the swap introduces an allergen
+  // the server first responds {requiresConfirm:true} WITHOUT persisting; the
+  // client re-POSTs the same body with confirmed:true after explicit consent.
+  confirmed: z.boolean().optional(),
+});
+export const frameCheckSchema = z.object({
+  frameBase64: z.string().min(100).max(3_000_000),
+  stepOrder: z.number().int().positive().optional(),
+});
+// FR-3.6 own-recipe next-step intelligence (AI Pro+ / Team / Enterprise).
+export const nextStepSchema = z.object({
+  userNote: z.string().max(1000).optional(),
+  // FR-3.6 ask-first: low-confidence guesses return {askFirst:true} without
+  // touching the task list; the client re-POSTs {confirmed:true} to insert.
+  confirmed: z.boolean().optional(),
+});
+
+// ── Agents ──
+export const createAgentRunSchema = z.object({
+  input: z.record(z.unknown()),
+  voiceTranscript: z.string().optional(),
+});
+export const confirmAgentRunSchema = z.object({
+  approve: z.boolean(),
+  paymentMethodId: z.string().optional(),
+});
+
+// ── Shopping ──
+export const cartDraftSchema = z.object({
+  recipeIds: z.array(z.string().uuid()).optional(),
+  items: z.array(z.object({ name: z.string(), quantity: z.number(), unit: z.string() })).optional(),
+  pantryAware: z.boolean().default(true),
+});
+export const checkoutSchema = z.object({
+  platform: z.enum(['blinkit', 'zepto', 'instamart', 'bigbasket', 'ondc']),
+  mode: z.enum(['deep_link', 'ondc_init']),
+  /** Required for any spend-capable flow (auto-buy / ONDC init). The linked
+   *  agent_run must be requiresConfirmation=true and confirmed. */
+  agentRunId: z.string().uuid().optional(),
+});
+
+// ── Pantry ──
+export const pantryItemInputSchema = z.object({
+  name: z.string().min(1),
+  ingredientId: z.string().uuid().optional(),
+  quantity: z.object({ value: z.number(), unit: z.string() }),
+  quality: z.enum(['fresh', 'good', 'use_soon', 'poor']),
+  mfgDate: z.string().optional(),
+  expiryDate: z.string().optional(),
+  location: z.enum(['fridge', 'pantry', 'freezer']),
+  brand: z.string().optional(),
+  barcode: z.string().optional(),
+  purchasePriceInr: z.number().optional(),
+  lowStockThreshold: z.number().optional(),
+});
+export const bulkPantrySchema = z.object({ items: z.array(pantryItemInputSchema) });
+/**
+ * FR-8.x "Add to pantry" from a recipe. There was no route for this at all —
+ * `endpoints.ts` only had the *voice* import — so the pantry could only be
+ * filled by hand, one item at a time.
+ */
+export const pantryFromRecipeSchema = z.object({
+  recipeId: z.string().uuid(),
+  /** Scale the ingredient quantities to this many servings. */
+  servings: z.number().positive().max(100).optional(),
+  /** Include ingredients the recipe marks optional (default: skip them). */
+  includeOptional: z.boolean().default(false),
+  location: z.enum(['fridge', 'pantry', 'freezer']).default('pantry'),
+  quality: z.enum(['fresh', 'good', 'use_soon', 'poor']).default('fresh'),
+  /** Recipe-derived pantry rows are shelf-stable by default; per-item days. */
+  expiryDays: z.number().int().min(1).max(3650).optional(),
+});
+export const consumeSchema = z.object({
+  items: z.array(z.object({ pantryItemId: z.string().uuid(), quantity: z.object({ value: z.number(), unit: z.string() }) })),
+  sourceSessionId: z.string().uuid().optional(),
+  sourceEntryId: z.string().uuid().optional(),
+});
+
+// ── Calendar ──
+export const createCalendarEntrySchema = z.object({
+  recipeId: z.string().uuid(),
+  date: z.string(),
+  slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  servings: z.number().positive(),
+  notes: z.string().optional(),
+  // RRULE subset (FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=1|COUNT=n) — docs/05 §10.
+  recurrence: z.object({ rule: z.string() }).optional(),
+});
+// Drag-move (FR-5.1 / API spec §2.8). `scope` only applies to a recurring
+// series; a one-off entry is always moved outright. `occurrenceDate` is the
+// source occurrence being dragged — required for scope 'this'/'following' on a
+// series, since the series row itself carries only the anchor date.
+export const moveCalendarEntrySchema = z.object({
+  date: z.string(),
+  slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
+  scope: z.enum(['this', 'following', 'all']).default('this'),
+  occurrenceDate: z.string().optional(),
+});
+export const remindersSchema = z.object({ reminders: z.array(z.object({ offsetMinutes: z.number().int() })) });
+// Per-occurrence exception on a recurring series (skip/move/modify servings).
+export const calendarExceptionSchema = z.object({
+  occurrenceDate: z.string(),
+  kind: z.enum(['skipped', 'moved', 'modified']),
+  movedToDate: z.string().optional(),
+  movedToSlot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']).optional(),
+  servingsOverride: z.number().positive().optional(),
+});
+
+// ── Sharing ──
+export const createShareLinkSchema = z.object({
+  permission: z.enum(['view', 'cook_together']),
+  expiresAt: z.string().optional(),
+  recipientPublicKey: z.string().optional(),
+  // preview_blob ciphertext + its KDF salt — both client-encrypted to a key
+  // that lives ONLY in the URL fragment (docs/10 §2.6, CONTEXT §Share Link).
+  previewBlob: z.string().max(16_000).optional(),
+  previewKeySalt: z.string().optional(),
+});
+export const cookTogetherSchema = z.object({
+  sessionId: z.string().uuid(),
+  shareToken: z.string().optional(),
+});
+export const joinCookTogetherSchema = z.object({ joinCode: z.string() });
+// co-edit = propose-back (CONTEXT §Share Link): the co-editor's edited draft.
+export const coEditProposalSchema = z.object({
+  note: z.string().max(1000).optional(),
+  proposalBody: z.record(z.unknown()),
+});
+export const resolveCoEditSchema = z.object({ action: z.enum(['apply', 'reject']) });
+
+// ── Community extras (FR-12 completeness) ──
+export const cookAlongSchema = z.object({
+  recipeId: z.string().uuid(),
+  scheduledFor: z.string().datetime().optional(),
+  interactiveCap: z.number().int().min(8).max(12).default(8),
+});
+export const followSchema = z.object({ userId: z.string().uuid() });
+
+// ── Budget agent ledger (FR-4.4) ──
+export const budgetEntrySchema = z.object({
+  label: z.string().max(200).optional(),
+  amountInr: z.number().positive(),
+  sourceType: z.enum(['manual', 'cart', 'receipt']).default('manual'),
+  cartId: z.string().uuid().optional(),
+  spentAt: z.string().datetime().optional(),
+});
+export const budgetSettingsSchema = z.object({
+  monthlyCapInr: z.number().positive().optional(),
+  alertPct: z.number().int().min(10).max(200).optional(),
+});
+
+// ── Workspaces ──
+export const createWorkspaceSchema = z.object({
+  name: z.string().min(1).max(80),
+  type: z.enum(['home', 'cloud_kitchen', 'hotel', 'restaurant']),
+  avatarUrl: z.string().optional(),
+});
+// FR-7.1 settings.update (owner + admin): rename / avatar / joinability. Every
+// field optional so a partial PATCH only touches what was sent.
+export const updateWorkspaceSchema = z
+  .object({
+    name: z.string().min(1).max(80).optional(),
+    avatarUrl: z.string().max(2048).nullable().optional(),
+    searchable: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field required' });
+export const inviteSchema = z.object({ email: z.string().email(), role: z.string() });
+// FR-7.2 role change — built-ins or any workspace custom-role key.
+export const roleChangeSchema = z.object({ role: z.string().min(1).max(40) });
+export const joinRequestSchema = z.object({ message: z.string().optional() });
+export const createRoleSchema = z.object({ name: z.string(), permissions: z.array(z.string()) });
+
+// ── Memory ──
+export const recallSchema = z.object({ query: z.string().min(1).max(1000), limit: z.number().int().min(1).max(10).optional() });
+export const wipeMemorySchema = z.object({ confirm: z.boolean(), categories: z.array(z.string()).optional() });
+
+// ── Community ──
+export const createChannelSchema = z.object({
+  name: z.string().min(1).max(80),
+  description: z.string().optional(),
+  coverUrl: z.string().optional(),
+  visibility: z.enum(['public', 'private']),
+});
+export const createPostSchema = z.object({
+  // 'text' was missing here even though the community composer
+  // (apps/mobile/app/community/channels/[id].tsx) has always sent
+  // `kind: 'text'` for a plain post. Every post from the app therefore failed
+  // validation with 400. Added as a first-class kind rather than changing the
+  // client, because a plain text post is the default thing a user writes.
+  kind: z.enum(['recipe', 'tip', 'photo', 'text']),
+  recipeId: z.string().uuid().optional(),
+  text: z.string().optional(),
+  mediaUrls: z.array(z.string()).optional(),
+});
+export const reportSchema = z.object({
+  targetType: z.enum(['post', 'comment', 'channel', 'user']),
+  targetId: z.string().uuid(),
+  reason: z.enum(['spam', 'nsfw', 'harassment', 'ip', 'other']),
+  details: z.string().optional(),
+});
+
+// ── Billing ──
+export const addonPurchaseSchema = z.object({
+  addonId: z.enum(['partner_min_60', 'partner_min_300', 'extra_seat', 'extra_workspace', 'priority_voice']),
+  rail: z.enum(['revenuecat', 'razorpay']),
+  receiptOrOrderId: z.string(),
+});
+// A4 / docs/10 §2.8 (client-only): the server receives ONLY the UMK-wrapped
+// DEK (opaque ciphertext — device recovery needs it) and returns the owned
+// plaintext work list. The unwrapped DEK NEVER travels to the server; sealing
+// happens on-device via POST /recipes/:id/finalize-encryption.
+export const vaultMigrateSchema = z.strictObject({
+  dekWrappedB64: z.string().min(40).max(200),
+  // The DEVICE seals with AES-256-GCM (lib/crypto.ts aesWrap) — the label
+  // must describe what sealed the bytes (docs/10 §2.8 client-only flow).
+  algorithm: z.string().default('aes-256-gcm'),
+});
+
+
+// ── P0-12 zod-coverage: schemas for bodies that were previously parsed raw
+// with `await c.req.json()` + an `as` cast (scripts/check-zod-coverage.ts).
+// A malformed body used to become a runtime 500 instead of a 400.
+
+// Razorpay order creation — planTier gates which PLANS row is sellable.
+export const checkoutOrderSchema = z.object({
+  planTier: z.enum(['pro', 'ai_pro_plus', 'team']),
+  term: z.enum(['monthly', 'yearly']),
+});
+
+export const auditRetentionSchema = z.object({
+  retentionDays: z.number().int().min(1).max(3650).optional(),
+});
+
+// Partial PATCH: every field optional, but at least one must be present.
+export const calendarEntryPatchSchema = z
+  .object({
+    servings: z.union([z.number().positive(), z.string().min(1).max(40)]).optional(),
+    slot: z.string().min(1).max(40).optional(),
+    notes: z.string().max(2000).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field required' });
+
+export const memoryPatchSchema = z
+  .object({
+    text: z.string().min(1).max(8000).optional(),
+    category: z
+      .enum(['cook_history', 'preference', 'session_summary', 'dietary', 'cook_event'])
+      .optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field required' });
+
+export const memoryCreateSchema = z.object({
+  category: z.enum(['cook_history', 'preference', 'session_summary', 'dietary', 'cook_event']),
+  text: z.string().min(1).max(8000),
+  recipeId: z.string().uuid().optional(),
+  source: z.string().min(1).max(40).optional(),
+});
+
+export const pantryPatchSchema = z
+  .object({
+    quantity: z.object({ value: z.number(), unit: z.string().min(1).max(24) }).optional(),
+    quality: z.string().max(40).optional(),
+    location: z.string().max(80).optional(),
+    brand: z.string().max(80).optional(),
+    barcode: z.string().max(64).optional(),
+    mfgDate: z.string().max(40).optional(),
+    expiryDate: z.string().max(40).optional(),
+    lowStockThreshold: z.number().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field required' });
+
+export const registerDeviceSchema = z.object({
+  expoPushToken: z.string().min(8).max(255),
+  platform: z.enum(['ios', 'android', 'web']).optional(),
+  deviceName: z.string().max(120).optional(),
+  locale: z.string().max(16).optional(),
+});
+
+// Autobuy cap is rupees in the wire format; converted to paise in the handler.
+export const autobuySettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  perTransactionCapInr: z.number().positive().max(15_000).optional(),
+  dailyCapInr: z.number().positive().max(100_000).optional(),
+  requireConfirm: z.boolean().optional(),
+});
+
+export const ssoStartSchema = z.object({
+  organizationId: z.string().min(1).max(255),
+  providerId: z.string().min(1).max(255),
+});
+
+// Vault registration is all-or-nothing: a partial set would leave the server
+// holding a half-configured backup it can never verify against.
+export const vaultRegisterSchema = z.object({
+  boxPubkey: z.string().regex(/^[0-9a-fA-F]+$/, 'boxPubkey must be hex'),
+  // Salt is base64; the wrapped blobs are HEX of the AES-GCM ciphertext, so
+  // bound them well above any real key (an Ed25519 PKCS#8 wrap hex-encodes to
+  // ~130 chars) without assuming a fixed length.
+  salt: z.string().min(1).max(512),
+  wrappedUmk: z.string().min(1).max(8192),
+  wrappedIdentityPrivkey: z.string().min(1).max(8192),
+  verifyTag: z.string().min(1).max(512).optional(),
+});
+
+export const vaultRecoveryCheckSchema = z.object({
+  // HMAC-SHA256 derived on-device from the recovery phrase. Kept permissive on
+  // purpose: the handler must return 404 (no backup) before it can judge the
+  // proof, so a stricter schema here would mask that with a 400.
+  proof: z.string().min(1).max(512).optional(),
+});
+
+export const commentCreateSchema = z.object({
+  text: z.string().min(1).max(4000),
+});
+
+export const channelBanSchema = z.object({
+  userId: z.string().min(1),
+  reason: z.string().max(500).optional(),
+});
+
+export const cookAlongJoinSchema = z.object({
+  wantInteractive: z.boolean().optional(),
+});
+
+export const reportAppealSchema = z.object({
+  action: z.enum(['dismiss', 'remove_content', 'reinstate']).optional(),
+});
+
+export const cookMessageSchema = z.object({
+  body: z.string().min(1).max(2000),
+  kind: z.enum(['text', 'system']).default('text'),
+});
+
+export const linkedAccountAuthSchema = z.object({
+  platform: z.enum(['blinkit', 'zepto', 'swiggy', 'instamart', 'bigbasket', 'amazon', 'flipkart']),
+  authCode: z.string().min(1).max(4096),
+  redirectUri: z.string().url().max(2048).optional(),
+});
+
+export const directInviteSchema = z
+  .object({
+    userId: z.string().min(1).optional(),
+    email: z.string().email().optional(),
+    role: z.string().min(1).max(40).default('member'),
+  })
+  .refine((v) => v.userId || v.email, {
+    message: 'userId or email is required',
+    path: ['email'],
+  });
+
+// Ownership transfer is a privilege escalation, so re-auth is mandatory.
+export const ownershipTransferSchema = z.object({
+  password: z.string().min(1).max(1024),
+});
+
+export const deleteWorkspaceSchema = z.object({
+  // Optional at the schema layer so the ownership check runs first and a
+  // non-owner gets 403; the handler still requires an exact name match.
+  confirmName: z.string().min(1).max(120).optional(),
+});
+
+// SAML ACS: both casings appear because Azure AD sends SAMLResponse and
+// generic IdPs send samlResponse.
+export const samlAssertionSchema = z.object({
+  SAMLResponse: z.string().min(1).optional(),
+  samlResponse: z.string().min(1).optional(),
+  RelayState: z.string().max(2048).optional(),
+  relayState: z.string().max(2048).optional(),
+  org: z.string().min(1).max(255).optional(),
+});
+
+export const samlLogoutSchema = z.object({
+  sessionIndex: z.string().max(255).optional(),
+  nameId: z.string().min(1).max(512).optional(),
+  reason: z.string().max(255).optional(),
+  SAMLRequest: z.string().min(1).optional(),
+  RelayState: z.string().max(2048).optional(),
+});

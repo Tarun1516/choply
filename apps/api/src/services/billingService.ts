@@ -1,0 +1,641 @@
+// billingService — entitlement computation, usage counters, add-on crediting.
+// Mirrors docs/06-API-Specification.md §2.14. Reads the same typed constants
+// as the middleware (@choply/shared/constants/plans.ts). Works against the
+// real Drizzle tables (packages/db/src/schema/billing.ts).
+import { sql, and, eq, inArray } from 'drizzle-orm';
+import { PLANS, ADDONS, type PlanTier, type AddonType } from '@choply/shared';
+import type { DbClient } from '@choply/db';
+import * as s from '@choply/db';
+import { err } from '../middleware/errors';
+import { periodStart, periodResetAt } from '@choply/shared';
+
+export type EntitlementSource = 'revenuecat' | 'razorpay' | 'manual';
+
+export interface EntitlementsView {
+  plan: PlanTier;
+  source: EntitlementSource;
+  expiresAt?: string;
+  entitlements: {
+    socialImportsPerMonth: number;
+    voiceNotesPerMonth: number;
+    discoveryMsgsPerDay: number;
+    partnerMinutesPerMonth: number;
+    agentCaps: Record<string, number>;
+    pantryItems: number;
+    shareLinks: number;
+    reminders: number;
+    calendarWindowDays: number;
+    memoryRetentionDays: number;
+    chatRetentionDays: number;
+    workspaces: number;
+    seatsPerWorkspace: number;
+    auditRetentionDays: number;
+    visionMode: 'none' | 'trial' | 'limited' | 'full';
+    aiVoices: string[];
+  };
+}
+
+/** The caller's active subscription (status active|trialing), newest first. */
+export async function getActiveSubscription(db: DbClient, userId: string) {
+  return db.query.subscriptions.findFirst({
+    where: (sub, { and, inArray, eq }) => and(eq(sub.userId, userId), inArray(sub.status, ['active', 'trialing'])),
+    orderBy: (sub, { desc }) => [desc(sub.createdAt)],
+  });
+}
+
+export function buildEntitlements(tier: PlanTier, source: EntitlementSource = 'manual', expiresAt?: string): EntitlementsView {
+  const p = PLANS[tier];
+  return {
+    plan: tier,
+    source,
+    ...(expiresAt ? { expiresAt } : {}),
+    entitlements: {
+      socialImportsPerMonth: p.socialImportsPerMonth,
+      voiceNotesPerMonth: p.voiceNotesPerMonth,
+      discoveryMsgsPerDay: p.discoveryMsgsPerDay,
+      partnerMinutesPerMonth: p.partnerMinutesPerMonth,
+      agentCaps: p.agentCaps ?? {},
+      pantryItems: p.pantryItemsMax,
+      shareLinks: p.shareLinksActiveMax,
+      reminders: p.remindersActiveMax,
+      calendarWindowDays: p.calendarWindowDays,
+      memoryRetentionDays: p.memoryRetentionDays,
+      chatRetentionDays: p.chatRetentionDays,
+      workspaces: p.canCreateWorkspace ? 1 : 0,
+      seatsPerWorkspace: p.seatsPerWorkspace,
+      auditRetentionDays: p.auditRetentionDays,
+      visionMode: p.visionMode ?? 'none',
+      aiVoices: p.aiVoiceLocales ?? ['en'],
+    },
+  };
+}
+
+export interface UsageCounterView {
+  key: string;
+  used: number;
+  limit: number; // -1 = unlimited
+  resetsAt: string;
+}
+
+/** One usageCounters row per (user, period) with columnar counters. */
+export async function getCounterRow(db: DbClient, userId: string, periodKind: 'daily' | 'monthly') {
+  const start = periodStart(periodKind);
+  const row = await db.query.usageCounters.findFirst({
+    where: (u, { and, eq }) => and(eq(u.userId, userId), eq(u.periodKind, periodKind), eq(u.periodStart, start)),
+  });
+  return row;
+}
+
+export async function getUsageCounters(db: DbClient, userId: string, tier: PlanTier): Promise<UsageCounterView[]> {
+  const p = PLANS[tier];
+  const monthly = await getCounterRow(db, userId, 'monthly');
+  const daily = await getCounterRow(db, userId, 'daily');
+  const monthlyEnd = periodResetAt('monthly');
+  const dailyEnd = periodResetAt('daily');
+
+  const used = (key: string): number => {
+    if (!monthly) return 0;
+    const extra = monthly.extra as Record<string, number> | null;
+    switch (key) {
+      case 'imports': return monthly.importsCount;
+      case 'voiceNotes': return monthly.voiceNotesCount;
+      case 'partnerMinutes': return Number(monthly.partnerMinutesUsed ?? 0);
+      case 'pantryItems': return extra ? Number(extra['pantryItems'] ?? 0) : 0;
+      case 'shareLinks': return extra ? Number(extra['shareLinks'] ?? 0) : 0;
+      case 'reminders': return extra ? Number(extra['reminders'] ?? 0) : 0;
+      default: return 0;
+    }
+  };
+
+  const counters: UsageCounterView[] = [
+    { key: 'imports', used: used('imports'), limit: p.socialImportsPerMonth, resetsAt: monthlyEnd },
+    { key: 'voiceNotes', used: used('voiceNotes'), limit: p.voiceNotesPerMonth, resetsAt: monthlyEnd },
+    { key: 'discoveryMsgs', used: daily?.chatMsgsCount ?? 0, limit: p.discoveryMsgsPerDay, resetsAt: dailyEnd },
+    { key: 'partnerMinutes', used: used('partnerMinutes'), limit: p.partnerMinutesPerMonth, resetsAt: monthlyEnd },
+    { key: 'pantryItems', used: used('pantryItems'), limit: p.pantryItemsMax, resetsAt: monthlyEnd },
+    { key: 'shareLinks', used: used('shareLinks'), limit: p.shareLinksActiveMax, resetsAt: monthlyEnd },
+    { key: 'reminders', used: used('reminders'), limit: p.remindersActiveMax, resetsAt: monthlyEnd },
+  ];
+
+  for (const [agent, cap] of Object.entries(p.agentCaps ?? {})) {
+    const agentRuns = (monthly?.agentRuns as Record<string, number> | null) ?? {};
+    counters.push({ key: `agent.${agent}`, used: agentRuns[agent] ?? 0, limit: cap, resetsAt: monthlyEnd });
+  }
+  return counters;
+}
+
+/** Atomically bump a monthly columnar counter (upsert on the period row). */
+export async function incrementCounter(
+  db: DbClient,
+  userId: string,
+  column: 'importsCount' | 'voiceNotesCount' | 'chatMsgsCount' | 'shoppingDraftsCount',
+  amount = 1,
+  periodKind: 'daily' | 'monthly' = 'monthly',
+): Promise<void> {
+  const start = periodStart(periodKind);
+  const key = s.usageCounters[column];
+  await db
+    .insert(s.usageCounters)
+    .values({ userId, periodKind, periodStart: start, [column]: amount } as never)
+    .onConflictDoUpdate({
+      target: [s.usageCounters.userId, s.usageCounters.periodStart, s.usageCounters.periodKind],
+      set: { [column]: sql`${key} + ${amount}` } as never,
+    })
+}
+
+export type QuotaColumn = 'importsCount' | 'voiceNotesCount' | 'chatMsgsCount' | 'shoppingDraftsCount';
+
+/**
+ * Atomic partner-minutes consumption (PRD §9.3): same gate-and-consume shape
+ * as consumeQuota but over the NUMERIC partnerMinutesUsed column with fractional
+ * amounts (clients report ~1-minute heartbeats; addon balance extends the cap).
+ */
+export async function consumePartnerMinutes(
+  db: DbClient,
+  userId: string,
+  capMinutes: number, // included plan minutes + addon balance
+  amount: number,
+  upgradePlan?: PlanTier,
+): Promise<{ used: number; exhausted: boolean }> {
+  const start = periodStart('monthly');
+  const key = s.usageCounters.partnerMinutesUsed;
+  const amt = amount.toFixed(2);
+
+  // Two attempts: the conditional ON CONFLICT makes concurrent heartbeats safe
+  // — losers re-evaluate against the winner's incremented value.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const rows = await db
+      .insert(s.usageCounters)
+      .values({ userId, periodKind: 'monthly', periodStart: start, partnerMinutesUsed: amt } as never)
+      .onConflictDoUpdate({
+        target: [s.usageCounters.userId, s.usageCounters.periodStart, s.usageCounters.periodKind],
+        set: { partnerMinutesUsed: sql`${key} + ${amt}` } as never,
+        where: sql`${key} + ${amt}::numeric <= ${capMinutes}`,
+      })
+      .returning({ used: key });
+    if (rows.length > 0) {
+      const used = Number(rows[0]?.used ?? amt);
+      return { used, exhausted: used >= capMinutes };
+    }
+  }
+  const row = await getCounterRow(db, userId, 'monthly');
+  const used = Number(row?.partnerMinutesUsed ?? capMinutes);
+  throw err.entitlementLimit(`Partner minutes exhausted (${capMinutes} this period).`, {
+    limit: capMinutes,
+    used,
+    resetsAt: periodResetAt('monthly'),
+    ...(upgradePlan ? { upgradePlan } : {}),
+  });
+}
+
+/**
+ * Atomic gate-and-consume (docs/05 §17 metering invariant): one statement both
+ * enforces the plan cap and records usage, closing the check-then-act race
+ * where N concurrent requests all pass a stale read and overshoot the cap.
+ *
+ * INSERT … ON CONFLICT DO UPDATE … WHERE used < cap RETURNING used.
+ * Postgres skips rows whose WHERE fails (acts like DO NOTHING), so an empty
+ * result IS the cap signal — no second query needed.
+ *
+ * Returns the new used count; throws §1.7 ENTITLEMENT_LIMIT when exhausted.
+ */
+export async function consumeQuota(
+  db: DbClient,
+  userId: string,
+  column: QuotaColumn,
+  cap: number, // -1 = unlimited*
+  periodKind: 'daily' | 'monthly' = 'monthly',
+  upgradePlan?: PlanTier,
+  amount = 1,
+): Promise<number> {
+  if (cap === -1) return 0;
+  const start = periodStart(periodKind);
+  const key = s.usageCounters[column];
+  const rows = await db
+    .insert(s.usageCounters)
+    .values({ userId, periodKind, periodStart: start, [column]: amount } as never)
+    .onConflictDoUpdate({
+      target: [s.usageCounters.userId, s.usageCounters.periodStart, s.usageCounters.periodKind],
+      set: { [column]: sql`${key} + ${amount}` } as never,
+      where: sql`${key} + ${amount} <= ${cap}`,
+    })
+    .returning({ used: key });
+  if (rows.length > 0) return Number(rows[0]?.used ?? amount);
+  // Cap hit — re-read for the accurate §1.7 details payload.
+  const row = await getCounterRow(db, userId, periodKind);
+  const used = row ? Number((row as Record<string, unknown>)[column] ?? 0) : cap;
+  throw err.entitlementLimit(`Plan limit reached (${cap} on this plan).`, {
+    limit: cap,
+    used,
+    resetsAt: periodResetAt(periodKind),
+    ...(upgradePlan ? { upgradePlan } : {}),
+  });
+}
+
+export async function creditAddon(
+  db: DbClient,
+  userId: string,
+  addonId: AddonType,
+  rail: EntitlementSource,
+  providerReference: string,
+) {
+  const addon = ADDONS.find((a) => a.id === addonId);
+  if (!addon) throw err.validation(`Unknown addon: ${addonId}`);
+
+  const minutes = addonId === 'partner_min_60' ? 60 : addonId === 'partner_min_300' ? 300 : 0;
+
+  // ── Idempotency ──────────────────────────────────────────────────────────
+  // A replayed POST /billing/addons must not charge or credit twice. The
+  // provider reference is the natural key; the partial unique index added in
+  // 0021 is the backstop for concurrent replays.
+  if (providerReference) {
+    const seen = await db.query.addonPurchases.findFirst({
+      where: (a, { and, eq }) =>
+        and(eq(a.userId, userId), eq(a.addon, addonId), eq(a.providerReference, providerReference)),
+    });
+    if (seen) return creditResult(seen.id, seen.addon as AddonType, seen.createdAt, true);
+  }
+
+  const inserted = await db
+    .insert(s.addonPurchases)
+    .values({
+      userId,
+      addon: addonId,
+      quantity: 1,
+      rail,
+      priceMinor: addon.priceInr * 100,
+      status: 'active',
+      providerReference: providerReference || null,
+    })
+    .onConflictDoNothing({
+      target: [s.addonPurchases.userId, s.addonPurchases.addon, s.addonPurchases.providerReference],
+      where: sql`${s.addonPurchases.providerReference} is not null`,
+    })
+    .returning({ id: s.addonPurchases.id });
+
+  // Lost the race against a concurrent identical request: the winner credited,
+  // so report success rather than double-crediting.
+  if (!inserted.length) {
+    const existing = await db.query.addonPurchases.findFirst({
+      where: (a, { and, eq }) =>
+        and(eq(a.userId, userId), eq(a.addon, addonId), eq(a.providerReference, providerReference)),
+    });
+    if (existing) return creditResult(existing.id, existing.addon as AddonType, existing.createdAt, true);
+  }
+
+  const purchaseId = inserted[0]?.id;
+
+  let seatAddedTo: string | undefined;
+  if (addonId === 'extra_seat') {
+    // §9.7 add-on: raise the caller's newest active workspace by one seat.
+    const ws = await db.query.workspaces.findFirst({
+      where: (w, { and, eq, isNull }) => and(eq(w.ownerId, userId), isNull(w.deletedAt)),
+      orderBy: (w, { desc }) => [desc(w.createdAt)],
+    });
+    if (ws) {
+      await db
+        .update(s.workspaces)
+        .set({ seatsIncluded: (ws.seatsIncluded ?? 0) + 1 })
+        .where(eq(s.workspaces.id, ws.id));
+      seatAddedTo = ws.id;
+    }
+  }
+
+  // §9.7 extra_workspace: credit one paid workspace slot. Previously this
+  // add-on fell through every branch, so the buyer was charged ₹2,499 and
+  // `applied` came back empty. The balance lives on usage_counters.extra so it
+  // shares the monthly reset boundary, and POST /workspaces spends one unit.
+  let workspacesAdded = 0;
+  if (addonId === 'extra_workspace') {
+    workspacesAdded = 1;
+    const start = periodStart('monthly');
+    await bumpAddonBalance(db, userId, start, 'extraWorkspaces', 1);
+  }
+
+  if (addonId === 'priority_voice') {
+    // Priority voice pack — recorded on the purchase ledger; the TTS router
+    // reads active priority_voice purchases when picking a voice tier.
+  }
+
+  if (minutes > 0) {
+    await bumpAddonBalance(db, userId, periodStart('monthly'), 'addonMinutesBalance', minutes, minutes);
+  }
+
+  return creditResult(purchaseId, addonId, null, false, {
+    minutes: minutes || undefined,
+    seatAddedTo,
+    workspacesAdded: workspacesAdded || undefined,
+  });
+}
+
+/** Add `amount` to a numeric-or-integer balance on usage_counters for the month. */
+async function bumpAddonBalance(
+  db: DbClient,
+  userId: string,
+  periodStartIso: Date,
+  column: 'addonMinutesBalance' | 'extraWorkspaces',
+  amount: number,
+  minutesAmount?: number,
+) {
+  if (column === 'addonMinutesBalance') {
+    await db
+      .insert(s.usageCounters)
+      .values({
+        userId,
+        periodKind: 'monthly',
+        periodStart: periodStartIso,
+        addonMinutesBalance: String(amount),
+      } as never)
+      .onConflictDoUpdate({
+        target: [s.usageCounters.userId, s.usageCounters.periodStart, s.usageCounters.periodKind],
+        set: { addonMinutesBalance: sql`${s.usageCounters.addonMinutesBalance} + ${minutesAmount ?? amount}` },
+      });
+    return;
+  }
+  // jsonb counter: extra->>'extraWorkspaces' defaults to 0 when absent.
+  await db
+    .insert(s.usageCounters)
+    .values({
+      userId,
+      periodKind: 'monthly',
+      periodStart: periodStartIso,
+      extra: sql`jsonb_set(coalesce(${s.usageCounters.extra}, '{}'::jsonb), '{extraWorkspaces}', to_jsonb(${amount}), true)`,
+    } as never)
+    .onConflictDoUpdate({
+      target: [s.usageCounters.userId, s.usageCounters.periodStart, s.usageCounters.periodKind],
+      set: {
+        extra: sql`jsonb_set(coalesce(${s.usageCounters.extra}, '{}'::jsonb), '{extraWorkspaces}',
+          to_jsonb(coalesce(((${s.usageCounters.extra}->>'extraWorkspaces')::int), 0) + ${amount}), true)`,
+      },
+    });
+}
+
+function creditResult(
+  id: string | undefined,
+  addonId: AddonType,
+  createdAt: Date | null,
+  alreadyApplied: boolean,
+  applied: { minutes?: number; seatAddedTo?: string; workspacesAdded?: number } = {},
+) {
+  return {
+    // The row uuid, NOT the add-on id. GET /billing/invoice/:runId looks the
+    // purchase up by `id`, so returning the string made every invoice lookup
+    // miss (uuid column compared against 'extra_workspace').
+    addonPurchaseId: id,
+    addon: addonId,
+    purchasedAt: (createdAt ?? new Date()).toISOString(),
+    // True when this request replayed an already-credited purchase.
+    alreadyApplied,
+    applied,
+  };
+}
+
+/** Remaining paid workspace slots for this user in the current month. */
+export async function extraWorkspaceBalance(db: DbClient, userId: string): Promise<number> {
+  const row = await db.query.usageCounters.findFirst({
+    where: (u, { and, eq }) =>
+      and(eq(u.userId, userId), eq(u.periodKind, 'monthly'), eq(u.periodStart, periodStart('monthly'))),
+  });
+  const raw = (row?.extra as Record<string, unknown> | null)?.extraWorkspaces;
+  const n = typeof raw === 'number' ? raw : Number(raw ?? 0);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
+/** Spend one paid workspace slot. Returns false when the balance is empty. */
+export async function consumeExtraWorkspaceSlot(db: DbClient, userId: string): Promise<boolean> {
+  const before = await extraWorkspaceBalance(db, userId);
+  if (before <= 0) return false;
+  await db
+    .update(s.usageCounters)
+    .set({
+      extra: sql`jsonb_set(coalesce(${s.usageCounters.extra}, '{}'::jsonb), '{extraWorkspaces}',
+        to_jsonb(coalesce(((${s.usageCounters.extra}->>'extraWorkspaces')::int), 0) - 1), true)`,
+    })
+    .where(
+      and(
+        eq(s.usageCounters.userId, userId),
+        eq(s.usageCounters.periodKind, 'monthly'),
+        eq(s.usageCounters.periodStart, periodStart('monthly')),
+      ),
+    );
+  return true;
+}
+
+// ── Subscription state from provider webhooks (docs/06 §4) ────────────────
+// Webhook handlers persist the raw event (billing_events ledger) and then
+// apply it to `subscriptions` here. All processors are idempotent on event id
+// and never throw to the webhook route (2xx after durable enqueue/apply).
+
+type RcEvent = {
+  type?: string;
+  app_user_id?: string;
+  product_id?: string;
+  expiration_at_ms?: number;
+};
+
+const RC_PLAN_MAP: Record<string, PlanTier> = {
+  choply_pro_monthly: 'pro', choply_pro_yearly: 'pro',
+  choply_ai_pro_plus_monthly: 'ai_pro_plus', choply_ai_pro_plus_yearly: 'ai_pro_plus',
+  choply_team_monthly: 'team', choply_team_yearly: 'team',
+};
+
+function tierFromProduct(productId?: string): PlanTier | null {
+  if (!productId) return null;
+  if (RC_PLAN_MAP[productId]) return RC_PLAN_MAP[productId];
+  if (/ai[_-]?pro/i.test(productId)) return 'ai_pro_plus';
+  if (/team/i.test(productId)) return 'team';
+  if (/pro/i.test(productId)) return 'pro';
+  return null;
+}
+
+/**
+ * Resolve a provider `app_user_id` to an internal profile id.
+ *
+ * Webhooks run before any user identity exists — the request is authenticated
+ * by provider signature, not a user JWT — so `app_current_user_id()` is NULL
+ * for the whole request. Querying `profiles` directly under that identity hits
+ * the per-user RLS policies and returns nothing, which made every webhook a
+ * silent no-op (`applied: false`): purchases were acknowledged with HTTP 200
+ * but never recorded, and `resolveTier()` kept resolving everyone to Free.
+ *
+ * `resolve_billing_principal()` (migration 0016) is a SECURITY DEFINER
+ * function that answers exactly this one question and returns only a uuid. It
+ * mirrors `provision_verified_clerk_profile()` from migration 0009, which
+ * already solves the same no-identity problem for JIT provisioning. Widening
+ * the `profiles` SELECT policy would instead have exposed every user's email
+ * to unauthenticated callers.
+ */
+async function resolveUser(db: DbClient, appUserId?: string) {
+  if (!appUserId) return null;
+  const rows = await db.execute(sql`select public.resolve_billing_principal(${appUserId}) as id`);
+  const id = (rows[0] as { id?: unknown } | undefined)?.id;
+  return typeof id === 'string' && id.length > 0 ? { id } : null;
+}
+
+export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promise<{ applied: boolean }> {
+  const profile = await resolveUser(db, event.app_user_id);
+  if (!profile) return { applied: false };
+  const tier = tierFromProduct(event.product_id);
+  const eventType = event.type ?? '';
+  const activeTypes = ['INITIAL_PURCHASE', 'RENEWAL', 'PRODUCT_CHANGE', 'UNCANCELLATION'];
+  const inactiveTypes = ['EXPIRATION', 'CANCELLATION'];
+
+  if (tier && activeTypes.includes(eventType)) {
+    const term = /yearly|annual/i.test(event.product_id ?? '') ? 'yearly' : 'monthly';
+    const periodEnd = event.expiration_at_ms ? new Date(event.expiration_at_ms) : addPeriod(new Date(), term);
+    await upsertSubscription(db, { userId: profile.id, planTier: tier, rail: 'revenuecat', status: 'active', term, currentPeriodEnd: periodEnd });
+    return { applied: true };
+  }
+  if (inactiveTypes.includes(eventType)) {
+    // Cancellation keeps access until expiry; expiration ends it now.
+    const status = eventType === 'EXPIRATION' ? 'expired' : 'cancelled';
+    await db
+      .update(s.subscriptions)
+      .set({ status })
+      .where(and(eq(s.subscriptions.userId, profile.id), eq(s.subscriptions.rail, 'revenuecat'), inArray(s.subscriptions.status, ['active', 'trialing'])));
+    return { applied: true };
+  }
+  return { applied: false };
+}
+
+type RzpPayment = { id?: string; status?: string; amount?: number; notes?: Record<string, string>; email?: string };
+type RzpSubscriptionEntity = { id?: string; status?: string; current_end?: number; notes?: Record<string, string> };
+
+export async function applyRazorpayEvent(
+  db: DbClient,
+  body: { event?: string; payload?: { payment?: { entity?: RzpPayment }; subscription?: { entity?: RzpSubscriptionEntity } } },
+): Promise<{ applied: boolean }> {
+  const payment = body.payload?.payment?.entity;
+  const subEntity = body.payload?.subscription?.entity;
+  const notes = payment?.notes ?? subEntity?.notes ?? {};
+  const userId = notes.userId;
+  let profile: typeof s.profiles.$inferSelect | null = null;
+  if (userId && /^[0-9a-f-]{36}$/i.test(userId)) {
+    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, userId) })) ?? null;
+  } else if (!userId) {
+    return { applied: false };
+  }
+  const event = body.event ?? '';
+
+  // One-time payments carry planTier+term in notes (PaywallSheet order flow).
+  if ((event === 'payment.captured' || event === 'order.paid') && payment?.status === 'captured') {
+    if (!profile) {
+      if (!payment.email) return { applied: false };
+      profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.email, payment.email!.toLowerCase()) })) ?? null;
+      if (!profile) return { applied: false };
+    }
+    const tier = normalizeTier(notes.planTier);
+    if (!tier || tier === 'free') return { applied: false };
+    const term = notes.term === 'yearly' ? 'yearly' : 'monthly';
+    await upsertSubscription(db, {
+      userId: profile.id,
+      planTier: tier,
+      rail: 'razorpay',
+      status: 'active',
+      term,
+      currentPeriodEnd: addPeriod(new Date(), term),
+      railSubscriptionId: payment.id ?? notes.orderId ?? null,
+    });
+    return { applied: true };
+  }
+
+  // UPI Autopay / subscription lifecycle events.
+  const subEvents: Record<string, string> = {
+    'subscription.activated': 'active',
+    'subscription.charged': 'active',
+    'subscription.resumed': 'active',
+    'subscription.pending': 'trialing',
+    'subscription.halted': 'past_due',
+    'subscription.cancelled': 'cancelled',
+    'subscription.completed': 'expired',
+  };
+  if (subEntity && subEvents[event] && profile) {
+    const tier = normalizeTier(subEntity.notes?.planTier ?? notes.planTier);
+    await upsertSubscription(db, {
+      userId: profile.id,
+      planTier: tier ?? 'pro',
+      rail: 'razorpay',
+      status: subEvents[event],
+      term: 'monthly',
+      currentPeriodEnd: subEntity.current_end ? new Date(subEntity.current_end * 1000) : addPeriod(new Date(), 'monthly'),
+      railSubscriptionId: subEntity.id ?? null,
+    });
+    return { applied: true };
+  }
+  return { applied: false };
+}
+
+function normalizeTier(raw?: string): PlanTier | null {
+  switch (raw) {
+    case 'pro': case 'ai_pro_plus': case 'team': case 'enterprise': return raw;
+    default: return null;
+  }
+}
+
+function addPeriod(from: Date, term: 'monthly' | 'yearly'): Date {
+  const d = new Date(from);
+  if (term === 'yearly') d.setFullYear(d.getFullYear() + 1);
+  else d.setMonth(d.getMonth() + 1);
+  return d;
+}
+
+async function upsertSubscription(
+  db: DbClient,
+  v: { userId: string; planTier: PlanTier; rail: BillingRailForSub; status: string; term: string; currentPeriodEnd: Date; railSubscriptionId?: string | null },
+) {
+  const existing = await db.query.subscriptions.findFirst({
+    where: (sub, { and, eq }) => and(eq(sub.userId, v.userId), eq(sub.rail, v.rail)),
+    orderBy: (sub, { desc }) => [desc(sub.createdAt)],
+  });
+  if (existing) {
+    await db
+      .update(s.subscriptions)
+      .set({
+        planTier: v.planTier,
+        status: v.status,
+        term: v.term,
+        currentPeriodEnd: v.currentPeriodEnd,
+        railSubscriptionId: v.railSubscriptionId ?? existing.railSubscriptionId,
+        updatedAt: new Date(),
+      })
+      .where(eq(s.subscriptions.id, existing.id));
+  } else {
+    await db.insert(s.subscriptions).values({
+      userId: v.userId,
+      planTier: v.planTier,
+      rail: v.rail,
+      status: v.status,
+      term: v.term,
+      currentPeriodEnd: v.currentPeriodEnd,
+      railSubscriptionId: v.railSubscriptionId ?? null,
+    });
+  }
+}
+
+type BillingRailForSub = 'revenuecat' | 'razorpay';
+
+// ── Provider-side purchase verification (docs/10 §5.5 entitlement integrity) ──
+
+/**
+ * Verify a Razorpay payment server-side before crediting anything:
+ * GET /v1/payments/:id with Basic key auth; require captured + amount ≥ price.
+ * Returns null when Razorpay credentials are not configured.
+ */
+export async function verifyRazorpayPayment(
+  opts: { keyId?: string; keySecret?: string },
+  paymentId: string,
+  expectedMinor: number,
+): Promise<{ ok: boolean; reason?: string }> {
+  if (!opts.keyId || !opts.keySecret) {
+    return { ok: false, reason: 'Razorpay verification not configured' };
+  }
+  const auth = Buffer.from(`${opts.keyId}:${opts.keySecret}`).toString('base64');
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  if (!res.ok) return { ok: false, reason: `razorpay ${res.status}` };
+  const payment = (await res.json()) as RzpPayment;
+  if (payment.status !== 'captured') return { ok: false, reason: `payment status ${payment.status}` };
+  if ((payment.amount ?? 0) < expectedMinor) return { ok: false, reason: 'amount below addon price' };
+  return { ok: true };
+}

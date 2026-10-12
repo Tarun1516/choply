@@ -1,0 +1,65 @@
+// Notification copy (docs/08 §520 routing table). Re-exports the workers
+// copyFor() function with a few additions so admin and partner-event
+// notifications can share the same vocabulary. M6 widening:
+//   - workspace membership events (ws_*)
+//   - admin events (suspend, refund, etc.)
+//   - partner session events (started, ended, milestone)
+export interface NotificationCopy {
+  title: string;
+  body: string;
+  channelId?: string;
+}
+
+const CH = {
+  reminders: 'reminders',
+  social: 'social',
+  workspace: 'workspace',
+  agent: 'agent',
+  billing: 'billing',
+  security: 'security',
+} as const;
+
+const TABLE: Record<string, NotificationCopy> = {
+  // Existing copy from pushDispatch.job.ts
+  meal_reminder: { title: 'Cook reminder', body: 'A meal on your calendar is coming up.', channelId: CH.reminders },
+  pantry_expiring: { title: 'Pantry alert', body: 'Something in your pantry expires soon.', channelId: CH.reminders },
+  ws_invite: { title: 'Workspace invite', body: 'You have been invited to join a workspace.' },
+  ws_join_request: { title: 'Join request', body: 'Someone asked to join your workspace.' },
+  import_done: { title: 'Recipe saved', body: 'Your import is ready in your library.' },
+  import_failed: { title: 'Import failed', body: 'We could not read that recipe — tap to retry.' },
+
+  // Workspace events (M6 widening)
+  ws_member_added: { title: 'Added to workspace', body: 'You have been added to a workspace.' },
+  ws_member_removed: { title: 'Removed from workspace', body: 'Your access to a workspace has changed.' },
+  ws_role_changed: { title: 'Role updated', body: 'Your role in a workspace has changed.' },
+  ws_invite_accepted: { title: 'Invite accepted', body: 'Someone accepted your workspace invite.' },
+  ws_invite_declined: { title: 'Invite declined', body: 'A workspace invite was declined.' },
+  ws_invite_created: { title: 'Invite sent', body: 'Your workspace invite is on its way.' },
+  ws_join_resolved: { title: 'Join request update', body: 'Your join request was resolved.' },
+  ws_ownership_transferred: { title: 'Ownership transferred', body: 'Workspace ownership has been transferred.' },
+  ws_key_rotated: { title: 'Workspace key rotated', body: 'The workspace vault key has been rotated.' },
+
+  // Partner session events
+  partner_started: { title: 'Cooking Partner', body: 'Your cooking partner is ready when you are.' },
+  partner_milestone: { title: 'Almost there', body: 'You are close to finishing the dish.' },
+  partner_ended: { title: 'Session ended', body: 'Tap to add a quick note to your memory.' },
+
+  // Agent events
+  agent_awaiting_confirm: { title: 'Action needs your approval', body: 'An agent is ready to act — review and confirm.' },
+  agent_completed: { title: 'Agent run complete', body: 'Your agent run has finished.' },
+  agent_failed: { title: 'Agent run failed', body: 'Something went wrong with your agent run — tap to retry.' },
+
+  // Billing / admin
+  payment_succeeded: { title: 'Payment received', body: 'Thanks — your plan is active.' },
+  payment_failed: { title: 'Payment failed', body: 'Update your payment method to keep your plan active.', channelId: CH.billing },
+  subscription_renewed: { title: 'Plan renewed', body: 'Your plan renewed successfully.' },
+  subscription_expiring: { title: 'Plan expiring', body: 'Your plan is about to expire — renew to keep access.' },
+  user_suspended: { title: 'Account suspended', body: 'Your account has been suspended. Contact support.', channelId: CH.security },
+  refund_issued: { title: 'Refund issued', body: 'A refund has been issued to your account.', channelId: CH.billing },
+};
+
+const DEFAULT_COPY: NotificationCopy = { title: 'Choply', body: 'You have a new update.' };
+
+export function getCopyForType(type: string): NotificationCopy {
+  return TABLE[type] ?? DEFAULT_COPY;
+}

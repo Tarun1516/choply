@@ -1,0 +1,14 @@
+# Auth flow — email magic link → onboarding → home.
+# Asserts: home tab visible after signin; settings tab is reachable.
+appId: app.choply.staging
+---
+- launchApp
+- assertVisible: "Welcome to Choply"
+- tapOn: "Continue with email"
+- inputText: "tester@choply.app"
+- tapOn: "Send magic link"
+- assertVisible: "Check your inbox"
+- tapOn: "Open the app"
+- assertVisible: "Home"
+- tapOn: "Profile"
+- assertVisible: "tester@choply.app"

@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The First Letter · Moxt</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    /* Moxt Brand Green Scale (hsl 148°) */
+    --green-50:  #EEFAF3;
+    --green-100: #D2F2E1;
+    --green-200: #A3E4C2;
+    --green-300: #5FCC8E;
+    --green-400: #35B96F;
+    --green-500: #29C16A;  /* Primary */
+    --green-600: #1F9C53;
+    --green-700: #1A7D43;
+    --green-800: #145E33;
+    --green-900: #0F3E22;
+
+    /* Slate Neutrals */
+    --slate-50:  #FAFAFB;
+    --slate-100: #F4F5F7;
+    --slate-200: #E6E8EB;
+    --slate-300: #D0D3D8;
+    --slate-400: #959DAB;
+    --slate-500: #657080;
+    --slate-600: #454B55;
+    --slate-700: #31353B;
+    --slate-800: #1C1E22;
+
+    /* Semantic */
+    --bg-primary: #FFFFFF;
+    --bg-warm:    #F6F5F3;
+    --text-primary: var(--slate-800);
+    --text-secondary: var(--slate-600);
+    --text-tertiary: var(--slate-400);
+    --border: var(--slate-200);
+    --accent: var(--green-500);
+    --accent-hover: var(--green-600);
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.7;
+  }
+
+  /* ── Layout ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 48px; }
+
+  /* ── Hero ── */
+  .hero {
+    padding: 80px 0 64px;
+    position: relative;
+  }
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--green-700);
+    background: var(--green-50);
+    border: 1px solid var(--green-100);
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin-bottom: 28px;
+  }
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .hero h1 {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--text-primary);
+    margin-bottom: 32px;
+  }
+  .hero h1 span {
+    background: linear-gradient(135deg, var(--green-500), var(--green-400));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-greeting {
+    font-size: 16px;
+    color: var(--text-secondary);
+    line-height: 1.85;
+  }
+  .hero-greeting strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .hero-divider {
+    width: 48px; height: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    margin: 32px 0;
+    opacity: 0.6;
+  }
+
+  /* ── Section ── */
+  .section {
+    padding: 72px 0;
+    border-top: 1px solid var(--border);
+  }
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 12px;
+  }
+  .section-num {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 64px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--green-300);
+    flex-shrink: 0;
+    margin-top: 4px;
+    user-select: none;
+  }
+  .section-header-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .section-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 2px;
+  }
+  .section-title {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: var(--text-primary);
+  }
+  .section-desc {
+    font-size: 15px;
+    color: var(--text-secondary);
+    line-height: 1.75;
+    margin-bottom: 28px;
+  }
+
+  /* ── Image Card ── */
+  .img-card {
+    width: 100%;
+    border-radius: 0;
+    overflow: hidden;
+    border: none;
+    margin-bottom: 24px;
+    background: transparent;
+    position: relative;
+  }
+  .img-card img {
+    width: 100%;
+    display: block;
+    aspect-ratio: 16 / 8;
+    object-fit: cover;
+  }
+  .img-card-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 40%;
+    background: none;
+    pointer-events: none;
+  }
+
+  /* ── Insight Cards ── */
+  .insight-grid {
+    display: grid;
+    gap: 12px;
+  }
+  .insight-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .insight-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .insight-card {
+    background: var(--slate-50);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    transition: all 0.2s ease;
+  }
+  .insight-card:hover {
+    border-color: var(--slate-400);
+    background: var(--slate-100);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .insight-card.accent {
+    background: var(--green-50);
+    border-color: var(--green-200);
+  }
+  .insight-card.accent:hover {
+    border-color: var(--green-400);
+    background: var(--green-100);
+    box-shadow: 0 2px 8px rgba(41, 193, 106, 0.08);
+  }
+
+  .insight-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 10px;
+  }
+  .insight-card.accent .insight-label { color: var(--green-700); }
+  .insight-text {
+    font-size: 15px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+  }
+  .insight-text strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .insight-card.accent .insight-text { color: var(--green-800); }
+  .insight-card.accent .insight-text strong { color: var(--green-900); }
+
+  /* ── Quote ── */
+  .quote {
+    position: relative;
+    padding: 20px 24px;
+    margin: 20px 0;
+    border-radius: 12px;
+    background: var(--slate-50);
+    border: none;
+  }
+  .quote::before {
+    content: '\201C';
+    position: absolute;
+    top: 10px; left: 14px;
+    font-size: 32px;
+    color: var(--slate-300);
+    font-family: Georgia, serif;
+    line-height: 1;
+  }
+  .quote-text {
+    font-size: 14px;
+    color: var(--text-tertiary);
+    line-height: 1.7;
+    padding-left: 20px;
+  }
+
+  /* ── Action Bar ── */
+  .action-section {
+    margin-top: 32px;
+  }
+  .action-label {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
+  .action-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .action-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 16px;
+    border-radius: 9px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--text-secondary);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+  }
+  .action-link:hover {
+    border-color: var(--slate-400);
+    background: var(--slate-100);
+    color: var(--text-primary);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    transform: translateY(-1px);
+  }
+  .action-link.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .action-link.primary:hover {
+    background: var(--green-700);
+    border-color: var(--green-700);
+    box-shadow: 0 4px 12px rgba(41, 193, 106, 0.2);
+    transform: translateY(-1px);
+  }
+  .action-link .arr {
+    font-size: 11px;
+    opacity: 0.6;
+    transition: transform 0.15s;
+  }
+  .action-link:hover .arr { transform: translateX(2px); }
+
+  /* ── Showcase Grid ── */
+  .showcase-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .showcase-card {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    background: var(--bg-primary);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .showcase-card:hover {
+    border-color: var(--green-500);
+    background: var(--green-500);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(41, 193, 106, 0.22);
+  }
+  .showcase-icon {
+    width: 32px; height: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .showcase-icon svg {
+    width: 28px; height: 28px;
+    transition: all 0.3s ease;
+  }
+  .showcase-card:hover .showcase-icon svg [stroke="#31353B"] { stroke: #FFFFFF; }
+  .showcase-card:hover .showcase-icon svg [stroke="#29C16A"] { stroke: #FFFFFF; }
+  .showcase-card:hover .showcase-icon svg [fill="#31353B"] { fill: #FFFFFF; }
+  .showcase-card:hover .showcase-icon svg [fill="#29C16A"] { fill: #FFFFFF; }
+  .showcase-card:hover .showcase-icon svg [fill="#D0D3D8"] { fill: rgba(255,255,255,0.45); }
+  .showcase-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+    transition: color 0.3s ease;
+  }
+  .showcase-card:hover .showcase-title {
+    color: #FFFFFF;
+  }
+
+  /* ── Convo List ── */
+  .convo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 20px 0;
+  }
+  .convo-item {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    padding: 14px 18px 14px 44px;
+    background: var(--slate-50);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    position: relative;
+  }
+  .convo-item::before {
+    content: '\2192';
+    position: absolute;
+    left: 16px;
+    top: 14px;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* ── Closing ── */
+  .closing {
+    padding: 64px 0 96px;
+    border-top: 1px solid var(--border);
+  }
+  .closing-text {
+    font-size: 16px;
+    color: var(--text-secondary);
+    line-height: 1.9;
+  }
+  .closing-text strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+  .closing-sig { margin-top: 40px; }
+  .closing-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .closing-role {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .closing-footer {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-tertiary);
+    line-height: 1.6;
+  }
+
+  code {
+    font-size: 12px;
+    background: var(--green-50);
+    color: var(--green-700);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 1024px) {
+    .container { max-width: 100%; padding: 0 40px; }
+  }
+  @media (max-width: 768px) {
+    .container { padding: 0 28px; }
+    .hero { padding: 64px 0 52px; }
+    .hero h1 { font-size: 36px; }
+    .section { padding: 56px 0; }
+    .section-num { font-size: 48px; margin-top: 2px; }
+    .section-title { font-size: 26px; }
+    .section-header { gap: 16px; }
+    .insight-grid.cols-3 { grid-template-columns: 1fr 1fr; }
+    .showcase-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) {
+    .container { padding: 0 20px; }
+    .hero { padding: 48px 0 40px; }
+    .hero h1 { font-size: 30px; }
+    .section { padding: 48px 0; }
+    .section-num { font-size: 40px; margin-top: 0; }
+    .section-title { font-size: 22px; }
+    .section-header { gap: 12px; }
+    .insight-grid.cols-2,
+    .insight-grid.cols-3 { grid-template-columns: 1fr; }
+    .showcase-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ Hero ═══ -->
+<div class="container">
+  <div class="hero">
+    <img src="https://static.moxtcontent.com/public/resource/ai/gen/936b24cb-6f63-40d3-8f93-9443433a8057.png" alt="Moxt" style="height: 32px; width: auto; margin-bottom: 28px; display: block;" />
+    <h1>Welcome to<br><span>the AI-native workspace</span></h1>
+    <div class="hero-divider"></div>
+    <p class="hero-greeting">
+      Hi there.<br><br>
+      The rapid rise of AI agents has made one thing clear: every company will soon have hundreds of times more AI workers than human ones. They don't click buttons in software interfaces — they call APIs, read and write files, and communicate with each other.<br><br>
+      Humans and AI need a new place to work together. <strong>Moxt is the AI-native workspace.</strong>
+    </p>
+  </div>
+</div>
+
+<!-- ═══ Sections ═══ -->
+<div class="container">
+
+  <!-- 01 More Context -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">01</div>
+      <div class="section-header-text">
+        <div class="section-tag">Core</div>
+        <div class="section-title">Moxt = More Context</div>
+      </div>
+    </div>
+    <p class="section-desc">Have you ever asked AI to read your company's docs? It can sort of answer questions — but it never quite gets your business. Moxt is built around one idea: design the work environment from AI's perspective, so your AI teammates can truly deliver.</p>
+
+    <div class="img-card">
+      <img src="https://static.moxtcontent.com/public/resource/ai/gen/10880281-3bbf-47d8-95d8-688fa96a30c8.jpeg" alt="More Context — humans and AI teammates collaborating in a file library" />
+      <div class="img-card-overlay"></div>
+    </div>
+
+    <div class="insight-grid cols-3">
+      <div class="insight-card accent">
+        <div class="insight-label">First</div>
+        <div class="insight-text"><strong>Let AI work in its native language.</strong><br>PDF, Word, PPT — for AI, reading these is like a human reading a fax that's been scanned three times. In Moxt, everything is in formats AI fully understands: <code>.md</code>, <code>.csv</code>, <code>.html</code> — and code integrates seamlessly.</div>
+      </div>
+      <div class="insight-card accent">
+        <div class="insight-label">Second</div>
+        <div class="insight-text"><strong>Let AI work in its familiar library.</strong><br>A file system — directories within directories, file after file — is how AI was trained to organize knowledge. Navigating Moxt feels like home.</div>
+      </div>
+      <div class="insight-card accent">
+        <div class="insight-label">Third</div>
+        <div class="insight-text"><strong>Give every AI its own cloud computer.</strong><br>Every AI teammate in Moxt runs its own cloud computer: opening browsers, reading and writing files, running code, completing tasks end to end. They don't just finish tasks — they build this workspace with you.</div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top: 16px;">
+      <div class="quote-text">When all three come together, the magic happens naturally. Here's what everyday conversations in Moxt can look like —</div>
+    </div>
+
+    <div class="convo-list">
+      <div class="convo-item">We're meeting with a long-time user this Friday for a review — they had three concerns when they started. Remember? What have we done for them over the past few months?</div>
+      <div class="convo-item">I just saw a competitor announce a pricing change. Given our discussion last month, how do you think this affects our strategy?</div>
+      <div class="convo-item">Can you check what new features the product team is launching next month and draft a brand marketing plan for me?</div>
+    </div>
+
+    <div class="action-section">
+      <div class="action-label">Ready to let AI understand your business?</div>
+      <div class="action-links">
+        <a class="action-link primary" href="javascript:void(0)" onclick="gotoFile('./Import & Collaboration/Migrate from Notion and Google Drive.md')">Migrate from Notion / Google Drive<span class="arr">→</span></a>
+        <a class="action-link" href="javascript:void(0)" onclick="gotoFile('./Import & Collaboration/Connect External Tools.md')">Connect Slack and GitHub<span class="arr">→</span></a>
+        <a class="action-link" href="javascript:void(0)" onclick="gotoFile('./Import & Collaboration/Invite Your Colleagues.md')">Invite your team<span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 momo -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">02</div>
+      <div class="section-header-text">
+        <div class="section-tag">Your AI</div>
+        <div class="section-title">You are not limited by yourself now.</div>
+      </div>
+    </div>
+    <p class="section-desc">Naval says leverage underpins every great achievement. momo is your new kind of leverage.</p>
+
+    <div class="img-card">
+      <img src="https://static.moxtcontent.com/public/resource/ai/gen/43e179a6-4138-4a0d-b791-178e22579044.jpeg" alt="momo — your dedicated AI advisor" />
+      <div class="img-card-overlay"></div>
+    </div>
+
+    <div class="insight-grid cols-3">
+      <div class="insight-card">
+        <div class="insight-label">Always on</div>
+        <div class="insight-text">No limits on time or energy — handles many things in parallel.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-label">Knows your context</div>
+        <div class="insight-text">Reads all your documents, remembers every decision. Hand it a task — no need to explain the background. It already has it.</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-label">Amplifies your judgment</div>
+        <div class="insight-text">Your standards, preferences, and taste — amplified through momo into greater output and impact.</div>
+      </div>
+    </div>
+
+    <div class="insight-grid cols-2" style="margin-top: 12px;">
+      <div class="insight-card accent">
+        <div class="insight-label">Connected to the web</div>
+        <div class="insight-text">momo can search the web on its own, proactively research and track updates. When needed, it can take over your browser. Fill forms, look things up, export data — just say the word.</div>
+      </div>
+      <div class="insight-card accent">
+        <div class="insight-label">Gets stronger, builds Skills</div>
+        <div class="insight-text">momo distills accumulated judgment into Skills, building a capability library unique to your Workspace. The longer you work together, the stronger it gets.</div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top: 16px;">
+      <div class="quote-text">momo is an amplifier for your thinking and taste. From now on, you're no longer limited by one person's time and energy. Here are some everyday conversations you can have with momo.</div>
+    </div>
+
+    <div class="convo-list">
+      <div class="convo-item">Summarize all new changes for me every morning.</div>
+      <div class="convo-item">Organize my scattered notes into a team document.</div>
+      <div class="convo-item">Proactively search for industry updates and alert me to important signals early.</div>
+    </div>
+
+    <div class="action-section">
+      <div class="action-label">Want to see what momo can do for you?</div>
+      <div class="action-links">
+        <a class="action-link" href="javascript:void(0)" onclick="gotoFile('./Momo Guide.md')">Momo Guide<span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 Less is More -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">03</div>
+      <div class="section-header-text">
+        <div class="section-tag">Entropy</div>
+        <div class="section-title">Less is more.</div>
+      </div>
+    </div>
+    <p class="section-desc">What does a three-year-old company's shared folder look like? If you kept only what's truly needed, maybe less than 5% would remain.</p>
+
+    <div class="img-card">
+      <img src="https://static.moxtcontent.com/public/resource/ai/gen/f571351b-4858-401b-bb10-37268fd8fb18.jpeg" alt="Entropy — AI organizing chaotic documents into a clear, structured knowledge base" />
+      <div class="img-card-overlay"></div>
+    </div>
+
+    <div class="insight-grid cols-2">
+      <div class="insight-card">
+        <div class="insight-label">The problem</div>
+        <div class="insight-text">As long as an organization is growing, entropy always increases. When your Workspace is full of outdated information, even AI can't understand the true state of your business.</div>
+      </div>
+      <div class="insight-card accent">
+        <div class="insight-label">Moxt's answer</div>
+        <div class="insight-text">Moxt is a Workspace with native entropy reduction. AI teammates understand all documents and file structures, keeping content lean and accurate from a global perspective.</div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top: 16px;">
+      <div class="quote-text">Say the team decides to use "users" instead of "customers" — an AI teammate finds every occurrence and updates them all. Not just find-and-replace, but a business-aware global recalibration.</div>
+    </div>
+
+    <div class="action-section">
+      <div class="action-label">Ready to meet your first AI teammate?</div>
+      <div class="action-links">
+        <a class="action-link primary" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Getting Started · The Entropy Officer.md')">Getting Started · The Entropy Officer<span class="arr">→</span></a>
+        <a class="action-link" href="javascript:void(0)" onclick="gotoFile('./AI Teammates Guide.md')">AI Teammates Guide<span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 04 Think Different -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">04</div>
+      <div class="section-header-text">
+        <div class="section-tag">Thinking</div>
+        <div class="section-title">Think More. Think Different.</div>
+      </div>
+    </div>
+    <p class="section-desc">5 Whys is Toyota's classic thinking framework — when you hit a problem, ask "why" five times to find the root cause beneath the surface. It's a cornerstone of modern management, yet very few organizations actually practice it.</p>
+
+    <div class="img-card">
+      <img src="https://static.moxtcontent.com/public/resource/ai/gen/f4c34c7a-79b6-4464-a3a4-f2d977257db0.jpeg" alt="Think More — humans and AI asking five whys together" />
+      <div class="img-card-overlay"></div>
+    </div>
+
+    <div class="insight-grid cols-2">
+      <div class="insight-card">
+        <div class="insight-label">Why it's hard</div>
+        <div class="insight-text">Deep thinking takes time, enough information, and the right people available to answer your next question.</div>
+      </div>
+      <div class="insight-card accent">
+        <div class="insight-label">In Moxt, that barrier disappears</div>
+        <div class="insight-text">momo is right there — brainstorming with you, organizing with you, questioning with you. Select any text in a document, quote it, and ask a follow-up. momo takes it from there.</div>
+      </div>
+    </div>
+
+    <div class="quote" style="margin-top: 16px;">
+      <div class="quote-text">Your intuition is the starting point — momo amplifies that small step into a truly valuable insight.</div>
+    </div>
+
+    <div class="action-section">
+      <div class="action-label">Let AI help you think deeply.</div>
+      <div class="action-links">
+        <a class="action-link primary" href="javascript:void(0)" onclick="gotoFile('./More Ideas/10 Counterintuitive Things Worth Questioning.md')">Experience how AI teammates think <span class="arr">→</span></a>
+        <a class="action-link" href="javascript:void(0)" onclick="gotoFile('../System/Skills/Moxt Skill Guide.md')">View built-in Skills<span class="arr">→</span></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 Visualization -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-num">05</div>
+      <div class="section-header-text">
+        <div class="section-tag">Visualize</div>
+        <div class="section-title">Visualize everything you want</div>
+      </div>
+    </div>
+    <p class="section-desc">Why does software exist? Software was built for humans to execute processes. But in Moxt, execution is your AI teammates' job. You just tell momo what you want to see.</p>
+
+    <div class="img-card">
+      <img src="https://static.moxtcontent.com/public/resource/ai/gen/bfdc9af2-80b6-48ad-8802-8b31ebf6b55c.jpeg" alt="Visualize — AI-generated dashboards and reports in real time" />
+      <div class="img-card-overlay"></div>
+    </div>
+
+    <div class="showcase-grid">
+      <!-- 1. AI Customer Service Bot -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/AI-Customer-Service-Bot.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8l-4 4V6z" stroke="#31353B" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="12" r="1.5" fill="#29C16A"/><circle cx="14" cy="12" r="1.5" fill="#29C16A"/><circle cx="18" cy="12" r="1.5" fill="#D0D3D8"/></svg></div>
+        <div class="showcase-title">AI Customer Service</div>
+      </a>
+      <!-- 2. AI Prospecting Engine -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/AI-Prospecting-Engine.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="14" cy="14" r="10" stroke="#31353B" stroke-width="1.6"/><circle cx="14" cy="14" r="5" stroke="#D0D3D8" stroke-width="1.2" stroke-dasharray="2.5 2"/><circle cx="14" cy="14" r="2" fill="#29C16A"/><line x1="14" y1="4" x2="14" y2="7" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/><line x1="14" y1="21" x2="14" y2="24" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/><line x1="4" y1="14" x2="7" y2="14" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/><line x1="21" y1="14" x2="24" y2="14" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <div class="showcase-title">AI Prospecting Engine</div>
+      </a>
+      <!-- 3. Content Calendar -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Content Calendar.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="22" height="20" rx="2" stroke="#31353B" stroke-width="1.6"/><line x1="3" y1="11" x2="25" y2="11" stroke="#31353B" stroke-width="1.6"/><line x1="9" y1="3" x2="9" y2="8" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/><line x1="19" y1="3" x2="19" y2="8" stroke="#31353B" stroke-width="1.6" stroke-linecap="round"/><rect x="7" y="14" width="4" height="3" rx="1" fill="#29C16A"/><rect x="13" y="14" width="4" height="3" rx="1" fill="#D0D3D8"/><rect x="7" y="19" width="4" height="3" rx="1" fill="#D0D3D8"/><rect x="13" y="19" width="4" height="3" rx="1" fill="#29C16A"/></svg></div>
+        <div class="showcase-title">Content Calendar</div>
+      </a>
+      <!-- 4. Pre-Seed Deck -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Deck.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="24" height="16" rx="2" stroke="#31353B" stroke-width="1.6"/><line x1="2" y1="10" x2="26" y2="10" stroke="#31353B" stroke-width="1.6"/><rect x="6" y="13" width="8" height="2" rx="1" fill="#29C16A"/><rect x="6" y="17" width="12" height="1.5" rx="0.75" fill="#D0D3D8"/><path d="M14 24l-3-4h6z" fill="#31353B"/></svg></div>
+        <div class="showcase-title">Pre-Seed Deck</div>
+      </a>
+      <!-- 5. Evidence Map -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Evidence-Map.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="7" cy="7" r="3" stroke="#31353B" stroke-width="1.5"/><circle cx="21" cy="7" r="3" fill="#29C16A"/><circle cx="7" cy="21" r="3" stroke="#31353B" stroke-width="1.5"/><circle cx="21" cy="21" r="3" fill="#29C16A"/><circle cx="14" cy="14" r="3" fill="#31353B"/><line x1="9.5" y1="8.5" x2="12" y2="12" stroke="#D0D3D8" stroke-width="1.2"/><line x1="18.5" y1="8.5" x2="16" y2="12" stroke="#D0D3D8" stroke-width="1.2"/><line x1="9.5" y1="19.5" x2="12" y2="16" stroke="#D0D3D8" stroke-width="1.2"/><line x1="18.5" y1="19.5" x2="16" y2="16" stroke="#D0D3D8" stroke-width="1.2"/></svg></div>
+        <div class="showcase-title">Evidence Map</div>
+      </a>
+      <!-- 6. Market Map -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Market-Map.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 22L10 8l6 8 4-6 4 12" stroke="#31353B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="8" r="2" fill="#29C16A"/><circle cx="20" cy="10" r="2" fill="#29C16A"/><circle cx="16" cy="16" r="1.5" fill="#D0D3D8"/></svg></div>
+        <div class="showcase-title">Market Map</div>
+      </a>
+      <!-- 7. Monthly Client Report -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Monthly Client Report — NorthScale.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="3" width="20" height="22" rx="2" stroke="#31353B" stroke-width="1.6"/><line x1="8" y1="10" x2="20" y2="10" stroke="#D0D3D8" stroke-width="1.4" stroke-linecap="round"/><line x1="8" y1="14" x2="20" y2="14" stroke="#D0D3D8" stroke-width="1.4" stroke-linecap="round"/><line x1="8" y1="18" x2="14" y2="18" stroke="#D0D3D8" stroke-width="1.4" stroke-linecap="round"/><rect x="8" y="6" width="5" height="2" rx="1" fill="#29C16A"/></svg></div>
+        <div class="showcase-title">Monthly Client Report</div>
+      </a>
+      <!-- 8. Onboarding Board -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Onboarding-Board.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="7" height="20" rx="1.5" stroke="#31353B" stroke-width="1.5"/><rect x="10.5" y="4" width="7" height="20" rx="1.5" stroke="#31353B" stroke-width="1.5"/><rect x="19" y="4" width="7" height="20" rx="1.5" stroke="#31353B" stroke-width="1.5"/><rect x="3.5" y="7" width="4" height="3" rx="0.8" fill="#29C16A"/><rect x="3.5" y="12" width="4" height="3" rx="0.8" fill="#29C16A"/><rect x="12" y="7" width="4" height="3" rx="0.8" fill="#D0D3D8"/><rect x="12" y="12" width="4" height="3" rx="0.8" fill="#29C16A"/><rect x="20.5" y="7" width="4" height="3" rx="0.8" fill="#D0D3D8"/></svg></div>
+        <div class="showcase-title">Onboarding Board</div>
+      </a>
+      <!-- 9. Wait, What? -->
+      <a class="showcase-card" href="javascript:void(0)" onclick="gotoFile('./More Ideas/Visualize Everything/Wait-What-Google-Ad-Simulator.html')">
+        <div class="showcase-icon"><svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 2l1.8 4.5 4.8-.6-2.8 4 2.8 4-4.8-.6L14 18l-1.8-4.7-4.8.6 2.8-4-2.8-4 4.8.6z" fill="#29C16A" stroke="#29C16A" stroke-width="0.5" stroke-linejoin="round"/><rect x="13" y="20" width="2" height="2.5" rx="1" fill="#31353B"/><rect x="13" y="23.5" width="2" height="2" rx="1" fill="#31353B"/><circle cx="22" cy="5" r="1.5" fill="#31353B"/><path d="M20 7l1-1.5" stroke="#31353B" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="22" r="1.2" fill="#D0D3D8"/></svg></div>
+        <div class="showcase-title">Wait, What?</div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Closing ═══ -->
+<div class="container">
+  <div class="closing">
+    <p class="closing-text">
+      Maybe we don't need software at all. And what is Moxt? Is it just another piece of software? To be honest, I can't quite define it today.<br><br>
+      AI agents are like an incredibly powerful new life form. Over the past months, the tech community's builders have witnessed this power firsthand. Today, we're opening the door wider. We want to give more people a simple, accessible way to experience that power.<br><br>
+      This isn't the future — it's the present. Welcome to the new world where humans and AI work as one.
+    </p>
+    <div class="closing-sig">
+      <div class="closing-name">Ryan</div>
+      <div class="closing-role">Co-Founder, Moxt</div>
+    </div>
+    <div class="closing-footer">
+      Beyond this letter, we've prepared more examples and guides in the spaces on the left. Feel free to keep exploring.
+    </div>
+  </div>
+</div>
+
+<script>
+  async function gotoFile(relativePath) {
+    await __workspace_ready__
+    await window.__workspace__.navigate.gotoFile(relativePath)
+  }
+</script>
+</body>
+</html>

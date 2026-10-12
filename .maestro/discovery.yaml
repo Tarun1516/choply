@@ -1,0 +1,15 @@
+# AI Discovery chat — ask a known dish, expect a proposal with citation.
+# Asserts: source card visible, "Add to my recipes" CTA works.
+appId: app.choply.staging
+---
+- launchApp
+- tapOn: "AI"
+- tapOn: "Ask Choply"  # the home search bar
+- inputText: "How do I make paneer butter masala?"
+- tapOn: "Send"
+- assertVisible: "Source"
+- assertVisible: "Add to my recipes"
+- tapOn: "Add to my recipes"
+- assertVisible: "Added"
+- tapOn: "Library"
+- assertVisible: "Paneer butter masala"

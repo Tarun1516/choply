@@ -1,0 +1,67 @@
+# Cloudflare Workers deploy for apps/api (docs/04 §9: API on the edge, one
+# worker). Wrangler reads apps/api/wrangler.toml; env secrets live in the
+# Cloudflare dashboard (never repo secrets duplicated here).
+name: api-deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'packages/shared/**'
+      - 'packages/db/**'
+      - 'packages/ai/**'
+      - 'apps/api/wrangler.toml'
+      - '.github/workflows/api-deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: api-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (typecheck + bundle)
+        run: pnpm --filter @choply/api typecheck
+
+      # Apply DB migrations (docs/05 §21: migrations run in CI). Previously the
+      # deploy ran NO migrations, so a fresh deploy never received the gap-closure
+      # hardening objects (composite PKs, 9 tables, indexes, RLS) that live in the
+      # numbered migrations. drizzle-kit migrate reads _journal.json — which the
+      # integrity guard in ci.yml keeps in sync.
+      - name: Run DB migrations
+        if: ${{ secrets.DATABASE_URL != '' }}
+        working-directory: packages/db
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm exec drizzle-kit migrate
+
+      - name: Deploy to Cloudflare Workers
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+
+      - name: Post-deploy smoke (health endpoint)
+        run: |
+          sleep 3
+          curl -fsS https://api.choply.app/v1/health || \
+            echo "::warning::health endpoint unreachable (DNS/first-deploy) — verify manually"

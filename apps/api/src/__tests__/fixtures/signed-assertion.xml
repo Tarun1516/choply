@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
+  <saml:Issuer>https://idp.acme.example/sso</saml:Issuer>
+  <saml:Assertion ID="_assertion1">
+    <saml:Issuer>https://idp.acme.example/sso</saml:Issuer>
+    <saml:Subject>
+      <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">chef@acme.example</saml:NameID>
+    </saml:Subject>
+    <saml:AttributeStatement>
+      <saml:Attribute Name="email">
+        <saml:AttributeValue xsi:type="xs:string" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema">chef@acme.example</saml:AttributeValue>
+      </saml:Attribute>
+    </saml:AttributeStatement>
+  </saml:Assertion><Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/><Reference URI="#_assertion1"><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/><Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/></Transforms><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/><DigestValue>LlK37uYXXJtc/3l+26WJYA01j/8fIln4wV5nnw3CnlI=</DigestValue></Reference></SignedInfo><SignatureValue>J5syCkkhHZfohCNe1+q5J7E64CV9draRGJLz6zESIxU1Jk9/BXYoLNY3+L2kQPwu3qTDa4juCYbDRAjrCoqgp8/rNNegne7W9Rjqfi9Fo645eD3MDXODi06x/jMPPyZOvFjAXUol0sT4HAlubzdx/bICI5Ior6dpmAoS9nQ9iRC88yJ+L/wg7vjmmD121dUQ+dgMS+lnR2xqI2/XPLeiizEPhRmgQnT5RL7FNcHakZzpwvxCcT48Tq+D5DCrpgPLHM+DFimT8tjSznjTjvbvE9TQgpniLtIYkoC46C24bLqJ6ksJUgTTReKmHNCmUq+q6Cm+5UMPL7m1BvDY/IsTrA==</SignatureValue><KeyInfo><X509Data><X509Certificate>MIIDFTCCAf2gAwIBAgIUHMrs4otNYR/Os+FB4d5Igyaqzk0wDQYJKoZIhvcNAQELBQAwGjEYMBYGA1UEAwwPY2hvcGx5LXRlc3QtaWRwMB4XDTI2MTAwMzE5MDEyMloXDTM2MDkzMDE5MDEyMlowGjEYMBYGA1UEAwwPY2hvcGx5LXRlc3QtaWRwMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq+nK8jucxGh0UC2IOsBCg/tOcpgqQdda/GtLB6SSd8DsWGGRLBQohBM3qNcXGhR3e1MAqupSBOHisvAXYRytBZg98Ep+YXaLm8KvKZjBRW7pKpPlCDvw6V/svLgt89SCnddwgMwZCKPW9eNDB0LGwHZA/HVACyJHQ1Unh1FFlW0XI8lv7ij+vseWoCuVbYEipYGu2aLTVc+Q0z3tXSsLoFBzMDn+gGuYZMaqNFt89xgTtkEfpapmZhg6RNHL2iYI88+H5jSTGrZfj/qzw2UPNV3ji6VKOg64MHmMdDsa4vDdlGfaV8tVbuJxJDa/i8GmqkquZEx9eY5c8dOSL4TgzQIDAQABo1MwUTAdBgNVHQ4EFgQUSsPmyMjsWaZJT3r1/Rj49JewqWkwHwYDVR0jBBgwFoAUSsPmyMjsWaZJT3r1/Rj49JewqWkwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAQEAch7+eyu5kewbjEQesRXlGOvdRj/7WckITw7YUcE7rdXtspgGLizrJF28Kf3MRI2fJUgupqO9guYQMJTvShglJrYI8A2UOf9zvi8H5pzKkHXTiLloxk7UqiNabdJdhWIV4MAy3l56JkrdA+ZhzwJsvWy79ffZ6o6hlK1hVnXa8QAoDhfkU++7NZoUeiZj8Jkq3mb5hRsBaJtbj8AVlfo2GD6sJ9XLPOxobg0LU4f+kWKZymw8JFZdza42aeg9Q/JVLK7YlejqFMDMt7LuB848Dw3DR/X3zNmPdK02GjWgiIhYHQqQG97XLijaGiyIkFnZD0cKPXKtQL8DHleWVCuyJA==</X509Certificate></X509Data></KeyInfo></Signature>
+</samlp:Response>

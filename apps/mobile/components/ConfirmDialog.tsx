@@ -1,0 +1,109 @@
+// ConfirmDialog: generic yes/no confirmation sheet. Used for destructive
+// actions (delete, leave workspace, cancel subscription).
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+import { t } from '@/lib/i18n';
+import Button from './Button';
+
+export type ConfirmTone = 'default' | 'danger';
+
+export interface ConfirmDialogProps {
+  visible: boolean;
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: ConfirmTone;
+  onConfirm: () => void;
+  onCancel: () => void;
+  /** When true, the confirm action is disabled until `confirmText` matches. */
+  requireTyped?: string;
+  confirmText?: string;
+  onChangeConfirmText?: (text: string) => void;
+}
+
+export default function ConfirmDialog({
+  visible,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  tone = 'default',
+  onConfirm,
+  onCancel,
+  requireTyped,
+  confirmText,
+  onChangeConfirmText,
+}: ConfirmDialogProps) {
+  const theme = useTheme();
+  const canConfirm = requireTyped ? confirmText === requireTyped : true;
+  const resolvedConfirmLabel = confirmLabel ?? t('common.confirm');
+  const resolvedCancelLabel = cancelLabel ?? t('common.cancel');
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={onCancel}>
+      <Pressable
+        style={{
+          flex: 1,
+          backgroundColor: theme.overlay,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 24,
+        }}
+        onPress={onCancel}
+        accessibilityLabel={t('common.close')}
+      >
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={{
+            width: '100%',
+            maxWidth: 360,
+            backgroundColor: theme.bg,
+            borderRadius: 16,
+            padding: 20,
+            gap: 12,
+          }}
+        >
+          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{title}</Text>
+          {message ? (
+            <Text style={{ color: theme.textSecondary, fontSize: 14, lineHeight: 20 }}>{message}</Text>
+          ) : null}
+          {requireTyped ? (
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
+                Type <Text style={{ color: theme.text }}>{requireTyped}</Text> to confirm
+              </Text>
+              <TextInput
+                value={confirmText ?? ''}
+                onChangeText={onChangeConfirmText}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  backgroundColor: theme.surfaceMuted,
+                  color: theme.text,
+                  fontSize: 14,
+                }}
+                accessibilityLabel={t('common.confirm')}
+              />
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+            <Button label={resolvedCancelLabel} onPress={onCancel} variant="secondary" style={{ flex: 1 }} />
+            <Button
+              label={resolvedConfirmLabel}
+              onPress={onConfirm}
+              disabled={!canConfirm}
+              variant={tone === 'danger' ? 'danger' : 'primary'}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}

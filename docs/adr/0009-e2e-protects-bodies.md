@@ -1,0 +1,6 @@
+# E2E protects bodies, per holder — the system-wide encryption rule
+
+Recipe bodies (ingredients, steps, timers), transcripts, working copies, and session envelopes are the E2E class. Names/titles and metadata are server-side by design: `preview_blob` exposes titles to unauthenticated viewers, and memory triples store recipe names for recall — the same fact takes two shapes (calendar entries fetch names from the vault; memory stores them as triples). This generalizes the session plaintext-scope rule to the whole system: every future E2E question (post copies, memory, calendar) resolves against one line.
+
+- Key loss is per-holder, not per-class: workspace content is encrypted under the workspace key, not the member's UMK; share-link recipients keep their copies; community post copies are public-envelope; server-side artifacts (calendar metadata, memory, session canonical state, activity feeds) survive. Key loss kills the content class *for the holder*; the 64-digit recovery phrase restores it *for the holder*.
+- Re-entry correction: re-grant is the *identity-loss* mechanism, not the *key-loss* mechanism — a recovered keychain (phrase intact) restores the identity keypair and re-enters self-service with no re-grant (ADR-0011).

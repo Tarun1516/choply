@@ -1,0 +1,74 @@
+# EAS dev-client / preview builds (docs/12 CI matrix, docs/15 runbook §2).
+#
+# - On main pushes touching apps/mobile: internal "staging" dev build (Android)
+#   via EAS — installs on the Pixel 10 Pro emulator for Maestro runs.
+# - Manual dispatch also supports production profile with store submit opt-in.
+# - Secrets: EXPO_TOKEN, EXPO_OWNER (+ optional store creds) in repo secrets.
+name: eas-build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - 'packages/db/**'
+      - 'eas.json'
+      - '.github/workflows/eas-build.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'EAS build profile'
+        required: true
+        default: 'staging'
+        type: choice
+        options: [development, staging, preview, production]
+      platform:
+        description: 'Platform'
+        required: true
+        default: 'android'
+        type: choice
+        options: [android, ios]
+
+concurrency:
+  group: eas-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.profile == 'production' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          expo-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cert-pin release gate (docs/CERT_PINS.md)
+        # Production builds must never ship placeholder pins; staging builds
+        # are allowed placeholders (local TLS would otherwise fail closed).
+        run: npx tsx scripts/check-cert-pins.ts --profile "${{ github.event.inputs.profile || 'staging' }}"
+
+      - name: EAS build (non-interactive)
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: ${{ github.event.inputs.profile != 'production' && 'staging' || 'production' }}
+        run: |
+          eas build --profile "${{ github.event.inputs.profile || 'staging' }}" \
+                    --platform "${{ github.event.inputs.platform || 'android' }}" \
+                    --non-interactive

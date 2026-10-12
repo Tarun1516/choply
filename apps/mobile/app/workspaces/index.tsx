@@ -1,0 +1,208 @@
+// Workspaces (FR-7.1/7.4): list + create. Scope switch sets X-Workspace-Id.
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
+import { router } from 'expo-router';
+import { listWorkspaces, createWorkspace, searchWorkspaces, requestJoinWorkspace, fetchEntitlements, type WorkspaceBrief } from '@/lib/endpoints';
+import { setWorkspaceId, getWorkspaceIdSnapshot } from '@/lib/client';
+import { t } from '@/lib/i18n';
+import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+
+/** FR-7.1 — the four workspace types the API accepts. */
+type WorkspaceType = 'home' | 'cloud_kitchen' | 'hotel' | 'restaurant';
+const WORKSPACE_TYPES: { value: WorkspaceType; labelKey: 'workspaces.typeHome' | 'workspaces.typeCloudKitchen' | 'workspaces.typeHotel' | 'workspaces.typeRestaurant' }[] = [
+  { value: 'home', labelKey: 'workspaces.typeHome' },
+  { value: 'cloud_kitchen', labelKey: 'workspaces.typeCloudKitchen' },
+  { value: 'hotel', labelKey: 'workspaces.typeHotel' },
+  { value: 'restaurant', labelKey: 'workspaces.typeRestaurant' },
+];
+
+export default function WorkspacesScreen() {
+  const theme = useTheme();
+  // Team+ can reach the org-wide admin console; the server gates the data.
+  const [isAdminPlan, setIsAdminPlan] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      try {
+        const me = await fetchEntitlements();
+        setIsAdminPlan(me.plan === 'team' || me.plan === 'enterprise');
+      } catch {
+        /* signed out or offline: hide the link rather than offer a dead end */
+      }
+    })();
+  }, []);
+  const [workspaces, setWorkspaces] = useState<WorkspaceBrief[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  // FR-7.1 — workspace type picker. The create call hardcoded `home`, so a
+  // cloud kitchen, hotel or restaurant could never be created from the app
+  // even though the API accepts all four and the whole B2B story depends on it.
+  const [type, setType] = useState<WorkspaceType>('home');
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // FR-7.4 join-request discovery: name search → request to join.
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<Array<{ id: string; name: string; type: string; memberCount: number }>>([]);
+  const [searching, setSearching] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await listWorkspaces();
+      setWorkspaces(res.data);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load');
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const create = useCallback(async () => {
+    if (!name.trim()) {
+      Alert.alert(t('workspaces.nameRequired'));
+      return;
+    }
+    setCreating(true);
+    try {
+      const ws = await createWorkspace({ name: name.trim(), type });
+      setWorkspaces((prev) => [...prev, { id: ws.id, name: ws.name, type: ws.type, plan: ws.plan, seats: ws.seats, role: ws.role }]);
+      setName('');
+      Alert.alert(t('workspaces.created'), t('workspaces.createdBody', { role: ws.role, name: ws.name }));
+    } catch (e) {
+      Alert.alert(t('workspaces.createFailed'), e instanceof Error ? e.message : t('workspaces.createFailedBody'));
+    } finally {
+      setCreating(false);
+    }
+  }, [name, type]);
+
+  const switchScope = useCallback((ws: WorkspaceBrief) => {
+    setWorkspaceId(ws.id);
+    Alert.alert(t('workspaces.scopeSwitched'), t('workspaces.scopeSwitchedBody', { name: ws.name }));
+  }, []);
+
+  const doSearch = useCallback(async () => {
+    if (!search.trim()) { setResults([]); return; }
+    setSearching(true);
+    try {
+      const res = await searchWorkspaces(search.trim());
+      setResults(res.data);
+    } catch (e) {
+      Alert.alert(t('workspaces.searchFailed'), e instanceof Error ? e.message : t('workspaces.searchFailedBody'));
+    } finally {
+      setSearching(false);
+    }
+  }, [search]);
+
+  const doRequestJoin = useCallback(async (wsId: string, wsName: string) => {
+    try {
+      await requestJoinWorkspace(wsId);
+      Alert.alert(t('workspaces.joinRequested'), t('workspaces.joinRequestedBody', { name: wsName }));
+    } catch (e) {
+      Alert.alert(t('workspaces.joinFailed'), e instanceof Error ? e.message : t('workspaces.joinFailedBody'));
+    }
+  }, []);
+
+  return (
+    <FlatList
+      style={{ flex: 1, backgroundColor: theme.bg }}
+      contentContainerStyle={{ padding: 20, gap: 12 }}
+      data={workspaces}
+      keyExtractor={(w) => w.id}
+      ListHeaderComponent={
+        <View style={{ gap: 12 }}>
+          <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('workspaces.title')}</Text>
+          <Text style={{ color: theme.textSecondary }}>
+            {t('workspaces.activeScope', { scope: getWorkspaceIdSnapshot() ?? t('workspaces.personal') })}
+          </Text>
+          {/* C10 admin console. The screen was fully built but nothing ever
+              navigated to it. Gated on the plan because /admin/workspaces is
+              Team+ server-side, so showing the link on Free would be a dead
+              end. */}
+          {isAdminPlan ? (
+            <Pressable
+              onPress={() => router.push('/workspaces/admin')}
+              accessibilityRole="button"
+              accessibilityLabel={t('workspaces.adminConsole')}
+              style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
+            >
+              <Text style={{ fontWeight: '600' }}>{t('workspaces.adminConsole')}</Text>
+            </Pressable>
+          ) : null}
+          {/* FR-7.1 type picker: home | cloud kitchen | hotel | restaurant. */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {WORKSPACE_TYPES.map((opt) => {
+              const selected = type === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  onPress={() => setType(opt.value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={t(opt.labelKey)}
+                  style={{
+                    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: selected ? theme.primary : theme.border,
+                    backgroundColor: selected ? theme.primarySoft : '#FFFFFF',
+                  }}
+                >
+                  <Text style={{ color: selected ? theme.primary : theme.textSecondary, fontWeight: '600', fontSize: 13 }}>
+                    {t(opt.labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.newNamePlaceholder')} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface }} />
+            <Pressable onPress={create} disabled={creating} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' }}>
+              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</Text>
+            </Pressable>
+          </View>
+          {error ? (
+            <Pressable onPress={() => void load()}>
+              <Text style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</Text>
+            </Pressable>
+          ) : null}
+          {/* FR-7.4: find a workspace by name and request to join */}
+          <Text style={{ fontWeight: '700', marginTop: 4 }}>{t('workspaces.findTitle')}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput value={search} onChangeText={setSearch} placeholder={t('workspaces.searchPlaceholder')} onSubmitEditing={() => void doSearch()} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface }} />
+            <Pressable onPress={() => void doSearch()} disabled={searching} style={{ backgroundColor: theme.ai, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center', opacity: searching ? 0.6 : 1 }}>
+              <Text style={{ color: theme.onAi, fontWeight: '600' }}>{t('workspaces.searchAction')}</Text>
+            </Pressable>
+          </View>
+          {results.map((r) => (
+            <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '600' }}>{r.name}</Text>
+                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{r.type} · {r.memberCount} {t('workspaces.members')}</Text>
+              </View>
+              <Pressable onPress={() => void doRequestJoin(r.id, r.name)} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('workspaces.requestJoin')}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      }
+      ListEmptyComponent={<EmptyState image={Illustrations.workspaces} title={t('workspaces.noWorkspaces')} />}
+      renderItem={({ item }) => (
+        <Pressable
+          onPress={() => router.push(`/workspaces/${item.id}`)}
+          onLongPress={() => switchScope(item)}
+          style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 2 }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontWeight: '600' }}>{item.name}</Text>
+            <Text style={{ color: theme.textSecondary }}>{item.plan}</Text>
+          </View>
+          <Text style={{ color: theme.textSecondary }}>{t('workspaces.roleScopeHint', { role: item.role, seats: item.seats })}</Text>
+        </Pressable>
+      )}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
+    />
+  );
+}

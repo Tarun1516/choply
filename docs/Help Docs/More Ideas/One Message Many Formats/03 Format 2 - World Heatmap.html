@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Tool Adoption Rate · Global Heatmap</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    ::-webkit-scrollbar { width: 0; height: 0; }
+    body {
+      background: #070d1f;
+      color: #e2e8f0;
+      font-family: 'PingFang SC', 'Helvetica Neue', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 20px 32px 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .title-group { }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #4a9eff;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .stats-row {
+      display: flex;
+      gap: 24px;
+      align-items: flex-end;
+    }
+    .stat-card {
+      text-align: right;
+    }
+    .stat-num {
+      font-size: 28px;
+      font-weight: 800;
+      color: #60a5fa;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .stat-card.hot .stat-num {
+      color: #fb923c;
+    }
+    #map-container {
+      flex: 1;
+      min-height: 0;
+    }
+    footer {
+      padding: 8px 32px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .source {
+      font-size: 11px;
+      color: #334155;
+    }
+    .tooltip-hint {
+      font-size: 11px;
+      color: #334155;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #475569;
+    }
+    .legend-bar {
+      width: 160px;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(to right, #1e3a6e, #2563eb, #f59e0b, #ef4444);
+    }
+
+    /* ── Country Detail Panel ── */
+    #detail-panel {
+      position: fixed;
+      top: 0; right: -420px;
+      width: 400px;
+      height: 100vh;
+      background: #0c1628;
+      border-left: 1px solid #1e2d4d;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      transition: right 0.3s cubic-bezier(0.4,0,0.2,1);
+      overflow: hidden;
+    }
+    #detail-panel.open { right: 0; }
+    .panel-header {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid #1e2d4d;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .panel-country-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f1f5f9;
+      line-height: 1.2;
+    }
+    .panel-country-flag {
+      font-size: 28px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .panel-close {
+      background: none;
+      border: none;
+      color: #475569;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 2px 6px;
+      line-height: 1;
+      border-radius: 4px;
+      transition: color 0.15s;
+    }
+    .panel-close:hover { color: #94a3b8; }
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 24px;
+    }
+    .panel-body::-webkit-scrollbar { width: 4px; }
+    .panel-body::-webkit-scrollbar-track { background: transparent; }
+    .panel-body::-webkit-scrollbar-thumb { background: #1e3a6e; border-radius: 2px; }
+
+    .rate-hero {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .rate-big {
+      font-size: 52px;
+      font-weight: 900;
+      line-height: 1;
+      color: #60a5fa;
+    }
+    .rate-meta {
+      padding-bottom: 6px;
+    }
+    .rate-label { font-size: 11px; color: #475569; }
+    .rate-rank { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+    .rate-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .badge-hot { background: rgba(239,68,68,0.15); color: #ef4444; }
+    .badge-mid { background: rgba(245,158,11,0.15); color: #f59e0b; }
+    .badge-low { background: rgba(100,116,139,0.15); color: #64748b; }
+
+    .rate-bar-wrap {
+      background: #0f1b35;
+      border-radius: 4px;
+      height: 6px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .rate-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      background: #2563eb;
+      transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    .section-title {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #334155;
+      margin-bottom: 10px;
+      margin-top: 20px;
+    }
+    .section-title:first-of-type { margin-top: 0; }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .tag {
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      border: 1px solid #1e3a6e;
+      color: #93c5fd;
+      background: rgba(30,58,110,0.3);
+    }
+    .tag.tool { border-color: #1e40af; color: #93c5fd; background: rgba(30,64,175,0.2); }
+    .tag.usecase { border-color: #064e3b; color: #6ee7b7; background: rgba(6,78,59,0.2); }
+    .tag.policy { border-color: #4c1d95; color: #c4b5fd; background: rgba(76,29,149,0.2); }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .metric-item {
+      background: #0f1b35;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f1f5f9;
+      line-height: 1;
+    }
+    .metric-key {
+      font-size: 10px;
+      color: #475569;
+      margin-top: 4px;
+    }
+
+    .insight-box {
+      background: rgba(37,99,235,0.08);
+      border: 1px solid rgba(37,99,235,0.2);
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.6;
+      margin-top: 8px;
+    }
+    .insight-box strong { color: #cbd5e1; }
+
+    .company-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .company-list li {
+      font-size: 12px;
+      color: #94a3b8;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .company-list li::before {
+      content: '·';
+      color: #334155;
+      flex-shrink: 0;
+    }
+    .company-name { color: #cbd5e1; font-weight: 500; }
+
+    .no-data-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #334155;
+    }
+    .no-data-state .icon { font-size: 32px; margin-bottom: 12px; }
+    .no-data-state p { font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <div class="eyebrow">Global AI Adoption Report 2025</div>
+      <h1>AI Tool Adoption Rate · Global Heatmap</h1>
+      <div class="subtitle">Enterprise AI Adoption by Country · 2025 Data</div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num">88%</div>
+        <div class="stat-label">Global Enterprise Adoption</div>
+      </div>
+      <div class="stat-card hot">
+        <div class="stat-num">+10pp</div>
+        <div class="stat-label">YoY Growth vs 2024</div>
+      </div>
+    </div>
+  </header>
+
+  <div id="map-container"></div>
+
+  <!-- Country Detail Panel -->
+  <div id="detail-panel">
+    <div class="panel-header">
+      <div id="panel-country-info">
+        <div class="panel-country-flag" id="panel-flag"></div>
+        <div class="panel-country-name" id="panel-name"></div>
+      </div>
+      <button class="panel-close" onclick="closePanel()">✕</button>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </div>
+
+  <footer>
+    <div class="source">Data Sources：McKinsey & Company (2025) · Stanford HAI (2025) · Microsoft AI Economy Institute (2025)</div>
+    <div class="legend-row">
+      <span>0%</span>
+      <div class="legend-bar"></div>
+      <span>80%</span>
+    </div>
+    <div class="tooltip-hint">Scroll to zoom · Drag to pan · Hover for data</div>
+  </footer>
+
+  <script>
+    const chart = echarts.init(document.getElementById('map-container'));
+
+    const data = [
+      // Asia-Pacific — Source: Stanford HAI 2025, Microsoft AI Economy Institute H2 2025
+      { name: 'India', value: 85 },
+      { name: 'Singapore', value: 85 },
+      { name: 'China', value: 82 },
+      { name: 'South Korea', value: 80 },
+      { name: 'Indonesia', value: 74 },
+      { name: 'Thailand', value: 77 },
+      { name: 'Vietnam', value: 72 },
+      { name: 'Philippines', value: 74 },
+      { name: 'Malaysia', value: 76 },
+      { name: 'Pakistan', value: 60 },
+      { name: 'Bangladesh', value: 58 },
+      { name: 'Japan', value: 51 },
+      { name: 'Australia', value: 65 },
+      { name: 'New Zealand', value: 62 },
+      { name: 'Myanmar', value: 50 },
+      { name: 'Cambodia', value: 52 },
+      { name: 'Sri Lanka', value: 55 },
+      { name: 'Nepal', value: 48 },
+      { name: 'Mongolia', value: 44 },
+      { name: 'Kazakhstan', value: 58 },
+      { name: 'Uzbekistan', value: 52 },
+      { name: 'Azerbaijan', value: 54 },
+      // Middle East — UAE #1 globally per Microsoft AI Economy Institute H2 2025
+      { name: 'Saudi Arabia', value: 78 },
+      { name: 'United Arab Emirates', value: 93 },
+      { name: 'Israel', value: 76 },
+      { name: 'Turkey', value: 70 },
+      { name: 'Iran', value: 46 },
+      { name: 'Iraq', value: 40 },
+      { name: 'Jordan', value: 60 },
+      { name: 'Kuwait', value: 72 },
+      { name: 'Qatar', value: 75 },
+      { name: 'Oman', value: 65 },
+      // Europe — Norway, Ireland, France, Spain lead per Microsoft 2025
+      { name: 'United Kingdom', value: 60 },
+      { name: 'Germany', value: 55 },
+      { name: 'France', value: 65 },
+      { name: 'Sweden', value: 60 },
+      { name: 'Netherlands', value: 58 },
+      { name: 'Spain', value: 63 },
+      { name: 'Italy', value: 52 },
+      { name: 'Poland', value: 54 },
+      { name: 'Russia', value: 48 },
+      { name: 'Ukraine', value: 45 },
+      { name: 'Norway', value: 68 },
+      { name: 'Denmark', value: 62 },
+      { name: 'Finland', value: 60 },
+      { name: 'Switzerland', value: 63 },
+      { name: 'Austria', value: 56 },
+      { name: 'Belgium', value: 62 },
+      { name: 'Portugal', value: 58 },
+      { name: 'Czech Republic', value: 52 },
+      { name: 'Romania', value: 44 },
+      { name: 'Hungary', value: 48 },
+      { name: 'Greece', value: 50 },
+      { name: 'Serbia', value: 44 },
+      { name: 'Croatia', value: 46 },
+      { name: 'Slovakia', value: 50 },
+      { name: 'Bulgaria', value: 43 },
+      // Americas
+      { name: 'United States of America', value: 72 },
+      { name: 'Canada', value: 62 },
+      { name: 'Mexico', value: 64 },
+      { name: 'Brazil', value: 76 },
+      { name: 'Argentina', value: 68 },
+      { name: 'Colombia', value: 65 },
+      { name: 'Chile', value: 63 },
+      { name: 'Peru', value: 58 },
+      { name: 'Venezuela', value: 50 },
+      { name: 'Ecuador', value: 54 },
+      { name: 'Bolivia', value: 47 },
+      { name: 'Paraguay', value: 45 },
+      { name: 'Uruguay', value: 60 },
+      { name: 'Guatemala', value: 50 },
+      { name: 'Costa Rica', value: 57 },
+      // Africa
+      { name: 'South Africa', value: 62 },
+      { name: 'Nigeria', value: 68 },
+      { name: 'Egypt', value: 65 },
+      { name: 'Kenya', value: 63 },
+      { name: 'Ethiopia', value: 43 },
+      { name: 'Tanzania', value: 40 },
+      { name: 'Ghana', value: 58 },
+      { name: 'Morocco', value: 57 },
+      { name: 'Algeria', value: 48 },
+      { name: 'Tunisia', value: 52 },
+      { name: 'Cameroon', value: 41 },
+      { name: 'Senegal', value: 46 },
+      { name: 'Mozambique', value: 32 },
+      { name: 'Madagascar', value: 29 },
+      { name: 'Zimbabwe', value: 37 },
+      { name: 'Zambia', value: 39 },
+      { name: 'Angola', value: 35 },
+      { name: 'Sudan', value: 36 },
+      { name: 'Ivory Coast', value: 49 },
+    ];
+
+    const option = {
+      backgroundColor: '#070d1f',
+      tooltip: {
+        trigger: 'item',
+        backgroundColor: '#0f172a',
+        borderColor: '#1e293b',
+        borderWidth: 1,
+        padding: [10, 14],
+        textStyle: { color: '#e2e8f0', fontSize: 13 },
+        formatter: function(params) {
+          if (params.value !== undefined && params.value !== null && !isNaN(params.value)) {
+            const rank = data.sort((a, b) => b.value - a.value).findIndex(d => d.name === params.name) + 1;
+            const trend = params.value >= 65 ? '🔥 High' : params.value >= 50 ? '📈 Growing' : '⬆ Rising';
+            return `<div style="font-weight:600;margin-bottom:4px;font-size:14px">${params.name}</div>
+                    <div style="font-size:22px;font-weight:800;color:#60a5fa;margin-bottom:2px">${params.value}%</div>
+                    <div style="font-size:11px;color:#64748b">${trend} · Global #${rank}</div>`;
+          }
+          return `<div style="color:#475569">${params.name}<br><span style="font-size:11px">No data available</span></div>`;
+        }
+      },
+      visualMap: {
+        min: 0,
+        max: 80,
+        left: 'auto',
+        right: 32,
+        bottom: 48,
+        show: false,
+        inRange: {
+          color: ['#0f1f3d', '#1e3a6e', '#1d4ed8', '#2563eb', '#3b82f6', '#f59e0b', '#ef4444']
+        },
+      },
+      series: [{
+        name: 'AI Tool Adoption Rate',
+        type: 'map',
+        mapType: 'world',
+        roam: true,
+        zoom: 1.2,
+        center: [15, 20],
+        data: data,
+        nameMap: {
+          'United States': 'United States of America',
+          'Korea': 'South Korea',
+          'Dem. Rep. Korea': 'North Korea',
+          'Russian Federation': 'Russia',
+          'Czech Rep.': 'Czech Republic',
+          'Bosnia and Herz.': 'Bosnia and Herzegovina',
+          "Côte d'Ivoire": 'Ivory Coast',
+          'Congo': 'Republic of the Congo',
+          'Dem. Rep. Congo': 'Democratic Republic of the Congo',
+          'Central African Rep.': 'Central African Republic',
+          'S. Sudan': 'South Sudan',
+          'Dominican Rep.': 'Dominican Republic',
+        },
+        emphasis: {
+          label: { show: false },
+          itemStyle: {
+            areaColor: '#f8fafc',
+            shadowBlur: 10,
+            shadowColor: 'rgba(96,165,250,0.4)'
+          }
+        },
+        itemStyle: {
+          areaColor: '#0f1b35',
+          borderColor: '#1e2d4d',
+          borderWidth: 0.6
+        },
+        label: { show: false }
+      }]
+    };
+
+    chart.setOption(option);
+    window.addEventListener('resize', () => chart.resize());
+
+    // ── Country Detail Data ──
+    const countryDetail = {
+      'United Arab Emirates': {
+        flag: '🇦🇪', nameZh: 'UAE',
+        yoy: '+18pp', workforce: '78%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'GitHub Copilot', 'Gemini'],
+        usecases: ['Customer service automation', 'Financial analysis', 'Government digitization', 'Smart cities'],
+        companies: [
+          { name: 'G42', desc: 'National AI unicorn, deep partnership with OpenAI' },
+          { name: 'Microsoft UAE', desc: '$1.5B AI infrastructure investment' },
+          { name: 'ADNOC AI Lab', desc: 'Oil industry AI application pioneer' },
+        ],
+        policy: 'UAE AI Strategy 2031',
+        policyTags: ['National AI Strategy', 'Regulatory sandbox', 'Ministerial AI role'],
+        insight: 'Global AI adoption rate #1, driven by strong government push. In 2024, <strong>G42 received exclusive Middle East OpenAI partnership</strong>. AI has become a non-oil economic pillar strategy.'
+      },
+      'India': {
+        flag: '🇮🇳', nameZh: 'India',
+        yoy: '+22pp', workforce: '82%',
+        tools: ['ChatGPT', 'Google Gemini', 'GitHub Copilot', 'Midjourney'],
+        usecases: ['Software development', 'BPO transformation', 'EdTech', 'Medical diagnostics'],
+        companies: [
+          { name: 'Infosys AI', desc: '100K employees completed AI skills certification' },
+          { name: 'Krutrim', desc: "Ola founder's Hindi large language model" },
+          { name: 'Sarvam AI', desc: 'Multilingual Indian LLM, supporting 10+ local languages' },
+        ],
+        policy: 'IndiaAI Mission 2024',
+        policyTags: ['10,000 GPU GPU compute pool', 'Responsible AI', 'Digital public infrastructure'],
+        insight: 'Fastest AI transformation in IT outsourcing. <strong>World\'s largest net exporter of AI talent</strong>, while domestic AI startup ecosystem is exploding — 2024 funding tripled.'
+      },
+      'Singapore': {
+        flag: '🇸🇬', nameZh: 'Singapore',
+        yoy: '+14pp', workforce: '74%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'Stable Diffusion', 'Claude'],
+        usecases: ['Financial risk control', 'Port logistics', 'Biopharma', 'Government services'],
+        companies: [
+          { name: 'SEA Group', desc: 'AI-driven e-commerce and fintech' },
+          { name: 'Grab AI', desc: 'Southeast Asia\'s largest AI application ecosystem' },
+          { name: 'AI Singapore', desc: 'National AI research center, 100E plan' },
+        ],
+        policy: 'National AI Strategy 2.0',
+        policyTags: ['AI Governance Framework', 'Model evaluation standards', 'ASEAN AI Hub'],
+        insight: 'Southeast Asia\'s AI hub. <strong>Per capita AI compute #1 globally</strong>. Government-led establishment of APAC\'s most comprehensive AI regulatory framework; many global AI companies headquartered here for APAC.'
+      },
+      'China': {
+        flag: '🇨🇳', nameZh: 'China',
+        yoy: '+15pp', workforce: '76%',
+        tools: ['Ernie Bot', 'Kimi', 'Tongyi Qianwen', 'DeepSeek', 'Doubao'],
+        usecases: ['Manufacturing QC', 'E-commerce recommendations', 'Autonomous driving', 'Medical imaging'],
+        companies: [
+          { name: 'DeepSeek', desc: '2025\'s strongest open-source model globally, shook the industry' },
+          { name: 'Moonshot / Kimi', desc: 'Long-context AI, 100M+ MAU' },
+          { name: 'ByteDance AI', desc: 'Doubao surpassed 150M users' },
+        ],
+        policy: 'New Generation AI Development Plan',
+        policyTags: ['2030 AI Superpower', 'LLM registration system', 'Data Security Law'],
+        insight: '<strong>DeepSeek-R1 matched GPT-4 at extremely low cost</strong>. 2025 open-source ecosystem exceeded expectations. Domestic application growth is rapid, but enterprise AI adoption constrained by data compliance.'
+      },
+      'United States of America': {
+        flag: '🇺🇸', nameZh: 'United States',
+        yoy: '+12pp', workforce: '68%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'GitHub Copilot', 'Cursor', 'Claude'],
+        usecases: ['Software engineering', 'Content creation', 'Legal compliance', 'Medical assistance'],
+        companies: [
+          { name: 'OpenAI', desc: 'ChatGPT 400M+ global users' },
+          { name: 'Anthropic', desc: 'Claude series, fastest enterprise growth' },
+          { name: 'Microsoft AI', desc: 'Copilot Copilot embedded across entire Office product line' },
+        ],
+        policy: 'Executive Order on AI Safety',
+        policyTags: ['AI Safety Act', 'Export controls', 'NIST Framework'],
+        insight: 'Global AI technology birthplace, but <strong>enterprise adoption surpassed by emerging markets</strong> (72% vs UAE 93%). Regulatory uncertainty and legacy systems are the main obstacles; tech industry adoption nearing 100%.'
+      },
+      'United Kingdom': {
+        flag: '🇬🇧', nameZh: 'United Kingdom',
+        yoy: '+10pp', workforce: '58%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'Gemini', 'GitHub Copilot'],
+        usecases: ['Financial Services', 'Healthcare NHS', 'Legal Tech', 'Media Creation'],
+        companies: [
+          { name: 'DeepMind', desc: 'Google subsidiary, AlphaFold transforming biology' },
+          { name: 'Wayve', desc: 'Autonomous driving AI, raised $1B' },
+          { name: 'Stability AI', desc: 'Open-source image generation pioneer' },
+        ],
+        policy: 'UK AI Safety Institute',
+        policyTags: ['AI Safety Summit Host', 'Pro-growth regulation', 'NHS AI Lab'],
+        insight: 'European AI research center with <strong>top labs like DeepMind</strong> based in London. NHS is the world\'s largest medical AI testing ground, but Brexit is impacting talent inflow.'
+      },
+      'Germany': {
+        flag: '🇩🇪', nameZh: 'Germany',
+        yoy: '+8pp', workforce: '51%',
+        tools: ['Microsoft Copilot', 'ChatGPT', 'SAP AI', 'GitHub Copilot'],
+        usecases: ['Industrial Manufacturing', 'Automotive R&D', 'ERP Integration', 'Supply Chain Optimization'],
+        companies: [
+          { name: 'SAP AI', desc: 'Enterprise ERP AI, serving 400K global clients' },
+          { name: 'Aleph Alpha', desc: 'European sovereign AI, government-endorsed' },
+          { name: 'Siemens AI', desc: 'Global industrial AI leader' },
+        ],
+        policy: 'KI-Strategie 2023',
+        policyTags: ['Industrial AI', 'GDPR Compliance', 'Sovereign AI Priority'],
+        insight: 'Manufacturing AI globally leading, but <strong>overall adoption constrained by strict data regulations</strong>. Slow Mittelstand AI transformation is the biggest weakness.'
+      },
+      'Brazil': {
+        flag: '🇧🇷', nameZh: 'Brazil',
+        yoy: '+20pp', workforce: '71%',
+        tools: ['ChatGPT', 'Google Gemini', 'Copilot', 'DALL-E'],
+        usecases: ['FinTech', 'Precision Agriculture', 'Government services', 'Legal Assistance'],
+        companies: [
+          { name: 'Nubank AI', desc: 'LatAm\'s largest digital bank AI risk control' },
+          { name: 'Totvs AI', desc: 'Brazil\'s largest enterprise software AI transformation' },
+          { name: 'Embrapa', desc: 'AI driving agricultural research, globally leading' },
+        ],
+        policy: 'Estratégia Brasileira de IA',
+        policyTags: ['National AI Strategy', 'Agriculture AI', 'FinTech regulatory sandbox'],
+        insight: '<strong>Highest AI adoption in Latin America</strong>, dual-engine driven by FinTech and Agricultural AI. Pix payment data advantage makes financial AI globally unique.'
+      },
+      'Nigeria': {
+        flag: '🇳🇬', nameZh: 'Nigeria',
+        yoy: '+19pp', workforce: '63%',
+        tools: ['ChatGPT', 'Google Gemini', 'Canva AI', 'Midjourney'],
+        usecases: ['Financial Inclusion', 'Agricultural Guidance', 'Education Access', 'Content creation'],
+        companies: [
+          { name: 'Flutterwave', desc: 'Africa\'s largest payment platform, AI risk control' },
+          { name: 'Farmcrowdy', desc: 'AI agricultural insurance & financing' },
+          { name: 'uLesson', desc: 'AI personalized education platform' },
+        ],
+        policy: 'NITDA AI Policy 2023',
+        policyTags: ['Financial Inclusion AI', 'African AI Leadership', 'Lagos Tech Hub'],
+        insight: '<strong>Africa\'s AI startup capital Lagos</strong>. Young population (median age 18) drives mobile AI explosion. Financial inclusion scenario globally unique; low bank penetration accelerates AI financial leapfrogging.'
+      },
+      'Japan': {
+        flag: '🇯🇵', nameZh: 'Japan',
+        yoy: '+9pp', workforce: '47%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'LINE AI', 'GitHub Copilot'],
+        usecases: ['Manufacturing QC', 'Document Processing', 'Translation Assistance', 'Customer service chatbots'],
+        companies: [
+          { name: 'SoftBank AI', desc: 'Masayoshi Son betting on AGI，Massive compute investment' },
+          { name: 'Preferred Networks', desc: 'Japan\'s top AI research, Toyota partnership' },
+          { name: 'Rakuten AI', desc: 'E-commerce and financial AI integration' },
+        ],
+        policy: 'Japan AI Strategy 2025',
+        policyTags: ['AI-friendly regulation', 'Open-source priority', 'AI solutions for declining birth rate'],
+        insight: 'Lowest adoption in G7; root cause is <strong>conservative corporate culture, fax machines still in use</strong>. But from 2024, the government DX push is driving rapid manufacturing AI catch-up.'
+      },
+      'South Korea': {
+        flag: '🇰🇷', nameZh: 'South Korea',
+        yoy: '+13pp', workforce: '74%',
+        tools: ['ChatGPT', 'Naver HyperCLOVA', 'Kakao AI', 'Copilot'],
+        usecases: ['Semiconductor design', 'Game Development', 'K-Content Creation', 'Medical diagnostics'],
+        companies: [
+          { name: 'Naver AI', desc: 'HyperCLOVA X，Strongest Korean LLM' },
+          { name: 'Kakao AI', desc: 'KoGPT + super app AI ecosystem' },
+          { name: 'Samsung AI', desc: 'On-device AI phone shipments #1 globally' },
+        ],
+        policy: 'AI 일류국가 전략',
+        policyTags: ['2027 AI Leading Nation', 'Semiconductor-AI Convergence', 'K-AI Export Strategy'],
+        insight: 'Samsung & SK Hynix underpin the global AI chip supply chain. <strong>Naver HyperCLOVA</strong> is one of few non-English LLMs competing with GPT-4; K-Content AI adoption is the fastest globally.'
+      },
+      'France': {
+        flag: '🇫🇷', nameZh: 'France',
+        yoy: '+11pp', workforce: '60%',
+        tools: ['ChatGPT', 'Mistral', 'Microsoft Copilot', 'Gemini'],
+        usecases: ['Luxury Design', 'Nuclear Energy Management', 'Government services', 'Education'],
+        companies: [
+          { name: 'Mistral AI', desc: 'Europe\'s strongest open-source LLM，valued at $6B' },
+          { name: 'Hugging Face', desc: 'AI #1 open-source community globally, HQ in Paris' },
+          { name: 'BNP Paribas AI', desc: 'Europe\'s largest bank AI transformation' },
+        ],
+        policy: 'France 2030 - IA',
+        policyTags: ['Sovereign AI', 'Open-source priority', '€200M AI Fund'],
+        insight: '<strong>Mistral AI + Hugging Face</strong> make France the flag-bearer of European AI。Macron is championing"AI champion companies"strategy, attempting to carve out innovation space within strict EU regulation.'
+      },
+      'Saudi Arabia': {
+        flag: '🇸🇦', nameZh: 'Saudi Arabia',
+        yoy: '+16pp', workforce: '73%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'Gemini', 'SDAIA Tools'],
+        usecases: ['Oil Exploration', 'Smart cities NEOM', 'Financial Services', 'Government digitization'],
+        companies: [
+          { name: 'NEOM AI', desc: '$100B future city AI infrastructure' },
+          { name: 'Aramco AI', desc: 'World\'s largest oil company AI optimization' },
+          { name: 'STC Group AI', desc: "Middle East's largest telecom AI ecosystem" },
+        ],
+        policy: 'National AI Strategy + Vision 2030',
+        policyTags: ['Vision 2030', 'Non-oil Economy AI', '$50B AI Investment'],
+        insight: '<strong>Vision 2030 lists AI as a core pillar</strong>，NEOM smart city is the world\'s largest AI urban development project。becoming a Middle East AI investment hub maintaining deep partnerships with both China and US.'
+      },
+      'Australia': {
+        flag: '🇦🇺', nameZh: 'Australia',
+        yoy: '+11pp', workforce: '61%',
+        tools: ['ChatGPT', 'Microsoft Copilot', 'GitHub Copilot', 'Canva AI'],
+        usecases: ['Mining Exploration', 'Precision Agriculture', 'Financial Services', 'Medical assistance'],
+        companies: [
+          { name: 'Canva AI', desc: 'Design AI global unicorn，180M users' },
+          { name: 'Atlassian AI', desc: 'Enterprise collaboration AI, Jira/Confluence integration' },
+          { name: 'Commonwealth Bank AI', desc: 'Bank AI risk control global benchmark' },
+        ],
+        policy: 'Australia AI Ethics Framework',
+        policyTags: ['AI Ethics Leadership', 'Responsible AI', 'AUKUS AI Cooperation'],
+        insight: '<strong>Canva is the world\'s most successful AI design tool</strong>，Australian per-capita AI creative tool usage is #1 globally。Mining and agricultural AI are unique strengths, supported by high per-capita GDP.'
+      },
+      'Israel': {
+        flag: '🇮🇱', nameZh: 'Israel',
+        yoy: '+12pp', workforce: '71%',
+        tools: ['ChatGPT', 'GitHub Copilot', 'Claude', 'Gemini'],
+        usecases: ['Cybersecurity', 'Military AI', 'Healthcare Imaging', 'AgTech'],
+        companies: [
+          { name: 'Check Point AI', desc: 'Cybersecurity AI #1 globally' },
+          { name: 'Mobileye', desc: 'Autonomous driving visual AI, Intel subsidiary' },
+          { name: 'Wiz', desc: 'Cloud security AI, valued at $12B' },
+        ],
+        policy: 'Israel National AI Plan',
+        policyTags: ['Dual-use Military-Civilian AI', 'Cybersecurity AI', 'AI Startup Ecosystem'],
+        insight: '<strong>Per-capita AI unicorn count #1 globally</strong>（"Startup Nation"). Military (Unit 8200) military-to-civilian tradition created the strongest security AI ecosystem. Companies like Wiz valued above US competitors.'
+      },
+      'South Africa': {
+        flag: '🇿🇦', nameZh: 'South Africa',
+        yoy: '+14pp', workforce: '57%',
+        tools: ['ChatGPT', 'Google Gemini', 'Microsoft Copilot', 'Canva AI'],
+        usecases: ['Financial Inclusion', 'Remote Healthcare', 'Mining Safety', 'Retail Analytics'],
+        companies: [
+          { name: 'Naspers / Prosus', desc: 'Africa\'s largest tech investment group' },
+          { name: 'Standard Bank AI', desc: 'Africa\'s largest bank AI risk control' },
+          { name: 'Aerobotics', desc: 'AI agricultural drones，covering 50+ countries' },
+        ],
+        policy: 'SA AI National Strategy 2022',
+        policyTags: ['African AI Leader', 'AI skills training', 'Inclusive AI'],
+        insight: '<strong>Africa\'s most mature AI ecosystem</strong>，Johannesburg is the top choice for multinational AI companies\' African HQ. But high unemployment (33%) creates tension with AI job displacement; government-led AI retraining programs.'
+      },
+      'Mexico': {
+        flag: '🇲🇽', nameZh: 'Mexico',
+        yoy: '+16pp', workforce: '60%',
+        tools: ['ChatGPT', 'Google Gemini', 'Microsoft Copilot', 'Canva AI'],
+        usecases: ['Nearshore Manufacturing', 'FinTech', 'Retail E-commerce', 'Agriculture'],
+        companies: [
+          { name: 'Konfio', desc: 'AI-driven SME lending' },
+          { name: 'Clip', desc: 'AI payment terminal，covering 3M merchants' },
+          { name: 'Bedu', desc: 'AI tech education platform' },
+        ],
+        policy: 'Estrategia Nacional de IA',
+        policyTags: ['Nearshore Manufacturing AI', 'Financial Inclusion', 'AI skills training'],
+        insight: 'US-Mexico nearshoring boom drives<strong>manufacturing AI adoption surge</strong>。Deep supply chain integration with the US，Tesla, BMW factory AI applications catalyzing local ecosystem maturity.'
+      },
+    };
+
+    // ── Panel Logic ──
+    function closePanel() {
+      document.getElementById('detail-panel').classList.remove('open');
+    }
+
+    function renderPanel(name, value) {
+      const panel = document.getElementById('detail-panel');
+      const d = countryDetail[name];
+
+      document.getElementById('panel-flag').textContent = d ? d.flag : '🌍';
+      document.getElementById('panel-name').textContent = d ? `${d.nameZh}  ·  ${name}` : name;
+
+      const body = document.getElementById('panel-body');
+
+      if (!d) {
+        // No detailed data
+        const rankArr = [...data].sort((a, b) => b.value - a.value);
+        const rank = value ? (rankArr.findIndex(x => x.name === name) + 1) : '—';
+        body.innerHTML = `
+          <div class="rate-hero">
+            <div class="rate-big" style="color:${value >= 65 ? '#60a5fa' : value >= 50 ? '#f59e0b' : '#475569'}">${value != null ? value + '%' : 'N/A'}</div>
+            <div class="rate-meta">
+              <div class="rate-label">Enterprise AI Adoption</div>
+              ${value != null ? `<div class="rate-rank">Global #${rank}</div>` : ''}
+            </div>
+          </div>
+          ${value != null ? `<div class="rate-bar-wrap"><div class="rate-bar-fill" style="width:${Math.min(value,100)}%"></div></div>` : ''}
+          <div class="no-data-state">
+            <div class="icon">📊</div>
+            <p>Detailed data for this country<br>is being compiled</p>
+          </div>`;
+        panel.classList.add('open');
+        return;
+      }
+
+      const rankArr = [...data].sort((a, b) => b.value - a.value);
+      const rank = rankArr.findIndex(x => x.name === name) + 1;
+      const badgeClass = value >= 65 ? 'badge-hot' : value >= 50 ? 'badge-mid' : 'badge-low';
+      const badgeText = value >= 65 ? '🔥 High' : value >= 50 ? '📈 Growing' : '⬆ Rising';
+      const rateColor = value >= 65 ? '#60a5fa' : value >= 50 ? '#f59e0b' : '#94a3b8';
+
+      body.innerHTML = `
+        <div class="rate-hero">
+          <div class="rate-big" style="color:${rateColor}">${value}%</div>
+          <div class="rate-meta">
+            <div class="rate-label">Enterprise AI Adoption · 2025</div>
+            <div class="rate-rank">Global #${rank} · YoY ${d.yoy}</div>
+            <span class="rate-badge ${badgeClass}">${badgeText}</span>
+          </div>
+        </div>
+        <div class="rate-bar-wrap">
+          <div class="rate-bar-fill" style="width:${Math.min(value,100)}%;background:${rateColor}"></div>
+        </div>
+
+        <div class="metric-grid">
+          <div class="metric-item">
+            <div class="metric-val">${d.yoy}</div>
+            <div class="metric-key">YoY Growth</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">${d.workforce}</div>
+            <div class="metric-key">Daily Employee Usage</div>
+          </div>
+        </div>
+
+        <div class="section-title">Major AI Tools</div>
+        <div class="tag-row">
+          ${d.tools.map(t => `<span class="tag tool">${t}</span>`).join('')}
+        </div>
+
+        <div class="section-title">Key Use Cases</div>
+        <div class="tag-row">
+          ${d.usecases.map(u => `<span class="tag usecase">${u}</span>`).join('')}
+        </div>
+
+        <div class="section-title">Key Companies / Projects</div>
+        <ul class="company-list">
+          ${d.companies.map(c => `<li><span class="company-name">${c.name}</span> — ${c.desc}</li>`).join('')}
+        </ul>
+
+        <div class="section-title">Policy & Strategy</div>
+        <div class="tag-row" style="margin-bottom:8px">
+          <span class="tag policy">📋 ${d.policy}</span>
+        </div>
+        <div class="tag-row">
+          ${d.policyTags.map(p => `<span class="tag policy">${p}</span>`).join('')}
+        </div>
+
+        <div class="insight-box">${d.insight}</div>
+      `;
+
+      panel.classList.add('open');
+    }
+
+    // Click handler
+    chart.on('click', function(params) {
+      if (params.componentType === 'series') {
+        renderPanel(params.name, params.value);
+      }
+    });
+
+    // Close on map background click
+    chart.getZr().on('click', function(event) {
+      if (!event.target) {
+        closePanel();
+      }
+    });
+
+    // Update tooltip hint
+    document.querySelector('.tooltip-hint').textContent = 'Scroll to zoom · Drag to pan · Click a country for details';
+  </script>
+</body>
+</html>

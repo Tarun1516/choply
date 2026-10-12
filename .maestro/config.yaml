@@ -1,0 +1,14 @@
+# Choply Maestro flows (C5 of missing.md). Skeletons that run on the
+# device farm against a staging build. Real flows are filled in by the
+# mobile team; these are the entry points.
+
+appId: app.choply.staging
+name: choply-staging
+env:
+  API_BASE_URL: https://api-staging.choply.app/v1
+  WEB_BASE_URL: https://choply-staging.app
+onFlowStart:
+  - runScript:
+      script: |
+        # Pull a magic-link signin + wait for the home tab before running the flow
+        console.log("ensureSignedIn stub")

@@ -1,0 +1,9 @@
+{
+  "id": "hi-example-001",
+  "language": "hi",
+  "reference": "दो कप बासमती चावल आधे घंटे के लिए भिगो दें",
+  "audio": "data:audio/webm;base64,",
+  "durationS": 8.5,
+  "source": "SCHEMA EXAMPLE ONLY — no real audio committed (sample sets are intentionally empty; this file is excluded from scoring)",
+  "_note": "Copy this file to hi-001.json etc. with real audio + reference. Files named *.example.json / *.schema.json are never scored."
+}

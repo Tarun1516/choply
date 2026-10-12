@@ -1,0 +1,18 @@
+# Import flow — share a Reel to Choply, watch it land in the library.
+# Asserts: queued → ready transition within 60s p95 (PRD §3 acceptance).
+appId: app.choply.staging
+---
+- launchApp
+- tapOn: "Library"
+- assertVisible: "No recipes yet"
+- tapOn: "How to share"  # empty-state CTA card
+- assertVisible: "Instagram"
+- assertVisible: "Pinterest"
+- # Trigger an OS share (Maestro can't actually call the share sheet on all
+  # platforms — we use a deep link as a proxy here).
+- openLink: "choply://share?url=https%3A%2F%2Fwww.instagram.com%2Fp%2FCxYzAbC123%2F"
+- assertVisible: "Import to your library"
+- tapOn: "Save to Choply"
+- assertVisible: "Saving to Choply"
+- tapOn: "Library"
+- assertVisible: "Instagram reel"  # placeholder name; real test queries by URL

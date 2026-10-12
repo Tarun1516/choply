@@ -1,0 +1,3 @@
+# Pinning overrides exclusion defaults, never plan retention
+
+Pinning a Recipe or session summary is a content-policy override ("this deserves remembering") — it lifts automatic exclusions (skipped/cancelled sessions, un-rated items) but is a different axis from plan retention. A pinned item still expires at the plan's retention bound; if pinning outlived retention, it would be a free unlimited-retention upgrade and the retention rows in the pricing table would be theater. Explicit deletion ("delete all my memory", per-event hard delete) also kills pinned items — pinning overrides defaults, not louder explicit actions.

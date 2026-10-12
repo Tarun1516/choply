@@ -1,0 +1,34 @@
+# Choply API — Hono on Cloudflare Workers
+# Implements docs/06-API-Specification.md. Secrets via `wrangler secret put`.
+
+name = "choply-api"
+main = "src/index.ts"
+compatibility_date = "2024-10-22"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+routes = [
+  { pattern = "api.choply.app/v1/*", zone_name = "choply.app" }
+]
+
+# ── Bindings ──
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"     # edge token buckets (API spec §5.3)
+id = "placeholder-rate-limit"
+
+[[kv_namespaces]]
+binding = "IDEMPOTENCY_KV"    # Idempotency-Key store, 24h TTL (§1.5)
+id = "placeholder-idempotency"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"      # recipe covers, voice notes, receipts (signed URLs)
+bucket_name = "choply-media"
+
+# ── Local dev overrides (never committed with real values) ──
+[vars]
+CLERK_ISSUER = "https://clerk.test.choply.app"
+CLERK_JWKS_URL = "https://clerk.test.choply.app/.well-known/jwks.json"
+R2_PUBLIC_BASE = "https://media.choply.app"
+SENTRY_DSN = ""
+
+# Secrets (set via `wrangler secret put`): DATABASE_URL (Neon pooled string), SERVICE_ROLE_KEY

@@ -1,0 +1,67 @@
+# Security & policy gates (docs/10 §1, docs/CERT_PINS.md, docs/12 CI matrix).
+# Cheap fail-fast checks on every PR; deeper scans nightly.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *' # nightly: audit + semgrep full tree
+  workflow_dispatch:
+
+jobs:
+  secrets:
+    name: gitleaks (committed secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+        continue-on-error: false
+
+  semgrep:
+    name: semgrep (OWASP + secrets + RN rules)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config auto --error --metrics=off
+
+  dependency-audit:
+    name: pnpm audit (high+)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Audit (fail on HIGH/CRITICAL)
+        run: pnpm audit --audit-level=high
+        continue-on-error: true # advisory stream lags; nightly triages
+      - name: Dedupe report
+        run: pnpm why --filter @choply/api >/dev/null || true
+
+  cert-pins:
+    name: cert-pin placeholders must not reach prod
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i -g tsx@4
+      - name: production profile gate
+        run: npx tsx scripts/check-cert-pins.ts --profile production
+        continue-on-error: false

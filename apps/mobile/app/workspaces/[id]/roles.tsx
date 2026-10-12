@@ -1,0 +1,45 @@
+// Custom role bundles (Team, FR-7.2)
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, TextInput, Pressable, FlatList, Alert } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { api } from '@/lib/client';
+import { t } from '@/lib/i18n';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+
+interface Role { id: string; key: string; name: string; permissions: string[] }
+
+export default function RolesScreen() {
+  const theme = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [name, setName] = useState('');
+  const [perms, setPerms] = useState('recipes.read,pantry.read');
+  const load = useCallback(async () => {
+    if (!id) return;
+    try { const r = await api.get<{ data: Role[] }>(`/workspaces/${id}/roles`); setRoles(r.data); } catch {}
+  }, [id]);
+  useEffect(()=>{ void load(); }, [load]);
+
+  const create = useCallback(async () => {
+    if (!id || !name.trim()) return;
+    const permissions = perms.split(',').map(s=>s.trim()).filter(Boolean);
+    try { await api.post(`/workspaces/${id}/roles`, { name: name.trim(), permissions }); setName(''); void load(); }
+    catch (e) { Alert.alert(t('workspaces.couldNotCreateRole'), e instanceof Error? e.message:'Unknown'); }
+  }, [id, name, perms, load]);
+
+  return (
+    <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
+      <Text style={{ fontSize:20, fontWeight:'700' }}>{t('workspaces.rolesTitle')}</Text>
+      <FlatList data={roles} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
+        <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
+          <Text style={{ fontWeight:'600' }}>{item.name} · {item.key}</Text>
+          <Text style={{ color:theme.textSecondary, fontSize:12 }}>{item.permissions.join(', ')}</Text>
+        </View>
+      )} />
+      <Text style={{ fontWeight:'600', marginTop:8 }}>{t('workspaces.newRoleLabel')}</Text>
+      <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.roleNamePlaceholder')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
+      <TextInput value={perms} onChangeText={setPerms} placeholder={t('workspaces.permsPlaceholder')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
+      <Pressable onPress={create} style={{ padding:14, borderRadius:12, alignItems:'center', backgroundColor:theme.ai }}><Text style={{ color: theme.onAi, fontWeight:'700' }}>{t('workspaces.createRoleAction')}</Text></Pressable>
+    </View>
+  );
+}

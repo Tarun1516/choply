@@ -1,0 +1,60 @@
+# Maestro E2E — core flows (docs/12 §4: "Core flows from M1; full regression
+# pre-launch"). Runs against the Expo dev client on a booted simulator with
+# the API + Supabase local stack reachable. Run: maestro test .maestro/
+#
+# Flow 1 — login (email path; phone OTP needs an SMS provider in CI).
+appId: app.choply.staging
+---
+- launchApp
+- tapOn: "Log in"
+- tapOn:
+    text: "Email"
+- inputText: "e2e@choply.test"
+- inputText: ${PASSWORD}
+- tapOn: "Log in"
+- assertVisible: "What's cooking"
+
+# Flow 2 — manual recipe create → library render.
+---
+- launchApp:
+    clearState: false
+- tapOn: "My recipes"
+- tapOn: "\+ New"
+- inputText: "E2E Butter Chicken"
+- tapOn: "Save"
+- assertVisible: "E2E Butter Chicken"
+
+# Flow 3 — share-intent landing (deep link) → import queued toast.
+---
+- launchApp
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - deepLink: "choply://share-intent?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+- assertVisible: "Saving to Choply"
+
+# Flow 4 — partner session start (voice-only) → task list renders → end.
+---
+- launchApp:
+    clearState: false
+- tapOn: "E2E Butter Chicken"
+- scrollUntilVisible:
+    element: "Start Cooking Partner"
+    direction: DOWN
+- tapOn: "Start Cooking Partner"
+- tapOn: "Start session"
+- assertVisible: "Session tasks"
+- tapOn: "End Recipe"
+- tapOn: "End session"
+
+# Flow 5 — pantry add (manual) → status view shows the item.
+---
+- launchApp:
+    clearState: false
+- tapOn: "Pantry"
+- tapOn: "Add"
+- inputText: "Paneer"
+- inputText: "250"
+- tapOn: "Add to pantry"
+- assertVisible: "Paneer"
