@@ -7,6 +7,13 @@
 // selection was silently reset to 'system' on every app restart and the
 // Appearance screen's segmented control always re-rendered with "System"
 // highlighted regardless of the live mode.
+//
+// Default and pre-auth behaviour (task C6): the app now opens in LIGHT, and
+// stays light-only until the cook has authenticated. After sign-in the stored
+// preference takes over and the Appearance screen controls light/dark. The lock
+// is implemented here rather than per-screen so no screen can leak dark before
+// login, and so the very first paint is light rather than flashing the OS
+// scheme.
 import {
   createContext,
   useCallback,
@@ -19,6 +26,7 @@ import {
 import { useColorScheme } from 'react-native';
 import { light, dark, type Theme } from '@choply/config';
 import { storageGet, storageSet } from '../storage';
+import { useSession } from '../session';
 
 export type { Theme };
 
@@ -42,6 +50,12 @@ interface ThemeContextValue extends Theme {
   setTransientMode(mode: 'light' | 'dark' | null): void;
   /** True until the persisted preference has been read back. */
   hydrated: boolean;
+  /**
+   * True while the theme is pinned to light because there is no session yet
+   * (C6). The Appearance screen uses it to explain why the control cannot be
+   * changed yet, rather than silently ignoring taps.
+   */
+  themeLocked: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -51,7 +65,13 @@ const isPreference = (v: unknown): v is ThemePreference =>
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('system');
+  // Signed in? Until then the theme is pinned to light (C6). Reading the
+  // session here is safe: ThemeProvider is mounted inside SessionProvider in
+  // app/_layout.tsx. While the session is still loading we treat the cook as
+  // signed out, so the first frame is light instead of flashing the OS scheme.
+  const { user, loading: sessionLoading } = useSession();
+  const signedIn = !sessionLoading && Boolean(user);
+  const [preference, setPreference] = useState<ThemePreference>('light');
   const [transient, setTransient] = useState<'light' | 'dark' | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -76,6 +96,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMode = useCallback((m: ThemePreference) => {
+    // Always persist the user's real choice. The pre-auth lock is applied only
+    // when resolving `mode`, so storing a preference while signed out is safe:
+    // it takes effect the moment they sign in, which is exactly the intent.
     setPreference(m);
     void storageSet(THEME_KEY, m).catch(() => undefined);
   }, []);
@@ -84,14 +107,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // preference — so leaving the Partner session restores the user's own choice.
   const resolved: 'light' | 'dark' =
     preference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : preference;
-  const mode: 'light' | 'dark' = transient ?? resolved;
+  // C6: pre-auth lock. Signed out -> always light, regardless of the stored
+  // preference or the OS scheme. Once signed in, the user's own choice applies.
+  const mode: 'light' | 'dark' = signedIn ? (transient ?? resolved) : 'light';
 
   const setTransientMode = useCallback((m: 'light' | 'dark' | null) => setTransient(m), []);
 
   const value = useMemo<ThemeContextValue>(() => {
     const tokens: Theme = mode === 'dark' ? dark : light;
-    return { ...tokens, mode, preference, setMode, setTransientMode, hydrated };
-  }, [mode, preference, setMode, setTransientMode, hydrated]);
+    return { ...tokens, mode, preference, setMode, setTransientMode, hydrated, themeLocked: !signedIn };
+  }, [mode, preference, setMode, setTransientMode, hydrated, signedIn]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

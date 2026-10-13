@@ -1024,6 +1024,7 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
+    "themeLockedUntilSignIn": "Light theme until you sign in.",
     "language": "Language",
     "units": "Units",
     "metric": "Metric",

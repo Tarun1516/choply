@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "Светлая тема до входа в аккаунт."
   },
   "billing": {
     "free": "Free",

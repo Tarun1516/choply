@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "Giriş yapana kadar açık tema."
   },
   "billing": {
     "free": "Ücretsiz",

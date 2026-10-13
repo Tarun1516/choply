@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "Giao diện sáng cho đến khi bạn đăng nhập."
   },
   "billing": {
     "free": "Miễn phí",

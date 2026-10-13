@@ -989,6 +989,7 @@ export type I18nKey =
   | 'settings.signOut'
   | 'settings.signedInAs'
   | 'settings.system'
+  | 'settings.themeLockedUntilSignIn'
   | 'settings.title'
   | 'settings.units'
   | 'settings.unitsDesc'

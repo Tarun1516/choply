@@ -56,6 +56,70 @@ real Hono API + Postgres (`scripts/local-stack.ts`) and a booted Android
 - **Docs:** this file + `P0_COMPLETION_REPORT.md` satisfy the
   `gapReportAudit` documentation gate.
 
+## UX pass — responsiveness, language, theme, Clerk UI
+
+Seven UI/UX changes, all verified against the repo's own gates.
+
+- **Responsive / safe areas (the "does not fit" bug):** `react-native-safe-area-context`
+  was a dependency but **`SafeAreaProvider` was never mounted**, so every
+  `useSafeAreaInsets()` call in the app silently returned zeroes — content sat
+  under notches, status bars and the Android gesture bar on every device. Mounted
+  at the root above all screens. `welcome.tsx` became a `ScrollView` in a
+  width-capped, inset-aware column (420pt max, illustration scaled to the
+  viewport) so it fits compact handsets through tablets.
+- **Logo-free auth surfaces:** `AppLogo` removed from the language chooser,
+  welcome, and onboarding. The `AppLogo` component is retained for marketing /
+  launch surfaces, which is what it was written for.
+- **Native-script language names only:** the chooser and the onboarding language
+  chips no longer render the English `label` under each `nativeLabel`; the native
+  name is the sole label and the accessibility label.
+- **Ordering:** Tamil → English → everything else, sorted by **native** name
+  (previously Tamil → alphabetical-by-English). The first-run chooser and the
+  onboarding list share one ordering so they cannot contradict each other.
+- **First-run only:** unchanged and re-verified. The chooser is gated by the
+  separate `choply.localeChosen` flag (a stored locale alone cannot distinguish
+  "chose Tamil" from "never chose"), so it appears exactly once per install.
+- **Light theme until sign-in:** default preference is now `light` (was
+  `system`), and `ThemeProvider` additionally *pins* the resolved mode to light
+  while there is no session — so the first paint is light rather than flashing the
+  OS scheme. Once authenticated the stored preference applies and Appearance is
+  user-controlled (with a guard + explanatory line if a deep link lands there
+  signed out). The Partner session's `setTransientMode('dark')` override is
+  unaffected.
+- **Clerk's own sign-in / create-account UI:** the hand-rolled email/password +
+  phone-OTP forms in `(auth)/login.tsx` and `(auth)/signup.tsx` are replaced by
+  Clerk's native `AuthView` (`@clerk/expo/native`) — real SwiftUI (iOS) and
+  Jetpack Compose (Android) flows driven by the strategies configured in the
+  Clerk dashboard, so Clerk must have those strategies enabled for the flows to
+  be usable. Requires the `@clerk/expo` config plugin (added to `app.json`) and a
+  rebuilt dev client; it degrades to a notice on web or in an unlinked build.
+
+Two routing fixes were required because Clerk's native view deliberately never
+navigates itself:
+
+- The root `Gate` used to send *any* signed-in user off the `(auth)` stack, which
+  would have yanked the route out from under the just-completed flow and skipped
+  post-sign-up onboarding. It now stands down while a native auth view is
+  mounted (`lib/auth-view-state.ts`) and exempts `onboarding` / `vault-setup` /
+  `vault-recover` — which also makes onboarding reachable again, as the old
+  custom flow intended.
+- Login completes into `/(tabs)/home`; sign-up completes into
+  `/(auth)/onboarding`, matching the previous behaviour.
+
+### Verification
+
+- `typecheck` 7/7 · `test` **1522/1522** (mobile 510, +1 new guard) ·
+  `lint` 0 errors · `check:rls` 71/71 · `check:zod` 25 modules ·
+  `verify-journal-integrity` PASS · `gen:i18n` 1194 keys / 36 locales.
+- Android native integration proven at build time: `expo prebuild` loads the
+  Clerk plugin; Gradle autolinks `clerk-expo` with
+  `com.clerk:clerk-android-ui:1.1.5` + `clerk-android-api`; `:clerk-expo:assembleDebug`
+  and a full `:app:assembleDebug` both succeed, with Clerk's resources and the
+  `clerk://app.choply.hosted-callback` scheme in the APK.
+- **Not verified here:** live rendering of the native auth screens. That needs a
+  real `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` (absent locally) and the sign-in /
+  sign-up strategies enabled in the Clerk dashboard.
+
 ## Remaining live-vendor validation (not code gaps)
 
 Gemini Live native video quality, Blinkit/Zepto pricing, ONDC, Razorpay UPI

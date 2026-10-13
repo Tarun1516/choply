@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "নসিঙ্গ অসম্পূর্ণ খাবে লাইট থিম থৌ।"
   },
   "billing": {
     "free": "মনাগী",

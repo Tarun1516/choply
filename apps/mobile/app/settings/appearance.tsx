@@ -22,9 +22,14 @@ export default function AppearanceScreen() {
   // The local copy was initialised to 'system' and never re-synced, so the
   // segmented control showed "System" selected even after the user picked dark.
   const themeChoice = theme.preference;
+  // C6: the theme is pinned to light until there is a session. Normally
+  // unreachable (settings sit behind auth) but a deep link can land here
+  // signed out, and a control that silently ignores taps reads as broken.
+  const locked = theme.themeLocked;
 
   const pickTheme = useCallback(
     (choice: ThemePreference) => {
+      if (theme.themeLocked) return;
       theme.setMode(choice);
     },
     [theme],
@@ -40,14 +45,16 @@ export default function AppearanceScreen() {
             <Pressable
               key={opt}
               onPress={() => pickTheme(opt)}
+              disabled={locked}
               accessibilityRole="button"
               accessibilityLabel={themeLabel(opt)}
-              accessibilityState={{ selected: themeChoice === opt }}
+              accessibilityState={{ selected: themeChoice === opt, disabled: locked }}
               style={{
                 flex: 1,
                 paddingVertical: 10,
                 borderRadius: 12,
                 alignItems: 'center',
+                opacity: locked ? 0.5 : 1,
                 backgroundColor: themeChoice === opt ? theme.ai : theme.surface,
                 borderWidth: 1,
                 borderColor: themeChoice === opt ? theme.ai : theme.border,
@@ -57,6 +64,11 @@ export default function AppearanceScreen() {
             </Pressable>
           ))}
         </View>
+        {locked ? (
+          <Text style={{ color: theme.textSecondary, fontSize: 13 }}>
+            {t('settings.themeLockedUntilSignIn')}
+          </Text>
+        ) : null}
       </Section>
     </ScrollView>
   );

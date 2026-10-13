@@ -1118,7 +1118,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "আপনি সাইন ইন না করা পর্যন্ত হালকা থিম।"
   },
   "billing": {
     "free": "ফ্রি",

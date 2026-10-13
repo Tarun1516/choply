@@ -1118,7 +1118,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "మీరు సైన్ ఇన్ చేసే వరకు లైట్ థీమ్."
   },
   "billing": {
     "free": "ఫ్రీ",

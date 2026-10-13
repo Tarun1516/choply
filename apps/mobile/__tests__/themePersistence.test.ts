@@ -47,7 +47,22 @@ describe('the persisted choice survives a screen-scoped override', () => {
   });
 
   it('the transient value wins for rendering only', () => {
-    expect(provider).toMatch(/const mode: 'light' \| 'dark' = transient \?\? resolved;/);
+    // Updated for C6: the resolved mode is now gated on a session, because the
+    // app is pinned to light until the cook has authenticated. The invariant
+    // this guard protects is unchanged — a transient override (the Partner
+    // session) drives rendering without becoming the stored preference.
+    expect(provider).toMatch(
+      /const mode: 'light' \| 'dark' = signedIn \? \(transient \?\? resolved\) : 'light';/,
+    );
+  });
+
+  it('pins the theme to light until there is a session (C6)', () => {
+    // Pre-auth the theme is light regardless of the stored preference or the OS
+    // scheme; the user's own choice takes over once signed in.
+    expect(provider).toMatch(/const signedIn = !sessionLoading && Boolean\(user\)/);
+    expect(provider).toMatch(/themeLocked: !signedIn/);
+    // The default is light, not 'system' (C6).
+    expect(provider).toMatch(/useState<ThemePreference>\('light'\)/);
   });
 
   it('the Partner session uses the transient setter, not the persisting one', () => {

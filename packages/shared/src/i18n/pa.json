@@ -1118,7 +1118,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਸਾਈਨ ਇਨ ਨਹੀਂ ਕਰਦੇ, ਲਾਈਟ ਥੀਮ।"
   },
   "billing": {
     "free": "ਮੁਫ਼ਤ",

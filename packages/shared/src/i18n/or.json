@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "ଆପଣ ସାଇନ ଇନ ନାହିଁ କରିବା ପର୍ଯ୍ୟନ୍ତ ହାଲୁକା ଥିମ।"
   },
   "billing": {
     "free": "ମାଗଣା",

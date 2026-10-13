@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "جب آپ سائن اِن نہیں کرتے تب تک ہلکی تھیم۔"
   },
   "billing": {
     "free": "مفت",

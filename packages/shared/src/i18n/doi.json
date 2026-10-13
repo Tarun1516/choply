@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "जब तक तुस नींऊँ इन नीं कन्ने ऐ, हल्की थीम।"
   },
   "billing": {
     "free": "मुफ़्त",

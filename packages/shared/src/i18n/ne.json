@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "तपाईंले साइन इन नगुन्ज्योसम्म हल्का थिम।"
   },
   "billing": {
     "free": "निःशुल्क",

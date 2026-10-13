@@ -1118,7 +1118,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "நீங்கள் உள்ள நுழைகும் வரை ஒளி தீம்."
   },
   "billing": {
     "free": "இலவசம்",

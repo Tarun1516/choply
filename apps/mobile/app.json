@@ -114,7 +114,8 @@
       "expo-camera",
       "expo-image-picker",
       "expo-notifications",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "@clerk/expo"
     ],
     "extra": {
       "router": {

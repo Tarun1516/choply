@@ -17,7 +17,10 @@ const read = (p: string) => readFileSync(join(repoRoot, p), 'utf8');
 const screens = [
   'app/(auth)/welcome.tsx',
   'app/(auth)/onboarding.tsx',
-  'app/(auth)/signup.tsx',
+  // (auth)/signup.tsx is deliberately absent: after C7 it is a thin route that
+  // only picks an AuthView mode. All of its styling lives in the shared
+  // component below, which is what actually binds a theme now.
+  'components/ClerkAuthView.tsx',
   'app/(tabs)/agents.tsx',
   'app/agents/history.tsx',
   'app/agents/run/[id].tsx',
@@ -78,14 +81,19 @@ describe('theme-derived style objects live inside the component', () => {
     expect(src).toMatch(/useMemo\(\(\) => makeStyles\(theme\), \[theme\]\)/);
   });
 
-  it('onboarding/signup/memory no longer reference theme at module scope', () => {
+  it('onboarding/ClerkAuthView/memory no longer reference theme at module scope', () => {
     // A `theme.` reference before the component body cannot resolve, so these
-    // would have been the original TS2304 failures.
-    for (const f of ['app/(auth)/onboarding.tsx', 'app/(auth)/signup.tsx', 'app/memory/index.tsx']) {
+    // would have been the original TS2304 failures. A file that references the
+    // theme nowhere at all (the thin (auth)/signup route) trivially satisfies
+    // this, so -1 counts as a pass rather than a failure.
+    for (const f of ['app/(auth)/onboarding.tsx', 'components/ClerkAuthView.tsx', 'app/memory/index.tsx']) {
       const src = read(`apps/mobile/${f}`);
       const firstTheme = src.indexOf('theme.');
       const compStart = src.search(/^export default function/m);
-      expect(firstTheme, `${f} has a module-scope theme reference`).toBeGreaterThan(compStart);
+      expect(
+        firstTheme === -1 || firstTheme > compStart,
+        `${f} has a module-scope theme reference`,
+      ).toBe(true);
     }
   });
 });

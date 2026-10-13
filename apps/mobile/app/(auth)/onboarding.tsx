@@ -14,9 +14,24 @@ import { useSession } from '@/lib/session';
 import { updateMeSettings, getMeKeys, migrateExistingRecipes, type MeSettings } from '@/lib/endpoints';
 import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { setLanguage, getLanguage, t, type LanguageCode } from '@/lib/i18n';
-import AppLogo from '@/components/AppLogo';
 import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+
+/**
+ * Same order as the first-run chooser (task C4): Tamil, then English, then the
+ * rest by native name. Onboarding shows a language list too, and it must not
+ * contradict the choice the cook just made on the chooser.
+ */
+const LANGUAGE_FIRST = ['ta', 'en'] as const;
+const ORDERED_LANGUAGES = (() => {
+  const rank = (code: string) => {
+    const i = (LANGUAGE_FIRST as readonly string[]).indexOf(code);
+    return i === -1 ? LANGUAGE_FIRST.length : i;
+  };
+  return [...SUPPORTED_LANGUAGES].sort(
+    (a, b) => rank(a.code) - rank(b.code) || a.nativeLabel.localeCompare(b.nativeLabel),
+  );
+})();
 
 type Unit = 'metric' | 'us';
 
@@ -116,7 +131,6 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
 
   return (
     <ScrollView contentContainerStyle={{ padding: 24, backgroundColor: theme.bg, flexGrow: 1 }} style={{ flex: 1, backgroundColor: theme.bg }}>
-      <AppLogo size="md" style={{ marginBottom: 12 }} />
       <Image
         source={Illustrations.onboarding}
         style={{ width: '100%', height: 180, borderRadius: 16, marginBottom: 16 }}
@@ -150,9 +164,15 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
       ) : null}
 
       <Text style={label}>{t('onboarding.languageLabel')}</Text>
-      {SUPPORTED_LANGUAGES.map((l) => (
-        <Pressable key={l.code} onPress={() => { setLang(l.code as LanguageCode); void setLanguage(l.code as LanguageCode); }} style={[chip, language === l.code && chipActive]}>
-          <Text style={language === l.code ? { color: theme.onAi, fontWeight: '600' } : {}}>{l.label}</Text>
+      {ORDERED_LANGUAGES.map((l) => (
+        <Pressable
+          key={l.code}
+          onPress={() => { setLang(l.code as LanguageCode); void setLanguage(l.code as LanguageCode); }}
+          accessibilityLabel={l.nativeLabel}
+          style={[chip, language === l.code && chipActive]}
+        >
+          {/* C3: native script only — the same affordance as the chooser. */}
+          <Text style={language === l.code ? { color: theme.onAi, fontWeight: '600' } : {}}>{l.nativeLabel}</Text>
         </Pressable>
       ))}
 

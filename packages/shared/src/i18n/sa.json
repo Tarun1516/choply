@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "लग्न भवतः पूर्वं लघु-शैली।"
   },
   "billing": {
     "free": "निःशुल्कः",

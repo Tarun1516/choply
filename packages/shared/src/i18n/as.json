@@ -1158,7 +1158,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "আপুনি ছাইন ইন নকৰাৰ আগলৈ লাইট থিম।"
   },
   "billing": {
     "free": "বিনামূলীয়া",

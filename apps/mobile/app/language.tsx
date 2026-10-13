@@ -6,23 +6,37 @@
 // shown once (tracked by the `choply.localeChosen` flag) and the choice is
 // persisted, so returning launches go straight to auth (FR-1.5, FR-9.1/9.2).
 //
-// The list renders each language in its OWN script (nativeLabel), because a
-// cook who cannot read the current language cannot use a search-by-alphabet
-// picker either — the labels are the only affordance on this screen.
+// The list renders each language in its OWN script (nativeLabel) and nothing
+// else (task C3): a cook who cannot read the current language cannot use a
+// search-by-alphabet picker either — the labels are the only affordance on this
+// screen, so an English gloss underneath only adds a second line to a tile that
+// already has to fit two columns on a small handset.
 import { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SUPPORTED_LANGUAGES, DEFAULT_LOCALE, getLanguage, setLanguage, useAppLanguage, t } from '@/lib/i18n';
-import AppLogo from '@/components/AppLogo';
+import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, useAppLanguage, t } from '@/lib/i18n';
 import { useTheme, type Theme } from '@/lib/theme/ThemeProvider';
 
-/** Tamil first: it is the shipped default, so it must be the one-tap choice. */
-const ORDERED = [...SUPPORTED_LANGUAGES].sort((a, b) => {
-  if (a.code === DEFAULT_LOCALE) return -1;
-  if (b.code === DEFAULT_LOCALE) return 1;
-  return a.label.localeCompare(b.label);
-});
+/**
+ * Display order (task C4): Tamil first, because it is the shipped default
+ * (DEFAULT_LOCALE) and must be the one-tap choice. English immediately after,
+ * because it is the fallback locale every translation set falls back to. Every
+ * other language follows, ordered by its native name so the list reads
+ * alphabetically in the script the cook is actually reading — not by the
+ * English label they may not be able to read.
+ */
+const PRIMARY_FIRST = ['ta', 'en'] as const;
+
+const ORDERED = (() => {
+  const rank = (code: string) => {
+    const i = (PRIMARY_FIRST as readonly string[]).indexOf(code);
+    return i === -1 ? PRIMARY_FIRST.length : i;
+  };
+  return [...SUPPORTED_LANGUAGES].sort(
+    (a, b) => rank(a.code) - rank(b.code) || a.nativeLabel.localeCompare(b.nativeLabel),
+  );
+})();
 
 export default function LanguageScreen() {
   const theme = useTheme();
@@ -50,7 +64,6 @@ export default function LanguageScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
       <View style={s.header}>
-        <AppLogo size="lg" />
         <Text style={s.title}>{heading}</Text>
         <Text style={s.subtitle}>{t('onboarding.languageSubtitle')}</Text>
       </View>
@@ -68,7 +81,7 @@ export default function LanguageScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
+              accessibilityLabel={item.nativeLabel}
               onPress={() => void choose(item.code)}
               style={({ pressed }) => [
                 s.tile,
@@ -78,11 +91,9 @@ export default function LanguageScreen() {
                 item.rtl ? s.tileRtl : null,
               ]}
             >
+              {/* C3: native script only — no English gloss. */}
               <Text style={[s.native, active && s.nativeActive]} numberOfLines={1}>
                 {item.nativeLabel}
-              </Text>
-              <Text style={s.label} numberOfLines={1}>
-                {item.label}
               </Text>
               {active ? (
                 <View style={s.tick}>
@@ -140,7 +151,6 @@ const makeStyles = (theme: Theme) =>
   tileRtl: { alignItems: 'flex-end' },
   native: { fontSize: 18, fontWeight: '600', color: '#1F1B16' },
   nativeActive: { color: '#B45309' },
-  label: { fontSize: 12, color: '#8A8078' },
   tick: {
     position: 'absolute',
     top: 8,

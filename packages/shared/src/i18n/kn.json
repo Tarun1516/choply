@@ -1118,7 +1118,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "themeLockedUntilSignIn": "ನೀವು ಸೈನ್ ಇನ್ ಮಾಡುವವರೆಗೆ ಲೈಟ್ ಥೀಮ್."
   },
   "billing": {
     "free": "ಫ್ರೀ",
