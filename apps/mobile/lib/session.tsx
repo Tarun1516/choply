@@ -1,14 +1,22 @@
-// Session gate (FR-1): Clerk custom-flow auth (email/password + email-code
-// verification + phone OTP) with the Clerk session JWT handed to ApiClient
-// and the profile loaded from GET /v1/me.
+// Session gate (FR-1): Clerk session JWT handed to ApiClient and the profile
+// loaded from GET /v1/me.
 //
-// Custom flow per the Expo quickstart (Expo Go compatible): the app keeps its
-// own auth UI and drives Clerk's Future resource API directly —
-// signUp.password → verifications.sendEmailCode → verifyEmailCode →
-// finalize, and signIn.password → finalize. No hosted browser session, no
-// native-only modules. Phone OTP uses Clerk's phone_code factors when the
-// instance enables them; otherwise sendPhoneOtp/verifyPhoneOtp fail closed
-// with CLERK_PHONE_UNAVAILABLE (never a fake session).
+// Authentication itself is Clerk's: sign-in / create-account run through Clerk's
+// native AuthView (components/ClerkAuthView.tsx), which drives the dashboard's
+// configured strategies and syncs the resulting session back into this SDK. So
+// this module no longer owns an auth UI or any credential handling — it only
+// observes the Clerk session and mirrors it into ApiClient.
+//
+// What remains here is deliberately small:
+//   - ClerkBridge subscribes to Clerk's auth state and publishes it.
+//   - SessionProvider waits for Clerk to load, restores the tokenCache session,
+//     and mirrors sign-in/sign-out (including a sign-out detected elsewhere).
+//   - Without a publishable key it stays in offline signed-out mode rather than
+//     crashing, and the app remains readable.
+//
+// The email/password + phone-OTP custom flow that used to live here was removed
+// when the native auth view took over; its helpers (requireClerkApis,
+// assertPhoneCapable, finalizeResource, …) had no remaining callers.
 import {
   createContext,
   useCallback,
@@ -22,17 +30,10 @@ import {
 } from 'react';
 import {
   useAuth as useClerkAuth,
-  useSignIn as useClerkSignIn,
-  useSignUp as useClerkSignUp,
   useUser as useClerkUser,
 } from '@clerk/expo';
-import type {
-  SignInFutureResource,
-  SignUpFutureResource,
-  UserResource,
-} from '@clerk/expo/types';
+import type { UserResource } from '@clerk/expo/types';
 import * as SecureStore from 'expo-secure-store';
-import { t } from './i18n';
 import { api, setSessionToken, getSessionTokenSnapshot, setTokenProvider } from './client';
 import { flushOfflineShares, getPowerSync } from './powersync';
 
@@ -51,40 +52,13 @@ export interface SessionUser {
   workspaceMemberships: WorkspaceMembership[];
 }
 
-/** Explicit fail-closed code when phone OTP cannot run (SDK or instance
- *  lacks phone_code support). Callers surface it; never fake a session. */
-export const CLERK_PHONE_UNAVAILABLE = 'CLERK_PHONE_UNAVAILABLE';
-
-export type VerificationMode = 'signup-email' | 'signin-email-code' | 'phone-signup' | 'phone-signin';
-
-export interface PendingVerification {
-  mode: VerificationMode;
-  /** Email address (email modes) or E.164 phone (phone modes) awaiting a code. */
-  identifier: string;
-}
-
-export interface AuthResult {
-  /** True when the caller must collect an email verification code next
-   *  (see pendingVerification + verifyEmailCode/resendEmailCode). */
-  emailVerificationPending: boolean;
-}
-
 interface SessionState {
   user: SessionUser | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string) => Promise<AuthResult>;
-  /** India-first auth (PRD §5): Clerk phone_code OTP (sign-in or sign-up). */
-  sendPhoneOtp: (phone: string) => Promise<void>;
-  verifyPhoneOtp: (phone: string, token: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
   /** Fresh Clerk session JWT for /v1 calls (null when signed out). */
   getToken: () => Promise<string | null>;
-  pendingVerification: PendingVerification | null;
-  verifyEmailCode: (code: string) => Promise<void>;
-  resendEmailCode: () => Promise<void>;
-  cancelVerification: () => void;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -111,14 +85,7 @@ interface ClerkApis {
   profile: ClerkProfile | null;
   getToken: () => Promise<string | null>;
   signOutClerk: () => Promise<void>;
-  signUp: SignUpFutureResource | null;
-  signIn: SignInFutureResource | null;
 }
-
-type ReadyClerkApis = Omit<ClerkApis, 'signUp' | 'signIn'> & {
-  signUp: SignUpFutureResource;
-  signIn: SignInFutureResource;
-};
 
 let clerkApis: ClerkApis | null = null;
 const clerkListeners = new Set<() => void>();
@@ -131,8 +98,6 @@ function publishClerkApis(next: ClerkApis | null): void {
     prev.isLoaded === next.isLoaded &&
     prev.isSignedIn === next.isSignedIn &&
     prev.sessionId === next.sessionId &&
-    prev.signUp === next.signUp &&
-    prev.signIn === next.signIn &&
     prev.profile?.id === next.profile?.id
   ) {
     return;
@@ -171,8 +136,6 @@ function mapProfile(u: UserResource | null | undefined): ClerkProfile | null {
 function ClerkBridge() {
   const auth = useClerkAuth();
   const userHook = useClerkUser();
-  const { signUp } = useClerkSignUp();
-  const { signIn } = useClerkSignIn();
 
   // Publish after every render; publishClerkApis no-ops when nothing
   // meaningful changed, so provider re-renders (and this effect) settle.
@@ -184,85 +147,9 @@ function ClerkBridge() {
       profile: mapProfile(userHook.user),
       getToken: () => auth.getToken(),
       signOutClerk: () => auth.signOut(),
-      signUp: signUp ?? null,
-      signIn: signIn ?? null,
     });
   });
   return null;
-}
-
-// ── Error helpers (Future methods resolve { error } with a flat ClerkError) ──
-
-function clerkMessage(err: unknown): string {
-  if (typeof err === 'string') return err;
-  if (err && typeof err === 'object') {
-    const e = err as { message?: unknown; longMessage?: unknown; errors?: unknown };
-    if (Array.isArray(e.errors)) {
-      const [first] = e.errors as Array<{ message?: unknown; longMessage?: unknown }>;
-      const m = first?.longMessage ?? first?.message;
-      if (typeof m === 'string' && m) return m;
-    }
-    if (typeof e.longMessage === 'string' && e.longMessage) return e.longMessage;
-    if (typeof e.message === 'string' && e.message) return e.message;
-  }
-  return t('errors.unknown');
-}
-
-function clerkCodes(err: unknown): string[] {
-  const out: string[] = [];
-  if (err && typeof err === 'object') {
-    const e = err as { code?: unknown; errors?: unknown };
-    if (typeof e.code === 'string') out.push(e.code);
-    if (Array.isArray(e.errors)) {
-      for (const x of e.errors as Array<{ code?: unknown }>) {
-        if (typeof x?.code === 'string') out.push(x.code);
-      }
-    }
-  }
-  return out;
-}
-
-function throwIfFutureError(res: { error: unknown } | null | undefined, label?: string): void {
-  const err = res?.error;
-  if (err) throw new Error(label ? `${label}: ${clerkMessage(err)}` : clerkMessage(err));
-}
-
-async function finalizeResource(
-  r: Pick<SignUpFutureResource, 'finalize'> | Pick<SignInFutureResource, 'finalize'>,
-): Promise<void> {
-  const { error } = await r.finalize();
-  if (error) throw new Error(clerkMessage(error));
-}
-
-function phoneUnavailable(): Error {
-  const err = new Error(t('auth.phoneUnavailable'));
-  (err as { code?: string }).code = CLERK_PHONE_UNAVAILABLE;
-  return err;
-}
-
-function requireClerkApis(clerkAvailable: boolean): ReadyClerkApis {
-  if (!clerkAvailable) throw new Error(t('errors.backendNotConfigured'));
-  const c = getClerkApisSnapshot();
-  if (!c || !c.isLoaded || !c.signUp || !c.signIn) throw new Error(t('errors.tryAgain'));
-  return { ...c, signUp: c.signUp, signIn: c.signIn };
-}
-
-/** Fail closed when the installed SDK cannot drive phone_code factors. */
-function assertPhoneCapable(c: ReadyClerkApis): void {
-  if (
-    typeof c.signUp.create !== 'function' ||
-    typeof c.signUp.verifications?.sendPhoneCode !== 'function' ||
-    typeof c.signUp.verifications?.verifyPhoneCode !== 'function' ||
-    typeof c.signIn.phoneCode?.sendCode !== 'function' ||
-    typeof c.signIn.phoneCode?.verifyCode !== 'function'
-  ) {
-    throw phoneUnavailable();
-  }
-}
-
-function normalizePhone(raw: string): string {
-  const p = raw.trim().replace(/[\s-]/g, '');
-  return p.startsWith('+') ? p : `+91${p}`;
 }
 
 /** Verified Clerk identity used when GET /v1/me is unreachable — the app
@@ -286,15 +173,12 @@ async function loadMe(): Promise<SessionUser> {
 export function SessionProvider({ children, clerkAvailable = true }: { children: ReactNode; clerkAvailable?: boolean }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [pendingVerification, setPendingVerification] = useState<PendingVerification | null>(null);
   const liveClerk = useSyncExternalStore(subscribeClerkApis, getClerkApisSnapshot, getClerkApisSnapshot);
 
   const clerkAvailableRef = useRef(clerkAvailable);
   clerkAvailableRef.current = clerkAvailable;
   const liveRef = useRef(liveClerk);
   liveRef.current = liveClerk;
-  const pendingRef = useRef(pendingVerification);
-  pendingRef.current = pendingVerification;
   const userRef = useRef(user);
   userRef.current = user;
   const didInitRef = useRef(false);
@@ -355,7 +239,6 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       /* best-effort */
     }
     setUser(null);
-    setPendingVerification(null);
   }, []);
 
   // Boot: without a Clerk key there is no auth client — stay signed out
@@ -425,157 +308,6 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     return () => setTokenProvider(null);
   }, [getToken]);
 
-  const signIn = useCallback(
-    async (email: string, password: string): Promise<AuthResult> => {
-      const c = requireClerkApis(clerkAvailableRef.current);
-      const id = email.trim();
-      await c.signIn.reset();
-      throwIfFutureError(await c.signIn.password({ emailAddress: id, password }));
-      if (c.signIn.status === 'complete') {
-        await finalizeResource(c.signIn);
-        setPendingVerification(null);
-        await syncSignedIn();
-        return { emailVerificationPending: false };
-      }
-      // New-device Device Trust check: default second-factor strategy is an
-      // email code (custom MFA setups beyond email_code fail closed below).
-      if (c.signIn.status === 'needs_client_trust') {
-        const offered = c.signIn.supportedSecondFactors ?? [];
-        if (offered.some((f) => f.strategy === 'email_code')) {
-          throwIfFutureError(await c.signIn.mfa.sendEmailCode());
-          setPendingVerification({ mode: 'signin-email-code', identifier: id });
-          return { emailVerificationPending: true };
-        }
-      }
-      throw new Error(t('auth.authNeedsStep', { status: c.signIn.status ?? 'unknown' }));
-    },
-    [syncSignedIn],
-  );
-
-  const signUp = useCallback(
-    async (email: string, password: string): Promise<AuthResult> => {
-      const c = requireClerkApis(clerkAvailableRef.current);
-      const id = email.trim();
-      await c.signUp.reset();
-      throwIfFutureError(await c.signUp.password({ emailAddress: id, password }));
-      if (c.signUp.status === 'complete') {
-        await finalizeResource(c.signUp);
-        setPendingVerification(null);
-        await syncSignedIn();
-        return { emailVerificationPending: false };
-      }
-      throwIfFutureError(await c.signUp.verifications.sendEmailCode());
-      setPendingVerification({ mode: 'signup-email', identifier: id });
-      return { emailVerificationPending: true };
-    },
-    [syncSignedIn],
-  );
-
-  const verifyEmailCode = useCallback(
-    async (code: string): Promise<void> => {
-      const c = requireClerkApis(clerkAvailableRef.current);
-      const p = pendingRef.current;
-      if (!p || (p.mode !== 'signup-email' && p.mode !== 'signin-email-code')) {
-        throw new Error(t('auth.verifyFailed'));
-      }
-      const clean = code.trim();
-      if (p.mode === 'signup-email') {
-        throwIfFutureError(await c.signUp.verifications.verifyEmailCode({ code: clean }), t('auth.verifyFailed'));
-        if (c.signUp.status !== 'complete') {
-          throw new Error(t('auth.authNeedsStep', { status: c.signUp.status ?? 'unknown' }));
-        }
-        await finalizeResource(c.signUp);
-      } else {
-        throwIfFutureError(await c.signIn.mfa.verifyEmailCode({ code: clean }), t('auth.verifyFailed'));
-        if (c.signIn.status !== 'complete') {
-          throw new Error(t('auth.authNeedsStep', { status: c.signIn.status ?? 'unknown' }));
-        }
-        await finalizeResource(c.signIn);
-      }
-      setPendingVerification(null);
-      await syncSignedIn();
-    },
-    [syncSignedIn],
-  );
-
-  const resendEmailCode = useCallback(async (): Promise<void> => {
-    const c = requireClerkApis(clerkAvailableRef.current);
-    const p = pendingRef.current;
-    if (!p || (p.mode !== 'signup-email' && p.mode !== 'signin-email-code')) {
-      throw new Error(t('auth.verifyFailed'));
-    }
-    if (p.mode === 'signup-email') {
-      throwIfFutureError(await c.signUp.verifications.sendEmailCode());
-    } else {
-      throwIfFutureError(await c.signIn.mfa.sendEmailCode());
-    }
-  }, []);
-
-  const cancelVerification = useCallback(() => {
-    const c = getClerkApisSnapshot();
-    void c?.signUp?.reset().catch(() => undefined);
-    void c?.signIn?.reset().catch(() => undefined);
-    setPendingVerification(null);
-  }, []);
-
-  const sendPhoneOtp = useCallback(async (phone: string): Promise<void> => {
-    const c = requireClerkApis(clerkAvailableRef.current);
-    assertPhoneCapable(c);
-    const phoneNumber = normalizePhone(phone);
-    await c.signIn.reset();
-    await c.signUp.reset();
-    // Existing user? Passwordless sign-in sends the SMS on sendCode. Thrown
-    // errors and { error } results share the same code inspection below.
-    let sendErr: unknown = null;
-    try {
-      const res = await c.signIn.phoneCode.sendCode({ phoneNumber });
-      sendErr = res.error;
-    } catch (e) {
-      sendErr = e;
-    }
-    if (!sendErr) {
-      setPendingVerification({ mode: 'phone-signin', identifier: phoneNumber });
-      return;
-    }
-    // Unknown number → provision via sign-up (isTransferable is the
-    // documented signal; the form_identifier_not_found code is the belt).
-    // Anything else fails closed with Clerk's own message.
-    const transferable = c.signIn.isTransferable === true;
-    if (!transferable && !clerkCodes(sendErr).includes('form_identifier_not_found')) {
-      throw new Error(clerkMessage(sendErr));
-    }
-    // New number — provision via sign-up, then send the SMS.
-    throwIfFutureError(await c.signUp.create({ phoneNumber }));
-    throwIfFutureError(await c.signUp.verifications.sendPhoneCode());
-    setPendingVerification({ mode: 'phone-signup', identifier: phoneNumber });
-  }, []);
-
-  const verifyPhoneOtp = useCallback(
-    async (phone: string, token: string): Promise<void> => {
-      void phone;
-      const c = requireClerkApis(clerkAvailableRef.current);
-      assertPhoneCapable(c);
-      const clean = token.trim();
-      const mode = pendingRef.current?.mode;
-      if (mode === 'phone-signup') {
-        throwIfFutureError(await c.signUp.verifications.verifyPhoneCode({ code: clean }), t('auth.verifyFailed'));
-        if (c.signUp.status !== 'complete') {
-          throw new Error(t('auth.verifyFailed'));
-        }
-        await finalizeResource(c.signUp);
-      } else {
-        throwIfFutureError(await c.signIn.phoneCode.verifyCode({ code: clean }), t('auth.verifyFailed'));
-        if (c.signIn.status !== 'complete') {
-          throw new Error(t('auth.verifyFailed'));
-        }
-        await finalizeResource(c.signIn);
-      }
-      setPendingVerification(null);
-      await syncSignedIn();
-    },
-    [syncSignedIn],
-  );
-
   const signOut = useCallback(async () => {
     const c = getClerkApisSnapshot();
     try {
@@ -590,19 +322,11 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     () => ({
       user,
       loading,
-      signIn,
-      signUp,
-      sendPhoneOtp,
-      verifyPhoneOtp,
       signOut,
       refreshMe,
       getToken,
-      pendingVerification,
-      verifyEmailCode,
-      resendEmailCode,
-      cancelVerification,
     }),
-    [user, loading, signIn, signUp, sendPhoneOtp, verifyPhoneOtp, signOut, refreshMe, getToken, pendingVerification, verifyEmailCode, resendEmailCode, cancelVerification],
+    [user, loading, signOut, refreshMe, getToken],
   );
 
   return (

@@ -120,6 +120,23 @@ navigates itself:
   real `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` (absent locally) and the sign-in /
   sign-up strategies enabled in the Clerk dashboard.
 
+### Follow-up: dead custom-flow code removed
+
+With the native auth view owning authentication, the hand-rolled flow in
+`lib/session.tsx` had no callers left. Removed (~276 lines, 620 → 344):
+`signIn`, `signUp`, `sendPhoneOtp`, `verifyPhoneOtp`, `verifyEmailCode`,
+`resendEmailCode`, `cancelVerification`, the `pendingVerification` state, and
+the helpers only they used (`requireClerkApis`, `assertPhoneCapable`,
+`normalizePhone`, `throwIfFutureError`, `finalizeResource`, `clerkMessage`,
+`clerkCodes`, `phoneUnavailable`, `CLERK_PHONE_UNAVAILABLE`, and the
+`signUp`/`signIn` Clerk resource handles plus the `useClerkSignIn` /
+`useClerkSignUp` hooks that fed them).
+
+Kept deliberately: `signOut` (welcome still calls it), `refreshMe`, `getToken`,
+the offline signed-out mode, and the Clerk session mirroring. `session.tsx` no
+longer handles credentials at all — it only observes the Clerk session and
+mirrors it into `ApiClient`.
+
 ## Remaining live-vendor validation (not code gaps)
 
 Gemini Live native video quality, Blinkit/Zepto pricing, ONDC, Razorpay UPI
