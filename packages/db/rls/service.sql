@@ -43,18 +43,33 @@
 -- the metering helpers ever write (`consumeQuota(db, user.id, ...)`). Clients
 -- still cannot read or forge anyone else's usage, and `GET /billing/usage`
 -- remains the only read surface.
+--
+-- Every `create policy` below is preceded by `drop policy ... if exists`.
+-- This file is applied AFTER the numbered migrations, and several of these
+-- policies are also (re-)created by 0019/0021 — so a bare `create policy`
+-- aborted the whole file with `policy "…" for table "…" already exists` and
+-- left the rest of the grants unapplied. DDL is not idempotent in Postgres, so
+-- re-creating is the only way to make a repeat-safe grant.
 alter table subscriptions enable row level security;
+drop policy if exists subscriptions_select_own on subscriptions;
 create policy subscriptions_select_own on subscriptions for select using (user_id = app_current_user_id());
+drop policy if exists subscriptions_insert_webhook on subscriptions;
 create policy subscriptions_insert_webhook on subscriptions for insert with check (user_id is not null);
+drop policy if exists subscriptions_update_webhook on subscriptions;
 create policy subscriptions_update_webhook on subscriptions for update using (user_id is not null) with check (user_id is not null);
 
 alter table usage_counters enable row level security;
+drop policy if exists usage_counters_select_own on usage_counters;
 create policy usage_counters_select_own on usage_counters for select using (user_id = app_current_user_id());
+drop policy if exists usage_counters_insert_own on usage_counters;
 create policy usage_counters_insert_own on usage_counters for insert with check (user_id = app_current_user_id());
+drop policy if exists usage_counters_update_own on usage_counters;
 create policy usage_counters_update_own on usage_counters for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
 
 alter table billing_events enable row level security;
+drop policy if exists billing_events_insert_webhook on billing_events;
 create policy billing_events_insert_webhook on billing_events for insert with check (rail is not null and rail_event_id is not null);
+drop policy if exists billing_events_select_webhook on billing_events;
 create policy billing_events_select_webhook on billing_events for select using (rail is not null);
 
 -- addon_purchases is a BILLING table, not a moderation one. It was previously
@@ -63,8 +78,10 @@ create policy billing_events_select_webhook on billing_events for select using (
 -- matched zero rows. Owner-scoped, append-only: no user-facing update/delete.
 -- (Migration 0021 re-applies these for databases deployed before the fix.)
 alter table addon_purchases enable row level security;
+drop policy if exists addon_purchases_select_own on addon_purchases;
 create policy addon_purchases_select_own on addon_purchases
   for select using (user_id = app_current_user_id());
+drop policy if exists addon_purchases_insert_own on addon_purchases;
 create policy addon_purchases_insert_own on addon_purchases
   for insert with check (user_id = app_current_user_id());
 
@@ -80,6 +97,7 @@ alter table reports enable row level security;
 
 -- Plan catalog is public reference data (pricing page renders from it).
 alter table plans enable row level security;
+drop policy if exists plans_select_all on plans;
 create policy plans_select_all on plans for select using (true);
 
 -- eval_history — service role only (admin internal dashboard reads via service role).

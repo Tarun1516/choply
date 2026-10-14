@@ -113,16 +113,12 @@ create table if not exists team_tasks (
   created_at timestamptz default now() not null,
   updated_at timestamptz default now() not null
 );
-create table if not exists calendar_exceptions (
-  id uuid primary key default gen_random_uuid(),
-  entry_id uuid not null,
-  occurrence_date date not null,
-  kind varchar(10) not null,
-  moved_to_date date,
-  servings_override numeric,
-  unique (entry_id, occurrence_date)
-);
 alter table ai_proposals add column if not exists parent_proposal_id uuid;
+
+-- NOTE: `calendar_exceptions` is deliberately not created here. It is owned by
+-- 0024 (the migration that adds its `moved_to_slot` column and which runs
+-- first); this file carries the former sql/hardening.sql body. Its index and
+-- RLS grants below only need the table to exist by this point.
 
 -- ── Indexes for the new surfaces ─────────────────────────────────────────
 create index if not exists follows_followee_idx on follows (followee_id);

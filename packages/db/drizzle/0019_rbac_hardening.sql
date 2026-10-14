@@ -31,6 +31,18 @@ end $$;
 -- ── 2. Backfill built-in role bundles for existing workspaces ─────────────
 -- Permission sets mirror BUILTIN_ROLE_PERMISSIONS in
 -- apps/api/src/middleware/workspaceRole.ts and the docs/10 §3.2 matrix.
+
+-- The backfill ends in `on conflict (workspace_id, key) do nothing`, which
+-- requires a matching unique constraint. `workspace_roles` (schema 0000) has
+-- neither a primary key nor a unique on (workspace_id, key), so the INSERT
+-- failed with "there is no unique or exclusion constraint matching the ON
+-- CONFLICT specification" and no built-in role bundle was ever seeded.
+-- Uniqueness is also a correctness requirement in its own right: without it the
+-- same role can be seeded twice and has_workspace_permission() would resolve an
+-- ambiguous permission set.
+create unique index if not exists workspace_roles_workspace_id_key_uidx
+  on workspace_roles (workspace_id, key);
+
 insert into workspace_roles (workspace_id, key, name, permissions, is_builtin)
 select w.id, r.key, r.name, r.perms, true
 from workspaces w

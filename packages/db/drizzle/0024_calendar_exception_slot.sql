@@ -10,6 +10,28 @@
 --
 -- This adds the missing column rather than fudging it into moved_to_date, so a
 -- slot-only move records nothing misleading.
+--
+-- It also OWNS the table's definition. `calendar_exceptions` used to be created
+-- in the next migration (0025, which carries the former sql/hardening.sql
+-- body), but this one runs first and needs to ALTER it — so on a fresh database
+-- the ALTER failed with "relation calendar_exceptions does not exist", 0025 then
+-- created the table without `moved_to_slot`, and the column silently did not
+-- exist at all. Creating it here makes 0024 self-contained and 0025's later
+-- `create table if not exists` a no-op.
+--
+-- The index, RLS grants and policies for this table stay in 0025, where they
+-- already are; they only need the table to exist by the time they run.
+
+CREATE TABLE IF NOT EXISTS calendar_exceptions (
+  id uuid primary key default gen_random_uuid(),
+  entry_id uuid not null,
+  occurrence_date date not null,
+  kind varchar(10) not null,
+  moved_to_date date,
+  moved_to_slot varchar(10),
+  servings_override numeric,
+  unique (entry_id, occurrence_date)
+);
 
 ALTER TABLE calendar_exceptions
   ADD COLUMN IF NOT EXISTS moved_to_slot varchar(10);
