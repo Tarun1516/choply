@@ -27,13 +27,19 @@ config.resolver.nodeModulesPaths = [
 config.resolver.disableHierarchicalLookup = false;
 
 // ── Exclude native build artifacts and VCS state ─────────────────────────
-// Nothing under android/, ios/, .git/ or .local-stack/ is ever imported by
-// JavaScript, so watching them is pure waste. Expo's own default blockList
-// tries to do this but anchors its pattern (`^(?:android[\//]app[\//]build|…)$`),
-// which only matches a top-level `android/app/build` and so never matches a
-// nested `/…/apps/mobile/android/app/build/...` in a monorepo — which is why
-// `expo start` was hitting ENOSPC on exactly that path. These match anywhere in
-// the absolute path.
+// Nothing under the prebuilt native projects is ever imported by JavaScript,
+// so watching them is pure waste. Expo's own default blockList tries to do
+// this but anchors its pattern (`^(?:android[\//]app[\//]build|…)$`), which
+// only matches a top-level `android/app/build` and so never matches a nested
+// `/…/apps/mobile/android/app/build/...` in a monorepo — which is why
+// `expo start` was hitting ENOSPC on exactly that path.
+//
+// CRITICAL: these must be ABSOLUTE, anchored paths. A bare `\/android\/.*`
+// matches ANY path containing an `android` directory, which silently hides
+// real modules — `expo-symbols/build/android/index.js` (imported by
+// materialImageSource.js) resolved that way and the whole bundle failed with
+// `UnableToResolveError: Unable to resolve module ./android`. Anchor to the
+// project root so only the actual native project is excluded.
 //
 // metro-config no longer exports `exclusionList` from a public subpath, so its
 // implementation is reproduced here — including the `/__tests__/` exclusion it
@@ -47,13 +53,17 @@ const exclusionList = (additionalExclusions) =>
     ')$',
   );
 
+// Anchored: `^` pins the start of the absolute path, so `…/expo-symbols/build/android`
+// (a JS module) can never match while `…/apps/mobile/android/app/build` does.
+const anchored = (dir) => new RegExp('^' + escapeRegExp(new RegExp(dir + '/.*')) + '$');
+
 config.resolver.blockList = exclusionList([
   // Prebuilt native projects (the app ships as a dev client, not Expo Go).
-  /\/android\/.*/,
-  /\/ios\/.*/,
+  anchored(path.join(projectRoot, 'android')),
+  anchored(path.join(projectRoot, 'ios')),
   // Version control and the transient local-stack database state.
-  /\/\.git\/.*/,
-  /\/\.local-stack\/.*/,
+  anchored(path.join(workspaceRoot, '.git')),
+  anchored(path.join(workspaceRoot, '.local-stack')),
 ]);
 
 module.exports = withNativeWind(config, { input: './global.css' });
