@@ -10,6 +10,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@choply/config';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
 
 export default function CookingIqScreen() {
   const theme = useTheme();
@@ -87,11 +88,23 @@ export default function CookingIqScreen() {
               </View>
             ) : null}
           </View>
-          <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>
-            {t('nf.cookingIqTimesCooked', { count: s.timesCooked })}
-            {s.avgSessionSeconds != null ? ` · ${t('nf.cookingIqAvgTime', { minutes: Math.round(s.avgSessionSeconds / 60) })}` : ''}
-            {s.avgRating != null ? ` · ★ ${s.avgRating.toFixed(1)}` : ''}
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+            <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>
+              {t('nf.cookingIqTimesCooked', { count: s.timesCooked })}
+            </AppText>
+            {s.avgSessionSeconds != null ? (
+              <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>
+                {' · '}{t('nf.cookingIqAvgTime', { minutes: Math.round(s.avgSessionSeconds / 60) })}
+              </AppText>
+            ) : null}
+            {s.avgRating != null ? (
+              <>
+                <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>·</AppText>
+                <Icon name="star" size={12} color={theme.secondaryText} />
+                <AppText style={{ ...typeScale.caption, color: theme.secondaryText }}>{s.avgRating.toFixed(1)}</AppText>
+              </>
+            ) : null}
+          </View>
         </View>
       ))}
     </ScrollView>

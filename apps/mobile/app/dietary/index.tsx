@@ -12,6 +12,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@choply/config';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
 
 const SEVERITIES: Array<{ key: 'fatal' | 'moderate' | 'mild'; labelKey: string }> = [
   { key: 'fatal', labelKey: 'nf.dietaryFatal' },
@@ -173,10 +174,15 @@ export default function DietaryScreen() {
           <AppText style={{ color: theme.onPrimary }}>{t('nf.dietaryCheckRecipe')}</AppText>
         </Pressable>
         {conflicts?.length ? conflicts.map((c) => (
-          <AppText key={c} style={{ ...typeScale.body, color: theme.error }}>⚠ {t('nf.dietaryConflictWith', { name: c.split(':')[0] ?? c })} — {c.split(':')[1]?.trim()}</AppText>
+          <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="alert-triangle" size={14} color={theme.warning} />
+            <AppText style={{ ...typeScale.body, color: theme.error, flexShrink: 1 }}>
+              {t('nf.dietaryConflictWith', { name: c.split(':')[0] ?? c })} — {c.split(':')[1]?.trim()}
+            </AppText>
+          </View>
         )) : null}
         {conflicts != null && conflicts.length === 0 ? (
-          <AppText style={{ ...typeScale.body, color: theme.success }}>✓</AppText>
+          <Icon name="check" size={16} color={theme.success} />
         ) : null}
       </View>
 

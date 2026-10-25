@@ -13,6 +13,7 @@ import {
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
 import { typeScale } from '@choply/config';
 import AppText from '@/components/AppText';
 
@@ -173,7 +174,10 @@ export default function HeirloomScreen() {
           ) : null}
           {r.recipeId ? (
             <Pressable onPress={() => router.push(`/recipe/${r.recipeId}`)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText style={{ color: theme.success }}>✓ {t('nf.heirloomSaved')}</AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name="check" size={14} color={theme.success} />
+                <AppText style={{ color: theme.success }}>{t('nf.heirloomSaved')}</AppText>
+              </View>
             </Pressable>
           ) : null}
         </View>
