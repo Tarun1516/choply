@@ -183,6 +183,62 @@
       "when": 1790000000006,
       "tag": "0025_hardening_objects",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790000000007,
+      "tag": "0026_subscription_cancel_at_period_end",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1790000000008,
+      "tag": "0027_recipe_title_source_partner_burn",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1790000000009,
+      "tag": "0028_subscription_dunning_grace",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1790000000010,
+      "tag": "0029_profile_vault_enabled_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792853287579,
+      "tag": "0030_daily_night_thrasher",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1792853287580,
+      "tag": "0031_share_viewer_definer",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1793000000032,
+      "tag": "0032_new_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1793000000033,
+      "tag": "0033_stormy_marrow",
+      "breakpoints": true
     }
   ]
 }

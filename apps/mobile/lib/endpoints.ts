@@ -85,6 +85,9 @@ export interface RecipeDetail extends Omit<RecipeInput, 'vaultEncrypted'> {
   id: string;
   description?: string;
   updatedAt: string;
+  /** changes.md §8 — where the name came from: the source video's own title
+   *  ('video'), the model's guess ('generated') or the user's edit ('user'). */
+  titleSource?: 'video' | 'generated' | 'user';
   /** Voice notes linked to this recipe (POST /recipes/from-voice → extract
    *  job sets voice_notes.recipe_id). Transcripts only — the API exposes no
    *  audio playback URL, so the client must not invent one. */
@@ -160,7 +163,7 @@ export function deleteRecipe(id: string) {
  *  which was a silent no-op. */
 export interface ScaleResult {
   servings: number;
-  ingredients: Array<{ name: string; quantity?: number | null; unit?: string | null }>;
+  ingredients: Array<{ name: string; quantity?: number | null; unit?: string | null; ingredientId?: string | null }>;
   notes?: string[];
   /** `batchingAdvice()` returns a COUNT of batches; the server sends a number. */
   batches?: number;
@@ -574,7 +577,17 @@ export function listMemories(category?: string) {
  *  candidates with name + timestamp, ranked semantic + lexical + recency. */
 export function recallMemories(query: string, limit = 5) {
   return api.post<{
-    candidates: Array<{ memoryId: string; recipeId: string | null; title: string | null; cookedAt: string; snippet: string; score: number }>;
+    candidates: Array<{
+      memoryId: string;
+      recipeId: string | null;
+      title: string | null;
+      cookedAt: string;
+      snippet: string;
+      score: number;
+      /** FR-11.3 "why I suggested this" — per-signal match breakdown. */
+      matchedOn?: { semantic: number; recency: number; frequency: number; ingredientOverlap: number };
+      matchedIngredients?: string[];
+    }>;
   }>('/memories/recall', { query, limit });
 }
 
@@ -639,6 +652,14 @@ export interface AgentBrief {
 
 export function listAgents() {
   return api.get<{ data: AgentBrief[] }>('/agents');
+}
+
+/** NF8 (new_features.md): start an agent run (202) and poll its result. */
+export function startAgentRun(type: string, input: Record<string, unknown>) {
+  return api.post<{ runId: string; status: string }>(`/agents/${type}/runs`, { input }, `agent-${type}-${Date.now()}`);
+}
+export function fetchAgentRun(runId: string) {
+  return api.get<{ id: string; type: string; status: string; output: Record<string, unknown> | null; toolCalls: Array<{ tool: string; detail: string; at: string }> }>(`/agents/runs/${runId}`);
 }
 
 // ── community ──
@@ -710,9 +731,16 @@ export function pinPost(postId: string, pinned: boolean) {
 }
 
 // ── partner ──
+
+/** FR-3.14 capture cadence (changes.md §3–§6). */
+export type FrameMode = 'continuous' | 'ondemand' | 'phase_auto';
+export type PartnerPhase = 'waiting' | 'active' | 'qa';
+
 export interface PartnerSession {
   id: string;
   state: string;
+  /** GET /partner/sessions/:id returns `status`; POST returns `state`. */
+  status?: string;
   recipeId: string;
   servings: number | null;
   language: string;
@@ -721,9 +749,20 @@ export interface PartnerSession {
   startedAt: string | null;
   endedAt: string | null;
   endReason: string | null;
+  /** Quota units consumed this session (real minutes × the mode's burn rate). */
   minutesConsumed: string;
+  /** GET /partner/sessions/:id returns `minutesUsed` (same value). */
+  minutesUsed?: number;
   /** -1 = unlimited* fair-use (enterprise). */
   minutesRemaining?: number;
+  /** Capture cadence for this session (changes.md §3). */
+  frameMode?: FrameMode;
+  /** Current `phase_auto` phase, when the router has applied one (§10). */
+  phase?: PartnerPhase | null;
+  /** Quota burn rate for the current mode (1.6 / 1.0 / 0.7). */
+  quotaBurnRate?: number;
+  /** REAL minutes the remaining quota buys in the current mode (HUD). */
+  estimatedRealMinutesRemaining?: number;
   summary?: unknown;
   /** Present while the session is live — join the room for realtime audio +
    * choply.control subtitles/task ticks (docs/06 §3.2). */
@@ -733,12 +772,56 @@ export interface PartnerSession {
   timers?: SessionTimer[];
 }
 
-export function startPartnerSession(input: { recipeId: string; servings?: number; language: string; camera: boolean; voice?: string; dietaryTweaks?: string }) {
+export function startPartnerSession(input: {
+  recipeId: string;
+  servings?: number;
+  language: string;
+  camera: boolean;
+  voice?: string;
+  dietaryTweaks?: string;
+  frameMode?: FrameMode;
+}) {
   return api.post<PartnerSession>('/partner/sessions', input, `ps-${Date.now()}`);
 }
 
 export function fetchPartnerSession(id: string) {
   return api.get<PartnerSession>(`/partner/sessions/${id}`);
+}
+
+/** Full durable task rows for the session (NF1 video sync needs stepRef). */
+export function fetchPartnerSessionTasks(id: string) {
+  return api.get<{ data: Array<{ id: string; taskOrder: number; kind: string; label: string; status: string; stepRef: number | null }> }>(`/partner/sessions/${id}/tasks`);
+}
+
+/** PATCH frame-mode — an IN-STREAM parameter update. The caller must NOT tear
+ *  down the LiveKit room; reconnecting burns the socket cap and forces a
+ *  resume-token round-trip (changes.md §3). Server debounces at 5s. */
+export interface FrameModePatchResult {
+  applied: boolean;
+  debounced: boolean;
+  retryAfterMs?: number;
+  frameMode: FrameMode;
+  from?: FrameMode;
+  quotaBurnRate?: number;
+  estimatedRealMinutesRemaining?: number;
+}
+export function patchSessionFrameMode(id: string, frameMode: FrameMode) {
+  return api.patch<FrameModePatchResult>(`/partner/sessions/${id}/frame-mode`, { frameMode });
+}
+
+/** `phase_auto` routing tick — the capture loop asks the server which phase
+ *  is in force before it captures (changes.md §10). */
+export interface PhaseTickResult {
+  phase: PartnerPhase;
+  changed: boolean;
+  debouncing: boolean;
+  routed: boolean;
+  /** ms between frames, or null for no automatic frames (qa / ondemand). */
+  frameIntervalMs: number | null;
+  frameMode: FrameMode;
+}
+export function tickPartnerPhase(id: string) {
+  return api.post<PhaseTickResult>(`/partner/sessions/${id}/phase`, {}, `phase-${id}-${Date.now()}`);
 }
 
 /** FR-3.11 summary card — composed server-side from durable state on end. */
@@ -783,7 +866,7 @@ export interface VoiceDraft {
   prepMinutes?: number | null;
   cookMinutes?: number | null;
   cuisine?: string | null;
-  ingredients: Array<{ name: string; quantity?: number | null; unit?: string | null }>;
+  ingredients: Array<{ name: string; quantity?: number | null; unit?: string | null; ingredientId?: string | null }>;
   steps: Array<{ position?: number; text: string }>;
 }
 
@@ -838,16 +921,39 @@ export function fetchSessionTasks(id: string) {
   return api.get<{ data: Array<{ id: string; taskOrder: number; label: string; status: string; kind?: string }> }>(`/partner/sessions/${id}/tasks`);
 }
 
-/** Minute heartbeat — metered consumption (PRD §9.3). */
+/** Minute heartbeat — metered consumption (PRD §9.3). `minutes` is REAL
+ *  elapsed time; the server converts to quota units at the mode's burn rate
+ *  (changes.md §6), so `minutesRemaining` is a quota balance. */
 export function heartbeatPartnerSession(id: string, minutes: number) {
-  return api.post<{ minutesUsed: number; minutesRemaining: number; lowMinutesWarning: boolean; exhausted: boolean }>(
-    `/partner/sessions/${id}/heartbeat`,
-    { type: 'heartbeat', payload: { minutes } },
-  );
+  return api.post<{
+    minutesUsed: number;
+    minutesRemaining: number;
+    quotaBurnRate: number;
+    realMinutesUsed: number;
+    lowMinutesWarning: boolean;
+    exhausted: boolean;
+  }>(`/partner/sessions/${id}/heartbeat`, { type: 'heartbeat', payload: { minutes } });
+}
+
+export interface MinutesBalance {
+  plan: string;
+  /** Per-seat included minutes (Team: 100). */
+  includedMinutes: number;
+  usedMinutes: number;
+  addonMinutes: number;
+  remainingMinutes: number;
+  /** Included + addons, after pooling. -1 = unlimited*. */
+  totalMinutes: number;
+  pooled: boolean;
+  seats: number;
+  /** REAL minutes each capture mode buys with the remaining quota (§5 sheet). */
+  projections: { continuous: number; phase_auto: number; ondemand: number };
+  resetsAt: string | null;
+  workspaceId: string | null;
 }
 
 export function fetchMinutesBalance() {
-  return api.get<{ data: Array<{ key: string; used: number; limit: number | null }> }>('/partner/minutes-balance');
+  return api.get<MinutesBalance>('/partner/minutes-balance');
 }
 
 // ── partner timers / conversation / replan / vision (FR-3.4/3.5/3.8) ──
@@ -1000,6 +1106,69 @@ export function createRazorpayOrder(planTier: 'pro' | 'ai_pro_plus' | 'team', te
   return api.post<RazorpayOrder>('/billing/razorpay/order', { planTier, term }, `rzp-${Date.now()}`);
 }
 
+/** Recurring plan checkout (UPI AutoPay / card e-mandate): creates a Razorpay
+ *  subscription whose activated/charged webhooks grant and auto-renew the
+ *  tier, instead of a one-time order that silently lapses at period end. */
+export interface RazorpaySubscription {
+  subscriptionId: string;
+  status: string;
+  amountMinor: number;
+  currency: string;
+  keyId: string;
+  paymentUrl: string;
+  /** False when the debit exceeds UPI AutoPay's ₹15,000 per-debit limit
+   *  (team yearly) — the hosted page must authorise a card/e-mandate. */
+  upiAutopayEligible: boolean;
+}
+
+export function createRazorpaySubscription(planTier: 'pro' | 'ai_pro_plus' | 'team', term: 'monthly' | 'yearly') {
+  return api.post<RazorpaySubscription>('/billing/razorpay/subscription', { planTier, term }, `rzps-${Date.now()}`);
+}
+
+export interface SubscriptionView {
+  id: string;
+  planTier: string;
+  rail: string;
+  status: string;
+  term: 'monthly' | 'yearly';
+  currentPeriodEnd: string | null;
+  /** Null while a cancellation is pending (there is no next charge). */
+  nextChargeAt: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export function fetchSubscription() {
+  return api.get<{ plan: string; subscription: SubscriptionView | null }>('/billing/subscription');
+}
+
+export interface CancelSubscriptionResult {
+  cancelled: boolean;
+  rail: string;
+  cancelAtPeriodEnd: boolean;
+  currentPeriodEnd: string | null;
+  /** Present for store-managed subscriptions (409) — open it to cancel there. */
+  manageUrl?: string | null;
+  message?: string;
+}
+
+/**
+ * Razorpay cancels at cycle end server-side. Store-managed (RevenueCat) rails
+ * answer 409 with a `manageUrl`, so bypass the generic error path here and let
+ * the caller deep-link instead of surfacing a failure.
+ */
+export async function cancelSubscription(): Promise<CancelSubscriptionResult> {
+  const res = await api.requestRaw('/billing/subscription/cancel', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  const body = (await res.json()) as CancelSubscriptionResult & { error?: { message?: string } };
+  if (!res.ok && res.status !== 409) {
+    throw new Error(body.error?.message ?? body.message ?? `Request failed with status ${res.status}`);
+  }
+  return body;
+}
+
 // ── billing ──
 export interface UsageCounter {
   key: string;
@@ -1010,6 +1179,22 @@ export interface UsageCounter {
 
 export function fetchUsage() {
   return api.get<{ periodStart: string | null; counters: UsageCounter[] }>('/billing/usage');
+}
+
+/** POST /me/avatar — pick a photo, upload to R2, set the profile avatar.
+ *  Falls back to the typed error path; the URL column also accepts manual
+ *  entry via PATCH /me for deployments without media storage. */
+export async function uploadAvatar(localUri: string): Promise<{ avatarUrl: string }> {
+  const form = new FormData();
+  // React Native's fetch accepts { uri, name, type } as a FormData part.
+  form.append('media', { uri: localUri, name: 'avatar.jpg', type: 'image/jpeg' } as unknown as Blob);
+  // requestRaw (not post) — post() JSON-stringifies, which would destroy the
+  // multipart boundary. requestRaw leaves the Content-Type unset so fetch
+  // generates it with the boundary.
+  const res = await api.requestRaw('/me/avatar', { method: 'POST', body: form });
+  const json = (await res.json()) as { avatarUrl?: string; error?: { message?: string } };
+  if (!res.ok) throw new Error(json.error?.message ?? `Request failed with status ${res.status}`);
+  return { avatarUrl: json.avatarUrl! };
 }
 
 /** A4: vault-key presence — onboarding gate. */
@@ -1092,4 +1277,224 @@ export function resolveApiUrl(relative: string): string {
 // ── Workspace settings (FR-7.1 settings.update) ──
 export function updateWorkspace(id: string, patch: { name?: string; avatarUrl?: string | null; searchable?: boolean }) {
   return api.patch<{ id: string; name: string; avatarUrl: string | null; searchable: boolean }>(`/workspaces/${id}`, patch);
+}
+// ── §9.8 new_features.md (NF1–NF8, B1/B2) ──
+
+// NF3 — savings receipt.
+export interface SavingsSnapshot {
+  periodStart: string;
+  foodSavedMinor: number;
+  wasteLostMinor: number;
+  mealsCooked: number;
+  orderingBaselineMinor: number;
+  streakWeeks: number;
+  netSavedMinor: number;
+  vsOrderingSavedMinor: number;
+  computedAt: string;
+}
+export function listSavings(months = 1) {
+  return api.get<{ data: SavingsSnapshot[]; monthsUnlocked: number }>(`/savings?months=${months}`);
+}
+export function refreshSavings() {
+  return api.post<{ periodStart: string; refreshed: boolean }>('/savings/refresh', {});
+}
+export async function savingsPdfUrl(): Promise<string> {
+  const res = await api.requestRaw('/savings/pdf', { method: 'GET' });
+  if (!res.ok) throw new Error(`savings pdf failed: ${res.status}`);
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+// NF4 — Cooking IQ (insights ride /memories?category=technique_insight).
+export interface TechniqueStat {
+  recipeId: string;
+  recipeTitle: string | null;
+  timesCooked: number;
+  avgSessionSeconds: number | null;
+  substitutionCount: number;
+  visionOnPathRate: number | null;
+  avgRating: number | null;
+  lastCookedAt: string | null;
+  insightsAvailable: boolean;
+}
+export function listTechniqueStats() {
+  return api.get<{ data: TechniqueStat[] }>('/cooking-iq');
+}
+
+// NF7 — health guardian profiles.
+export interface DietaryProfile {
+  id: string;
+  memberName: string;
+  kind: 'allergy' | 'condition' | 'preference';
+  allergens: string[];
+  conditions: string[];
+  severity: 'fatal' | 'moderate' | 'mild' | null;
+  note: string | null;
+  active: boolean;
+}
+export function listDietaryProfiles() {
+  return api.get<{ data: DietaryProfile[] }>('/dietary/profiles');
+}
+export function createDietaryProfile(p: Omit<DietaryProfile, 'id'>) {
+  return api.post<DietaryProfile>('/dietary/profiles', p);
+}
+export function updateDietaryProfile(id: string, p: Partial<Omit<DietaryProfile, 'id'>>) {
+  return api.patch<DietaryProfile>(`/dietary/profiles/${id}`, p);
+}
+export function deleteDietaryProfile(id: string) {
+  return api.del<{ ok?: boolean }>(`/dietary/profiles/${id}`);
+}
+export function evaluateDietary(ingredients: string[]) {
+  return api.post<{ conflicts: Array<{ profileId: string; memberName: string; kind: string; severity: string | null; matchedOn: string[] }> }>(
+    '/dietary/evaluate',
+    { ingredients },
+  );
+}
+
+// NF5 — community substitution graph.
+export interface Substitution {
+  id: string;
+  fromKey: string;
+  toKey: string;
+  ratioText: string | null;
+  techniqueDelta: string | null;
+  flavorNote: string | null;
+  source: string;
+  status: string;
+  useCount: number;
+  upvotes: number;
+}
+export function browseSubstitutions(from?: string) {
+  return api.get<{ data: Substitution[] }>(`/substitutions${from ? `?from=${encodeURIComponent(from)}` : ''}`);
+}
+export function lookupSubstitution(from: string, to: string) {
+  return api.get<{ hit: boolean; substitution: Substitution | null }>(
+    `/substitutions/lookup?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+  );
+}
+export function contributeSubstitution(p: { fromKey: string; toKey: string; ratioText?: string; techniqueDelta?: string; flavorNote?: string }) {
+  return api.post<Substitution>('/substitutions', p);
+}
+export function voteSubstitution(id: string) {
+  return api.post<{ id: string; upvotes: number }>(`/substitutions/${id}/vote`, {});
+}
+
+// NF2 — heirloom capture.
+export interface HeirloomRecording {
+  id: string;
+  status: 'transcribing' | 'structuring' | 'ready' | 'failed';
+  language: string;
+  title: string | null;
+  durationSec: number;
+  transcript: string | null;
+  draft: {
+    title?: string;
+    description?: string;
+    servings?: number | null;
+    ingredients?: Array<{ name: string; quantity: number | null; unit: string | null }>;
+    steps?: Array<{ text: string; timerSeconds: number | null }>;
+  } | null;
+  recipeId: string | null;
+  hasAudio: boolean;
+  errorMessage: string | null;
+  createdAt: string;
+}
+export function listHeirlooms() {
+  return api.get<{ data: HeirloomRecording[] }>('/heirlooms');
+}
+export function fetchHeirloom(id: string) {
+  return api.get<HeirloomRecording>(`/heirlooms/${id}`);
+}
+export function createHeirloom(p: { language: string; durationSec: number; title?: string }) {
+  return api.post<{ id: string; status: string }>('/heirlooms', p);
+}
+export async function uploadHeirloomAudio(id: string, uri: string, mimeType = 'audio/webm') {
+  // React Native's fetch accepts { uri, name, type } as a FormData part.
+  const form = new FormData();
+  form.append('audio', { uri, name: 'recording.webm', type: mimeType } as unknown as Blob);
+  const res = await api.requestRaw(`/heirlooms/${id}/audio`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`heirloom upload failed: ${res.status}`);
+  return (await res.json()) as { id: string; status: string; queued: boolean };
+}
+export function confirmHeirloom(id: string, p: { title: string; body: Record<string, unknown>; language: string; servings?: number; cuisine?: string }) {
+  return api.post<{ recipeId: string }>(`/heirlooms/${id}/confirm`, p);
+}
+export function reprocessHeirloom(id: string) {
+  return api.post<{ id: string; status: string }>(`/heirlooms/${id}/reprocess`, {});
+}
+export function deleteHeirloom(id: string) {
+  return api.del<{ ok?: boolean }>(`/heirlooms/${id}`);
+}
+
+// NF6 — creator monetization.
+export interface CreatorProduct {
+  id: string;
+  type: 'collection' | 'cookalong_ticket';
+  title: string;
+  description: string | null;
+  priceMinor: number;
+  collectionId: string | null;
+  cookalongId: string | null;
+  active: boolean;
+  owned?: boolean;
+}
+export function applyAsCreator(p: { payoutHandleType: 'upi' | 'bank'; payoutHandle: string; bio?: string }) {
+  return api.post<{ id: string; status: string }>('/creator/apply', p);
+}
+export function fetchCreatorMe() {
+  return api.get<{ profile: { id: string; status: string; feeBps: number; bio: string | null } | null; products: CreatorProduct[]; earningsDueMinor: number }>('/creator/me');
+}
+export function listCreatorProducts(creatorUserId: string) {
+  return api.get<{ data: CreatorProduct[] }>(`/creator/${creatorUserId}/products`);
+}
+export function createCreatorProduct(p: { type: 'collection' | 'cookalong_ticket'; title: string; description?: string; priceInr: number; collectionId?: string; cookalongId?: string }) {
+  return api.post<CreatorProduct>('/creator/products', p);
+}
+export function purchaseCreatorProduct(productId: string) {
+  return api.post<{ purchaseId: string; orderId: string; amountMinor: number; keyId: string | null }>(`/creator/products/${productId}/purchase`, {});
+}
+export function confirmCreatorPurchase(purchaseId: string, p: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) {
+  return api.post<{ purchaseId: string; status: string }>(`/creator/purchases/${purchaseId}/confirm`, p);
+}
+export function listMyPurchases() {
+  return api.get<{ data: Array<{ id: string; status: string; amountMinor: number; productId: string; productTitle: string | null; productType: string | null; collectionId: string | null }> }>('/creator/purchases');
+}
+export function fetchCreatorEarnings() {
+  return api.get<{ data: Array<{ id: string; grossMinor: number; feeMinor: number; netMinor: number; payoutStatus: string }>; dueMinor: number }>('/creator/earnings');
+}
+
+// B1/B2 — ops dashboards (Team/Enterprise).
+export interface ComplianceRow {
+  sessionId: string;
+  recipeId: string | null;
+  cookUserId: string;
+  onPathRate: number | null;
+  durationDeltaSec: number | null;
+  substitutionCount: number;
+  score: number | null;
+  computedAt: string;
+}
+export function fetchCompliance(workspaceId: string) {
+  return api.get<{ data: ComplianceRow[]; byCook: Array<{ cookUserId: string; sessions: number; avgScore: number | null; avgOnPathRate: number | null }>; byDish: Array<{ recipeId: string; sessions: number; avgScore: number | null }> }>(
+    `/ops/compliance?workspaceId=${encodeURIComponent(workspaceId)}`,
+  );
+}
+export function fetchDishCosts(workspaceId: string) {
+  return api.get<{ data: Array<{ recipeId: string; periodStart: string; costMinor: number; servings: number; costPerServingMinor: number | null; wasteMinor: number; unpricedCount: number; sessionCount: number }> }>(
+    `/ops/dish-costs?workspaceId=${encodeURIComponent(workspaceId)}`,
+  );
+}
+export function createOrg(name: string) {
+  return api.post<{ id: string; name: string }>('/ops/orgs', { name });
+}
+export function listOrgs() {
+  return api.get<{ data: Array<{ id: string; name: string; role: string; outletCount: number }> }>('/ops/orgs');
+}
+export function fetchOrgComparison(orgId: string) {
+  return api.get<{ orgId: string; outlets: Array<{ workspaceId: string; workspaceName: string | null; sessions: number; avgScore: number | null }> }>(`/ops/orgs/${orgId}/comparison`);
+}
+
+// NF1 — video-sync telemetry.
+export function reportVideoSync(sessionId: string, recipeId: string, stepOrder?: number) {
+  return api.post<{ ok: boolean }>(`/partner/sessions/${sessionId}/video-events`, { recipeId, ...(stepOrder != null ? { stepOrder } : {}) });
 }

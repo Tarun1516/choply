@@ -1,15 +1,18 @@
 // PaywallSheet (FR-1 caps → conversion): shown when a 402 ENTITLEMENT_LIMIT
 // fires or the user taps an upgrade CTA. Renders PRD §8 pricing verbatim from
 // GET /v1/billing/plans and emits `paywall_shown{trigger}` for the funnel tile
-// (docs/12 §8). Purchase rail: Razorpay order → hosted payment page (the
-// payment.captured webhook grants the subscription server-side).
+// (docs/12 §8). Purchase rail: Razorpay subscription → hosted mandate page
+// (UPI AutoPay / card e-mandate; the subscription.activated/charged webhooks
+// grant and renew the tier server-side).
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, View, Text, Pressable, ActivityIndicator, ScrollView, Linking, Alert } from 'react-native';
-import { listPlans, createRazorpayOrder, type PlanView } from '@/lib/endpoints';
+import { Modal, View, Pressable, ActivityIndicator, ScrollView, Linking, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
+import { listPlans, createRazorpaySubscription, type PlanView } from '@/lib/endpoints';
 import { purchasePlan, purchasesConfigured } from '@/lib/purchases';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import AppText from '@/components/AppText';
 
 /** Tier display names reuse billing.* keys (product names stay consistent
  *  across locales without new strings). */
@@ -79,12 +82,14 @@ export default function PaywallSheet({
           }
           // unavailable → drop through to Razorpay
         }
-        const order = await createRazorpayOrder(plan.id, term);
-        // Hosted Razorpay checkout — the captured-payment webhook applies the
-        // subscription; entitlements refresh on next launch.
-        const url = order.paymentUrl;
+        const sub = await createRazorpaySubscription(plan.id, term);
+        // Hosted mandate authorisation — subscription.activated/charged
+        // webhooks grant and auto-renew the tier; entitlements refresh on
+        // next launch. Amounts above UPI AutoPay's ₹15,000 per-debit cap
+        // (team yearly) must be authorised with a card on the same page.
+        const url = sub.paymentUrl;
         if (url) await Linking.openURL(url);
-        else Alert.alert(t('common.saved'), order.orderId);
+        else Alert.alert(t('common.saved'), sub.subscriptionId);
         track(ANALYTICS_EVENTS.planPurchased, { plan: plan.id, term, rail: 'razorpay' });
         onClose();
       } catch (e) {
@@ -105,16 +110,16 @@ export default function PaywallSheet({
           style={{
             position: 'absolute', left: 0, right: 0, bottom: 0,
             maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24,
-            backgroundColor: theme.bg, padding: 20, gap: 14,
+            backgroundColor: theme.bg, padding: 20, gap: 16,
           }}
         >
-          <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</Text>
-          <Text style={{ color: theme.textSecondary }}>{t('paywall.features')}</Text>
+          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>{t('paywall.features')}</AppText>
 
-          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 3 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
             {(['monthly', 'yearly'] as const).map((tm) => (
               <Pressable key={tm} onPress={() => setTerm(tm)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: term === tm ? theme.surface : 'transparent' }}>
-                <Text style={{ fontWeight: '600', color: theme.text }}>{tm === 'monthly' ? t('billing.monthly') : t('paywall.yearlyDiscount', { pct: 25 })}</Text>
+                <AppText style={{ fontWeight: '600', color: theme.text }}>{tm === 'monthly' ? t('billing.monthly') : t('paywall.yearlyDiscount', { pct: 25 })}</AppText>
               </Pressable>
             ))}
           </View>
@@ -122,29 +127,29 @@ export default function PaywallSheet({
           {plans === null && !error ? (
             <ActivityIndicator color={theme.primary} style={{ paddingVertical: 24 }} />
           ) : error ? (
-            <Text style={{ color: theme.error }}>{error}</Text>
+            <AppText style={{ color: theme.error }}>{error}</AppText>
           ) : (
-            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 10 }}>
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 12 }}>
               {(plans ?? []).map((p) => (
-                <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: p.id === 'ai_pro_plus' ? theme.primary : theme.border, backgroundColor: theme.surface, padding: 14 }}>
+                <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: p.id === 'ai_pro_plus' ? theme.primary : theme.border, backgroundColor: theme.surface, padding: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text }}>{planTitle(p.id)}</Text>
-                    <Text style={{ fontSize: 15, fontWeight: '700', color: theme.primaryText }}>
+                    <AppText style={{ ...typeScale.titleM, color: theme.text }}>{planTitle(p.id)}</AppText>
+                    <AppText style={{ ...typeScale.titleS, color: theme.primaryText }}>
                       {p[term as 'monthlyInr' | 'yearlyInr'] === -1 ? t('common.unknown') : `₹${p[term as 'monthlyInr' | 'yearlyInr']}${term === 'monthly' ? t('billing.perMonth') : t('billing.perYear')}`}
-                    </Text>
+                    </AppText>
                   </View>
-                  <Text style={{ color: theme.textSecondary, marginTop: 4 }}>
+                  <AppText style={{ color: theme.textSecondary, marginTop: 4 }}>
                     {p.features.slice(0, 3).join(' · ').replaceAll(/([A-Z])|PerMonth|PerDay|Max/g, '')}
-                  </Text>
+                  </AppText>
                   <Pressable
                     onPress={() => void choose(p)}
                     disabled={purchasing !== null}
-                    style={{ marginTop: 10, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.id === 'ai_pro_plus' ? theme.primary : theme.ai }}
+                    style={{ marginTop: 12, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.id === 'ai_pro_plus' ? theme.primary : theme.ai }}
                   >
                     {purchasing === p.id ? (
                       <ActivityIndicator color={theme.onPrimary} />
                     ) : (
-                      <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</Text>
+                      <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</AppText>
                     )}
                   </Pressable>
                 </View>
@@ -153,7 +158,7 @@ export default function PaywallSheet({
           )}
 
           <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 8 }}>
-            <Text style={{ color: theme.textSecondary }}>{t('common.close')}</Text>
+            <AppText style={{ color: theme.textSecondary }}>{t('common.close')}</AppText>
           </Pressable>
         </Pressable>
       </Pressable>

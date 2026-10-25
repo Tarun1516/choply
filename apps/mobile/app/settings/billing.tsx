@@ -2,13 +2,22 @@
 // buttons wired to the PaywallSheet, invoice history, and auto-buy settings
 // (toggle + per-tx cap + Razorpay e-mandate state).
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, RefreshControl, Switch, Alert, ActivityIndicator } from 'react-native';
-import { listPlans, fetchEntitlements, type PlanView } from '@/lib/endpoints';
+import { View, ScrollView, Pressable, RefreshControl, Switch, Alert, ActivityIndicator, Linking } from 'react-native';
+import { typeScale } from '@choply/config';
+import {
+  listPlans,
+  fetchEntitlements,
+  fetchSubscription,
+  cancelSubscription,
+  type PlanView,
+  type SubscriptionView,
+} from '@/lib/endpoints';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import PaywallSheet from '@/components/PaywallSheet';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import AppText from '@/components/AppText';
 
 const PLAN_ORDER = ['free', 'pro', 'ai_pro_plus', 'team', 'enterprise'] as const;
 
@@ -46,6 +55,8 @@ export default function BillingScreen() {
   const [perTxCap, setPerTxCap] = useState('500');
   const [mandateLinked, setMandateLinked] = useState(false);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +74,13 @@ export default function BillingScreen() {
       setInvoices(res.data ?? []);
     } catch {
       setInvoices([]);
+    }
+    try {
+      const res = await fetchSubscription();
+      setSubscription(res.subscription);
+    } catch {
+      // Endpoint may be ahead of this build; the rest of the screen still works.
+      setSubscription(null);
     }
     try {
       // Contract per apps/api/src/routes/me.ts `/me/autobuy` (GET/PATCH).
@@ -112,30 +130,79 @@ export default function BillingScreen() {
     }
   }, []);
 
+  /** Razorpay cancellation is server-side (cancel at cycle end); store rails
+   *  answer 409 with a manageUrl and must be cancelled by the user in the store. */
+  const manageSubscription = useCallback(async () => {
+    setCancelling(true);
+    try {
+      const result = await cancelSubscription();
+      if (result.manageUrl) {
+        await Linking.openURL(result.manageUrl);
+        return;
+      }
+      if (result.cancelled) {
+        setSubscription((prev) =>
+          prev ? { ...prev, cancelAtPeriodEnd: true, nextChargeAt: null } : prev,
+        );
+      }
+    } catch (e) {
+      Alert.alert(
+        t('settings.manageSubscription'),
+        e instanceof Error ? e.message : t('errors.unknown'),
+      );
+    } finally {
+      setCancelling(false);
+    }
+  }, []);
+
+  const confirmCancel = useCallback(() => {
+    if (!subscription) return;
+    if (subscription.rail !== 'razorpay') {
+      void manageSubscription();
+      return;
+    }
+    Alert.alert(
+      t('settings.cancelSubscription'),
+      subscription.currentPeriodEnd
+        ? t('settings.cancelsOn', {
+            date: new Date(subscription.currentPeriodEnd).toLocaleDateString(),
+          })
+        : undefined,
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('settings.cancelSubscription'),
+          style: 'destructive',
+          onPress: () => void manageSubscription(),
+        },
+      ],
+    );
+  }, [subscription, manageSubscription]);
+
   const currentPlanIndex = PLAN_ORDER.indexOf(tier as (typeof PLAN_ORDER)[number]);
 
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 14 }}
+      contentContainerStyle={{ padding: 16, gap: 16 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     >
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('settings.planUsage')}</Text>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.planUsage')}</AppText>
 
       {/* Current plan badge */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 6, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.primary }}>
-        <Text style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.currentPlan')}: {planTitle(tier)}</Text>
-        <Text style={{ color: theme.primaryText, fontSize: 12 }}>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.primary }}>
+        <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.currentPlan')}: {planTitle(tier)}</AppText>
+        <AppText style={{ color: theme.primaryText, ...typeScale.caption }}>
           {expiresAt ? t('billing.resetsAt', { date: new Date(expiresAt).toLocaleDateString() }) : t('billing.activeNow')}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        </AppText>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Pressable
             onPress={() => setPaywall(true)}
             accessibilityRole="button"
             accessibilityLabel={t('common.upgrade')}
             style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
           >
-            <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.upgrade')}</Text>
+            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.upgrade')}</AppText>
           </Pressable>
           {tier !== 'free' ? (
             <Pressable
@@ -147,21 +214,62 @@ export default function BillingScreen() {
               accessibilityLabel={t('settings.downgrade')}
               style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.primary }}
             >
-              <Text style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.downgrade')}</Text>
+              <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.downgrade')}</AppText>
             </Pressable>
           ) : null}
         </View>
       </View>
 
-      {error ? <Text style={{ color: theme.error }}>{error}</Text> : null}
+      {subscription ? (
+        <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.manageSubscription')}</AppText>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>
+              {planTitle(subscription.planTier)} · {subscription.term === 'yearly' ? t('billing.yearly') : t('billing.monthly')}
+            </AppText>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{subscription.status}</AppText>
+          </View>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
+            {subscription.cancelAtPeriodEnd
+              ? subscription.currentPeriodEnd
+                ? t('settings.cancelsOn', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })
+                : t('shopping.cartState_cancelled')
+              : subscription.nextChargeAt
+                ? t('settings.renewsOn', { date: new Date(subscription.nextChargeAt).toLocaleDateString() })
+                : t('billing.activeNow')}
+          </AppText>
+          {subscription.rail !== 'razorpay' ? (
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.managedByStore')}</AppText>
+          ) : null}
+          {!subscription.cancelAtPeriodEnd ? (
+            <Pressable
+              onPress={confirmCancel}
+              disabled={cancelling}
+              accessibilityRole="button"
+              accessibilityLabel={subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
+              style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.error, opacity: cancelling ? 0.6 : 1 }}
+            >
+              {cancelling ? (
+                <ActivityIndicator color={theme.error} size="small" />
+              ) : (
+                <AppText style={{ color: theme.error, ...typeScale.captionStrong }}>
+                  {subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
+                </AppText>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
 
       {/* Plan comparison table */}
-      <View style={{ padding: 14, borderRadius: 16, gap: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('settings.yourPlan')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.yourPlan')}</AppText>
         {plans === null ? (
           <ActivityIndicator color={theme.primary} />
         ) : plans.length === 0 ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{error ?? t('common.empty')}</Text>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{error ?? t('common.empty')}</AppText>
         ) : (
           plans
             .filter((p) => PLAN_ORDER.includes(p.id as (typeof PLAN_ORDER)[number]))
@@ -172,31 +280,31 @@ export default function BillingScreen() {
               return (
                 <View key={p.id} style={{ gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={{ color: theme.text, fontWeight: '600' }}>{planTitle(p.id)}</Text>
-                    <Text style={{ color: theme.text, fontWeight: '700' }}>
+                    <AppText style={{ color: theme.text, fontWeight: '600' }}>{planTitle(p.id)}</AppText>
+                    <AppText style={{ color: theme.text, fontWeight: '700' }}>
                       {p.monthlyInr === -1 ? t('common.unknown') : `₹${p.monthlyInr}${t('billing.perMonth')}`}
-                    </Text>
+                    </AppText>
                   </View>
-                  <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{p.features.slice(0, 3).join(' · ')}</Text>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{p.features.slice(0, 3).join(' · ')}</AppText>
                   {isCurrent ? (
-                    <Text style={{ color: theme.success, fontWeight: '600', fontSize: 12 }}>{t('settings.yourPlan')}</Text>
+                    <AppText style={{ color: theme.success, ...typeScale.captionStrong }}>{t('settings.yourPlan')}</AppText>
                   ) : canUpgrade ? (
                     <Pressable
                       onPress={() => setPaywall(true)}
                       accessibilityRole="button"
                       accessibilityLabel={t('paywall.upgradeTo', { plan: planTitle(p.id) })}
-                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.ai }}
+                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.ai }}
                     >
-                      <Text style={{ color: theme.onAi, fontWeight: '700', fontSize: 12 }}>{t('common.upgrade')}</Text>
+                      <AppText style={{ color: theme.onAi, ...typeScale.captionStrong }}>{t('common.upgrade')}</AppText>
                     </Pressable>
                   ) : (
                     <Pressable
                       onPress={() => setPaywall(true)}
                       accessibilityRole="button"
                       accessibilityLabel={t('paywall.upgradeTo', { plan: planTitle(p.id) })}
-                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}
+                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}
                     >
-                      <Text style={{ color: theme.textSecondary, fontWeight: '600', fontSize: 12 }}>{t('common.continue')}</Text>
+                      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('common.continue')}</AppText>
                     </Pressable>
                   )}
                 </View>
@@ -206,29 +314,29 @@ export default function BillingScreen() {
       </View>
 
       {/* Invoice history */}
-      <View style={{ padding: 14, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('settings.invoices')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.invoices')}</AppText>
         {invoices.length === 0 ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('common.empty')}</Text>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('common.empty')}</AppText>
         ) : (
           invoices.map((i) => (
-            <View key={i.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, borderTopColor: theme.border }}>
+            <View key={i.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: theme.text, fontWeight: '600' }}>{i.description}</Text>
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{new Date(i.createdAt).toLocaleDateString()}</Text>
+                <AppText style={{ color: theme.text, fontWeight: '600' }}>{i.description}</AppText>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(i.createdAt).toLocaleDateString()}</AppText>
               </View>
-              <Text style={{ color: i.status === 'paid' ? theme.success : i.status === 'failed' ? theme.error : theme.warning, fontWeight: '700' }}>₹{i.amountInr}</Text>
+              <AppText style={{ color: i.status === 'paid' ? theme.success : i.status === 'failed' ? theme.error : theme.warningText, fontWeight: '700' }}>₹{i.amountInr}</AppText>
             </View>
           ))
         )}
       </View>
 
       {/* Auto-buy settings */}
-      <View style={{ padding: 14, borderRadius: 16, gap: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('settings.autoBuy')}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('settings.autoBuyDesc')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.autoBuy')}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.autoBuyDesc')}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.text }}>{t('settings.autoBuyEnabled')}</Text>
+          <AppText style={{ color: theme.text }}>{t('settings.autoBuyEnabled')}</AppText>
           <Switch
             value={autoBuy}
             onValueChange={(v) => {
@@ -240,7 +348,7 @@ export default function BillingScreen() {
           />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.text }}>{t('settings.maxPerTransaction')} (₹)</Text>
+          <AppText style={{ color: theme.text }}>{t('settings.maxPerTransaction')} (₹)</AppText>
           <Pressable
             onPress={() => {
               Alert.prompt?.(t('settings.maxPerTransaction'), t('settings.autobuyPerTxnCap'), (v) => {
@@ -254,14 +362,14 @@ export default function BillingScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('settings.maxPerTransaction')}
           >
-            <Text style={{ color: theme.ai, fontWeight: '700' }}>₹{perTxCap}</Text>
+            <AppText style={{ color: theme.ai, fontWeight: '700' }}>₹{perTxCap}</AppText>
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.text }}>{t('settings.linkMandate')}</Text>
-          <Text style={{ color: mandateLinked ? theme.success : theme.textSecondary, fontWeight: '600' }}>
+          <AppText style={{ color: theme.text }}>{t('settings.linkMandate')}</AppText>
+          <AppText style={{ color: mandateLinked ? theme.success : theme.textSecondary, fontWeight: '600' }}>
             {mandateLinked ? t('settings.mandateLinked') : t('settings.noMandate')}
-          </Text>
+          </AppText>
         </View>
         {!mandateLinked ? (
           <Pressable
@@ -270,7 +378,7 @@ export default function BillingScreen() {
             accessibilityLabel={t('settings.linkMandate')}
             style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}
           >
-            <Text style={{ color: theme.ai, fontWeight: '700' }}>{t('settings.linkMandate')}</Text>
+            <AppText style={{ color: theme.ai, fontWeight: '700' }}>{t('settings.linkMandate')}</AppText>
           </Pressable>
         ) : null}
       </View>

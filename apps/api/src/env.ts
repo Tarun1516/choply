@@ -1,36 +1,33 @@
 // Typed Cloudflare Workers bindings — single access point for env vars.
 // Secrets: DATABASE_URL (Neon Postgres pooled connection, service-role only in workers),
-// SERVICE_ROLE_KEY. Auth: Clerk (CLERK_ISSUER / CLERK_JWKS_URL). Everything else comes
-// from wrangler.toml [vars].
+// CLERK_SECRET_KEY (Clerk Backend SDK). Auth: Clerk (CLERK_ISSUER / CLERK_JWKS_URL).
+// Everything else comes from wrangler.toml [vars].
 
 export interface Env {
   DATABASE_URL?: string;
-  SERVICE_ROLE_KEY?: string;
+  /** Clerk secret key for Backend SDK (re-auth gates, account purge). */
+  CLERK_SECRET_KEY?: string;
   /** Clerk JWT issuer (e.g. https://<your-clerk-domain>). Missing → CLERK_NOT_CONFIGURED (fail-closed). */
   CLERK_ISSUER?: string;
   /** Clerk JWKS URL override. Defaults to `${CLERK_ISSUER}/.well-known/jwks.json` when unset. */
   CLERK_JWKS_URL?: string;
   /** Optional Clerk JWT audience — enforced as `aud` when set. */
   CLERK_AUDIENCE?: string;
-  /** Test-only gate: accept HS256 tokens signed with this secret (unit tests).
-   *  Mirrors the ALLOW_UNSIGNED_SAML_FOR_TESTS precedent. Must never be set
-   *  in production — the prod path is JWKS-only. */
-  CLERK_TEST_HS_SECRET?: string;
-  /** @deprecated Supabase Auth legacy — retained as optional for rollback only.
-   *  The Supabase JWT verify path is removed (Clerk-only). */
-  SUPABASE_URL?: string;
-  /** @deprecated Supabase legacy — retained as optional for rollback only. */
-  SUPABASE_ANON_KEY?: string;
-  /** @deprecated Supabase JWT secret — removed. Clerk JWKS verify is the only prod path. */
-  SUPABASE_JWT_SECRET?: string;
   R2_PUBLIC_BASE: string;
   /** HMAC key for short-lived voice-playback tokens (FR-1.6, lib/mediaSign).
    *  Unset → POST /voice-notes/:id/playback returns PROVIDER_ERROR; audio is
    *  never served unsigned. Tokens are ≤15 min, so rotation is safe. */
   MEDIA_SIGNING_SECRET?: string;
   SENTRY_DSN?: string;
+  /** Server-side analytics (PRD §11): with host + server key set, trackEvent
+   *  POSTs to PostHog /capture/; without them it emits structured log lines. */
+  POSTHOG_HOST?: string;
+  POSTHOG_SERVER_KEY?: string;
   /** Optional AI secrets — routes degrade with PROVIDER_ERROR when absent. */
   SARVAM_API_KEY?: string;
+  /** Deepgram Nova-3 — English fallback rung for the FR-1.6 STT chain
+   *  (docs/09 §1). Sarvam failures retry here when set; absent → fail closed. */
+  DEEPGRAM_API_KEY?: string;
   /** ElevenLabs Multilingual v3 — premium voice-pack TTS (docs/03 §3). Used
    *  only when the caller holds an ACTIVE priority_voice add-on; otherwise the
    *  TTS route stays on Sarvam Bulbul. Missing key → premium path is skipped,
@@ -53,6 +50,17 @@ export interface Env {
   /** Razorpay REST (orders + payment verification, §2.14/§5). */
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  /** Optional pre-created Razorpay plan IDs (reusable resources). When unset
+   *  the API lazily creates and caches a plan per tier/term/price. */
+  RAZORPAY_PLAN_PRO_MONTHLY?: string;
+  RAZORPAY_PLAN_PRO_YEARLY?: string;
+  RAZORPAY_PLAN_AI_PRO_PLUS_MONTHLY?: string;
+  RAZORPAY_PLAN_AI_PRO_PLUS_YEARLY?: string;
+  RAZORPAY_PLAN_TEAM_MONTHLY?: string;
+  RAZORPAY_PLAN_TEAM_YEARLY?: string;
+  /** Server-side RevenueCat REST key for add-on receipt verification.
+   *  Runtime config on Workers arrives on `c.env`, never `process.env`. */
+  REVENUECAT_API_KEY?: string;
   /** Trigger.dev bearer secret — background job enqueue (services/jobQueue). */
   TRIGGER_SECRET_KEY?: string;
   /** Trust & safety console secret (moderation queue access, FR-12.4). */
@@ -81,6 +89,10 @@ export interface Env {
   CERT_PIN_ALLOWLIST?: string;
   /** Optional IP allowlist (comma-separated) for the SCIM surface. */
   SCIM_ALLOWED_IPS?: string;
+  /** Supabase project URL for direct client creation (admin console, workspace invites). */
+  SUPABASE_URL?: string;
+  /** Supabase anon key for client-side operations. */
+  SUPABASE_ANON_KEY?: string;
 
   RATE_LIMIT_KV: KVNamespace;
   IDEMPOTENCY_KV: KVNamespace;

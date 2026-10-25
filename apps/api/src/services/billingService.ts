@@ -8,6 +8,9 @@ import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 import { err } from '../middleware/errors';
 import { periodStart, periodResetAt } from '@choply/shared';
+import { logAudit } from './auditLogger';
+import { notifyInbox } from './workspaceEvents';
+import { hasSubscriptionAccess, subscriptionGraceEnd } from './subscriptionAccess';
 
 export type EntitlementSource = 'revenuecat' | 'razorpay' | 'manual';
 
@@ -35,12 +38,14 @@ export interface EntitlementsView {
   };
 }
 
-/** The caller's active subscription (status active|trialing), newest first. */
+/** The caller's entitled subscription (active|trialing|past_due), newest first. */
 export async function getActiveSubscription(db: DbClient, userId: string) {
-  return db.query.subscriptions.findFirst({
-    where: (sub, { and, inArray, eq }) => and(eq(sub.userId, userId), inArray(sub.status, ['active', 'trialing'])),
-    orderBy: (sub, { desc }) => [desc(sub.createdAt)],
+  const sub = await db.query.subscriptions.findFirst({
+    where: (row, { and, inArray, eq }) =>
+      and(eq(row.userId, userId), inArray(row.status, ['active', 'trialing', 'past_due'])),
+    orderBy: (row, { desc }) => [desc(row.createdAt)],
   });
+  return hasSubscriptionAccess(sub) ? sub : null;
 }
 
 export function buildEntitlements(tier: PlanTier, source: EntitlementSource = 'manual', expiresAt?: string): EntitlementsView {
@@ -143,7 +148,7 @@ export async function incrementCounter(
     })
 }
 
-export type QuotaColumn = 'importsCount' | 'voiceNotesCount' | 'chatMsgsCount' | 'shoppingDraftsCount';
+export type QuotaColumn = 'importsCount' | 'voiceNotesCount' | 'chatMsgsCount' | 'shoppingDraftsCount' | 'substitutionLookupsCount' | 'heirloomCount';
 
 /**
  * Atomic partner-minutes consumption (PRD §9.3): same gate-and-consume shape
@@ -491,8 +496,8 @@ export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promis
     const status = eventType === 'EXPIRATION' ? 'expired' : 'cancelled';
     await db
       .update(s.subscriptions)
-      .set({ status })
-      .where(and(eq(s.subscriptions.userId, profile.id), eq(s.subscriptions.rail, 'revenuecat'), inArray(s.subscriptions.status, ['active', 'trialing'])));
+      .set({ status, gracePeriodEndsAt: null, graceReminderSentAt: null })
+      .where(and(eq(s.subscriptions.userId, profile.id), eq(s.subscriptions.rail, 'revenuecat'), inArray(s.subscriptions.status, ['active', 'trialing', 'past_due'])));
     return { applied: true };
   }
   return { applied: false };
@@ -500,13 +505,24 @@ export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promis
 
 type RzpPayment = { id?: string; status?: string; amount?: number; notes?: Record<string, string>; email?: string };
 type RzpSubscriptionEntity = { id?: string; status?: string; current_end?: number; notes?: Record<string, string> };
+type RzpRefund = { id?: string; payment_id?: string; amount?: number; status?: string; notes?: Record<string, string> };
 
 export async function applyRazorpayEvent(
   db: DbClient,
-  body: { event?: string; payload?: { payment?: { entity?: RzpPayment }; subscription?: { entity?: RzpSubscriptionEntity } } },
+  body: { event?: string; payload?: { payment?: { entity?: RzpPayment }; subscription?: { entity?: RzpSubscriptionEntity }; refund?: { entity?: RzpRefund } } },
 ): Promise<{ applied: boolean }> {
   const payment = body.payload?.payment?.entity;
   const subEntity = body.payload?.subscription?.entity;
+  const refund = body.payload?.refund?.entity;
+  const event = body.event ?? '';
+
+  // Refunds must be handled before the notes/user guard below: refund
+  // payloads may omit the payment entity's notes, and a refunded payment must
+  // revoke access even when the original attribution came from the profile.
+  if (event === 'refund.processed' || event === 'payment.refunded') {
+    return applyRazorpayRefund(db, { event, payment, refund });
+  }
+
   const notes = payment?.notes ?? subEntity?.notes ?? {};
   const userId = notes.userId;
   let profile: typeof s.profiles.$inferSelect | null = null;
@@ -515,7 +531,6 @@ export async function applyRazorpayEvent(
   } else if (!userId) {
     return { applied: false };
   }
-  const event = body.event ?? '';
 
   // One-time payments carry planTier+term in notes (PaywallSheet order flow).
   if ((event === 'payment.captured' || event === 'order.paid') && payment?.status === 'captured') {
@@ -551,18 +566,111 @@ export async function applyRazorpayEvent(
   };
   if (subEntity && subEvents[event] && profile) {
     const tier = normalizeTier(subEntity.notes?.planTier ?? notes.planTier);
-    await upsertSubscription(db, {
+    const periodEnd = subEntity.current_end ? new Date(subEntity.current_end * 1000) : addPeriod(new Date(), 'monthly');
+    // Mid-period cancellations keep access until current_period_end; only
+    // mark the row cancelled once the paid window has actually elapsed.
+    const pendingCancel = event === 'subscription.cancelled' && periodEnd.getTime() > Date.now();
+    const status = pendingCancel ? 'active' : subEvents[event];
+    const result = await upsertSubscription(db, {
       userId: profile.id,
       planTier: tier ?? 'pro',
       rail: 'razorpay',
-      status: subEvents[event],
-      term: 'monthly',
-      currentPeriodEnd: subEntity.current_end ? new Date(subEntity.current_end * 1000) : addPeriod(new Date(), 'monthly'),
+      status,
+      term: (subEntity.notes?.term ?? notes.term) === 'yearly' ? 'yearly' : 'monthly',
+      currentPeriodEnd: periodEnd,
       railSubscriptionId: subEntity.id ?? null,
+      cancelAtPeriodEnd: pendingCancel,
     });
+    if (event === 'subscription.halted' && result.newlyHalted) {
+      await notifyInbox(db, [{
+        userId: profile.id,
+        type: 'payment_failed',
+        payload: {
+          planTier: tier ?? 'pro',
+          currentPeriodEnd: periodEnd.toISOString(),
+          gracePeriodEndsAt: result.gracePeriodEndsAt?.toISOString() ?? null,
+          railSubscriptionId: subEntity.id ?? null,
+        },
+      }]);
+    }
     return { applied: true };
   }
   return { applied: false };
+}
+
+/** Razorpay refund handling: full refunds revoke immediately; partials are
+ *  audit-only. Attribution falls back from payment/subscription notes to the
+ *  customer email and finally to the subscription carrying the payment id. */
+async function applyRazorpayRefund(
+  db: DbClient,
+  input: { event: string; payment?: RzpPayment; refund?: RzpRefund },
+): Promise<{ applied: boolean }> {
+  const { payment, refund } = input;
+  const paymentId = refund?.payment_id ?? payment?.id ?? null;
+  const notes = payment?.notes ?? refund?.notes ?? {};
+  const refundAmount = Number(refund?.amount ?? 0);
+  const paymentAmount = Number(payment?.amount ?? 0);
+  const full = paymentAmount > 0 && refundAmount >= paymentAmount;
+
+  let profile: typeof s.profiles.$inferSelect | null = null;
+  const notesUserId = notes.userId;
+  if (notesUserId && /^[0-9a-f-]{36}$/i.test(notesUserId)) {
+    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, notesUserId) })) ?? null;
+  }
+  if (!profile && payment?.email) {
+    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.email, payment.email!.toLowerCase()) })) ?? null;
+  }
+  if (!profile && paymentId) {
+    const byRail = await db.query.subscriptions.findFirst({
+      where: (sub, { and, eq }) => and(eq(sub.rail, 'razorpay'), eq(sub.railSubscriptionId, paymentId)),
+      orderBy: (sub, { desc }) => [desc(sub.createdAt)],
+    });
+    if (byRail?.userId) {
+      profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, byRail.userId!) })) ?? null;
+    }
+  }
+  if (!profile) return { applied: false };
+
+  if (full) {
+    await db
+      .update(s.subscriptions)
+      .set({
+        status: 'cancelled',
+        currentPeriodEnd: new Date(),
+        gracePeriodEndsAt: null,
+        graceReminderSentAt: null,
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(s.subscriptions.userId, profile.id),
+        eq(s.subscriptions.rail, 'razorpay'),
+        inArray(s.subscriptions.status, ['active', 'trialing', 'past_due']),
+      ));
+  }
+
+  // Best-effort side effects: these tables are not guaranteed in unit fakes.
+  try {
+    await logAudit(db, {
+      workspaceId: null,
+      actorId: profile.id,
+      action: 'billing.refund_issued',
+      target: {
+        refundId: refund?.id ?? null,
+        paymentId,
+        amountMinor: refundAmount,
+        full,
+      },
+    });
+  } catch (e) {
+    console.error('refund audit failed', e);
+  }
+  await notifyInbox(db, [{
+    userId: profile.id,
+    type: 'refund_issued',
+    payload: { refundId: refund?.id ?? null, paymentId, amountMinor: refundAmount, full },
+  }]);
+
+  return { applied: true };
 }
 
 function normalizeTier(raw?: string): PlanTier | null {
@@ -581,12 +689,23 @@ function addPeriod(from: Date, term: 'monthly' | 'yearly'): Date {
 
 async function upsertSubscription(
   db: DbClient,
-  v: { userId: string; planTier: PlanTier; rail: BillingRailForSub; status: string; term: string; currentPeriodEnd: Date; railSubscriptionId?: string | null },
-) {
+  v: { userId: string; planTier: PlanTier; rail: BillingRailForSub; status: string; term: string; currentPeriodEnd: Date; railSubscriptionId?: string | null; cancelAtPeriodEnd?: boolean },
+): Promise<{ newlyHalted: boolean; gracePeriodEndsAt: Date | null }> {
   const existing = await db.query.subscriptions.findFirst({
     where: (sub, { and, eq }) => and(eq(sub.userId, v.userId), eq(sub.rail, v.rail)),
     orderBy: (sub, { desc }) => [desc(sub.createdAt)],
   });
+
+  const now = new Date();
+  const keepsGrace = v.status === 'past_due'
+    && existing?.status === 'past_due'
+    && existing.gracePeriodEndsAt != null
+    && existing.gracePeriodEndsAt.getTime() > now.getTime();
+  const gracePeriodEndsAt = keepsGrace
+    ? existing.gracePeriodEndsAt
+    : subscriptionGraceEnd(v.status, v.currentPeriodEnd, now);
+  const graceReminderSentAt = keepsGrace ? existing.graceReminderSentAt ?? null : null;
+
   if (existing) {
     await db
       .update(s.subscriptions)
@@ -596,7 +715,11 @@ async function upsertSubscription(
         term: v.term,
         currentPeriodEnd: v.currentPeriodEnd,
         railSubscriptionId: v.railSubscriptionId ?? existing.railSubscriptionId,
-        updatedAt: new Date(),
+        gracePeriodEndsAt,
+        graceReminderSentAt,
+        // A successful charge/renewal clears a pending cancellation.
+        cancelAtPeriodEnd: v.cancelAtPeriodEnd ?? false,
+        updatedAt: now,
       })
       .where(eq(s.subscriptions.id, existing.id));
   } else {
@@ -608,8 +731,16 @@ async function upsertSubscription(
       term: v.term,
       currentPeriodEnd: v.currentPeriodEnd,
       railSubscriptionId: v.railSubscriptionId ?? null,
+      gracePeriodEndsAt,
+      graceReminderSentAt,
+      cancelAtPeriodEnd: v.cancelAtPeriodEnd ?? false,
     });
   }
+
+  return {
+    newlyHalted: v.status === 'past_due' && !keepsGrace,
+    gracePeriodEndsAt,
+  };
 }
 
 type BillingRailForSub = 'revenuecat' | 'razorpay';

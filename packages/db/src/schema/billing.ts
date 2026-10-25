@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, jsonb, integer, timestamp, numeric, varchar } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, integer, timestamp, numeric, varchar, boolean } from 'drizzle-orm/pg-core';
 import { profiles } from './users';
 import { workspaces } from './workspaces';
 
@@ -22,6 +22,9 @@ export const subscriptions = pgTable('subscriptions', {
   status: varchar('status', { length: 10 }).notNull(),
   term: varchar('term', { length: 10 }).notNull(),
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+  gracePeriodEndsAt: timestamp('grace_period_ends_at', { withTimezone: true }),
+  graceReminderSentAt: timestamp('grace_reminder_sent_at', { withTimezone: true }),
+  cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -38,6 +41,10 @@ export const usageCounters = pgTable('usage_counters', {
   partnerMinutesUsed: numeric('partner_minutes_used').notNull().default('0'),
   agentRuns: jsonb('agent_runs').notNull().default('{}'),
   shoppingDraftsCount: integer('shopping_drafts_count').notNull().default(0),
+  // §9.8 (new_features.md): NF5 daily substitution-graph lookups, NF2 monthly
+  // heirloom recordings.
+  substitutionLookupsCount: integer('substitution_lookups_count').notNull().default(0),
+  heirloomCount: integer('heirloom_count').notNull().default(0),
   addonMinutesBalance: numeric('addon_minutes_balance').notNull().default('0'),
   extra: jsonb('extra'),
 }, (t) => [{ pk: { columns: [t.userId, t.periodStart, t.periodKind] } }]);

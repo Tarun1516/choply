@@ -4,12 +4,15 @@ import { Hono } from 'hono';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
+import { eq } from 'drizzle-orm';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import {
   PRICING, ADDONS, PLANS, addonPurchaseSchema, type PlanTier, type BillingRail, checkoutOrderSchema,
+  subscriptionCreateSchema,
 } from '@choply/shared';
+import { trackEvent } from '../lib/metrics';
 import {
   buildEntitlements,
   getActiveSubscription,
@@ -28,6 +31,7 @@ import {
   type InvoicePreview,
   type AddonType,
   type PlanEntitlements,
+  ANALYTICS_EVENTS,
 } from '@choply/shared';
 
 export const billingRoutes = new Hono<{ Bindings: Env }>();
@@ -74,6 +78,15 @@ billingPublicRoutes.post('/revenuecat/webhook', async (c) => {
     // Apply first delivery only — replays are already reflected in state.
     if (inserted.length > 0) {
       await applyRevenueCatEvent(db, body.event).catch((e) => console.error('revenuecat apply failed', e));
+      // PRD §11 server-authoritative conversion event (store rail).
+      const rcType = body.event?.type ?? '';
+      if (rcType === 'INITIAL_PURCHASE' || rcType === 'RENEWAL') {
+        trackEvent(c.env, body.event?.app_user_id ?? null, ANALYTICS_EVENTS.planPurchased, {
+          rail: 'revenuecat',
+          product: body.event?.product_id ?? null,
+          term: /yearly|annual/i.test(body.event?.product_id ?? '') ? 'yearly' : 'monthly',
+        });
+      }
     }
   }
   return c.json({ received: true });
@@ -110,6 +123,62 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Razorpay plans are reusable resources. Resolve them once per isolate (env
+// override wins) instead of creating a new plan on every checkout. The price
+// is part of the key, so a catalogue change naturally provisions a new plan.
+// Cold isolates may each create one plan — harmless, and the env overrides let
+// ops pin canonical IDs.
+const planIdCache = new Map<string, string>();
+const planIdInflight = new Map<string, Promise<string>>();
+
+async function resolveRazorpayPlanId(
+  env: Env,
+  auth: string,
+  planTier: 'pro' | 'ai_pro_plus' | 'team',
+  term: 'monthly' | 'yearly',
+  amountMinor: number,
+): Promise<string> {
+  const envKey = `RAZORPAY_PLAN_${planTier.toUpperCase()}_${term.toUpperCase()}` as keyof Env;
+  const override = env[envKey];
+  if (typeof override === 'string' && override) return override;
+
+  const cacheKey = `${planTier}:${term}:${amountMinor}`;
+  const cached = planIdCache.get(cacheKey);
+  if (cached) return cached;
+  const inflight = planIdInflight.get(cacheKey);
+  if (inflight) return inflight;
+
+  const pending = (async () => {
+    const res = await fetch('https://api.razorpay.com/v1/plans', {
+      method: 'POST',
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        period: term,
+        interval: 1,
+        item: {
+          name: `Choply ${planTier} (${term})`,
+          amount: amountMinor,
+          currency: 'INR',
+          description: `Choply ${planTier} subscription — ${term}`,
+        },
+        notes: { planTier, term },
+      }),
+    });
+    if (!res.ok) throw err.provider(`Razorpay plan failed (${res.status})`);
+    const plan = (await res.json()) as { id?: string };
+    if (!plan.id) throw err.provider('Razorpay plan response missing id');
+    planIdCache.set(cacheKey, plan.id);
+    return plan.id;
+  })().finally(() => planIdInflight.delete(cacheKey));
+  planIdInflight.set(cacheKey, pending);
+  return pending;
+}
+
 billingPublicRoutes.post('/razorpay/webhook', async (c) => {
   const secret = c.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) throw err.authInvalid('Webhook not configured');
@@ -126,7 +195,8 @@ billingPublicRoutes.post('/razorpay/webhook', async (c) => {
     body = JSON.parse(raw) as RzpWebhookBody;
   } catch { /* verified but malformed — log and ack */ }
 
-  const eventId = body.payload?.payment?.entity?.id ?? `${body.event ?? 'event'}:${Date.now()}`;
+  const eventId = c.req.header('X-Razorpay-Event-Id')?.trim()
+    || `${body.event ?? 'event'}:${await sha256Hex(raw)}`;
   if (db) {
     const inserted = await db.insert(s.billingEvents).values({
       rail: 'razorpay',
@@ -135,6 +205,16 @@ billingPublicRoutes.post('/razorpay/webhook', async (c) => {
     }).onConflictDoNothing({ target: s.billingEvents.railEventId }).returning({ id: s.billingEvents.id });
     if (inserted.length > 0) {
       await applyRazorpayEvent(db, body).catch((e) => console.error('razorpay apply failed', e));
+      // PRD §11 server-authoritative conversion event (UPI AutoPay rail).
+      const rzpType = body.event ?? '';
+      const rzpNotes = body.payload?.payment?.entity?.notes ?? body.payload?.subscription?.entity?.notes ?? {};
+      if (rzpType === 'payment.captured' || rzpType === 'subscription.activated' || rzpType === 'subscription.charged') {
+        trackEvent(c.env, rzpNotes.userId ?? null, ANALYTICS_EVENTS.planPurchased, {
+          rail: 'razorpay',
+          plan: rzpNotes.planTier ?? null,
+          term: rzpNotes.term ?? 'monthly',
+        });
+      }
     }
   }
   return c.json({ received: true });
@@ -149,9 +229,14 @@ interface RcEvent {
 }
 interface RzpPaymentEntity { id?: string; status?: string; amount?: number; notes?: Record<string, string>; email?: string }
 interface RzpSubscriptionEntity { id?: string; status?: string; current_end?: number; notes?: Record<string, string> }
+interface RzpRefundEntity { id?: string; payment_id?: string; amount?: number; status?: string; notes?: Record<string, string> }
 interface RzpWebhookBody {
   event?: string;
-  payload?: { payment?: { entity?: RzpPaymentEntity }; subscription?: { entity?: RzpSubscriptionEntity } };
+  payload?: {
+    payment?: { entity?: RzpPaymentEntity };
+    subscription?: { entity?: RzpSubscriptionEntity };
+    refund?: { entity?: RzpRefundEntity };
+  };
 }
 
 /** GET /billing/entitlements — typed mirror of PRD §9; clients cache ≤5 min. */
@@ -307,31 +392,26 @@ billingRoutes.post('/addons', validate(addonPurchaseSchema), async (c) => {
     );
     if (!verdict.ok) throw err.validation(`Payment verification failed: ${verdict.reason ?? 'unknown'}`);
   } else {
-    // RevenueCat receipts: when an API key is available, fall back to REST
-    // verification by GET /v1/subscribers/{app_user_id} — the webhook-first
-    // path still wins when seen in billing_events.
-    if (process.env.REVENUECAT_API_KEY) {
-      try {
-        const rcRes = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(user.id)}`, {
-          headers: { Authorization: `Bearer ${process.env.REVENUECAT_API_KEY}` },
-        });
-        if (!rcRes.ok) throw new Error('rc lookup failed');
-        const data = (await rcRes.json()) as { subscriber?: { entitlements?: Record<string, { expires_date?: string }> } };
-        // Auto-buy minutes addon only credits when the corresponding
-        // entitlement is present AND not expired.
-        const map: Record<string, string> = { partner_min_60: 'partner_minutes_60', partner_min_300: 'partner_minutes_300' };
-        const ent = data.subscriber?.entitlements?.[map[body.addonId] ?? ''];
-        if (!ent || (ent.expires_date && new Date(ent.expires_date) < new Date())) {
-          throw new Error('entitlement not active');
-        }
-      } catch (e) {
-        throw err.validation(`RevenueCat verification failed: ${e instanceof Error ? e.message : 'unknown'}`);
-      }
-    } else {
-      const seen = await db.query.billingEvents.findFirst({
-        where: (e, { eq }) => eq(e.railEventId, body.receiptOrOrderId),
+    // RevenueCat receipts: REST-verify that the entitlement is active. The key
+    // lives on `c.env` (Workers runtime config); a missing key fails closed
+    // rather than silently weakening verification.
+    const rcKey = c.env.REVENUECAT_API_KEY;
+    if (!rcKey) throw err.provider('RevenueCat not configured');
+    try {
+      const rcRes = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(user.id)}`, {
+        headers: { Authorization: `Bearer ${rcKey}` },
       });
-      if (!seen) throw err.validation('Unknown RevenueCat receipt — wait for the purchase webhook');
+      if (!rcRes.ok) throw new Error('rc lookup failed');
+      const data = (await rcRes.json()) as { subscriber?: { entitlements?: Record<string, { expires_date?: string }> } };
+      // Auto-buy minutes addon only credits when the corresponding
+      // entitlement is present AND not expired.
+      const map: Record<string, string> = { partner_min_60: 'partner_minutes_60', partner_min_300: 'partner_minutes_300' };
+      const ent = data.subscriber?.entitlements?.[map[body.addonId] ?? ''];
+      if (!ent || (ent.expires_date && new Date(ent.expires_date) < new Date())) {
+        throw new Error('entitlement not active');
+      }
+    } catch (e) {
+      throw err.validation(`RevenueCat verification failed: ${e instanceof Error ? e.message : 'unknown'}`);
     }
   }
 
@@ -374,6 +454,135 @@ billingRoutes.post('/razorpay/order', validate(checkoutOrderSchema), async (c) =
     // Hosted payment page (RN without the native SDK) — capture webhook applies.
     paymentUrl: order.short_url ?? `https://api.razorpay.com/v1/checkout/${order.id}`,
   }, 201);
+});
+
+/** POST /billing/razorpay/subscription — UPI AutoPay / card e-mandate.
+ *  Plans are cached (env override or one-time creation); the subscription's
+ *  notes carry userId/planTier/term so subscription.* webhooks attribute it.
+ *  Razorpay's standard UPI AutoPay per-debit limit is ₹15,000, so `team`
+ *  yearly (₹22,999) is flagged `upiAutopayEligible: false` and must settle
+ *  via card/e-mandate. */
+billingRoutes.post('/razorpay/subscription', validate(subscriptionCreateSchema), async (c) => {
+  const user = c.get('user');
+  const keyId = c.env.RAZORPAY_KEY_ID;
+  const keySecret = c.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw err.provider('Razorpay not configured');
+
+  const body = c.get('validated') as { planTier: 'pro' | 'ai_pro_plus' | 'team'; term: 'monthly' | 'yearly' };
+  const priceInr = body.term === 'yearly'
+    ? PRICING[body.planTier].yearlyInr
+    : PRICING[body.planTier].monthlyInr;
+  if (priceInr <= 0) throw err.validation('Selected plan is not purchasable directly');
+  const amountMinor = priceInr * 100;
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const planId = await resolveRazorpayPlanId(c.env, auth, body.planTier, body.term, amountMinor);
+
+  const res = await fetch('https://api.razorpay.com/v1/subscriptions', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      plan_id: planId,
+      // Razorpay requires an explicit finite billing cycle.
+      total_count: body.term === 'yearly' ? 10 : 120,
+      quantity: 1,
+      customer_notify: 1,
+      notes: { userId: user.id, planTier: body.planTier, term: body.term },
+    }),
+  });
+  if (!res.ok) throw err.provider(`Razorpay subscription failed (${res.status})`);
+  const subscription = (await res.json()) as { id?: string; status?: string; short_url?: string };
+  if (!subscription.id) throw err.provider('Razorpay subscription response missing id');
+
+  return c.json({
+    subscriptionId: subscription.id,
+    status: subscription.status ?? 'created',
+    amountMinor,
+    currency: 'INR',
+    keyId,
+    // Hosted authorisation page — the activated webhook grants the tier.
+    paymentUrl: subscription.short_url ?? '',
+    upiAutopayEligible: amountMinor <= 1_500_000,
+  }, 201);
+});
+
+/** GET /billing/subscription — the caller's active subscription plus the
+ *  pending-cancellation flag. Store-managed (RevenueCat) rows are read-only
+ *  here; the client deep-links to the store to manage them. */
+billingRoutes.get('/subscription', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db') as DbClient | null;
+  if (!db) throw err.provider('Database unavailable');
+
+  const plan = await resolveTier(db, user.id);
+  const sub = await getActiveSubscription(db, user.id);
+  if (!sub) return c.json({ plan, subscription: null });
+
+  const currentPeriodEnd = sub.currentPeriodEnd ? sub.currentPeriodEnd.toISOString() : null;
+  return c.json({
+    plan,
+    subscription: {
+      id: sub.id,
+      planTier: sub.planTier,
+      rail: sub.rail,
+      status: sub.status,
+      term: sub.term,
+      currentPeriodEnd,
+      nextChargeAt: sub.cancelAtPeriodEnd ? null : currentPeriodEnd,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    },
+  });
+});
+
+/** POST /billing/subscription/cancel — schedule cancellation at cycle end.
+ *  Razorpay supports `cancel_at_cycle_end`; store subscriptions (RevenueCat)
+ *  must be cancelled in the App Store / Play Store, so we return a 409 with
+ *  the manage URL instead of pretending to cancel. */
+billingRoutes.post('/subscription/cancel', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db') as DbClient | null;
+  if (!db) throw err.provider('Database unavailable');
+
+  const sub = await getActiveSubscription(db, user.id);
+  if (!sub) throw err.notFound('No active subscription');
+
+  if (sub.rail !== 'razorpay' || !sub.railSubscriptionId) {
+    return c.json({
+      cancelled: false,
+      rail: sub.rail,
+      manageUrl: sub.rail === 'revenuecat' ? 'https://apps.apple.com/account/subscriptions' : null,
+      currentPeriodEnd: sub.currentPeriodEnd ? sub.currentPeriodEnd.toISOString() : null,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      message: 'Store-managed subscription — cancel from the App Store or Play Store.',
+    }, 409);
+  }
+
+  const keyId = c.env.RAZORPAY_KEY_ID;
+  const keySecret = c.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw err.provider('Razorpay not configured');
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+
+  const res = await fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(sub.railSubscriptionId)}/cancel`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+    },
+  );
+  if (!res.ok) throw err.provider(`Razorpay cancellation failed (${res.status})`);
+
+  await db
+    .update(s.subscriptions)
+    .set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
+    .where(eq(s.subscriptions.id, sub.id));
+
+  return c.json({
+    cancelled: true,
+    cancelAtPeriodEnd: true,
+    currentPeriodEnd: sub.currentPeriodEnd ? sub.currentPeriodEnd.toISOString() : null,
+    rail: 'razorpay',
+  });
 });
 
 /** GET /billing/invoice/preview — pure GST invoice preview (no DB, no Razorpay).

@@ -37,6 +37,13 @@ export const patchSettingsSchema = z.object({
     session_summaries: z.boolean(),
   }).optional(),
   expiringSoonDays: z.number().int().min(1).max(30).optional(),
+  // changes.md §5 — one-time partner capture-mode sheet, mirrored to the
+  // account so a reinstall never re-shows it. Names only; never any key
+  // material or capture data.
+  partnerMode: z.object({
+    hasSeenModeSheet: z.boolean().optional(),
+    lastFrameMode: z.enum(['continuous', 'ondemand', 'phase_auto']).optional(),
+  }).optional(),
 });
 export const deleteAccountSchema = z.object({ confirm: z.string() });
 
@@ -94,6 +101,8 @@ export const sendMessageSchema = z.object({
 export const variantSchema = z.object({ instruction: z.string().min(1).max(500) });
 
 // ── Cooking Partner ──
+/** FR-3.14 capture cadence (changes.md §3). Absent → phase_auto. */
+export const frameModeSchema = z.enum(['continuous', 'ondemand', 'phase_auto']);
 export const createPartnerSessionSchema = z.object({
   recipeId: z.string().uuid(),
   servings: z.number().positive().optional(),
@@ -102,7 +111,13 @@ export const createPartnerSessionSchema = z.object({
   voice: z.string().optional(),
   dietaryTweaks: z.string().optional(),
   resumeSessionId: z.string().uuid().optional(),
+  frameMode: frameModeSchema.optional(),
 });
+/** PATCH /partner/sessions/:id/frame-mode — mid-session switch (changes.md §4).
+ *  The switch is an in-stream parameter update: the client must NOT reconnect
+ *  LiveKit, which would burn the ~10-minute socket cap and force a resume-token
+ *  round-trip. */
+export const patchFrameModeSchema = z.object({ frameMode: frameModeSchema });
 export const endPartnerSessionSchema = z.object({
   reason: z.enum(['user', 'auto', 'error']),
   rating: z.number().int().min(1).max(5).optional(),
@@ -117,7 +132,7 @@ export const rateSessionSchema = z.object({
   notes: z.string().max(2000).optional(),
 });
 export const sessionEventSchema = z.object({
-  type: z.enum(['substitution', 'barge_in', 'replan', 'safety_warning', 'off_path_flag']),
+  type: z.enum(['substitution', 'barge_in', 'replan', 'safety_warning', 'off_path_flag', 'frame_mode_change', 'phase_change']),
   payload: z.record(z.unknown()),
 });
 // Minute heartbeat (PRD §9.3 metering) — its own schema, not sessionEventSchema:
@@ -368,6 +383,10 @@ export const checkoutOrderSchema = z.object({
   term: z.enum(['monthly', 'yearly']),
 });
 
+// Razorpay subscription creation — same sellable plan/term gate as one-time
+// orders; kept as a named schema so the two contracts can diverge safely.
+export const subscriptionCreateSchema = checkoutOrderSchema;
+
 export const auditRetentionSchema = z.object({
   retentionDays: z.number().int().min(1).max(3650).optional(),
 });
@@ -513,7 +532,94 @@ export const samlAssertionSchema = z.object({
 export const samlLogoutSchema = z.object({
   sessionIndex: z.string().max(255).optional(),
   nameId: z.string().min(1).max(512).optional(),
-  reason: z.string().max(255).optional(),
+  reason: z.string().min(1).max(255).optional(),
   SAMLRequest: z.string().min(1).optional(),
   RelayState: z.string().max(2048).optional(),
+});
+
+// ── §9.8 — new_features.md (NF1–NF8, B1–B3) ──
+
+// NF7 — health guardian household profiles.
+const guardianTokenArray = z.array(z.string().min(1).max(80)).max(40);
+export const dietaryProfileSchema = z.object({
+  memberName: z.string().min(1).max(80),
+  kind: z.enum(['allergy', 'condition', 'preference']),
+  /** Lowercase trigger tokens matched against ingredient names/canonical keys
+   *  and `ingredients.allergens` (e.g. 'peanut', 'lactose', 'high_sodium'). */
+  allergens: guardianTokenArray.default([]),
+  conditions: guardianTokenArray.default([]),
+  severity: z.enum(['fatal', 'moderate', 'mild']).optional(),
+  note: z.string().max(500).optional(),
+  active: z.boolean().default(true),
+});
+export const dietaryProfilePatchSchema = dietaryProfileSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'at least one field required' });
+/** POST /dietary/evaluate — which household profiles conflict with these ingredients? */
+export const dietaryEvaluateSchema = z.object({
+  ingredients: z.array(z.string().min(1).max(200)).min(1).max(100),
+});
+
+// NF2 — heirloom capture ("Grandma mode").
+export const heirloomCreateSchema = z.object({
+  language: z.string().min(2).max(20),
+  durationSec: z.number().int().min(30).max(900), // 15-minute recording cap
+  title: z.string().min(1).max(200).optional(),
+});
+export const heirloomConfirmSchema = z.object({
+  title: z.string().min(1).max(200),
+  /** Structured recipe body (ingredients/steps/servings) as edited by the user. */
+  body: z.record(z.unknown()),
+  language: z.string().min(2).max(20),
+  servings: z.number().positive().max(100).optional(),
+  cuisine: z.string().max(80).optional(),
+});
+
+// NF5 — community substitution graph.
+export const substitutionContributeSchema = z.object({
+  fromKey: z.string().min(1).max(120),
+  toKey: z.string().min(1).max(120),
+  ratioText: z.string().max(120).optional(),
+  techniqueDelta: z.string().max(500).optional(),
+  flavorNote: z.string().max(300).optional(),
+});
+
+// NF6 — creator monetization.
+export const creatorApplySchema = z.object({
+  payoutHandleType: z.enum(['upi', 'bank']),
+  payoutHandle: z.string().min(4).max(80),
+  bio: z.string().max(500).optional(),
+});
+export const creatorProductSchema = z
+  .object({
+    type: z.enum(['collection', 'cookalong_ticket']),
+    title: z.string().min(1).max(120),
+    description: z.string().max(1000).optional(),
+    priceInr: z.number().int().min(1).max(100_000),
+    collectionId: z.string().uuid().optional(),
+    cookalongId: z.string().uuid().optional(),
+  })
+  .refine((v) => (v.type === 'collection' ? Boolean(v.collectionId) : Boolean(v.cookalongId)), {
+    message: 'collection products need collectionId; cookalong tickets need cookalongId',
+  });
+// Razorpay one-time purchase confirmation (HMAC verified server-side).
+export const creatorPurchaseConfirmSchema = z.object({
+  razorpayOrderId: z.string().min(1),
+  razorpayPaymentId: z.string().min(1),
+  razorpaySignature: z.string().min(1),
+});
+
+// B1 — enterprise org grouping.
+export const createOrgSchema = z.object({ name: z.string().min(1).max(120) });
+export const orgOutletSchema = z.object({ workspaceId: z.string().uuid() });
+// B2 — dish-cost rollup window.
+export const dishCostQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+// NF1 — video-sync telemetry bodies (feature itself is client-side).
+export const videoSyncEventSchema = z.object({
+  recipeId: z.string().uuid(),
+  stepOrder: z.number().int().positive().optional(),
 });

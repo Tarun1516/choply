@@ -123,6 +123,11 @@ describe('plan entitlements are actually enforced', () => {
       'ingredientLocalization',
       'minutePacks',
       'taskListAutoComplete',
+      // new_features.md §9.8 surfaces declared in the matrix ahead of their
+      // gates — move each out of this list when its route enforces it.
+      'healthGuardianLive',
+      'complianceDashboard',
+      'dishCosting',
     ]);
     const free = Object.keys(PLANS.free) as (keyof typeof PLANS.free)[];
     const src = `${apiSource}\n${workersSource}\n${sharedSource}`;

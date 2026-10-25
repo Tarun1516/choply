@@ -38,7 +38,11 @@
     "discard": "Discard",
     "restoreDraft": "Restore",
     "tapToRetry": "tap to retry",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "unavailable": "Not available on this device",
+    "loadingContent": "Loading content…",
+    "view": "View",
+    "refresh": "Refresh"
   },
   "tabs": {
     "home": "Home",
@@ -84,7 +88,9 @@
     "startOver": "Start over",
     "clerkKeyMissing": "Dev only: EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is missing — running offline signed-out. Add it from the Clerk Dashboard API keys page.",
     "phoneUnavailable": "Phone OTP is not enabled for this app (CLERK_PHONE_UNAVAILABLE). Please sign in with email.",
-    "authNeedsStep": "Sign-in needs one more step ({{status}}). Please try again or contact support."
+    "authNeedsStep": "Sign-in needs one more step ({{status}}). Please try again or contact support.",
+    "sessionExpiredTitle": "Your session expired",
+    "sessionExpiredBody": "Please sign in again to continue."
   },
   "onboarding": {
     "languageTitle": "Choose your language",
@@ -336,7 +342,27 @@
     "dietTagsDetected": "Dietary tags detected on import",
     "notesPlaceholder": "Private notes — substitutions, timings, what to do next time…",
     "offlineCached": "You are offline — showing the last saved copy.",
-    "scaleBatches": "Batches"
+    "scaleBatches": "Batches",
+    "needsAmount": "needs amount",
+    "reviewHint": "Imported — worth double-checking:",
+    "reviewField": {
+      "title": "the title",
+      "ingredients": "ingredients",
+      "steps": "steps",
+      "servings": "servings",
+      "timing": "cooking times"
+    },
+    "titleFromVideo": "Title taken from the source video",
+    "titleFromVideoBy": "Title taken from {{author}}'s video",
+    "titleLabel": "Title",
+    "descriptionLabel": "Description",
+    "coverUrlLabel": "Cover photo URL",
+    "titleRequired": "Give your recipe a name",
+    "coverUrlInvalid": "Enter a full URL starting with https://",
+    "servingsInvalid": "Servings must be 1 or more",
+    "savedTitle": "Recipe saved",
+    "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
+    "viewRecipe": "View recipe"
   },
   "partner": {
     "setup": "Cooking Partner setup",
@@ -455,7 +481,24 @@
     "deduct": "Deduct",
     "aiMistakesDisclaimer": "Choply can make mistakes — verify quantities, doneness and food safety before serving.",
     "muteMic": "Mute mic",
-    "unmuteMic": "Unmute"
+    "unmuteMic": "Unmute",
+    "modeSheetTitle": "How closely should Choply watch?",
+    "modeSheetBody": "Choose how much attention your cooking partner pays to your pan.",
+    "modeWatch": "Watch closely",
+    "modeWatchDesc": "Choply keeps its eyes on your pan so it catches things the moment they happen.",
+    "modeBalanced": "Balanced",
+    "modeBalancedDesc": "Choply keeps an eye on things and speaks up when it matters.",
+    "modeSave": "Save minutes",
+    "modeSaveDesc": "Choply looks when you ask — your partner time stretches furthest.",
+    "modeChangeAnytime": "You can change this any time while cooking.",
+    "modeUnlimited": "Unlimited",
+    "hudMinLeft": "min left",
+    "hudBurn": "{{x}}× quota",
+    "hudAboutLeft": "about {{n}} min left",
+    "hudLow": "Running low — switch to Save minutes to stretch them.",
+    "phaseWatch": "Watching your pan",
+    "phaseWaiting": "Simmering — I'll check back in 10 minutes.",
+    "phaseTalking": "Listening"
   },
   "ai": {
     "askChoply": "Ask Choply",
@@ -563,7 +606,8 @@
     "runsLeftCount": "{{count}} runs left",
     "run": "Run",
     "voiceHeardNothing": "Could not hear a command — try again",
-    "stopAndRun": "Stop & run"
+    "stopAndRun": "Stop & run",
+    "loadingRun": "Loading run…"
   },
   "pantry": {
     "title": "Pantry",
@@ -654,7 +698,13 @@
     "skippedCount": "Skipped {{count}} (no unit, or plan limit).",
     "planLimitReached": "You have reached your plan pantry limit.",
     "couldNotAdd": "Could not add to pantry",
-    "addedToPantry": "Added to pantry"
+    "addedToPantry": "Added to pantry",
+    "itemNameLabel": "Item",
+    "qtyLabel": "Quantity",
+    "unitLabel": "Unit",
+    "expiryLabel": "Expiry date",
+    "expiryHint": "Format YYYY-MM-DD — leave blank if unsure.",
+    "quantityInvalid": "Quantity must be 1 or more"
   },
   "calendar": {
     "title": "Calendar",
@@ -780,7 +830,13 @@
     "confirmThreeGroups": "Confirm 3 groups to prove you wrote them down",
     "groupN": "Group {{n}}",
     "eightDigits": "8 digits",
-    "confirmAndEnable": "Confirm and enable vault"
+    "confirmAndEnable": "Confirm and enable vault",
+    "noSkipNote": "There is no way to skip this — without the phrase, these recipes cannot be opened again.",
+    "unrecoverableCopy": "We can't recover these recipes — not even Choply can read them. If you have the phrase saved somewhere else, try it there.",
+    "nagTitle": "Is your recovery phrase somewhere safe?",
+    "nagBody": "Your encrypted recipes can only be opened with your recovery phrase. Take a moment to check it is written down.",
+    "nagConfirm": "It's stored safely",
+    "nagLater": "Remind me later"
   },
   "workspaces": {
     "title": "Workspaces",
@@ -943,7 +999,11 @@
     "pinned": "Pinned",
     "updateFailed": "Could not update",
     "editPlaceholder": "Memory text",
-    "forgetDone": "Deleted {n} memories."
+    "forgetDone": "Deleted {n} memories.",
+    "matchedSemantic": "Matches your cooking history",
+    "matchedIngredients": "Ingredients you mentioned",
+    "matchedFrequent": "You cook this often",
+    "matchedRecent": "Cooked recently"
   },
   "community": {
     "title": "Community",
@@ -1031,6 +1091,10 @@
     "imperial": "Imperial",
     "planUsage": "Plan & usage",
     "manageSubscription": "Manage subscription",
+    "cancelSubscription": "Cancel subscription",
+    "cancelsOn": "Cancels on {{date}}",
+    "renewsOn": "Renews on {{date}}",
+    "managedByStore": "Managed by the App Store or Play Store.",
     "memory": "Memory",
     "privacyVault": "Privacy & Vault",
     "notifications": "Notifications",
@@ -1159,7 +1223,8 @@
         "desc": "Version, licenses, contact"
       }
     },
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "changePhoto": "Change photo"
   },
   "billing": {
     "free": "Free",
@@ -1213,7 +1278,13 @@
     "allOff": "All off",
     "quietHours": "Quiet hours",
     "quietFrom": "From",
-    "quietTo": "To"
+    "quietTo": "To",
+    "channelReminders": "Meal reminders & alerts",
+    "timerDone": "Timer done",
+    "cookToday": "Cook {{recipe}} today",
+    "cookTodayBody": "Your planned meal is today. Check the pantry flags before you shop.",
+    "startingSoon": "{{recipe}} — {{slot}}",
+    "startingSoonBody": "Start cooking in about an hour — ingredients were checked when you booked."
   },
   "errors": {
     "network": "No internet connection",
@@ -1273,6 +1344,99 @@
   },
   "notFound": {
     "title": "This screen does not exist.",
-    "goHome": "Go home"
+    "goHome": "Go home",
+    "body": "The page you're looking for doesn't exist or was moved."
+  },
+  "nf": {
+    "savingsTitle": "Your savings",
+    "savingsSubtitle": "What cooking at home saved you",
+    "savingsFoodSaved": "Food saved from waste",
+    "savingsWasteLost": "Went to waste",
+    "savingsMealsCooked": "Meals cooked",
+    "savingsVsOrdering": "Saved vs ordering in",
+    "savingsStreak": "{{weeks}}-week cooking streak",
+    "savingsExportPdf": "Download receipt (PDF)",
+    "savingsEmpty": "Cook a meal with your partner to start seeing savings.",
+    "savingsHistory": "History",
+    "dietaryTitle": "Health guardian",
+    "dietarySubtitle": "We remember your family's allergies so you don't have to ask",
+    "dietaryAddMember": "Add family member",
+    "dietaryMemberName": "Name (e.g. Aarav)",
+    "dietaryKindAllergy": "Allergy",
+    "dietaryKindCondition": "Condition",
+    "dietaryKindPreference": "Preference",
+    "dietaryTriggers": "Trigger foods (comma separated)",
+    "dietarySeverity": "Severity",
+    "dietaryFatal": "Fatal — always block",
+    "dietaryModerate": "Moderate — ask me first",
+    "dietaryMild": "Mild — just warn",
+    "dietaryEmpty": "No profiles yet. Add your family so every recipe, swap and cart gets checked.",
+    "dietaryCheckRecipe": "Check ingredients",
+    "dietaryConflictWith": "Conflicts with {{name}}",
+    "substitutionsTitle": "Kitchen swaps",
+    "substitutionsSubtitle": "What other home cooks use instead",
+    "substitutionsLookup": "Find a swap",
+    "substitutionsFrom": "Out of…",
+    "substitutionsTo": "Use instead…",
+    "substitutionsNoHit": "No known swap yet — be the first to add one.",
+    "substitutionsContribute": "Share your swap",
+    "substitutionsRatio": "How much to use",
+    "substitutionsTechnique": "Any technique change?",
+    "substitutionsFlavor": "Flavour note",
+    "substitutionsPending": "Thanks! Your swap is waiting for a quick review.",
+    "substitutionsBrowse": "Browse all",
+    "heirloomTitle": "Family recipes",
+    "heirloomSubtitle": "Record a loved one cooking — keep their recipe and their voice forever",
+    "heirloomRecord": "Record",
+    "heirloomStop": "Stop",
+    "heirloomLanguage": "Language",
+    "heirloomProcessing": "Listening and writing it down…",
+    "heirloomReady": "Ready to review",
+    "heirloomFailed": "We couldn't hear it clearly. Try again.",
+    "heirloomRetry": "Try again",
+    "heirloomConfirm": "Save as recipe",
+    "heirloomSaved": "Saved to your library",
+    "heirloomListen": "Play recording",
+    "cookingIqTitle": "Cooking IQ",
+    "cookingIqSubtitle": "What your own cooking teaches you",
+    "cookingIqTimesCooked": "Cooked {{count}}×",
+    "cookingIqAvgTime": "Avg {{minutes}} min",
+    "cookingIqInsightBadge": "New insight",
+    "cookingIqEmpty": "Cook the same dish a few times and patterns appear here.",
+    "creatorTitle": "Creator studio",
+    "creatorSubtitle": "Sell your recipe collections, host ticketed cook-alongs",
+    "creatorApply": "Become a creator",
+    "creatorStatusApplied": "Application received",
+    "creatorStatusApproved": "Approved creator",
+    "creatorPayoutHandle": "UPI ID or bank handle",
+    "creatorNewProduct": "New paid product",
+    "creatorPrice": "Price (₹)",
+    "creatorBuy": "Buy for ₹{{price}}",
+    "creatorOwned": "Owned",
+    "creatorEarningsDue": "Earnings due: ₹{{amount}}",
+    "creatorPurchases": "My purchases",
+    "creatorPaymentNote": "Payment completes in Razorpay; access unlocks instantly after verification.",
+    "opsTitle": "Kitchen ops",
+    "opsSubtitle": "Consistency and cost across your outlets",
+    "opsCompliance": "Consistency",
+    "opsDishCosts": "Dish costs",
+    "opsByCook": "By cook",
+    "opsByDish": "By dish",
+    "opsScore": "Score {{score}}",
+    "opsSessions": "{{count}} sessions",
+    "opsExportCsv": "Export CSV",
+    "opsExportPdf": "Export PDF",
+    "opsOrgs": "Organizations",
+    "opsCreateOrg": "New organization",
+    "opsComparison": "Outlet comparison",
+    "videoSyncOpen": "Cook with the video",
+    "videoSyncReplay": "Replay this step",
+    "videoSyncBehind": "You're a little behind — the video paused for you.",
+    "optimizeWeek": "Optimize my week",
+    "optimizeRunning": "Planning the cheapest week…",
+    "optimizeBudgetMet": "Plan fits your budget",
+    "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
+    "optimizeApply": "Add to calendar",
+    "toolsRow": "Kitchen tools"
   }
 }

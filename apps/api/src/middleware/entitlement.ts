@@ -6,6 +6,7 @@ import { PLANS, periodStart, periodResetAt, type PlanTier } from '@choply/shared
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import { err } from './errors';
+import { hasSubscriptionAccess } from '../services/subscriptionAccess';
 
 export type CounterKey =
   | 'imports'
@@ -15,7 +16,11 @@ export type CounterKey =
   | 'agentRuns'
   | 'pantryItems'
   | 'shareLinks'
-  | 'reminders';
+  | 'reminders'
+  // §9.8 (new_features.md): NF5 community substitution graph lookups (daily),
+  // NF2 heirloom recordings (monthly).
+  | 'substitutionLookups'
+  | 'heirloomRecordings';
 
 /** Where the plan for a caller comes from (billingService resolves actuals). */
 export interface EntitlementContext {
@@ -34,9 +39,10 @@ export async function resolveTier(db: DbClient | null, userId: string): Promise<
   if (!db) return 'free';
   const sub = await db.query.subscriptions.findFirst({
     where: (s, { and, inArray, eq }) =>
-      and(eq(s.userId, userId), inArray(s.status, ['active', 'trialing'])),
+      and(eq(s.userId, userId), inArray(s.status, ['active', 'trialing', 'past_due'])),
     orderBy: (s, { desc }) => [desc(s.createdAt)],
   });
+  if (!hasSubscriptionAccess(sub)) return 'free';
   const plan = sub?.planTier as PlanTier | undefined;
   return plan && plan in PLANS ? plan : 'free';
 }
@@ -83,13 +89,15 @@ export async function enforceCounter(
   }
 }
 
-function counterValue(key: string, row: { importsCount: number; voiceNotesCount: number; chatMsgsCount: number; partnerMinutesUsed: string | null; agentRuns: unknown }) {
+function counterValue(key: string, row: { importsCount: number; voiceNotesCount: number; chatMsgsCount: number; partnerMinutesUsed: string | null; agentRuns: unknown; substitutionLookupsCount?: number; heirloomCount?: number }) {
   switch (key) {
     case 'imports': return row.importsCount;
     case 'voiceNotes': return row.voiceNotesCount;
     case 'discoveryMsgs': return row.chatMsgsCount;
     case 'partnerMinutes': return Number(row.partnerMinutesUsed ?? 0);
     case 'agentRuns': return Object.values((row.agentRuns as Record<string, number>) ?? {}).reduce((a, b) => a + b, 0);
+    case 'substitutionLookups': return row.substitutionLookupsCount ?? 0;
+    case 'heirloomRecordings': return row.heirloomCount ?? 0;
     default: return 0;
   }
 }
