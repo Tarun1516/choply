@@ -67,3 +67,4 @@ closed it. All tasks are **done** as of 2026-10-25 in the working tree.
 - [x] tests: api 589 · shared 187 · mobile 555
 - [x] guards: check-handbook-sync, check-rls-coverage
 - [x] `.env.example` documents new env vars (`RAZORPAY_PLAN_*`, `REVENUECAT_API_KEY`)
+- [x] Bonus: zod-coverage (creator/substitutions status routes) and 4pt-spacing guard violations closed (`84fe65c`)

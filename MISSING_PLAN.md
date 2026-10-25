@@ -18,10 +18,13 @@
 | `scripts/check-handbook-sync.ts` | ✅ PRD §8/§9 ↔ constants mirror |
 | `scripts/check-rls-coverage.ts` | ✅ RLS on every table |
 
-Unrelated pre-existing findings (out of scope): `check-zod-coverage` flags raw
-`c.req.json()` in `routes/creator.ts:364` and `routes/substitutions.ts:189`;
-`check-spacing` flags spacing nits in heirloom/ops/savings/partner screens;
-`check-schema-drift` needs the local Postgres stack running (ECONNREFUSED here).
+Pre-existing guard findings noted during the audit — **closed 2026-10-25**
+(commit `84fe65c`): `check-zod-coverage` raw `c.req.json()` in
+`routes/creator.ts` and `routes/substitutions.ts` now use `validate(...)` with
+typed schemas; `check-spacing` 4pt-grid violations in calendar / cooking-iq /
+dietary / heirloom / ops / savings / partner / SyncedRecipeVideo screens are
+fixed. Both guards now pass. `check-schema-drift` still requires the local
+Postgres stack running (ECONNREFUSED without it).
 
 ---
 
