@@ -8,17 +8,21 @@
 // Month mode renders the planDate month (Monday-first) with per-day dots;
 // Day mode lists the planDate slots with entries and entry links.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, ScrollView, Alert } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, ScrollView, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { t } from '@/lib/i18n';
-import { listCalendar, bookMeal, moveCalendarEntry, buildRrule, type CalendarEntry, type MoveScope } from '@/lib/endpoints';
+import { listCalendar, bookMeal, moveCalendarEntry, buildRrule, startAgentRun, fetchAgentRun, type CalendarEntry, type MoveScope } from '@/lib/endpoints';
+import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import CalendarPicker from '@/components/CalendarPicker';
 import MealSlotPicker, { type MealSlot } from '@/components/MealSlotPicker';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
-const SLOT_LABEL: Record<string, string> = { breakfast: '🍳', lunch: '🥘', dinner: '🍛', snack: '🍪' };
+const SLOT_ICON: Record<string, IconName> = { breakfast: 'croissant', lunch: 'cooking-pot', dinner: 'utensils-crossed', snack: 'cookie' };
 const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const MOVE_SCOPES: MoveScope[] = ['this', 'following', 'all'];
 type Slot = (typeof SLOTS)[number];
@@ -229,12 +233,12 @@ export default function CalendarScreen() {
           accessibilityState={{ selected: mode === m }}
           style={{
             paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
-            borderColor: theme.border, backgroundColor: mode === m ? theme.ai : '#FFFFFF',
+            borderColor: theme.border, backgroundColor: mode === m ? theme.ai : theme.surface,
           }}
         >
-          <Text style={mode === m ? { color: theme.onAi, fontWeight: '700' } : { color: theme.textSecondary, fontWeight: '600' }}>
+          <AppText style={mode === m ? { color: theme.onAi, fontWeight: '700' } : { color: theme.textSecondary, fontWeight: '600' }}>
             {m === 'list' ? t('calendar.listTab') : m === 'plan' ? t('calendar.planTab') : m === 'month' ? t('calendar.month') : t('calendar.day')}
-          </Text>
+          </AppText>
         </Pressable>
       ))}
     </View>
@@ -266,28 +270,28 @@ export default function CalendarScreen() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.bg }}
-        contentContainerStyle={{ padding: 20, gap: 12 }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
         refreshControl={refresh}
       >
-        <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('calendar.title')}</Text>
+        <AppText style={{ ...typeScale.titleL,}}>{t('calendar.title')}</AppText>
         {modeToggle}
         {error ? (
           <Pressable onPress={() => void load()}>
-            <Text style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</Text>
+            <AppText style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</AppText>
           </Pressable>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable onPress={() => shiftMonth(-1)} accessibilityRole="button" accessibilityLabel="previous month" style={{ padding: 10 }}>
-            <Text style={{ fontSize: 20 }}>‹</Text>
+          <Pressable onPress={() => shiftMonth(-1)} accessibilityRole="button" accessibilityLabel="previous month" style={{ padding: 12 }}>
+            <Icon name="chevron-left" size={20} color={theme.text} />
           </Pressable>
-          <Text style={{ fontSize: 17, fontWeight: '700' }}>{monthLabel}</Text>
-          <Pressable onPress={() => shiftMonth(1)} accessibilityRole="button" accessibilityLabel="next month" style={{ padding: 10 }}>
-            <Text style={{ fontSize: 20 }}>›</Text>
+          <AppText style={{ ...typeScale.titleM,}}>{monthLabel}</AppText>
+          <Pressable onPress={() => shiftMonth(1)} accessibilityRole="button" accessibilityLabel="next month" style={{ padding: 12 }}>
+            <Icon name="chevron-right" size={20} color={theme.text} />
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row' }}>
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-            <Text key={i} style={{ flex: 1, textAlign: 'center', color: theme.textSecondary, fontWeight: '600' }}>{d}</Text>
+            <AppText key={i} style={{ flex: 1, textAlign: 'center', color: theme.textSecondary, fontWeight: '600' }}>{d}</AppText>
           ))}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -308,10 +312,15 @@ export default function CalendarScreen() {
               >
                 {day ? (
                   <>
-                    <Text style={{ fontWeight: selected ? '700' : '400', color: selected ? '#fff' : '#1C1917' }}>
+                    <AppText style={{ fontWeight: selected ? '700' : '400', color: selected ? theme.onAi : theme.text }}>
                       {Number(day.slice(8, 10))}
-                    </Text>
-                    {has > 0 ? <Text style={{ color: selected ? '#fff' : theme.secondary, fontSize: 10 }}>●{has > 1 ? has : ''}</Text> : <Text style={{ fontSize: 10 }}> </Text>}
+                    </AppText>
+                    {has > 0 ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: selected ? theme.onAi : theme.secondary }} />
+                        {has > 1 ? <AppText style={{ color: selected ? theme.onAi : theme.secondaryText, ...typeScale.caption }}>{has}</AppText> : null}
+                      </View>
+                    ) : <AppText style={{ ...typeScale.caption }}> </AppText>}
                   </>
                 ) : null}
               </Pressable>
@@ -320,22 +329,22 @@ export default function CalendarScreen() {
         </View>
         {mode === 'day' ? (
           <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 17, fontWeight: '700' }}>{planDate}</Text>
+            <AppText style={{ ...typeScale.titleM,}}>{planDate}</AppText>
             {dayEntries.length === 0 ? (
-              <Text style={{ color: theme.textSecondary }}>{t('calendar.empty')}</Text>
+              <AppText style={{ color: theme.textSecondary }}>{t('calendar.empty')}</AppText>
             ) : (
               dayEntries.map((e) => (
                 <Pressable
                   key={e.id}
                   onPress={() => router.push(`/calendar/entry/${e.id}`)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
                 >
-                  <Text style={{ fontSize: 22 }}>{SLOT_LABEL[e.slot] ?? '🍽️'}</Text>
+                  <Icon name={SLOT_ICON[e.slot] ?? 'utensils-crossed'} size={22} color={theme.primaryText} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '600' }}>{e.title ?? `${t('calendar.recipe')} ${e.recipeId.slice(0, 8)}`}</Text>
-                    <Text style={{ color: theme.textSecondary }}>{e.slot} · {e.servings} {t('calendar.servings')}</Text>
+                    <AppText style={{ fontWeight: '600' }}>{e.title ?? `${t('calendar.recipe')} ${e.recipeId.slice(0, 8)}`}</AppText>
+                    <AppText style={{ color: theme.textSecondary }}>{e.slot} · {e.servings} {t('calendar.servings')}</AppText>
                   </View>
-                  {e.cookedAt ? <Text style={{ color: theme.success, fontWeight: '600' }}>{t('calendar.cooked')}</Text> : null}
+                  {e.cookedAt ? <AppText style={{ color: theme.success, fontWeight: '600' }}>{t('calendar.cooked')}</AppText> : null}
                 </Pressable>
               ))
             )}
@@ -349,47 +358,47 @@ export default function CalendarScreen() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.bg }}
-        contentContainerStyle={{ padding: 20, gap: 12 }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
         refreshControl={refresh}
       >
-        <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('calendar.title')}</Text>
-        <Text style={{ color: theme.textSecondary }}>{t('calendar.planHint')}</Text>
+        <AppText style={{ ...typeScale.titleL,}}>{t('calendar.title')}</AppText>
+        <AppText style={{ color: theme.textSecondary }}>{t('calendar.planHint')}</AppText>
         {modeToggle}
         {error ? (
           <Pressable onPress={() => void load()}>
-            <Text style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</Text>
+            <AppText style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</AppText>
           </Pressable>
         ) : null}
 
         <CalendarPicker value={planDate} onChange={setPlanDate} />
 
         {recipeId ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={{ fontWeight: '600' }}>{t('recipe.servingsLabel')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <AppText style={{ fontWeight: '600' }}>{t('recipe.servingsLabel')}</AppText>
             <Pressable
               onPress={() => setServings((s) => Math.max(1, s - 1))}
               accessibilityRole="button"
               accessibilityLabel="fewer servings"
-              style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 6 }}
+              style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 8 }}
             >
-              <Text style={{ fontWeight: '700' }}>−</Text>
+              <AppText style={{ fontWeight: '700' }}>−</AppText>
             </Pressable>
-            <Text style={{ fontWeight: '700', minWidth: 20, textAlign: 'center' }}>{servings}</Text>
+            <AppText style={{ fontWeight: '700', minWidth: 20, textAlign: 'center' }}>{servings}</AppText>
             <Pressable
               onPress={() => setServings((s) => Math.min(24, s + 1))}
               accessibilityRole="button"
               accessibilityLabel="more servings"
-              style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 6 }}
+              style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 8 }}
             >
-              <Text style={{ fontWeight: '700' }}>+</Text>
+              <AppText style={{ fontWeight: '700' }}>+</AppText>
             </Pressable>
           </View>
         ) : null}
 
         {/* FR-5.1 recurrence picker — only meaningful when booking a recipe. */}
         {recipeId ? (
-          <View style={{ gap: 6 }}>
-            <Text style={{ fontWeight: '600' }}>{t('calendar.repeatLabel')}</Text>
+          <View style={{ gap: 8 }}>
+            <AppText style={{ fontWeight: '600' }}>{t('calendar.repeatLabel')}</AppText>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {([
                 { value: 'none', labelKey: 'calendar.repeatNone' },
@@ -406,22 +415,22 @@ export default function CalendarScreen() {
                     accessibilityState={{ selected }}
                     accessibilityLabel={t(opt.labelKey)}
                     style={{
-                      paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1,
+                      paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
                       borderColor: selected ? theme.primary : theme.border,
-                      backgroundColor: selected ? theme.primarySoft : '#FFFFFF',
+                      backgroundColor: selected ? theme.primarySoft : theme.surface,
                     }}
                   >
-                    <Text style={{ color: selected ? theme.primary : theme.textSecondary, fontWeight: '600', fontSize: 13 }}>
+                    <AppText style={{ color: selected ? theme.primary : theme.textSecondary, ...typeScale.bodyStrong }}>
                       {t(opt.labelKey)}
-                    </Text>
+                    </AppText>
                   </Pressable>
                 );
               })}
             </View>
             {repeat !== 'none' ? (
-              <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
                 {repeat === 'weekly' ? t('calendar.repeatWeeklyHint') : t('calendar.repeatHint')}
-              </Text>
+              </AppText>
             ) : null}
           </View>
         ) : null}
@@ -429,10 +438,10 @@ export default function CalendarScreen() {
         <MealSlotPicker schedule={schedule} weekStart={weekStart} onPick={onPickCell} onDropMove={onDropMove} />
 
         {moveTarget ? (
-          <View style={{ gap: 8, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.ai }}>
-            <Text style={{ fontWeight: '600' }}>
+          <View style={{ gap: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.ai }}>
+            <AppText style={{ fontWeight: '600' }}>
               {t('calendar.movingTitle', { title: moveTarget.title ?? moveTarget.slot })}
-            </Text>
+            </AppText>
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {SLOTS.map((slot) => (
                 <Pressable
@@ -442,24 +451,24 @@ export default function CalendarScreen() {
                   accessibilityLabel={slot}
                   accessibilityState={{ selected: moveSlot === slot }}
                   style={{
-                    borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8,
+                    borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8,
                     borderColor: moveSlot === slot ? theme.ai : theme.border,
                     backgroundColor: moveSlot === slot ? theme.ai : theme.surface,
                   }}
                 >
-                  <Text style={moveSlot === slot ? { color: theme.onAi, fontWeight: '600', textTransform: 'capitalize' } : { textTransform: 'capitalize', fontWeight: '600' }}>
+                  <AppText style={moveSlot === slot ? { color: theme.onAi, fontWeight: '600', textTransform: 'capitalize' } : { textTransform: 'capitalize', fontWeight: '600' }}>
                     {slot}
-                  </Text>
+                  </AppText>
                 </Pressable>
               ))}
             </View>
-            <Text style={{ color: theme.textSecondary }}>{planDate} · {moveSlot}</Text>
+            <AppText style={{ color: theme.textSecondary }}>{planDate} · {moveSlot}</AppText>
             {/* P2-27: a recurring series can move just this occurrence, this and
                 every following one, or the whole series. A one-off entry hides
                 this row — scope would have no meaning. */}
             {isSeriesMove ? (
-              <View style={{ gap: 6 }}>
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('calendar.moveScopeLabel')}</Text>
+              <View style={{ gap: 8 }}>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.moveScopeLabel')}</AppText>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                   {MOVE_SCOPES.map((sc) => (
                     <Pressable
@@ -469,14 +478,14 @@ export default function CalendarScreen() {
                       accessibilityLabel={t(`calendar.moveScope.${sc}`)}
                       accessibilityState={{ selected: moveScope === sc }}
                       style={{
-                        borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8,
+                        borderRadius: 999, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8,
                         borderColor: moveScope === sc ? theme.ai : theme.border,
                         backgroundColor: moveScope === sc ? theme.ai : theme.surface,
                       }}
                     >
-                      <Text style={moveScope === sc ? { color: theme.onAi, fontWeight: '600' } : { fontWeight: '600' }}>
+                      <AppText style={moveScope === sc ? { color: theme.onAi, fontWeight: '600' } : { fontWeight: '600' }}>
                         {t(`calendar.moveScope.${sc}`)}
-                      </Text>
+                      </AppText>
                     </Pressable>
                   ))}
                 </View>
@@ -490,7 +499,7 @@ export default function CalendarScreen() {
                 accessibilityLabel={t('calendar.move')}
                 style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai, opacity: busy ? 0.6 : 1 }}
               >
-                <Text style={{ color: theme.onAi, fontWeight: '700' }}>{busy ? t('common.saving') : t('calendar.move')}</Text>
+                <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{busy ? t('common.saving') : t('calendar.move')}</AppText>
               </Pressable>
               <Pressable
                 onPress={() => setMoveId(null)}
@@ -498,11 +507,11 @@ export default function CalendarScreen() {
                 accessibilityLabel={t('common.cancel')}
                 style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
               >
-                <Text style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</Text>
+                <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</AppText>
               </Pressable>
             </View>
             <Pressable onPress={() => router.push(`/calendar/entry/${moveTarget.id}`)}>
-              <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('calendar.openEntry')}</Text>
+              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('calendar.openEntry')}</AppText>
             </Pressable>
           </View>
         ) : null}
@@ -513,17 +522,20 @@ export default function CalendarScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={entries}
       keyExtractor={(e) => e.id}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('calendar.title')}</Text>
-          <Text style={{ color: theme.textSecondary }}>{t('calendar.subtitle')}</Text>
+          <AppText style={{ ...typeScale.titleL,}}>{t('calendar.title')}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>{t('calendar.subtitle')}</AppText>
           {modeToggle}
+          {/* TODO(week-optimize): OptimizeWeekBlock was referenced here before the
+              component or its API existed — restore when /calendar/optimize-week
+              ships. */}
           {error ? (
             <Pressable onPress={() => void load()}>
-              <Text style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</Text>
+              <AppText style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</AppText>
             </Pressable>
           ) : null}
         </View>
@@ -535,17 +547,116 @@ export default function CalendarScreen() {
         <Pressable
           onPress={() => router.push(`/calendar/entry/${item.id}`)}
           accessibilityLabel={`${t('calendar.openEntry')} ${item.title ?? item.slot}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
         >
-          <Text style={{ fontSize: 22 }}>{SLOT_LABEL[item.slot] ?? '🍽️'}</Text>
+          <Icon name={SLOT_ICON[item.slot] ?? 'utensils-crossed'} size={22} color={theme.primaryText} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '600' }}>{item.title ?? `${t('calendar.recipe')} ${item.recipeId.slice(0, 8)}`}</Text>
-            <Text style={{ color: theme.textSecondary }}>{item.date} · {item.slot} · {item.servings} {t('calendar.servings')}</Text>
+            <AppText style={{ fontWeight: '600' }}>{item.title ?? `${t('calendar.recipe')} ${item.recipeId.slice(0, 8)}`}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{item.date} · {item.slot} · {item.servings} {t('calendar.servings')}</AppText>
           </View>
-          {item.cookedAt ? <Text style={{ color: theme.success, fontWeight: '600' }}>{t('calendar.cooked')}</Text> : null}
+          {item.cookedAt ? <AppText style={{ color: theme.success, fontWeight: '600' }}>{t('calendar.cooked')}</AppText> : null}
         </Pressable>
       )}
       refreshControl={refresh}
     />
+  );
+}
+
+// ── NF8 Budget Meal-Plan Optimizer (new_features.md) ──
+// One tap → the meal_plan_optimizer agent plans the week against the pantry
+// (expiring items first) and the household's health profiles. Output is a
+// PROPOSAL: nothing touches the calendar until the user taps Apply, at which
+// point the plan books via the normal bookMeal() endpoint.
+interface OptimizerPlan {
+  days?: Array<{ date: string; slot: string; recipeId: string; title?: string }>;
+  budgetMet?: boolean;
+  projectedSpendMinor?: number;
+  notes?: string;
+}
+
+function OptimizerWeekBlock({ onBooked }: { onBooked: () => void | Promise<void> }) {
+  const theme = useTheme();
+  const [running, setRunning] = useState(false);
+  const [plan, setPlan] = useState<OptimizerPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    try {
+      setRunning(true);
+      setPlan(null);
+      setError(null);
+      const { runId } = await startAgentRun('meal_plan_optimizer', {
+        text: 'Plan my next 7 days under my usual budget. Use expiring pantry items first and respect my household health profiles.',
+      });
+      // Poll the bounded tool-loop run (≤90s wall clock server-side).
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const run = await fetchAgentRun(runId);
+        if (run.status === 'completed' || run.status === 'failed') {
+          if (run.status === 'failed') throw new Error('optimizer run failed');
+          const out = (run.output ?? {}) as OptimizerPlan;
+          setPlan(out);
+          track(ANALYTICS_EVENTS.mealPlanOptimized, { budgetMet: Boolean(out.budgetMet) });
+          return;
+        }
+      }
+      throw new Error('timeout');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      setError(msg.includes('402') || msg.toLowerCase().includes('plan') ? 'plan' : msg || 'optimizer failed');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const apply = async () => {
+    if (!plan?.days?.length) return;
+    try {
+      for (const d of plan.days) {
+        if (!d.recipeId || !d.date) continue;
+        await bookMeal({ recipeId: d.recipeId, date: d.date, slot: (SLOTS.includes(d.slot as MealSlot) ? d.slot : 'dinner') as Slot, servings: 2 });
+      }
+      setPlan(null);
+      await onBooked();
+    } catch {
+      Alert.alert(t('common.error'), 'Could not book the plan');
+    }
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        onPress={() => void run()}
+        disabled={running}
+        accessibilityRole="button"
+        accessibilityLabel={t('nf.optimizeWeek')}
+        style={{ padding: 12, borderRadius: 12, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
+      >
+        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{running ? t('nf.optimizeRunning') : t('nf.optimizeWeek')}</AppText>
+      </Pressable>
+      {error === 'plan' ? (
+        <Pressable onPress={() => router.push('/settings/billing')} accessibilityRole="button">
+          <AppText style={{ color: theme.textSecondary }}>{t('nf.optimizeWeek')} · Pro</AppText>
+        </Pressable>
+      ) : error ? (
+        <AppText style={{ color: theme.error }}>{error}</AppText>
+      ) : null}
+      {plan ? (
+        <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+          <AppText style={{ color: plan.budgetMet ? theme.success : theme.warningText, fontWeight: '600' }}>
+            {plan.budgetMet ? t('nf.optimizeBudgetMet') : t('nf.optimizeBudgetMiss')}
+            {plan.projectedSpendMinor != null ? ` · ₹${(plan.projectedSpendMinor / 100).toLocaleString('en-IN')}` : ''}
+          </AppText>
+          {(plan.days ?? []).slice(0, 10).map((d, i) => (
+            <AppText key={`${d.date}-${d.slot}-${i}`} style={{ color: theme.text }}>
+              {d.date} · {d.slot} — {d.title ?? d.recipeId.slice(0, 8)}
+            </AppText>
+          ))}
+          <Pressable onPress={() => void apply()} accessibilityRole="button" style={{ padding: 12, borderRadius: 10, backgroundColor: theme.primary, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
+            <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('nf.optimizeApply')}</AppText>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
   );
 }

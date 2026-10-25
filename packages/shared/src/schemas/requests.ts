@@ -608,6 +608,14 @@ export const creatorPurchaseConfirmSchema = z.object({
   razorpayPaymentId: z.string().min(1),
   razorpaySignature: z.string().min(1),
 });
+// Admin/curation status bodies (moderation-console bearer routes). Zod-typed
+// so the console PATCH endpoints go through validate() instead of raw parsing.
+export const creatorStatusSchema = z.object({
+  status: z.enum(['approved', 'suspended', 'applied']),
+});
+export const substitutionStatusSchema = z.object({
+  status: z.enum(['active', 'pending', 'rejected']),
+});
 
 // B1 — enterprise org grouping.
 export const createOrgSchema = z.object({ name: z.string().min(1).max(120) });

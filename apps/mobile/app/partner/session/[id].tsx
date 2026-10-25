@@ -6,10 +6,11 @@
 // and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState } from 'react-native';
+import { View, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   fetchPartnerSession,
+  fetchPartnerSessionTasks,
   fetchSessionTasks,
   endPartnerSession,
   rateSession,
@@ -28,10 +29,18 @@ import {
   postCookTogetherMessage,
   type CookTogetherMessage,
   type PartnerSession,
+  patchSessionFrameMode,
+  tickPartnerPhase,
+  type FrameMode,
+  type PartnerPhase,
 } from '@/lib/endpoints';
 import SubtitleOverlay from '@/components/SubtitleOverlay';
+import SessionCostHud from '@/components/SessionCostHud';
 import TimerPill from '@/components/TimerPill';
 import TaskListItem from '@/components/TaskListItem';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import NotificationToast, { type NotificationToastTone } from '@/components/NotificationToast';
+import SyncedRecipeVideo from '@/components/SyncedRecipeVideo';
 import { saveActiveSession, clearActiveSession } from '@/lib/powersync';
 import { useResumeSnapshot } from '@/lib/useResumeSnapshot';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -39,12 +48,32 @@ import { configureSessionAudioMode, watchSessionAppState, activateSessionKeepAwa
 import { speakPartnerLine, stopPartnerVoice, getVoiceEnabled, setVoiceEnabled } from '@/lib/speech';
 import { scheduleTimerAlarm, cancelTimerAlarm } from '@/lib/notifications';
 import { t } from '@/lib/i18n';
+import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { useSession } from '@/lib/session';
+import { setLastFrameMode } from '@/lib/partnerMode';
+import Icon from '@/components/Icon';
+import { typeScale } from '@choply/config';
 import type { RoomHandle } from '@/lib/livekit';
+import AppText from '@/components/AppText';
 
 const POLL_MS = 5000;
 const HEARTBEAT_MS = 60_000;
+const MODE_OPTIONS: Array<{
+  id: FrameMode;
+  labelKey: 'partner.modeWatch' | 'partner.modeBalanced' | 'partner.modeSave';
+}> = [
+  { id: 'continuous', labelKey: 'partner.modeWatch' },
+  { id: 'phase_auto', labelKey: 'partner.modeBalanced' },
+  { id: 'ondemand', labelKey: 'partner.modeSave' },
+];
 const AUTO_FRAME_MS = 30_000; // docs/09 §3 supervisor ticker (vision-diff pass cadence)
+/** Server-side floor between applied frame-mode switches (changes.md §4). */
+const MODE_SWITCH_MIN_INTERVAL_MS = 5000;
+/** `phase_auto` routing tick cadence (changes.md §10). */
+const PHASE_TICK_MS = 10_000;
+/** Waiting-phase cadence: 1 frame / 10s while a timer runs (changes.md §10). */
+const WAITING_FRAME_MS = 10_000;
 
 /** Capture a JPEG frame from the current camera handle (EAS dev build) or
  *  return null when neither the handle nor expo-camera are available. The
@@ -77,6 +106,7 @@ async function captureCurrentFrameB64(
 export default function PartnerSessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const { user } = useSession();
 
   // Force dark for the live session surface; restore on exit.
   //
@@ -96,6 +126,15 @@ export default function PartnerSessionScreen() {
   const [minutesRemaining, setMinutesRemaining] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
+  const [endConfirmVisible, setEndConfirmVisible] = useState(false);
+  // In-app decision dialogs (design_changes.md item 11): the four flows that
+  // used to call Alert.alert render ConfirmDialog instead, so the session
+  // stays in the interface. Each holds just what its dialog needs.
+  const [pantryProposalCount, setPantryProposalCount] = useState<number | null>(null);
+  const [allergenConfirm, setAllergenConfirm] = useState<string | null>(null);
+  const [hostedRoom, setHostedRoom] = useState<{ id: string; joinCode: string } | null>(null);
+  const [nextStepGuess, setNextStepGuess] = useState<{ guess: string; note?: string } | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: NotificationToastTone } | null>(null);
   const [subtitle, setSubtitle] = useState<string | null>(null);
   const [typedText, setTypedText] = useState('');
   const [thinking, setThinking] = useState(false);
@@ -111,6 +150,18 @@ export default function PartnerSessionScreen() {
   // FR-3.2 mic mute: the cook keeps hearing the AI + subtitles, but their voice
   // stops reaching Gemini. Needed for "let me look at this" moments mid-cook.
   const [micMuted, setMicMuted] = useState(false);
+  // changes.md §4/§6: capture mode + burn projection shown in the HUD; the
+  // server owns the values and the PATCH response reconciles them.
+  const [frameMode, setFrameMode] = useState<FrameMode>('phase_auto');
+  const [burnRate, setBurnRate] = useState(1);
+  const [estimatedRealMinutes, setEstimatedRealMinutes] = useState<number | null>(null);
+  const [modeSwitching, setModeSwitching] = useState(false);
+  // Live capture-loop reads (changes.md §10): the loop is a long-lived
+  // while-loop whose deps intentionally exclude mode/phase — reading them
+  // through refs lets a switch take effect on the NEXT frame without
+  // restarting the loop or reconnecting LiveKit.
+  const frameModeRef = useRef<FrameMode>('phase_auto');
+  const phaseRef = useRef<PartnerPhase | null | undefined>(undefined);
   // FR-3.11 summary card — the API composes it on end; the UI finally shows it.
   const [summaryCard, setSummaryCard] = useState<PartnerSummaryCard | null>(null);
   const [summaryDisclaimer, setSummaryDisclaimer] = useState<string | null>(null);
@@ -122,6 +173,12 @@ export default function PartnerSessionScreen() {
   const [ctText, setCtText] = useState('');
   const [ctSending, setCtSending] = useState(false);
   const [cameraView, setCameraView] = useState<unknown>(null);
+  // Transient failures surface as an inline toast; native Alert is reserved
+  // for genuinely blocking errors that need a decision.
+  const showError = useCallback((message: string) => {
+    setToast({ message, tone: 'error' });
+  }, []);
+  const hideToast = useCallback(() => setToast(null), []);
   const cameraRef = useRef<{ takePictureAsync: (o: Record<string, unknown>) => Promise<{ base64?: string }> } | null>(null);
   const liveHandleRef = useRef<RoomHandle | null>(null);
   const endedRef = useRef(false);
@@ -130,6 +187,23 @@ export default function PartnerSessionScreen() {
   const [reconnecting, setReconnecting] = useState(false);
   // FR-3.10 resume affordance: "Resume from step N?" after an app kill.
   const resume = useResumeSnapshot(id, tasks.map((x) => ({ taskOrder: x.taskOrder, status: x.status })));
+
+  // NF1 "cook with the video" (new_features.md): user-toggled sync card. The
+  // full task rows (with stepRef) load when the card opens; the ACTIVE task's
+  // stepRef drives the video seek inside SyncedRecipeVideo.
+  const [showVideoSync, setShowVideoSync] = useState(false);
+  const [syncTasks, setSyncTasks] = useState<Array<{ taskOrder: number; stepRef: number | null; status: string }>>([]);
+  const activeTaskStepRef = syncTasks.find((x) => x.status === 'active')?.stepRef ?? null;
+  useEffect(() => {
+    if (!showVideoSync) return;
+    let alive = true;
+    void fetchPartnerSessionTasks(id).then((r) => {
+      if (alive) setSyncTasks(r.data as Array<{ taskOrder: number; stepRef: number | null; status: string }>);
+    }).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [showVideoSync, id, tasks.length]);
 
   // Talkback: hydrate the persisted voice toggle once per session.
   useEffect(() => {
@@ -163,6 +237,7 @@ export default function PartnerSessionScreen() {
   const toggleMic = useCallback(async () => {
     const next = !micMuted;
     const handle = liveHandleRef.current;
+    haptics.light();
     // Optimistic: reflect the cook's tap immediately, reconcile after the
     // track call so a denied track snaps back.
     setMicMuted(next);
@@ -185,7 +260,13 @@ export default function PartnerSessionScreen() {
     if (!id) return;
     try {
       const s = await fetchPartnerSession(id);
-      setSession(s);
+      // The detail route speaks `status`/`minutesUsed`; the create route speaks
+      // `state`/`minutesConsumed`. Normalize once so every consumer sees one shape.
+      setSession({
+        ...s,
+        state: s.state ?? s.status ?? 'active',
+        minutesConsumed: s.minutesConsumed ?? String(s.minutesUsed ?? 0),
+      });
       // API detail shape carries position; normalize to taskOrder.
       setTasks((s.tasks ?? []).map((t) => ({ id: t.id, taskOrder: t.taskOrder ?? t.position ?? 0, label: t.label, status: t.status, kind: t.kind })));
       setTimers(s.timers ?? []);
@@ -206,6 +287,63 @@ export default function PartnerSessionScreen() {
     }, POLL_MS);
     return () => clearInterval(poll);
   }, [load]);
+
+  // Server owns the mode/projection; mirror it whenever a poll or PATCH lands.
+  useEffect(() => {
+    if (!session) return;
+    const mode = session.frameMode ?? 'phase_auto';
+    setFrameMode(mode);
+    frameModeRef.current = mode;
+    setBurnRate(session.quotaBurnRate ?? 1);
+    setEstimatedRealMinutes(session.estimatedRealMinutesRemaining ?? null);
+  }, [session?.frameMode, session?.quotaBurnRate, session?.estimatedRealMinutesRemaining]);
+
+  // changes.md §4: `phase_auto` transitions are telemetry-worthy. The first
+  // observed phase primes the ref so we never emit a fake "null → active".
+  useEffect(() => {
+    const phase = session?.phase ?? null;
+    const previous = phaseRef.current;
+    phaseRef.current = phase;
+    if (previous !== undefined && phase !== null && previous !== phase) {
+      track(ANALYTICS_EVENTS.partnerPhaseChanged, { from: previous, to: phase });
+    }
+  }, [session?.phase]);
+
+  // changes.md §4 client-side floor: a UI slider must not hammer the PATCH
+  // endpoint; the server enforces the same 5s interval authoritatively.
+  const lastModeSwitchAtRef = useRef<number>(0);
+  const changeMode = useCallback(
+    async (next: FrameMode) => {
+      if (!id || modeSwitching || next === frameMode) return;
+      if (Date.now() - lastModeSwitchAtRef.current < MODE_SWITCH_MIN_INTERVAL_MS) return;
+      lastModeSwitchAtRef.current = Date.now();
+      setModeSwitching(true);
+      // Optimistic: the capture loop reads the ref, so the new cadence applies
+      // on the very next frame — this is what makes an ondemand → continuous
+      // switch land within ~1s rather than on the next poll (changes.md §4).
+      frameModeRef.current = next;
+      try {
+        const res = await patchSessionFrameMode(id, next);
+        setFrameMode(res.frameMode);
+        frameModeRef.current = res.frameMode; // reconciles a debounced no-op
+        if (typeof res.quotaBurnRate === 'number') setBurnRate(res.quotaBurnRate);
+        if (typeof res.estimatedRealMinutesRemaining === 'number') {
+          setEstimatedRealMinutes(res.estimatedRealMinutesRemaining);
+        }
+        if (res.applied) {
+          track(ANALYTICS_EVENTS.partnerFrameModeChanged, { from: res.from ?? frameMode, to: res.frameMode });
+          if (user?.id) void setLastFrameMode(user.id, res.frameMode);
+        }
+      } catch {
+        // Roll the optimistic ref back — the server still owns the mode.
+        frameModeRef.current = frameMode;
+        showError(t('common.error'));
+      } finally {
+        setModeSwitching(false);
+      }
+    },
+    [id, modeSwitching, frameMode, user?.id, showError],
+  );
 
   // Cook-together chat probe + poll. Fails closed: any error (404 for a
   // partner-session id, offline) hides the section until the next session.
@@ -253,11 +391,11 @@ export default function PartnerSessionScreen() {
       }
       setCtText('');
     } catch {
-      Alert.alert(t('channel.couldNotPost'));
+      showError(t('channel.couldNotPost'));
     } finally {
       setCtSending(false);
     }
-  }, [id, ctText, ctSending]);
+  }, [id, ctText, ctSending, showError]);
 
   // FR-3.10: track the live session id so a killed app can offer "Resume?".
   // The snapshot carries the active taskOrder (not just the id) so the
@@ -379,7 +517,7 @@ export default function PartnerSessionScreen() {
               const tm = (payload as { timer?: { id: string; label: string; endsAt: string | null; status: string } }).timer;
               if (tm) {
                 setTimers((prev) => [...prev.filter((x) => x.id !== tm.id), tm]);
-                void scheduleTimerAlarm(tm.id, tm.label, tm.endsAt ?? new Date(Date.now() + 5 * 60000));
+                void scheduleTimerAlarm(tm.id, tm.label, tm.endsAt ?? new Date(Date.now() + 5 * 60000), id);
               }
             } else if (type === 'vision.flag' || type === 'vision_flag') {
               const m = (payload as { message?: string }).message ?? (payload as { observation?: string }).observation;
@@ -427,11 +565,15 @@ export default function PartnerSessionScreen() {
         if (cancelled) return;
         // -1 = unlimited* fair-use — never show "0 left" and never auto-end.
         setMinutesRemaining(res.minutesRemaining < 0 ? null : res.minutesRemaining);
+        // changes.md §6: the burn rate rides the heartbeat so a mode switch
+        // made elsewhere (or reconciled by the server) shows up within a beat.
+        if (typeof res.quotaBurnRate === 'number') setBurnRate(res.quotaBurnRate);
         if (res.exhausted && res.minutesRemaining !== -1 && !endedRef.current) {
           endedRef.current = true;
-          Alert.alert(t('partner.minutesUsedUpTitle'), t('partner.minutesUsedUpBody'), [
-            { text: t('common.ok'), onPress: () => router.replace('/(tabs)/home') },
-          ]);
+          // Genuinely blocking: the session just ended under the cook. Native
+          // Alert is the one surface that survives the redirect below; no
+          // onPress — the billing replace already happened, OK only dismisses.
+          Alert.alert(t('partner.minutesUsedUpTitle'), t('partner.minutesUsedUpBody'));
           await endPartnerSession(id, 'auto').catch(() => undefined);
           router.replace('/settings/billing');
         }
@@ -446,6 +588,35 @@ export default function PartnerSessionScreen() {
       clearInterval(hb);
     };
   }, [id, session?.state]);
+
+  // changes.md §10: `phase_auto` routing tick. The capture loop asks the
+  // server which phase is in force before it captures; the ref below keeps
+  // that phase current between 5s session polls.
+  useEffect(() => {
+    if (!id || frameMode !== 'phase_auto' || !session?.camera || session.state === 'ended') {
+      phaseRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const res = await tickPartnerPhase(id);
+        if (!cancelled) {
+          // The capture loop reads the phase through the ref so a transition
+          // applies on the next frame instead of waiting for a re-render.
+          phaseRef.current = res.phase;
+        }
+      } catch {
+        /* offline — the next tick retries; the session poll still reconciles */
+      }
+    };
+    void tick();
+    const iv = setInterval(() => void tick(), PHASE_TICK_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+    };
+  }, [id, frameMode, session?.camera, session?.state]);
 
   // FR-3.9 client side: all tasks done → offer immediate end; server sweep
   // force-ends 30s later regardless.
@@ -462,56 +633,37 @@ export default function PartnerSessionScreen() {
     }
   }, [activeTask, allDone]);
 
-  const endSession = useCallback(() => {
+  const endSession = useCallback(() => setEndConfirmVisible(true), []);
+
+  const doEndSession = useCallback(async () => {
     if (!id) return;
-    Alert.alert(t('partner.endSessionTitle'), t('partner.endSessionBody'), [
-      { text: t('partner.keepCooking'), style: 'cancel' },
-      {
-        text: t('partner.endSessionAction'),
-        style: 'destructive',
-        onPress: async () => {
-          setEnding(true);
-          endedRef.current = true;
-          void stopPartnerVoice();
-          try {
-const res = await endPartnerSession(id, 'user');
-            track(ANALYTICS_EVENTS.partnerSessionEnded, { reason: 'user' });
-            await clearActiveSession();
-            // FR-3.11 — keep the cook on the screen to read what they made and
-            // rate it. Previously the summary card was computed server-side and
-            // silently dropped here; the cook backed out with no record of the
-            // session they just finished.
-            setSummaryCard(res.summary ?? null);
-            setSummaryDisclaimer(res.disclaimer ?? null);
-            setEnding(false);
-            // FR-5.4 consent-first: offer the pantry decrement (worker only
-            // proposes via inbox; nothing was deducted silently).
-            const items = res.pantryDecrementProposal?.items?.filter((i) => i.quantity != null) ?? [];
-            if (items.length > 0) {
-              Alert.alert(
-                t('partner.pantryDeductTitle'),
-                t('partner.pantryDeductBody', { n: items.length }),
-                [
-                  { text: t('common.skip'), style: 'cancel', onPress: () => router.back() },
-                  {
-                    text: t('partner.deduct'),
-                    onPress: () => {
-                      void applyPantryDecrement(id).catch(() => undefined);
-                      router.back();
-                    },
-                  },
-                ],
-              );
-            }
-          } catch (e) {
-            Alert.alert(t('partner.couldNotEndSession'), e instanceof Error ? e.message : t('errors.unknown'));
-          } finally {
-            setEnding(false);
-          }
-        },
-      },
-    ]);
-  }, [id]);
+    setEndConfirmVisible(false);
+    setEnding(true);
+    endedRef.current = true;
+    void stopPartnerVoice();
+    try {
+      const res = await endPartnerSession(id, 'user');
+      track(ANALYTICS_EVENTS.partnerSessionEnded, { reason: 'user' });
+      await clearActiveSession();
+      // FR-3.11 — keep the cook on the screen to read what they made and
+      // rate it. Previously the summary card was computed server-side and
+      // silently dropped here; the cook backed out with no record of the
+      // session they just finished.
+      setSummaryCard(res.summary ?? null);
+      setSummaryDisclaimer(res.disclaimer ?? null);
+      setEnding(false);
+      // FR-5.4 consent-first: offer the pantry decrement (worker only
+      // proposes via inbox; nothing was deducted silently).
+      const items = res.pantryDecrementProposal?.items?.filter((i) => i.quantity != null) ?? [];
+      if (items.length > 0) {
+        setPantryProposalCount(items.length);
+      }
+    } catch (e) {
+      showError(e instanceof Error ? e.message : t('partner.couldNotEndSession'));
+    } finally {
+      setEnding(false);
+    }
+  }, [id, showError]);
 
   const toggleTask = useCallback(
     async (order: number, next: 'done' | 'skipped' | 'active') => {
@@ -553,14 +705,7 @@ const res = await endPartnerSession(id, 'user');
       // docs/09 §11 allergen double-confirm: the server holds the replan
       // until the user explicitly consents to the introduced allergen.
       if (res.requiresConfirm && !confirmed) {
-        Alert.alert(
-          t('partner.allergenConfirmTitle'),
-          t('partner.allergenConfirmBody', { items: (res.allergens ?? []).join(', ') }),
-          [
-            { text: t('common.cancel'), style: 'cancel' },
-            { text: t('partner.confirmSwap'), onPress: () => void applyReplan(true) },
-          ],
-        );
+        setAllergenConfirm((res.allergens ?? []).join(', '));
         return;
       }
       setTasks(res.tasks);
@@ -569,27 +714,20 @@ const res = await endPartnerSession(id, 'user');
       setSubFrom('');
       setSubTo('');
     } catch (e) {
-      Alert.alert(t('partner.replanFailed'), e instanceof Error ? e.message : t('errors.unknown'));
+      showError(e instanceof Error ? e.message : t('partner.replanFailed'));
     }
-  }, [id, subFrom, subTo]);
+  }, [id, subFrom, subTo, showError]);
 
   // FR-6.2: host a cook-together from the live session and share the code.
   const hostTogether = useCallback(async () => {
     if (!id) return;
     try {
       const res = await startCookTogether(id);
-      Alert.alert(
-        t('sharing.hostedTitle'),
-        t('sharing.hostedBody', { code: res.joinCode }),
-        [
-          { text: t('common.ok'), style: 'cancel' },
-          { text: t('sharing.openRoom'), onPress: () => router.push(`/cook-together/${res.id}`) },
-        ],
-      );
+      setHostedRoom({ id: res.id, joinCode: res.joinCode });
     } catch (e) {
-      Alert.alert(t('sharing.hostFailed'), e instanceof Error ? e.message : t('errors.unknown'));
+      showError(e instanceof Error ? e.message : t('sharing.hostFailed'));
     }
-  }, [id]);
+  }, [id, showError]);
   // FR-3.6 own-recipe next-step: ask the AI to guess what comes next when
   // improvising. Low-confidence guesses ask first, then insert on confirm.
   const refreshTasks = useCallback(async () => {
@@ -604,22 +742,15 @@ const res = await endPartnerSession(id, 'user');
     try {
       const res = await requestNextStep(id, note ? { userNote: note, confirmed } : { confirmed });
       if (res.askFirst && !confirmed) {
-        Alert.alert(
-          t('partner.nextStepTitle'),
-          t('partner.nextStepAskFirst', { guess: res.guess }),
-          [
-            { text: t('common.cancel'), style: 'cancel' },
-            { text: t('partner.addStep'), onPress: () => void suggestNextStep(true, note) },
-          ],
-        );
+        setNextStepGuess({ guess: res.guess, note });
         return;
       }
       setSubtitle(res.guess);
       await refreshTasks();
     } catch (e) {
-      Alert.alert(t('partner.replanFailed'), e instanceof Error ? e.message : t('errors.unknown'));
+      showError(e instanceof Error ? e.message : t('partner.replanFailed'));
     }
-  }, [id]);
+  }, [id, showError]);
 
   const runFrameCheck = useCallback(async () => {
     if (!id || checkingFrame) return;
@@ -688,20 +819,28 @@ const res = await endPartnerSession(id, 'user');
   }, []);
 
   // FR-3.4 auto check every 30 s while the camera session is live
-  // and foregrounded — silent unless off-path.
+  // and foregrounded — silent unless off-path. Disabled entirely in
+  // "Save minutes" (ondemand): that mode means NO frames unless the cook or
+  // the AI asks for one (changes.md §3).
   useEffect(() => {
     if (!id || !session?.camera || session.state === 'ended' || !isLive) return;
+    if (frameMode === 'ondemand') return;
     const iv = setInterval(() => {
       if (!checkingFrame && appActive) void runFrameCheck();
     }, AUTO_FRAME_MS);
     return () => clearInterval(iv);
-  }, [id, session?.camera, session?.state, isLive, checkingFrame, runFrameCheck, appActive]);
+  }, [id, session?.camera, session?.state, isLive, checkingFrame, runFrameCheck, appActive, frameMode]);
 
-  // A2 — continuous 1 FPS video publish. When the LiveKit room is active
-  // the camera frames ride the data channel and Gemini Live does path-check
-  // natively. When the room is degraded (Expo Go / no native module) we
-  // fall back to the per-frame HTTP path at 1 FPS so vision_diff is still
-  // triggered at every frame instead of every 45 s.
+  // A2 — mode-aware video publish (changes.md §3, §10):
+  //   Watch closely (continuous)  → 1 frame / 1 s, always.
+  //   Balanced (phase_auto)       → 1 FPS while a task is active; 1 frame / 10 s
+  //                                 while a timer runs; no frames during Q&A.
+  //   Save minutes (ondemand)     → no automatic frames at all.
+  // The loop is one long-lived async while-loop, so mode/phase are read through
+  // refs: a stale closure would pin it to the state at mount time, and restarting
+  // the loop on every phase tick would reset its cadence for no reason.
+  // The mode/phase are in-stream parameters — switching never tears down the
+  // LiveKit room (that would burn the socket cap + force a resume round-trip).
   useEffect(() => {
     if (!id || !session?.camera || session.state === 'ended') return;
     let cancelled = false;
@@ -710,6 +849,22 @@ const res = await endPartnerSession(id, 'user');
         if (!appActiveRef.current) {
           await new Promise((r) => setTimeout(r, 1000));
           continue;
+        }
+        const mode = frameModeRef.current;
+        // Save minutes: frames only when asked — sleep and re-check the mode.
+        if (mode === 'ondemand') {
+          await new Promise((r) => setTimeout(r, 2000));
+          continue;
+        }
+        let waitMs = 1000;
+        if (mode === 'phase_auto') {
+          const p = phaseRef.current;
+          if (p === 'qa') {
+            // The cook is talking, not cooking — no frames this tick.
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+          if (p === 'waiting') waitMs = WAITING_FRAME_MS;
         }
         try {
           const b64 = await captureCurrentFrameB64(cameraRef.current);
@@ -729,7 +884,7 @@ const res = await endPartnerSession(id, 'user');
         } catch {
           /* one bad frame shouldn't kill the loop */
         }
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((r) => setTimeout(r, waitMs));
       }
     };
     void publishLoop();
@@ -744,21 +899,21 @@ const res = await endPartnerSession(id, 'user');
     try {
       const created = await setSessionTimer(id, timerLabel.trim(), Math.round(mins * 60));
       setTimers((prev) => [...prev.filter((x) => x.id !== created.id), { id: created.id, label: created.label, endsAt: created.endsAt ?? null, status: created.status }]);
-      if (created.endsAt) void scheduleTimerAlarm(created.id, created.label, created.endsAt);
+      if (created.endsAt) void scheduleTimerAlarm(created.id, created.label, created.endsAt, id);
       setSubtitle(t('partner.timerSetSubtitle', { label: timerLabel.trim(), mins }));
       setTimerModalVisible(false);
       setTimerLabel('');
     } catch (e) {
-      Alert.alert(t('partner.timerFailed'), e instanceof Error ? e.message : t('errors.unknown'));
+      showError(e instanceof Error ? e.message : t('partner.timerFailed'));
     }
-  }, [id, timerLabel, timerMinutes]);
+  }, [id, timerLabel, timerMinutes, showError]);
 
   if (error) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ color: theme.error }}>{error}</Text>
+        <AppText style={{ color: theme.error }}>{error}</AppText>
         <Pressable onPress={() => void load()}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('common.retry')}</Text>
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
       </View>
     );
@@ -779,20 +934,60 @@ const res = await endPartnerSession(id, 'user');
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <FlatList
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 20, gap: 12 }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
         data={tasks}
         keyExtractor={(t) => `${t.taskOrder}`}
         ListHeaderComponent={
-          <View style={{ gap: 10 }}>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('partner.cookingPartner')}</Text>
-            <Text style={{ color: theme.textSecondary }}>
+          <View style={{ gap: 12 }}>
+            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('partner.cookingPartner')}</AppText>
+            <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>
               {session.state} · {session.servings ?? 4} {t('partner.servingsUnit')} · {session.language}
               {' · '}
               {unlimitedMinutes
                 ? t('partner.unlimitedPartnerTime')
                 : minutesRemaining !== null ? t('partner.minLeft', { n: Math.floor(minutesRemaining) }) : t('partner.minUsed', { n: session.minutesConsumed })}
               {isLive ? ` · ${t('partner.liveDot')}` : session.livekit ? ` · ${t('partner.connecting')}` : ''}
-            </Text>
+            </AppText>
+
+            <SessionCostHud
+              frameMode={frameMode}
+              minutesRemaining={minutesRemaining ?? session.minutesRemaining ?? null}
+              minutesUsed={Number(session.minutesConsumed) || 0}
+              burnRate={burnRate}
+              estimatedRealMinutesRemaining={estimatedRealMinutes}
+              phase={session.phase ?? null}
+            />
+
+            {session.state === 'active' ? (
+              <View style={{ flexDirection: 'row', gap: 8, opacity: modeSwitching ? 0.6 : 1 }}>
+                {MODE_OPTIONS.map((option) => {
+                  const selected = frameMode === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(option.labelKey)}
+                      accessibilityState={{ selected, disabled: modeSwitching }}
+                      disabled={modeSwitching}
+                      onPress={() => void changeMode(option.id)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 8,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        borderWidth: 1,
+                        borderColor: selected ? theme.ai : theme.border,
+                        backgroundColor: selected ? theme.ai : theme.surface,
+                      }}
+                    >
+                      <AppText style={{ color: selected ? theme.onAi : theme.textSecondary, ...typeScale.captionStrong,}} numberOfLines={1}>
+                        {t(option.labelKey)}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {session.camera && cameraView ? (
               <View style={{ height: 140, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.bg, borderWidth: 1, borderColor: isLive ? theme.ai : theme.border }}>
@@ -806,6 +1001,26 @@ const res = await endPartnerSession(id, 'user');
                   facing: 'back',
                 } as never)}
               </View>
+            ) : null}
+
+            {/* NF1 "cook with the video" (new_features.md): the reference video
+                tracks the active task's step; replay re-watches just that step. */}
+            <Pressable
+              onPress={() => setShowVideoSync((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={t('nf.videoSyncOpen')}
+              style={{ padding: 12, borderRadius: 10, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
+            >
+              <AppText style={{ color: theme.ai, ...typeScale.captionStrong }}>
+                {showVideoSync ? t('common.done') : t('nf.videoSyncOpen')}
+              </AppText>
+            </Pressable>
+            {showVideoSync && session.recipeId ? (
+              <SyncedRecipeVideo
+                sessionId={id}
+                recipeId={session.recipeId}
+                currentStepRef={activeTaskStepRef}
+              />
             ) : null}
 
             {timers.length > 0 ? (
@@ -826,21 +1041,21 @@ const res = await endPartnerSession(id, 'user');
             ) : null}
 
             {showLowWarning ? (
-              <View style={{ padding: 10, borderRadius: 12, backgroundColor: theme.warning }}>
-                <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>
+              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warning }}>
+                <AppText style={{ color: theme.onWarning, fontWeight: '600' }}>
                   {t('partner.onlyNMinutesLeft', { n: minutesRemaining })}
-                </Text>
+                </AppText>
               </View>
             ) : null}
             {allDone ? (
               <Pressable onPress={endSession} disabled={ending} style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.success }}>
-                <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.allDoneFinish')}</Text>
+                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('partner.allDoneFinish')}</AppText>
               </Pressable>
             ) : null}
             {/* FR-3.10 reconnect pill — task list + timers below keep running locally */}
             {reconnecting ? (
-              <View style={{ padding: 10, borderRadius: 12, backgroundColor: theme.warning }}>
-                <Text style={{ color: theme.onPrimary, fontWeight: '600', textAlign: 'center' }}>{t('partner.reconnecting')}</Text>
+              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warning }}>
+                <AppText style={{ color: theme.onWarning, fontWeight: '600', textAlign: 'center' }}>{t('partner.reconnecting')}</AppText>
               </View>
             ) : null}
             {/* FR-3.10 resume banner — "Resume from step N?" after an app kill */}
@@ -851,8 +1066,8 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={t('partner.resumeSession')}
                 style={{ padding: 12, borderRadius: 12, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}
               >
-                <Text style={{ color: theme.ai, fontWeight: '700' }}>{t('partner.resumeSession')}</Text>
-                <Text style={{ color: theme.ai }}>{t('partner.stepSubtitle', { n: resume.stepN, label: '' })}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '700' }}>{t('partner.resumeSession')}</AppText>
+                <AppText style={{ color: theme.ai }}>{t('partner.stepSubtitle', { n: resume.stepN, label: '' })}</AppText>
               </Pressable>
             ) : null}
 
@@ -863,7 +1078,7 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={t('partner.timerLabel')}
                 style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>+ {t('partner.timerLabel')}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>+ {t('partner.timerLabel')}</AppText>
               </Pressable>
               <Pressable
                 onPress={() => setReplanVisible(true)}
@@ -871,7 +1086,7 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={t('partner.swapIngredient')}
                 style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.swapIngredient')}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.swapIngredient')}</AppText>
               </Pressable>
               {/* FR-3.6 own-recipe intelligence: guess the next step when improvising */}
               <Pressable
@@ -880,7 +1095,7 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={t('partner.suggestNext')}
                 style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.suggestNext')}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.suggestNext')}</AppText>
               </Pressable>
               <Pressable
                 onPress={() => void runFrameCheck()}
@@ -889,7 +1104,7 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}
                 style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>{checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}</AppText>
               </Pressable>
               {/* FR-6.2: host a cook-together room from the live session */}
               <Pressable
@@ -898,25 +1113,24 @@ const res = await endPartnerSession(id, 'user');
                 accessibilityLabel={t('sharing.hostTogether')}
                 style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('sharing.hostTogether')}</Text>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('sharing.hostTogether')}</AppText>
               </Pressable>
               <Pressable
                 onPress={toggleVoice}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: voiceOn }}
                 accessibilityLabel={voiceOn ? t('partner.voiceOn') : t('partner.voiceOff')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
+                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
               >
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>
-                  {voiceOn ? `🔊 ${t('partner.voiceLabel')}` : `🔇 ${t('partner.voiceLabel')}`}
-                </Text>
+                <Icon name={voiceOn ? 'volume-2' : 'volume-x'} size={16} color={theme.ai} />
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.voiceLabel')}</AppText>
               </Pressable>
             </View>
 
-            <Text style={{ fontWeight: '600', color: theme.text }}>{t('partner.sessionTasks')}</Text>
+            <AppText style={{ fontWeight: '600', color: theme.text }}>{t('partner.sessionTasks')}</AppText>
           </View>
         }
-        ListEmptyComponent={<Text style={{ color: theme.textSecondary }}>{t('partner.noTasksYet')}</Text>}
+        ListEmptyComponent={<AppText style={{ color: theme.textSecondary }}>{t('partner.noTasksYet')}</AppText>}
         renderItem={({ item }) => (
           <TaskListItem
             order={item.taskOrder}
@@ -930,17 +1144,17 @@ const res = await endPartnerSession(id, 'user');
           />
         )}
         ListFooterComponent={
-          <View style={{ gap: 10, marginTop: 10, marginBottom: 90 }}>
+          <View style={{ gap: 12, marginTop: 12, marginBottom: 88 }}>
             {ctSupported ? (
-              <View style={{ gap: 8, padding: 14, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                <Text style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</Text>
+              <View style={{ gap: 8, padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+                <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</AppText>
                 {ctMessages.length === 0 ? (
-                  <Text style={{ color: theme.textSecondary }}>{t('channel.noPosts')}</Text>
+                  <AppText style={{ color: theme.textSecondary }}>{t('channel.noPosts')}</AppText>
                 ) : (
                   ctMessages.slice(-20).map((m) => (
-                    <View key={m.id} style={{ gap: 2 }}>
-                      <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>{m.senderName}</Text>
-                      <Text style={{ color: theme.text }}>{m.body}</Text>
+                    <View key={m.id} style={{ gap: 4 }}>
+                      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>{m.senderName}</AppText>
+                      <AppText style={{ color: theme.text }}>{m.body}</AppText>
                     </View>
                   ))
                 )}
@@ -951,10 +1165,10 @@ const res = await endPartnerSession(id, 'user');
                     placeholder={t('channel.composerPlaceholder')}
                     placeholderTextColor={theme.textSecondary}
                     onSubmitEditing={() => void sendCtChat()}
-                    style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, color: theme.text }}
+                    style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: theme.text }}
                   />
                   <Pressable onPress={() => void sendCtChat()} disabled={ctSending} style={{ justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: theme.ai }}>
-                    {ctSending ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.post')}</Text>}
+                    {ctSending ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.post')}</AppText>}
                   </Pressable>
                 </View>
               </View>
@@ -971,14 +1185,14 @@ const res = await endPartnerSession(id, 'user');
                 {
                   backgroundColor: micMuted ? theme.error : theme.aiSoft,
                   borderColor: micMuted ? theme.error : theme.ai,
-                  flexDirection: 'row', alignItems: 'center', gap: 6,
+                  flexDirection: 'row', alignItems: 'center', gap: 8,
                 },
               ]}
             >
-              <Text style={{ fontSize: 15 }}>{micMuted ? '🔇' : '🎙️'}</Text>
-              <Text style={{ color: micMuted ? theme.onPrimary : theme.text, fontWeight: '700', fontSize: 13 }}>
+              <Icon name={micMuted ? 'mic-off' : 'mic'} size={16} color={micMuted ? theme.onPrimary : theme.text} />
+              <AppText style={{ color: micMuted ? theme.onPrimary : theme.text, ...typeScale.bodyStrong }}>
                 {micMuted ? t('partner.unmuteMic') : t('partner.muteMic')}
-              </Text>
+              </AppText>
             </Pressable>
             {/* P2-32: End Recipe sits in a FIXED trailing slot in saffron (the
                 brand primary), not in the destructive red where it read as a
@@ -1001,15 +1215,15 @@ const res = await endPartnerSession(id, 'user');
                 end: 12,
                 bottom: 84,
                 minWidth: 132,
-                paddingVertical: 14,
-                paddingHorizontal: 20,
+                paddingVertical: 16,
+                paddingHorizontal: 16,
                 borderRadius: 999,
                 alignItems: 'center',
                 backgroundColor: theme.primary,
                 opacity: ending ? 0.7 : 1,
               }}
             >
-              {ending ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.endRecipe')}</Text>}
+              {ending ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.endRecipe')}</AppText>}
             </Pressable>
           </View>
         }
@@ -1026,26 +1240,26 @@ const res = await endPartnerSession(id, 'user');
           placeholder={t('partner.askOrType')}
           placeholderTextColor={theme.textSecondary}
           onSubmitEditing={() => void sendTyped()}
-          style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10, color: theme.text }}
+          style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: theme.text }}
         />
         <Pressable onPress={() => void sendTyped()} disabled={thinking} style={{ justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: theme.ai }}>
-          {thinking ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</Text>}
+          {thinking ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</AppText>}
         </Pressable>
       </View>
 
       {/* Substitution sheet (FR-3.5) */}
       <Modal visible={replanVisible} transparent animationType="slide" onRequestClose={() => setReplanVisible(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 10 }}>
-            <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>{t('partner.swapTitle')}</Text>
-            <Text style={{ color: theme.textSecondary }}>{t('partner.swapBody')}</Text>
+          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
+            <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>{t('partner.swapTitle')}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{t('partner.swapBody')}</AppText>
             <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
             <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <Pressable onPress={() => void applyReplan()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 14, alignItems: 'center' }}>
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.replanRemaining')}</Text>
+            <Pressable onPress={() => void applyReplan()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 16, alignItems: 'center' }}>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.replanRemaining')}</AppText>
             </Pressable>
             <Pressable onPress={() => setReplanVisible(false)} style={{ padding: 8, alignItems: 'center' }}>
-              <Text style={{ color: theme.textSecondary }}>{t('common.cancel')}</Text>
+              <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
             </Pressable>
           </View>
         </View>
@@ -1056,28 +1270,30 @@ const res = await endPartnerSession(id, 'user');
           navigating away. Carries the FR-3.13 "AI can make mistakes" line. */}
       <Modal visible={summaryCard !== null} transparent animationType="slide" onRequestClose={() => setSummaryCard(null)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>{t('partner.summary')}</Text>
+          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
+            <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>{t('partner.summary')}</AppText>
             {summaryCard ? (
               <>
-                <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>
+                <AppText style={{ color: theme.text, ...typeScale.titleM,}}>
                   {summaryCard.cookedTitle ?? t('memory.cookedDish')}
-                </Text>
-                <Text style={{ color: theme.textSecondary }}>
+                </AppText>
+                <AppText style={{ color: theme.textSecondary }}>
                   {`${t('partner.duration')}: ${summaryCard.duration} min · ${summaryCard.tasksCompleted}/${summaryCard.tasksTotal} ${t('partner.sessionTasks').toLowerCase()}`}
-                </Text>
+                </AppText>
                 {summaryCard.substitutions.filter(Boolean).length > 0 ? (
                   <View style={{ gap: 4 }}>
-                    <Text style={{ color: theme.textSecondary, fontWeight: '600', fontSize: 12 }}>{t('partner.substitutions')}</Text>
+                    <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('partner.substitutions')}</AppText>
                     {summaryCard.substitutions.filter(Boolean).map((sub, i) => (
-                      <Text key={`${i}`} style={{ color: theme.text }}>
-                        {sub!.fromIngredient} → {sub!.toIngredient}
-                      </Text>
+                      <View key={`${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <AppText style={{ color: theme.text }}>{sub!.fromIngredient}</AppText>
+                        <Icon name="arrow-right" size={14} color={theme.textSecondary} />
+                        <AppText style={{ color: theme.text }}>{sub!.toIngredient}</AppText>
+                      </View>
                     ))}
                   </View>
                 ) : null}
-                <View style={{ gap: 6 }}>
-                  <Text style={{ color: theme.textSecondary, fontWeight: '600', fontSize: 12 }}>{t('partner.rateSession')}</Text>
+                <View style={{ gap: 8 }}>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('partner.rateSession')}</AppText>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     {[1, 2, 3, 4, 5].map((n) => (
                       <Pressable
@@ -1090,13 +1306,13 @@ const res = await endPartnerSession(id, 'user');
                           backgroundColor: (summaryCard.rating ?? 0) >= n ? theme.primary : theme.surfaceMuted,
                         }}
                       >
-                        <Text style={{ color: (summaryCard.rating ?? 0) >= n ? theme.onPrimary : theme.text, fontWeight: '700' }}>{n}</Text>
+                        <AppText style={{ color: (summaryCard.rating ?? 0) >= n ? theme.onPrimary : theme.text, fontWeight: '700' }}>{n}</AppText>
                       </Pressable>
                     ))}
                   </View>
                 </View>
                 {summaryDisclaimer ? (
-                  <Text style={{ color: theme.textSecondary, fontSize: 12, fontStyle: 'italic' }}>{summaryDisclaimer}</Text>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption,fontStyle: 'italic' }}>{summaryDisclaimer}</AppText>
                 ) : null}
               </>
             ) : null}
@@ -1107,9 +1323,9 @@ const res = await endPartnerSession(id, 'user');
                 if (card?.rating) void rateSession(id, card.rating);
                 router.back();
               }}
-              style={{ backgroundColor: theme.primary, borderRadius: 12, padding: 14, alignItems: 'center' }}
+              style={{ backgroundColor: theme.primary, borderRadius: 12, padding: 16, alignItems: 'center' }}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.done')}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.done')}</AppText>
             </Pressable>
           </View>
         </View>
@@ -1118,26 +1334,106 @@ const res = await endPartnerSession(id, 'user');
       {/* Timer sheet */}
       <Modal visible={timerModalVisible} transparent animationType="slide" onRequestClose={() => setTimerModalVisible(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 10 }}>
-            <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>{t('partner.timerSheetTitle')}</Text>
+          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
+            <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('partner.timerSheetTitle')}</AppText>
             <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <Pressable onPress={() => void addTimer()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 14, alignItems: 'center' }}>
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.startTimer')}</Text>
+            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
+            <Pressable onPress={() => void addTimer()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 16, alignItems: 'center' }}>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.startTimer')}</AppText>
             </Pressable>
             <Pressable onPress={() => setTimerModalVisible(false)} style={{ padding: 8, alignItems: 'center' }}>
-              <Text style={{ color: theme.textSecondary }}>{t('common.cancel')}</Text>
+              <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
             </Pressable>
           </View>
         </View>
       </Modal>
+
+      {/* Destructive confirmation belongs in the interface, not a native Alert. */}
+      <ConfirmDialog
+        visible={endConfirmVisible}
+        title={t('partner.endSessionTitle')}
+        message={t('partner.endSessionBody')}
+        confirmLabel={t('partner.endSessionAction')}
+        cancelLabel={t('partner.keepCooking')}
+        tone="danger"
+        onCancel={() => setEndConfirmVisible(false)}
+        onConfirm={() => void doEndSession()}
+      />
+
+      {/* FR-5.4 pantry decrement proposal — skip or apply, then leave. */}
+      <ConfirmDialog
+        visible={pantryProposalCount !== null}
+        title={t('partner.pantryDeductTitle')}
+        message={t('partner.pantryDeductBody', { n: pantryProposalCount ?? 0 })}
+        confirmLabel={t('partner.deduct')}
+        cancelLabel={t('common.skip')}
+        onCancel={() => {
+          setPantryProposalCount(null);
+          router.back();
+        }}
+        onConfirm={() => {
+          setPantryProposalCount(null);
+          if (id) void applyPantryDecrement(id).catch(() => undefined);
+          router.back();
+        }}
+      />
+
+      {/* docs/09 §11 allergen double-confirm for substitutions. */}
+      <ConfirmDialog
+        visible={allergenConfirm !== null}
+        title={t('partner.allergenConfirmTitle')}
+        message={t('partner.allergenConfirmBody', { items: allergenConfirm ?? '' })}
+        confirmLabel={t('partner.confirmSwap')}
+        onCancel={() => setAllergenConfirm(null)}
+        onConfirm={() => {
+          setAllergenConfirm(null);
+          void applyReplan(true);
+        }}
+      />
+
+      {/* FR-6.2 hosted room — show the join code, offer to open it. */}
+      <ConfirmDialog
+        visible={hostedRoom !== null}
+        title={t('sharing.hostedTitle')}
+        message={t('sharing.hostedBody', { code: hostedRoom?.joinCode ?? '' })}
+        confirmLabel={t('sharing.openRoom')}
+        cancelLabel={t('common.ok')}
+        onCancel={() => setHostedRoom(null)}
+        onConfirm={() => {
+          const room = hostedRoom;
+          setHostedRoom(null);
+          if (room) router.push(`/cook-together/${room.id}`);
+        }}
+      />
+
+      {/* FR-3.6 low-confidence next-step guess — add or dismiss. */}
+      <ConfirmDialog
+        visible={nextStepGuess !== null}
+        title={t('partner.nextStepTitle')}
+        message={t('partner.nextStepAskFirst', { guess: nextStepGuess?.guess ?? '' })}
+        confirmLabel={t('partner.addStep')}
+        onCancel={() => setNextStepGuess(null)}
+        onConfirm={() => {
+          const guess = nextStepGuess;
+          setNextStepGuess(null);
+          void suggestNextStep(true, guess?.note);
+        }}
+      />
+
+      {/* Transient failures (post/end/replan/timer/host) surface here instead. */}
+      <NotificationToast
+        visible={toast !== null}
+        message={toast?.message ?? ''}
+        tone={toast?.tone ?? 'error'}
+        onHide={hideToast}
+      />
     </View>
   );
 }
 
 const styles = {
   chip: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 999,
     // background + borderColor are applied at render time using theme.aiSoft
@@ -1153,7 +1449,7 @@ const sheetInput = {
   // so the same screen works in both light and dark modes.
   backgroundColor: 'transparent',
   borderRadius: 12,
-  paddingHorizontal: 14,
+  paddingHorizontal: 16,
   paddingVertical: 12,
   color: 'transparent',
 };
