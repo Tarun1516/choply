@@ -1,7 +1,9 @@
 // Discovery chat (FR-2.1..2.6): SSE streaming, SourceCards, ProposalCards.
 // Contract: POST /ai/chats/:id/messages → text/event-stream {token,sources,proposal,done}
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { View, TextInput, Pressable, FlatList, ActivityIndicator, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -10,6 +12,7 @@ import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface Msg { id: string; role: 'user' | 'assistant'; content: string; sourceCards?: { title: string; site: string; url: string }[]; proposalId?: string }
 interface Proposal { id: string; recipe: { title: string; summary?: string }; citations: { title: string; site: string; url: string }[]; aiCreated?: boolean; personalized?: boolean }
@@ -176,13 +179,13 @@ export default function ChatScreen() {
       <FlatList
         ref={listRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, gap: 10 }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
         data={msgs}
         keyExtractor={m => m.id}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         renderItem={({ item }) => (
           <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', padding: 12, borderRadius: 16, backgroundColor: item.role==='user' ? theme.primary : theme.aiSoft, borderTopRightRadius: item.role==='user'?4:16, borderTopLeftRadius: item.role==='assistant'?4:16 }}>
-            <Text style={{ color: item.role==='user'?'#fff':'#1C1917' }}>{item.content || (item.sourceCards ? t('ai.proposal.sources') : '')}</Text>
+            <AppText style={{ color: item.role==='user'?theme.onPrimary:theme.text }}>{item.content || (item.sourceCards ? t('ai.proposal.sources') : '')}</AppText>
             {item.sourceCards ? item.sourceCards.map((s: { title: string; site: string; url: string }) => (
               <CitationChip key={s.url} citation={s} />
             )) : null}
@@ -192,16 +195,16 @@ export default function ChatScreen() {
       />
       {proposal ? (
         <View style={{ margin: 12, padding: 12, borderRadius: 16, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border, gap: 8 }}>
-          <Text style={{ fontWeight:'700', fontSize:16 }}>{proposal.recipe.title}</Text>
-          {proposal.aiCreated ? <Text style={{ color:theme.warning, fontSize:12 }}>{t('ai.proposal.aiCreated')}</Text> : null}
-          {proposal.personalized ? <Text style={{ color:theme.ai, fontSize:12 }}>{t('ai.proposal.whySuggested')}</Text> : null}
+          <AppText style={{ ...typeScale.bodyL, fontWeight: '700' }}>{proposal.recipe.title}</AppText>
+          {proposal.aiCreated ? <AppText style={{ color:theme.warningText, ...typeScale.caption }}>{t('ai.proposal.aiCreated')}</AppText> : null}
+          {proposal.personalized ? <AppText style={{ color:theme.ai, ...typeScale.caption }}>{t('ai.proposal.whySuggested')}</AppText> : null}
           {proposal.citations.slice(0,3).map(c => <CitationChip key={c.url} citation={c} />)}
           <View style={{ flexDirection:'row', gap:8 }}>
-            <Pressable onPress={acceptProposal} accessibilityRole="button" accessibilityLabel={t('ai.proposal.add')} style={{ flex:1, padding:10, borderRadius:999, alignItems:'center', backgroundColor:theme.ai }}>
-              <Text style={{ color: theme.onAi, fontWeight:'600' }}>{t('ai.proposal.add')}</Text>
+            <Pressable onPress={acceptProposal} accessibilityRole="button" accessibilityLabel={t('ai.proposal.add')} style={{ flex:1, padding:12, borderRadius:999, alignItems:'center', backgroundColor:theme.ai }}>
+              <AppText style={{ color: theme.onAi, fontWeight:'600' }}>{t('ai.proposal.add')}</AppText>
             </Pressable>
-            <Pressable onPress={dismissProposal} accessibilityRole="button" accessibilityLabel={t('ai.dismissProposal')} style={{ padding:10, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.surfaceMuted }}>
-              <Text style={{ color:theme.textSecondary, fontWeight:'600' }}>{t('ai.proposal.dismiss')}</Text>
+            <Pressable onPress={dismissProposal} accessibilityRole="button" accessibilityLabel={t('ai.dismissProposal')} style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.surfaceMuted }}>
+              <AppText style={{ color:theme.textSecondary, fontWeight:'600' }}>{t('ai.proposal.dismiss')}</AppText>
             </Pressable>
             {/* FR-2.3 — refine this proposal instead of only accepting or
                 dropping it. */}
@@ -209,13 +212,13 @@ export default function ChatScreen() {
               onPress={() => setVariantOpen((v) => !v)}
               accessibilityRole="button"
               accessibilityLabel={t('ai.proposal.variant')}
-              style={{ padding:10, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.aiSoft }}
+              style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.aiSoft }}
             >
-              <Text style={{ color:theme.ai, fontWeight:'600' }}>{t('ai.proposal.variant')}</Text>
+              <AppText style={{ color:theme.ai, fontWeight:'600' }}>{t('ai.proposal.variant')}</AppText>
             </Pressable>
           </View>
           {variantPending ? (
-            <Text style={{ color:theme.textSecondary, fontSize:12 }}>{t('ai.proposal.variantPending')}</Text>
+            <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{t('ai.proposal.variantPending')}</AppText>
           ) : null}
           {variantOpen ? (
             <View style={{ flexDirection:'row', gap:8 }}>
@@ -224,7 +227,7 @@ export default function ChatScreen() {
                 onChangeText={setVariantText}
                 placeholder={t('ai.proposal.variantPlaceholder')}
                 accessibilityLabel={t('ai.proposal.variantPlaceholder')}
-                style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:14, paddingVertical:8, backgroundColor:theme.surfaceMuted }}
+                style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:16, paddingVertical:8, backgroundColor:theme.surfaceMuted }}
                 onSubmitEditing={() => void requestVariant()}
               />
               <Pressable
@@ -232,16 +235,16 @@ export default function ChatScreen() {
                 disabled={variantBusy || !variantText.trim()}
                 accessibilityRole="button"
                 accessibilityLabel={t('ai.proposal.variantSubmit')}
-                style={{ padding:10, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.ai, opacity: variantBusy || !variantText.trim() ? 0.5 : 1 }}
+                style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.ai, opacity: variantBusy || !variantText.trim() ? 0.5 : 1 }}
               >
-                <Text style={{ color: theme.onAi, fontWeight: '600' }}>{t('ai.proposal.variantSubmit')}</Text>
+                <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('ai.proposal.variantSubmit')}</AppText>
               </Pressable>
             </View>
           ) : null}
         </View>
       ) : null}
       <View style={{ flexDirection:'row', gap:8, padding:12, borderTopWidth:1, borderTopColor:theme.border, backgroundColor: theme.surface }}>
-        <TextInput aria-label={t('ai.askChoply')} value={input} onChangeText={setInput} placeholder={t('ai.askChoply')} style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:14, paddingVertical:10, backgroundColor:theme.surfaceMuted }} onSubmitEditing={send} />
+        <TextInput aria-label={t('ai.askChoply')} value={input} onChangeText={setInput} placeholder={t('ai.askChoply')} style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:16, paddingVertical:12, backgroundColor:theme.surfaceMuted }} onSubmitEditing={send} />
         <Pressable
           onPress={send}
           disabled={busy || !input.trim()}
@@ -250,7 +253,7 @@ export default function ChatScreen() {
           accessibilityHint={t('ai.sendMessageHint')}
           style={{ width:44, height:44, borderRadius:999, alignItems:'center', justifyContent:'center', backgroundColor:theme.ai, opacity: busy||!input.trim()?0.5:1 }}
         >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: theme.onAi, fontWeight: '700' }}>↑</Text>}
+          {busy ? <ActivityIndicator color={theme.onAi} /> : <Icon name="arrow-up" size={20} color={theme.onAi} />}
         </Pressable>
       </View>
     </View>

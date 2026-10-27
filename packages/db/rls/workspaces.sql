@@ -194,3 +194,61 @@ create policy cook_together_messages_delete on cook_together_messages for delete
   or exists (select 1 from cook_together_sessions s
              where s.id = cook_together_messages.session_id and s.host_user_id = app_current_user_id())
 );
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- §9.8 — new_features.md B1/B2 enterprise ops
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- Orgs (hotel groups): owner manages; members read.
+alter table organizations enable row level security;
+create policy organizations_select on organizations for select using (
+  owner_id = app_current_user_id()
+  or exists (select 1 from organization_members om where om.org_id = organizations.id and om.user_id = app_current_user_id())
+);
+create policy organizations_insert on organizations for insert with check (owner_id = app_current_user_id());
+create policy organizations_update on organizations for update using (owner_id = app_current_user_id()) with check (owner_id = app_current_user_id());
+create policy organizations_delete on organizations for delete using (owner_id = app_current_user_id());
+
+alter table organization_members enable row level security;
+create policy organization_members_select on organization_members for select using (
+  user_id = app_current_user_id()
+  or exists (select 1 from organizations o where o.id = organization_members.org_id and o.owner_id = app_current_user_id())
+  or exists (select 1 from organization_members om2 where om2.org_id = organization_members.org_id and om2.user_id = app_current_user_id())
+);
+create policy organization_members_insert on organization_members for insert with check (
+  exists (select 1 from organizations o where o.id = organization_members.org_id and o.owner_id = app_current_user_id())
+);
+create policy organization_members_delete on organization_members for delete using (
+  user_id = app_current_user_id()
+  or exists (select 1 from organizations o where o.id = organization_members.org_id and o.owner_id = app_current_user_id())
+);
+
+alter table organization_outlets enable row level security;
+create policy organization_outlets_select on organization_outlets for select using (
+  exists (select 1 from organizations o where o.id = organization_outlets.org_id
+    and (o.owner_id = app_current_user_id()
+      or exists (select 1 from organization_members om where om.org_id = o.id and om.user_id = app_current_user_id())))
+);
+create policy organization_outlets_insert on organization_outlets for insert with check (
+  exists (select 1 from organizations o where o.id = organization_outlets.org_id and o.owner_id = app_current_user_id())
+);
+create policy organization_outlets_delete on organization_outlets for delete using (
+  exists (select 1 from organizations o where o.id = organization_outlets.org_id and o.owner_id = app_current_user_id())
+);
+
+-- B1 compliance: any workspace member reads; the cook's finalize inserts the
+-- own-session row. Scores are numeric aggregates — never recipe plaintext.
+alter table session_compliance enable row level security;
+create policy session_compliance_select on session_compliance for select using (
+  exists (select 1 from workspace_members wm where wm.workspace_id = session_compliance.workspace_id and wm.user_id = app_current_user_id())
+);
+create policy session_compliance_insert on session_compliance for insert with check (
+  cook_user_id = app_current_user_id()
+  and exists (select 1 from workspace_members wm where wm.workspace_id = session_compliance.workspace_id and wm.user_id = app_current_user_id())
+);
+
+-- B2 dish costs: computed by the sweep (service role bypasses RLS); members read.
+alter table dish_cost_snapshots enable row level security;
+create policy dish_cost_snapshots_select on dish_cost_snapshots for select using (
+  exists (select 1 from workspace_members wm where wm.workspace_id = dish_cost_snapshots.workspace_id and wm.user_id = app_current_user_id())
+);

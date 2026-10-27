@@ -1,7 +1,8 @@
 // Unified inbox (FR-7.3/7.4): invites, join requests, alerts. Accept/decline
 // for invite + join-request kinds.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { listInbox, markInboxRead, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -9,6 +10,7 @@ import EmptyState from '@/components/EmptyState';
 import { inboxAction, isActionable, inboxLabelKey, actionTargetId } from '@/lib/inboxKinds';
 import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import AppText from '@/components/AppText';
 
 export default function InboxScreen() {
   const theme = useTheme();
@@ -65,41 +67,41 @@ export default function InboxScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={items}
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('inbox.title')}</Text>
+        <View style={{ gap: 8 }}>
+          <AppText style={{ ...typeScale.titleL,}}>{t('inbox.title')}</AppText>
           {error ? (
             <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <Text style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</Text>
+              <AppText style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</AppText>
             </Pressable>
           ) : null}
         </View>
       }
       ListEmptyComponent={<EmptyState image={Illustrations.celebration} title={t('inbox.allCaughtUp')} />}
       renderItem={({ item }) => (
-        <View style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8, opacity: item.readAt ? 0.6 : 1 }}>
-          <Text style={{ fontWeight: '600' }}>{kindLabel(item.kind)}</Text>
-          <Text style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleString()}</Text>
+        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8, opacity: item.readAt ? 0.6 : 1 }}>
+          <AppText style={{ fontWeight: '600' }}>{kindLabel(item.kind)}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleString()}</AppText>
           {isActionable(item.kind) ? (
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Pressable
                 onPress={() => void respond(item, 'accept')}
                 accessibilityRole="button"
                 accessibilityLabel={t('inbox.accept')}
-                style={{ backgroundColor: theme.success, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}
+                style={{ backgroundColor: theme.success, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
               >
-                <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('inbox.accept')}</Text>
+                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('inbox.accept')}</AppText>
               </Pressable>
               <Pressable
                 onPress={() => void respond(item, 'decline')}
                 accessibilityRole="button"
                 accessibilityLabel={t('inbox.decline')}
-                style={{ borderWidth: 1, borderColor: theme.error, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}
+                style={{ borderWidth: 1, borderColor: theme.error, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
               >
-                <Text style={{ color: theme.error, fontWeight: '600' }}>{t('inbox.decline')}</Text>
+                <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('inbox.decline')}</AppText>
               </Pressable>
             </View>
           ) : (
@@ -108,7 +110,7 @@ export default function InboxScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('inbox.markRead')}
             >
-              <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('inbox.markRead')}</Text>
+              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('inbox.markRead')}</AppText>
             </Pressable>
           )}
         </View>

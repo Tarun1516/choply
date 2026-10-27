@@ -72,7 +72,8 @@ beforeAll(async () => {
     'drizzle/0010_recipes_current_version.sql', 'drizzle/0011_recipe_children_write_policies.sql',
     'drizzle/0012_schema_drift_columns.sql', 'drizzle/0013_vault_dek_backup.sql', 'drizzle/0014_vault_archives.sql',
     // 0022 adds recipes.tags, which the recipes read mapper now selects.
-    'drizzle/0022_recipe_tags.sql', 'sql/hardening.sql',
+    // 0029 adds profiles.vault_enabled_at, stamped by /me/vault/enable (§9.2 nag).
+    'drizzle/0022_recipe_tags.sql', 'drizzle/0029_profile_vault_enabled_at.sql', 'sql/hardening.sql',
   ];
   for (const file of files) {
     // Embedded PG lacks pgvector. This suite does not exercise vector search.

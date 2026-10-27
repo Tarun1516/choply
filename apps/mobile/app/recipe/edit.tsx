@@ -2,14 +2,19 @@
 // steps as editable lines. Drafts persist to SecureStore debounced and are
 // offered for restore on reopen; cleared on successful save.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Alert, ActivityIndicator, Image, Switch } from 'react-native';
+import { View, TextInput, Pressable, ScrollView, Alert, ActivityIndicator, Image, Switch } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { fetchRecipe, createRecipe, updateRecipe, uploadStepMedia } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import TagInput from '@/components/TagInput';
+import Icon from '@/components/Icon';
+import Input from '@/components/Input';
+import SuccessState from '@/components/SuccessState';
 import type { RecipeInput } from '@choply/shared';
 import { queueOfflineWrite } from '@/lib/powersync';
+import AppText from '@/components/AppText';
 
 interface IngredientLine {
   name: string;
@@ -71,6 +76,13 @@ export default function RecipeEditScreen() {
   const [dietTags, setDietTags] = useState<string[]>([]);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState<number | null>(null);
+  // Per-field validation errors (checklist #8): the field itself says what is
+  // wrong — never a single generic Alert that doesn't name the field.
+  const [errors, setErrors] = useState<{ title?: string; servings?: string; coverUrl?: string }>({});
+  // Terminal confirmation (checklist #3): after a successful save the form is
+  // replaced by a SuccessState that says what happens next, with a CTA into
+  // the saved recipe.
+  const [savedRecipeId, setSavedRecipeId] = useState<string | null>(null);
 
   // FR-1.5 per-step photo: image-library pick → POST /recipes/media → URL.
   const attachStepPhoto = useCallback(async (idx: number) => {
@@ -198,10 +210,21 @@ export default function RecipeEditScreen() {
   }, [editId, draftKey]);
 
   const save = useCallback(async () => {
+    // Per-field validation (checklist #8): each invalid field gets its own
+    // inline error naming the fix; list rows (ingredients/steps) keep the
+    // summary Alert because the problem spans many rows, not one field.
+    const next: typeof errors = {};
+    if (!title.trim()) next.title = t('recipe.titleRequired');
+    if (servings.trim() && !(Number(servings) >= 1)) next.servings = t('recipe.servingsInvalid');
+    if (coverUrl.trim() && !/^https?:\/\/\S+\.\S+/.test(coverUrl.trim())) next.coverUrl = t('recipe.coverUrlInvalid');
+    setErrors(next);
     if (!title.trim() || ings.some((i) => !i.name.trim()) || steps.some((s) => !s.text.trim())) {
+      // List-level problems still need a summary — the editor cannot mark
+      // every empty row inline without hiding the CTA behind the keyboard.
       Alert.alert(t('recipe.missingFields'), t('recipe.missingFieldsBody'));
       return;
     }
+    if (Object.keys(next).length > 0) return;
     setBusy(true);
     try {
       const input: RecipeInput = {
@@ -241,7 +264,11 @@ export default function RecipeEditScreen() {
       };
       const saved = editId ? await updateRecipe(editId, input) : await createRecipe(input);
       await SecureStoreDelete(draftKey); // clear autosave on success
-      router.replace(`/recipe/${saved.id}`);
+      // Confirmation state (checklist #3): swap the form for a success card
+      // that explains what happens next, instead of silently teleporting.
+      setSavedRecipeId(saved.id);
+      setBusy(false);
+      return;
     } catch (e) {
       // FR-1.8 — a network failure must not lose the edit. Queue it durably
       // (only for an existing recipe: a queued insert needs the server to
@@ -276,33 +303,55 @@ export default function RecipeEditScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Stack.Screen options={{ title: editId ? t('recipe.editRecipe') : t('recipe.newRecipe') }} />
+      {savedRecipeId ? (
+        <View style={{ flex: 1, justifyContent: 'center', minHeight: 420 }}>
+          <SuccessState
+            title={t('recipe.savedTitle')}
+            body={t('recipe.savedBody')}
+            ctaLabel={t('recipe.viewRecipe')}
+            onCtaPress={() => router.replace(`/recipe/${savedRecipeId}`)}
+          />
+        </View>
+      ) : (
+        <>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{editId ? t('recipe.editRecipe') : t('recipe.newRecipe')}</Text>
-        {savedAt ? <Text style={{ color: theme.textSecondary }}>{t('common.saved')}</Text> : null}
+        <AppText style={{ ...typeScale.titleL, color: theme.text }}>{editId ? t('recipe.editRecipe') : t('recipe.newRecipe')}</AppText>
+        {savedAt ? <AppText style={{ color: theme.textSecondary }}>{t('common.saved')}</AppText> : null}
       </View>
-      <TextInput value={title} onChangeText={setTitle} placeholder={t('recipe.titlePlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
+      <Input
+        label={t('recipe.titleLabel')}
+        value={title}
+        onChangeText={(v) => {
+          setTitle(v);
+          if (errors.title) setErrors((e) => ({ ...e, title: undefined }));
+        }}
+        placeholder={t('recipe.titlePlaceholder')}
+        error={errors.title}
+      />
 
       {/* FR-1.5 description. */}
-      <TextInput
+      <Input
+        label={t('recipe.descriptionLabel')}
         value={description}
         onChangeText={setDescription}
         placeholder={t('recipe.descriptionPlaceholder')}
-        placeholderTextColor={theme.textSecondary}
         multiline
-        style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, minHeight: 64, textAlignVertical: 'top' }]}
       />
 
       {/* FR-1.5 cover photo. */}
-      <TextInput
+      <Input
+        label={t('recipe.coverUrlLabel')}
         value={coverUrl}
-        onChangeText={setCoverUrl}
+        onChangeText={(v) => {
+          setCoverUrl(v);
+          if (errors.coverUrl) setErrors((e) => ({ ...e, coverUrl: undefined }));
+        }}
         placeholder={t('recipe.coverUrlPlaceholder')}
-        placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
         keyboardType="url"
-        style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]}
+        error={errors.coverUrl}
       />
       {coverUrl.trim() ? (
         <Image
@@ -313,7 +362,7 @@ export default function RecipeEditScreen() {
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {[
-          { v: servings, s: setServings, p: t('recipe.servingsShort'), k: 'numeric' as const, f: 1 },
+          { v: servings, s: (v: string) => { setServings(v); if (errors.servings) setErrors((e) => ({ ...e, servings: undefined })); }, p: t('recipe.servingsShort'), k: 'numeric' as const, f: 1 },
           { v: cuisine, s: setCuisine, p: t('recipe.cuisine'), k: 'default' as const, f: 2 },
           { v: course, s: setCourse, p: t('recipe.course'), k: 'default' as const, f: 2 },
           { v: prepMinutes, s: setPrepMinutes, p: t('recipe.prepMinShort'), k: 'numeric' as const, f: 1 },
@@ -326,12 +375,15 @@ export default function RecipeEditScreen() {
             placeholder={f.p}
             placeholderTextColor={theme.textSecondary}
             keyboardType={f.k}
-            style={[input, { flex: f.f, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]}
+            style={[input, { flex: f.f, padding: 8, marginBottom: 0, borderColor: errors.servings && f.p === t('recipe.servingsShort') ? theme.error : theme.border, backgroundColor: theme.surface, color: theme.text }]}
           />
         ))}
       </View>
+      {errors.servings ? (
+        <AppText style={{ ...typeScale.captionStrong, color: theme.error }}>{errors.servings}</AppText>
+      ) : null}
 
-      <Text style={[sectionTitle, { color: theme.text }]}>{t('recipe.ingredients')}</Text>
+      <AppText style={[sectionTitle, { color: theme.text }]}>{t('recipe.ingredients')}</AppText>
       {ings.map((ing, i) => (
         <View key={i} style={{ gap: 4 }}>
           {/* FR-1.5 ingredient group heading — only the first row of a group
@@ -341,12 +393,12 @@ export default function RecipeEditScreen() {
             value={ing.group ?? ''}
             onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, group: v } : x)))}
             placeholderTextColor={theme.textSecondary}
-            style={[input, { padding: 6, marginBottom: 0, fontSize: 12, borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.textSecondary }]}
+            style={[input, { padding: 8, marginBottom: 0, ...typeScale.caption,borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.textSecondary }]}
           />
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-            <TextInput placeholder={t('pantry.qtyPlaceholder')} value={ing.quantity} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, quantity: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 6, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} keyboardType="numeric" />
-            <TextInput placeholder={t('pantry.unitPlaceholder')} value={ing.unit} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, unit: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 6, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
-            <TextInput placeholder={t('recipe.ingredientPlaceholder')} value={ing.name} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, name: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 3, padding: 6, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TextInput placeholder={t('pantry.qtyPlaceholder')} value={ing.quantity} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, quantity: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} keyboardType="numeric" />
+            <TextInput placeholder={t('pantry.unitPlaceholder')} value={ing.unit} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, unit: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
+            <TextInput placeholder={t('recipe.ingredientPlaceholder')} value={ing.name} onChangeText={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, name: v } : x)))} placeholderTextColor={theme.textSecondary} style={[input, { flex: 3, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
             <Switch
               value={ing.optional ?? false}
               onValueChange={(v) => setIngs(ings.map((x, j) => (j === i ? { ...x, optional: v } : x)))}
@@ -356,17 +408,17 @@ export default function RecipeEditScreen() {
           </View>
         </View>
       ))}
-      <Pressable onPress={() => setIngs([...ings, { name: '', quantity: '', unit: '' }])} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-        <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.addIngredient')}</Text>
+      <Pressable onPress={() => setIngs([...ings, { name: '', quantity: '', unit: '' }])} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.addIngredient')}</AppText>
       </Pressable>
 
-      <Text style={[sectionTitle, { color: theme.text }]}>{t('recipe.steps')}</Text>
+      <AppText style={[sectionTitle, { color: theme.text }]}>{t('recipe.steps')}</AppText>
       {steps.map((s, i) => (
-        <View key={i} style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <Text style={{ color: theme.ai, fontWeight: '700', width: 22, marginTop: 12 }}>{i + 1}</Text>
-            <TextInput value={s.text} onChangeText={(v) => setSteps(steps.map((x, j) => (j === i ? { ...x, text: v } : x)))} placeholder={t('recipe.stepPlaceholder', { n: i + 1 })} placeholderTextColor={theme.textSecondary} style={[input, { flex: 3, padding: 6, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} multiline />
-            <TextInput value={s.timerMinutes} onChangeText={(v) => setSteps(steps.map((x, j) => (j === i ? { ...x, timerMinutes: v } : x)))} placeholder={t('recipe.minShortLabel')} keyboardType="numeric" placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 6, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
+        <View key={i} style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <AppText style={{ color: theme.ai, fontWeight: '700', width: 22, marginTop: 12 }}>{i + 1}</AppText>
+            <TextInput value={s.text} onChangeText={(v) => setSteps(steps.map((x, j) => (j === i ? { ...x, text: v } : x)))} placeholder={t('recipe.stepPlaceholder', { n: i + 1 })} placeholderTextColor={theme.textSecondary} style={[input, { flex: 3, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} multiline />
+            <TextInput value={s.timerMinutes} onChangeText={(v) => setSteps(steps.map((x, j) => (j === i ? { ...x, timerMinutes: v } : x)))} placeholder={t('recipe.minShortLabel')} keyboardType="numeric" placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, padding: 8, marginBottom: 0, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
             {/* FR-1.5 per-step photo → POST /recipes/media → steps[].mediaUrl */}
             <Pressable
               onPress={() => void attachStepPhoto(i)}
@@ -375,29 +427,29 @@ export default function RecipeEditScreen() {
               accessibilityLabel={t('recipe.addStepPhoto')}
               style={{ justifyContent: 'center', paddingHorizontal: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: s.mediaUrl ? theme.aiSoft : theme.surface, opacity: photoBusy === i ? 0.5 : 1 }}
             >
-              <Text style={{ fontSize: 18 }}>{s.mediaUrl ? '🖼️' : '📷'}</Text>
+              <Icon name={s.mediaUrl ? 'image' : 'camera'} size={18} color={theme.textSecondary} />
             </Pressable>
           </View>
-          {s.mediaUrl ? <Text style={{ color: theme.textSecondary, fontSize: 12 }} numberOfLines={1}>{s.mediaUrl}</Text> : null}
+          {s.mediaUrl ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={1}>{s.mediaUrl}</AppText> : null}
         </View>
       ))}
-      <Pressable onPress={() => setSteps([...steps, { text: '', timerMinutes: '' }])} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-        <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.addStep')}</Text>
+      <Pressable onPress={() => setSteps([...steps, { text: '', timerMinutes: '' }])} style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.addStep')}</AppText>
       </Pressable>
 
       {/* FR-1.7 tags. The library tag filter reads recipe.tags and derives its
           chips from what the loaded page contains, so until a write path
           existed the chip row could never open for a hand-written recipe. */}
-      <Text style={[sectionTitle, { color: theme.text }]}>{t('recipe.tags')}</Text>
+      <AppText style={[sectionTitle, { color: theme.text }]}>{t('recipe.tags')}</AppText>
       <TagInput value={tags} onChange={setTags} suggestions={DIET_TAG_SUGGESTIONS} />
 
       {dietTags.length > 0 ? (
         <View style={{ gap: 4 }}>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('recipe.dietTagsDetected')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('recipe.dietTagsDetected')}</AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {dietTags.map((d) => (
-              <View key={d} style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: theme.aiSoft }}>
-                <Text style={{ color: theme.onAi, fontSize: 12 }}>{d}</Text>
+              <View key={d} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.aiSoft }}>
+                <AppText style={{ color: theme.onAi, ...typeScale.caption }}>{d}</AppText>
               </View>
             ))}
           </View>
@@ -405,7 +457,7 @@ export default function RecipeEditScreen() {
       ) : null}
 
       {/* FR-1.5 private notes. */}
-      <Text style={[sectionTitle, { color: theme.text }]}>{t('recipe.notes')}</Text>
+      <AppText style={[sectionTitle, { color: theme.text }]}>{t('recipe.notes')}</AppText>
       <TextInput
         value={notes}
         onChangeText={setNotes}
@@ -415,17 +467,19 @@ export default function RecipeEditScreen() {
         style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, minHeight: 64, textAlignVertical: 'top' }]}
       />
 
-      <Pressable onPress={() => void save()} disabled={busy} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.saveRecipe')}</Text>}
+      <Pressable onPress={() => void save()} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.saveRecipe')}</AppText>}
       </Pressable>
-      <Pressable onPress={() => router.push('/recipe/voice')} style={{ padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft }}>
-        <Text style={{ color: theme.onAi, fontWeight: '600' }}>{t('recipe.speakInstead')}</Text>
+      <Pressable onPress={() => router.push('/recipe/voice')} style={{ padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft }}>
+        <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('recipe.speakInstead')}</AppText>
       </Pressable>
       {editId ? (
-        <Pressable onPress={() => router.back()} style={{ alignItems: 'center', paddingVertical: 6 }}>
-          <Text style={{ color: theme.textSecondary }}>{t('common.cancel')}</Text>
+        <Pressable onPress={() => router.back()} style={{ alignItems: 'center', paddingVertical: 8 }}>
+          <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
         </Pressable>
       ) : null}
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -437,5 +491,5 @@ async function SecureStoreDelete(key: string) {
   } catch { /* ignore */ }
 }
 
-const sectionTitle = { fontSize: 16, fontWeight: '700', marginTop: 10 } as const;
+const sectionTitle = { ...typeScale.titleM, marginTop: 12 } as const;
 const input = { borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 } as const;

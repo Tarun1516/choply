@@ -1,8 +1,11 @@
 // QuantityStepper: minus / value / plus cluster for integer quantities (servings,
 // pantry items). Emits the new value on each press; respects min/max bounds.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface QuantityStepperProps {
   value: number;
@@ -61,10 +64,10 @@ export default function QuantityStepper({
           paddingHorizontal: 8,
         }}
       >
-        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '700' }}>
+        <AppText style={{ color: theme.text, ...typeScale.titleM,}}>
           {value}
-          {suffix ? <Text style={{ color: theme.textSecondary, fontSize: 12 }}> {suffix}</Text> : null}
-        </Text>
+          {suffix ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}> {suffix}</AppText> : null}
+        </AppText>
       </View>
       <StepButton
         onPress={inc}
@@ -107,7 +110,7 @@ function StepButton({
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <Text style={{ color: theme.text, fontWeight: '700', fontSize: 18 }}>{symbol}</Text>
+      <Icon name={symbol === '+' ? 'plus' : 'minus'} size={17} color={theme.text} />
     </Pressable>
   );
 }

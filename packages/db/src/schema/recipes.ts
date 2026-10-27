@@ -14,6 +14,10 @@ export const recipes = pgTable('recipes', {
   sourceUrl: text('source_url'),
   sourceAttribution: jsonb('source_attribution'),
   title: text('title'),
+  // changes.md §8 — where the title came from: the source video's own title
+  // ('video'), a model guess ('generated'), or a user edit ('user'). A user
+  // edit is never overwritten on re-import.
+  titleSource: varchar('title_source', { length: 12 }).notNull().default('generated'),
   titleCiphertext: bytea('title_ciphertext'),
   bodyCiphertext: bytea('body_ciphertext'),
   body: jsonb('body'),

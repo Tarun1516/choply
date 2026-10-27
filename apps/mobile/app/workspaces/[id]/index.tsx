@@ -1,13 +1,15 @@
 // Workspace home (FR-7.5/7.6): members list + role display + danger-zone
 // delete (Owner + typed name confirmation, 7-day soft-delete).
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { View, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
 import { deleteWorkspace, updateWorkspace } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface Member {
   userId: string;
@@ -105,22 +107,22 @@ export default function WorkspaceDetailScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={members}
       keyExtractor={(m) => m.userId}
       ListHeaderComponent={
-        <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('workspaces.membersHeader')}</Text>
+        <View style={{ gap: 8 }}>
+          <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.membersHeader')}</AppText>
           {error ? (
             <Pressable onPress={() => void load()}>
-              <Text style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</Text>
+              <AppText style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
             </Pressable>
           ) : null}
           {/* FR-7.1 settings.update — rename (Owner + Admin only). */}
           {/* FR-7.2/7.4: the members, roles and audit-log screens were built
               but nothing in the app ever navigated to them, so they were only
               reachable by a hand-typed deep link. */}
-          <View style={{ marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {[
               { href: `/workspaces/${id}/members`, label: t('workspaces.membersHeader') },
               ...(canManage
@@ -136,55 +138,55 @@ export default function WorkspaceDetailScreen() {
                 accessibilityRole="button"
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
               >
-                <Text style={{ fontWeight: '600' }}>{l.label}</Text>
+                <AppText style={{ fontWeight: '600' }}>{l.label}</AppText>
               </Pressable>
             ))}
           </View>
           {canManage ? (
-            <View style={{ marginTop: 6, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-              <Text style={{ fontWeight: '700' }}>{t('workspaces.settingsHeader')}</Text>
+            <View style={{ marginTop: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+              <AppText style={{ fontWeight: '700' }}>{t('workspaces.settingsHeader')}</AppText>
               <TextInput
                 value={draftName}
                 onChangeText={setDraftName}
                 placeholder={wsName}
                 placeholderTextColor={theme.textSecondary}
                 maxLength={80}
-                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}
               />
               <Pressable
                 onPress={() => void doRename()}
                 disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
                 style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.success, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
               >
-                <Text style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('workspaces.saveName')}</Text>
+                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('workspaces.saveName')}</AppText>
               </Pressable>
             </View>
           ) : null}
         </View>
       }
-      ListEmptyComponent={<Text style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 30 }}>{t('workspaces.noMembers')}</Text>}
+      ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>{t('workspaces.noMembers')}</AppText>}
       renderItem={({ item }) => (
-        <View style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <Text style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</Text>
-          <Text style={{ color: theme.textSecondary }}>{item.email ?? item.userId} · {item.role}</Text>
+        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <AppText style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId} · {item.role}</AppText>
         </View>
       )}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
       ListFooterComponent={
         isOwner ? (
-          <View style={{ marginTop: 8, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
-            <Text style={{ fontWeight: '700', color: theme.error }}>{t('workspaces.dangerZone')}</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('workspaces.deleteHint', { name: wsName })}</Text>
+          <View style={{ marginTop: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
+            <AppText style={{ fontWeight: '700', color: theme.error }}>{t('workspaces.dangerZone')}</AppText>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.deleteHint', { name: wsName })}</AppText>
             <TextInput
               value={confirmName}
               onChangeText={setConfirmName}
               placeholder={wsName}
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 }}
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}
             />
             <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
-              <Text style={{ color: theme.onError, fontWeight: '700' }}>{t('workspaces.deleteAction')}</Text>
+              <AppText style={{ color: theme.onError, fontWeight: '700' }}>{t('workspaces.deleteAction')}</AppText>
             </Pressable>
           </View>
         ) : null

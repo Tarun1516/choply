@@ -27,6 +27,7 @@ import { useColorScheme } from 'react-native';
 import { light, dark, type Theme } from '@choply/config';
 import { storageGet, storageSet } from '../storage';
 import { useSession } from '../session';
+import { useAccessibilityPrefs } from './useAccessibilityPrefs';
 
 export type { Theme };
 
@@ -65,6 +66,7 @@ const isPreference = (v: unknown): v is ThemePreference =>
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
+  const { highTextContrast } = useAccessibilityPrefs();
   // Signed in? Until then the theme is pinned to light (C6). Reading the
   // session here is safe: ThemeProvider is mounted inside SessionProvider in
   // app/_layout.tsx. While the session is still loading we treat the cook as
@@ -115,8 +117,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(() => {
     const tokens: Theme = mode === 'dark' ? dark : light;
-    return { ...tokens, mode, preference, setMode, setTransientMode, hydrated, themeLocked: !signedIn };
-  }, [mode, preference, setMode, setTransientMode, hydrated, signedIn]);
+    // §9: High Text Contrast — the muted secondary text is the one token that
+    // is deliberately lower contrast. Under the OS setting, promote it to the
+    // full-contrast primary text (castIron in light, near-white in dark).
+    const themed: Theme = highTextContrast ? { ...tokens, textSecondary: tokens.text } : tokens;
+    return { ...themed, mode, preference, setMode, setTransientMode, hydrated, themeLocked: !signedIn };
+  }, [mode, preference, setMode, setTransientMode, hydrated, signedIn, highTextContrast]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

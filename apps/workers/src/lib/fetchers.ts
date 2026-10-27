@@ -15,7 +15,7 @@ import {
   sign as cryptoSign,
 } from 'node:crypto';
 
-export type FetcherKind = 'youtube' | 'instagram' | 'web';
+export type FetcherKind = 'youtube' | 'instagram' | 'tiktok' | 'web';
 
 export interface FetchResult {
   kind: FetcherKind;
@@ -23,8 +23,13 @@ export interface FetchResult {
   text: string;
   mediaUrl: string | null;
   platform: string;
+  /** Creator handle when the platform exposes it (attribution, FR-1.5). */
+  author?: string | null;
   /** Non-fatal fetch caveats surfaced to the user (FR-1.2/B1.2). */
   warnings?: string[];
+  /** True when the platform serves a real video we can send to Gemini's video
+   *  understanding. `video-first import` (changes.md §7) routes on this. */
+  hasVideo?: boolean;
 }
 
 /** FR-1 edge: videos longer than 60 minutes are rejected, not truncated. */
@@ -130,7 +135,10 @@ async function fetchTwitterX(url: string): Promise<FetchResult> {
   }
 }
 
-/** TikTok video — yt-dlp metadata path (same extractor class as YouTube). */
+/** TikTok / YouTube Shorts / Reels — yt-dlp metadata path (same extractor
+ *  class as YouTube). Returns the REAL video title so the recipe can take it
+ *  as its name (changes.md §8) and `hasVideo` so the import job chooses video
+ *  understanding first (changes.md §7). */
 async function fetchTikTok(url: string): Promise<FetchResult> {
   assertUrlAllowed(url);
   await resolveHostIps(new URL(url).hostname).catch((e) => wrapSsrf(e));
@@ -139,13 +147,22 @@ async function fetchTikTok(url: string): Promise<FetchResult> {
     const { promisify } = await import('node:util');
     const exec = promisify(execFile);
     const { stdout } = await exec('yt-dlp', ['--dump-json', '--no-download', '--match-filter', `duration<=${MAX_VIDEO_SECONDS}`, url]);
-    const meta = JSON.parse(stdout) as { title?: string; description?: string; thumbnail?: string };
+    const meta = JSON.parse(stdout) as {
+      title?: string;
+      description?: string;
+      thumbnail?: string;
+      uploader?: string;
+      uploader_id?: string;
+      webpage_url?: string;
+    };
     return {
-      kind: 'web',
+      kind: 'tiktok',
       title: meta.title ?? null,
       text: meta.description ?? '',
       mediaUrl: meta.thumbnail ?? null,
       platform: 'tiktok',
+      author: meta.uploader_id ?? meta.uploader ?? null,
+      hasVideo: true,
     };
   } catch {
     return fetchWeb(url);
@@ -186,6 +203,8 @@ async function fetchYouTube(url: string): Promise<FetchResult> {
     title?: string;
     description?: string;
     thumbnail?: string;
+    uploader?: string;
+    uploader_id?: string;
     webpage_url?: string;
     subtitles?: Record<string, Array<{ url?: string; ext?: string }>>;
     automatic_captions?: Record<string, Array<{ url?: string; ext?: string }>>;
@@ -203,6 +222,8 @@ async function fetchYouTube(url: string): Promise<FetchResult> {
     text: [meta.description ?? '', transcript].filter(Boolean).join('\n\nTRANSCRIPT:\n'),
     mediaUrl: meta.thumbnail ?? null,
     platform: 'youtube',
+    author: meta.uploader_id ?? meta.uploader ?? null,
+    hasVideo: true,
   };
 }
 
@@ -221,15 +242,16 @@ export const MAX_VIDEO_DOWNLOAD_BYTES = 48 * 1024 * 1024;
 
 /**
  * Download a small, low-resolution rendition of the video for Gemini
- * video-understanding (docs/09 §5 primary path). The bytes are TRANSIENT —
- * processed in one model call and never persisted. Returns null when no
- * rendition fits the cap.
+ * video-understanding (docs/09 §5 primary path, changes.md §7). The bytes are
+ * TRANSIENT — processed in one model call and never persisted. Returns null
+ * when no rendition fits the cap.
+ *
+ * Supports any yt-dlp extractor, not just YouTube, so a TikTok/Reel/Shorts
+ * share takes the same video-first path.
  */
 export async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
   assertUrlAllowed(url);
-  const u = new URL(url);
-  if (!YOUTUBE_HOST_RE.test(u.hostname)) return null;
-  await resolveHostIps(u.hostname).catch((e) => wrapSsrf(e));
+  await resolveHostIps(new URL(url).hostname).catch((e) => wrapSsrf(e));
 
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
@@ -282,10 +304,24 @@ async function fetchInstagram(url: string): Promise<FetchResult> {
       body: JSON.stringify({ urls: [url] }),
     });
     if (res.ok) {
-      const items = (await res.json()) as Array<{ caption?: string; displayUrl?: string; ownerUsername?: string }>;
+      const items = (await res.json()) as Array<{
+        caption?: string;
+        displayUrl?: string;
+        ownerUsername?: string;
+        type?: string;
+      }>;
       const first = items[0];
       if (first) {
-        return { kind: 'instagram', title: null, text: first.caption ?? '', mediaUrl: first.displayUrl ?? null, platform: 'instagram' };
+        return {
+          kind: 'instagram',
+          title: null,
+          text: first.caption ?? '',
+          mediaUrl: first.displayUrl ?? null,
+          platform: 'instagram',
+          author: first.ownerUsername ?? null,
+          // Apify resolves a video's media URL; a photo has none.
+          hasVideo: Boolean(first.displayUrl && /\.mp4|video/i.test(first.displayUrl)),
+        };
       }
     }
   }

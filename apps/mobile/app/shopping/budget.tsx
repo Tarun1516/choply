@@ -6,8 +6,10 @@
 // monthly limit is budget.monthlyCapMinor, which is null until the user sets
 // one (shopping.budgetUnset).
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Pressable, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, Stack } from 'expo-router';
+import Icon from '@/components/Icon';
 import {
   fetchBudgetSummary,
   fetchLinkedAccounts,
@@ -22,10 +24,11 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import PaywallSheet from '@/components/PaywallSheet';
 import { platformLabel, PLATFORMS } from '@/components/shopping/PlatformPicker';
 import type { CheckoutPlatform } from '@/lib/shoppingApi';
+import AppText from '@/components/AppText';
 
 function PlatformName({ platform }: { platform: string }) {
   const known = (PLATFORMS as string[]).includes(platform) ? platformLabel(platform as CheckoutPlatform) : null;
-  return <Text style={{ fontWeight: '600' }}>{known ?? platform}</Text>;
+  return <AppText style={{ fontWeight: '600' }}>{known ?? platform}</AppText>;
 }
 
 export default function BudgetScreen() {
@@ -68,7 +71,7 @@ export default function BudgetScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textSecondary, marginTop: 10 }}>{t('common.loading')}</Text>
+        <AppText style={{ color: theme.textSecondary, marginTop: 12 }}>{t('common.loading')}</AppText>
       </View>
     );
   }
@@ -76,12 +79,12 @@ export default function BudgetScreen() {
   if (error || !summary) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</Text>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 }}>
-          <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</Text>
+        <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</AppText>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 }}>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
-          <Text style={{ color: theme.textSecondary }}>{t('shopping.backToShopping')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('shopping.backToShopping')}</AppText>
         </Pressable>
       </View>
     );
@@ -93,35 +96,36 @@ export default function BudgetScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.primary} />}
     >
       <Stack.Screen options={{ title: t('shopping.budgetHeader') }} />
 
-      <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-        <Text style={{ color: theme.textSecondary, fontWeight: '600' }}>← {t('shopping.backToShopping')}</Text>
+      <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Icon name="chevron-left" size={16} color={theme.textSecondary} />
+        <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('shopping.backToShopping')}</AppText>
       </Pressable>
 
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('shopping.budgetHeader')}</Text>
-      <Text style={{ color: theme.textSecondary, marginTop: -8 }}>{summary.month}</Text>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.budgetHeader')}</AppText>
+      <AppText style={{ color: theme.textSecondary, marginTop: -8 }}>{summary.month}</AppText>
 
       {/* Spent / limit / remaining — overBudget turns the row error-red */}
-      <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: summary.budget.alert ? theme.error : theme.border, gap: 10 }}>
-        <Text style={{ fontSize: 26, fontWeight: '700', color: theme.text }}>
+      <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: summary.budget.alert ? theme.error : theme.border, gap: 12 }}>
+        <AppText style={{ ...typeScale.displayL, color: theme.text }}>
           {t('shopping.spentThisMonth', { amount: formatMinor(summary.totalMinor) })}
-        </Text>
+        </AppText>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={{ color: theme.textSecondary }}>{t('shopping.monthlyLimit')}</Text>
-          <Text style={{ color: theme.text, fontWeight: '600' }}>
+          <AppText style={{ color: theme.textSecondary }}>{t('shopping.monthlyLimit')}</AppText>
+          <AppText style={{ color: theme.text, fontWeight: '600' }}>
             {capMinor == null ? t('shopping.budgetUnset') : formatMinor(capMinor)}
-          </Text>
+          </AppText>
         </View>
         {remainingMinor != null ? (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.textSecondary }}>
+            <AppText style={{ color: theme.textSecondary }}>
               {remainingMinor >= 0 ? t('shopping.remaining', { amount: formatMinor(remainingMinor) }) : t('shopping.overBudget', { amount: formatMinor(-remainingMinor) })}
-            </Text>
-            <Text style={{ color: summary.budget.alert ? theme.error : theme.success, fontWeight: '700' }}>{summary.budget.pct}%</Text>
+            </AppText>
+            <AppText style={{ color: summary.budget.alert ? theme.error : theme.success, fontWeight: '700' }}>{summary.budget.pct}%</AppText>
           </View>
         ) : null}
         {/* Utilization bar (QuotaBar-style, screen-local to avoid shared edits) */}
@@ -141,48 +145,48 @@ export default function BudgetScreen() {
 
       {/* Per-label breakdown (route caps this at the 5 biggest merchants) */}
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text }}>{t('shopping.items')}</Text>
+        <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('shopping.items')}</AppText>
         {summary.topLabels.length === 0 ? (
-          <Text style={{ color: theme.textSecondary }}>{t('common.empty')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('common.empty')}</AppText>
         ) : (
           summary.topLabels.map((l) => (
             <View
               key={l.label}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
             >
-              <Text style={{ color: theme.text, flex: 1 }} numberOfLines={1}>
+              <AppText style={{ color: theme.text, flex: 1 }} numberOfLines={1}>
                 {l.label}
-              </Text>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{formatMinor(l.amountMinor)}</Text>
+              </AppText>
+              <AppText style={{ color: theme.text, fontWeight: '600' }}>{formatMinor(l.amountMinor)}</AppText>
             </View>
           ))
         )}
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {t('shopping.itemCount', { count: summary.entryCount })}
-        </Text>
+        </AppText>
       </View>
 
       {/* Connected store accounts (FR-4.2 rails) */}
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text }}>{t('shopping.linkAccounts')}</Text>
+        <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('shopping.linkAccounts')}</AppText>
         {accounts.length === 0 ? (
-          <Text style={{ color: theme.textSecondary }}>{t('shopping.noLinkedAccounts')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('shopping.noLinkedAccounts')}</AppText>
         ) : (
           accounts.map((a) => (
             <View
               key={a.id}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
             >
-              <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flex: 1, gap: 4 }}>
                 <PlatformName platform={a.platform} />
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
                   {new Date(a.linkedAt).toLocaleDateString()}
                   {a.scopes.length > 0 ? ` · ${a.scopes.join(', ')}` : ''}
-                </Text>
+                </AppText>
               </View>
-              <Text style={{ color: a.status === 'linked' ? theme.success : theme.warning, fontWeight: '600', fontSize: 12 }}>
+              <AppText style={{ color: a.status === 'linked' ? theme.success : theme.warningText, ...typeScale.captionStrong }}>
                 {a.status}
-              </Text>
+              </AppText>
             </View>
           ))
         )}

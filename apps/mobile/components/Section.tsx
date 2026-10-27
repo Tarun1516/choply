@@ -1,8 +1,10 @@
 // Section: titled wrapper that stacks a header above arbitrary children. Used
 // for grouping forms, settings, and feed clusters.
 import { type ReactNode } from 'react';
-import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface SectionProps {
   title?: string;
@@ -26,11 +28,11 @@ export default function Section({ title, description, action, children, style, c
             justifyContent: 'space-between',
             paddingHorizontal: 16,
             paddingTop: 12,
-            paddingBottom: 6,
+            paddingBottom: 8,
           }}
         >
           {title ? (
-            <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>{title}</Text>
+            <AppText style={{ color: theme.text, ...typeScale.titleS,}}>{title}</AppText>
           ) : (
             <View />
           )}
@@ -38,16 +40,15 @@ export default function Section({ title, description, action, children, style, c
         </View>
       ) : null}
       {description ? (
-        <Text
+        <AppText
           style={{
             color: theme.textSecondary,
-            fontSize: 12,
-            paddingHorizontal: 16,
-            paddingBottom: 6,
+            ...typeScale.caption,paddingHorizontal: 16,
+            paddingBottom: 8,
           }}
         >
           {description}
-        </Text>
+        </AppText>
       ) : null}
       <View style={contentStyle}>{children}</View>
     </View>

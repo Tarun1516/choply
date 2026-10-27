@@ -2,13 +2,15 @@
 // creates new ones, revokes with one tap. Public viewers hit /v1/public/r/:token;
 // the raw token is only ever shown once at creation (server stores hashes).
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Share } from 'react-native';
+import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Share } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { joinCookTogether } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface ShareLinkRow {
   id: string;
@@ -110,54 +112,54 @@ export default function ShareScreen() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('recipe.shareThisRecipe')}</Text>
-      <Text style={{ color: theme.textSecondary }}>{t('recipe.shareBody')}</Text>
-      <Pressable onPress={createLink} disabled={busy} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
-        {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('sharing.createLink')}</Text>}
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <AppText style={{ ...typeScale.titleL,}}>{t('recipe.shareThisRecipe')}</AppText>
+      <AppText style={{ color: theme.textSecondary }}>{t('recipe.shareBody')}</AppText>
+      <Pressable onPress={createLink} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('sharing.createLink')}</AppText>}
       </Pressable>
-      {error ? <Text style={{ color: theme.error }}>{error}</Text> : null}
+      {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
       {loading ? <ActivityIndicator /> : null}
-      {!loading && links.length === 0 && !error ? <Text style={{ color: theme.textSecondary }}>{t('recipe.noLinksYet')}</Text> : null}
+      {!loading && links.length === 0 && !error ? <AppText style={{ color: theme.textSecondary }}>{t('recipe.noLinksYet')}</AppText> : null}
       {links.map((l) => (
-        <View key={l.id} style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 6 }}>
+        <View key={l.id} style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
           {l.url ? (
             <Pressable onPress={() => void Share.share({ message: l.url! })}>
-              <Text numberOfLines={2} style={{ color: theme.ai }}>{l.url} — {t('recipe.tapToSend')}</Text>
+              <AppText numberOfLines={2} style={{ color: theme.ai }}>{l.url} — {t('recipe.tapToSend')}</AppText>
             </Pressable>
           ) : (
-            <Text numberOfLines={1} style={{ color: theme.textSecondary }}>
+            <AppText numberOfLines={1} style={{ color: theme.textSecondary }}>
               {t('recipe.linkCreated', { date: new Date(l.createdAt).toLocaleDateString(), views: l.viewCount })}
-            </Text>
+            </AppText>
           )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text style={{ color: l.state === 'active' ? theme.success : l.state === 'expired' ? theme.warning : theme.error, fontWeight: '600', textTransform: 'capitalize' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <AppText style={{ color: l.state === 'active' ? theme.success : l.state === 'expired' ? theme.warningText : theme.error, fontWeight: '600', textTransform: 'capitalize' }}>
               {l.state}
-            </Text>
-            <Text style={{ color: theme.textSecondary }}>{l.permission.replace('_', ' ')}</Text>
+            </AppText>
+            <AppText style={{ color: theme.textSecondary }}>{l.permission.replace('_', ' ')}</AppText>
             {l.state === 'active' && !l.url ? (
               <Pressable onPress={() => void revoke(l.id)}>
-                <Text style={{ color: theme.error, fontWeight: '600' }}>{t('sharing.revoke')}</Text>
+                <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('sharing.revoke')}</AppText>
               </Pressable>
             ) : null}
           </View>
         </View>
       ))}
       <Pressable onPress={() => router.back()}>
-        <Text style={{ textAlign: 'center', color: theme.textSecondary, paddingVertical: 8 }}>{t('common.done')}</Text>
+        <AppText style={{ textAlign: 'center', color: theme.textSecondary, paddingVertical: 8 }}>{t('common.done')}</AppText>
       </Pressable>
 
       {/* FR-6.2 join a shared cook-together session with id + code */}
-      <View style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('sharing.joinTitle')}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('sharing.joinBody')}</Text>
+      <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.joinTitle')}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('sharing.joinBody')}</AppText>
         <TextInput
           value={joinId}
           onChangeText={setJoinId}
           placeholder={t('sharing.joinSessionPlaceholder')}
           placeholderTextColor={theme.textSecondary}
           autoCapitalize="none"
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: theme.text, backgroundColor: theme.bg }}
+          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.bg }}
         />
         <TextInput
           value={joinCode}
@@ -165,10 +167,10 @@ export default function ShareScreen() {
           placeholder={t('sharing.joinCodePlaceholder')}
           placeholderTextColor={theme.textSecondary}
           autoCapitalize="none"
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: theme.text, backgroundColor: theme.bg }}
+          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.bg }}
         />
         <Pressable onPress={() => void join()} disabled={joining || !joinId.trim() || !joinCode.trim()} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai, opacity: joining || !joinId.trim() || !joinCode.trim() ? 0.5 : 1 }}>
-          {joining ? <ActivityIndicator color="#fff" /> : <Text style={{ color: theme.onAi, fontWeight: '700' }}>{t('sharing.joinAction')}</Text>}
+          {joining ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('sharing.joinAction')}</AppText>}
         </Pressable>
       </View>
     </ScrollView>

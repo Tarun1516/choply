@@ -1,8 +1,10 @@
 // TagInput: chip-style input that allows the user to add and remove tags. New
 // tags are entered as comma- or space-separated strings.
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface TagInputProps {
   value: string[];
@@ -41,7 +43,7 @@ export default function TagInput({
 
   return (
     <View style={{ gap: 8 }} accessibilityLabel="Tags">
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {value.map((tag) => (
           <View
             key={tag}
@@ -49,22 +51,22 @@ export default function TagInput({
               flexDirection: 'row',
               alignItems: 'center',
               gap: 4,
-              paddingHorizontal: 10,
-              paddingVertical: 5,
+              paddingHorizontal: 12,
+              paddingVertical: 4,
               borderRadius: 999,
               backgroundColor: theme.primarySoft,
               borderWidth: 1,
               borderColor: theme.primary,
             }}
           >
-            <Text style={{ color: theme.primaryText, fontSize: 12, fontWeight: '600' }}>{tag}</Text>
+            <AppText style={{ color: theme.primaryText, ...typeScale.captionStrong,}}>{tag}</AppText>
             <Pressable
               onPress={() => remove(tag)}
               hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`Remove tag ${tag}`}
             >
-              <Text style={{ color: theme.primaryText, fontWeight: '700' }}>×</Text>
+              <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>×</AppText>
             </Pressable>
           </View>
         ))}
@@ -81,16 +83,15 @@ export default function TagInput({
           borderWidth: 1,
           borderColor: theme.border,
           borderRadius: 12,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
           color: theme.text,
-          fontSize: 14,
-        }}
+          ...typeScale.body,}}
         accessibilityLabel="New tag"
       />
       {suggestions.length > 0 && draft ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {suggestions
             .filter((s) => !value.includes(normalize ? s.toLowerCase() : s))
             .filter((s) => s.toLowerCase().includes(draft.toLowerCase()))
@@ -102,15 +103,15 @@ export default function TagInput({
                 accessibilityRole="button"
                 accessibilityLabel={`Add suggested tag ${s}`}
                 style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
                   borderRadius: 999,
                   backgroundColor: theme.surfaceMuted,
                   borderWidth: 1,
                   borderColor: theme.border,
                 }}
               >
-                <Text style={{ color: theme.text, fontSize: 12 }}>+ {s}</Text>
+                <AppText style={{ color: theme.text, ...typeScale.caption }}>+ {s}</AppText>
               </Pressable>
             ))}
         </View>

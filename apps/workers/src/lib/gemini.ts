@@ -44,6 +44,21 @@ export interface ExtractedRecipe {
   ingredients: Array<{ name: string; qty: number | null; unit: string | null; group?: string }>;
   steps: Array<{ index: number; text: string; timerSec?: number; expectedState?: string; startSec?: number; endSec?: number }>;
   confidence: number;
+  // changes.md §7 — per-section 0-1 confidence; absent sections fall back to
+  // the recipe-level `confidence`.
+  fieldConfidence?: {
+    title?: number;
+    ingredients?: number;
+    steps?: number;
+    servings?: number;
+    timing?: number;
+  };
+  sourceAttribution?: {
+    platform?: string;
+    author?: string;
+    originalUrl?: string;
+    thumbnailUrl?: string;
+  };
 }
 
 /** Structured recipe extraction (FR-1.2) — zod-validated schema-constrained output. */
@@ -59,7 +74,8 @@ export async function extractRecipeFromPayload(input: { kind: string; raw: strin
               '{title, description?, servings?, prepTimeMin?, cookTimeMin?, cuisine?, course?(breakfast|lunch|dinner|snack|dessert|drink|other), dietTags[], ' +
               'ingredients:[{name, qty(number|null), unit(string|null), prep?, group?}], ' +
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
-              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}. ' +
+              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
+              'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
               'Extract ONLY what is shown/said/on-screen — never invent. If the payload is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { text: `payloadKind: ${input.kind}\n${input.raw.slice(0, 60_000)}` },
@@ -103,7 +119,8 @@ export async function extractRecipeFromImage(imageBase64: string, mimeType = 'im
               '{title, description?, servings?, prepTimeMin?, cookTimeMin?, cuisine?, course?(breakfast|lunch|dinner|snack|dessert|drink|other), dietTags[], ' +
               'ingredients:[{name, qty(number|null), unit(string|null), prep?, group?}], ' +
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
-              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}. ' +
+              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
+              'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
               'Read ONLY what is visible on screen — never invent. If the image is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { inlineData: { mimeType, data: b64 } },
@@ -215,6 +232,8 @@ export function mapExtraction(x: ExtractionOutput): ExtractedRecipe {
     ingredients: x.ingredients.map((i) => ({ name: i.name, qty: i.qty, unit: i.unit, group: i.group })),
     steps: x.steps.map((s) => ({ index: s.index, text: s.text, timerSec: s.timerSec, expectedState: s.expectedState, startSec: s.startSec, endSec: s.endSec })),
     confidence: x.confidence,
+    fieldConfidence: x.fieldConfidence,
+    sourceAttribution: x.sourceAttribution,
   };
 }
 
@@ -391,7 +410,8 @@ export async function extractRecipeFromVideo(
               '{title, description?, servings?, prepTimeMin?, cookTimeMin?, cuisine?, course?(breakfast|lunch|dinner|snack|dessert|drink|other), dietTags[], ' +
               'ingredients:[{name, qty(number|null), unit(string|null), prep?, group?}], ' +
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
-              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}. ' +
+              'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
+              'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
               'Use ONLY what is spoken or shown on screen. startSec/endSec build the reference timeline; expectedState = visual completion cue.',
           },
           { fileData: { fileUri, mimeType } },

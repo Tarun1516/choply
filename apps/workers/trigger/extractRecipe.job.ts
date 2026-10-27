@@ -2,6 +2,16 @@
 // ×3 backoff. Enqueued from POST /imports and POST /recipes/from-voice.
 // Confidence gating per docs/09 §5.3: ≥0.85 ready · 0.5–0.85 ready(needs
 // review flag) · <0.5 or isRecipe=false → not_a_recipe (bookmark fallback).
+//
+// changes.md §7 — VIDEO-FIRST: for Reel/Shorts/YouTube/TikTok shares the
+// priority path is `fetch → Gemini video understanding → schema-constrained
+// Recipe`. The screenshot/text path is a FALLBACK, not a co-equal branch: a
+// platform that blocks video download still produces a recipe rather than a
+// dead end. Blog/text imports are last.
+//
+// changes.md §8 — the recipe's NAME is the source video's own title, after
+// noise-stripping. `titleSource` records the origin so the review UI can show
+// it, and a user edit ('user') is never overwritten on re-import.
 import { task } from '@trigger.dev/sdk/v3';
 import { eq, sql } from 'drizzle-orm';
 import { imports, importJobs, recipes, recipeIngredients, recipeSteps, voiceNotes, inboxItems } from '@choply/db';
@@ -9,7 +19,7 @@ import { db } from './_db';
 import type { ExtractedRecipe } from '../src/lib/gemini';
 import { extractRecipeFromPayload, extractRecipeFromVideo, extractRecipeFromImage, isImagePayload, resolveImageBytes, bytesToBase64 } from '../src/lib/gemini';
 import { fetchShareable, downloadVideo, VideoTooLongError } from '../src/lib/fetchers';
-import { predictServings } from '@choply/shared';
+import { predictServings, chooseTitle } from '@choply/shared';
 import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 
 export const extractRecipe = task({
@@ -41,6 +51,12 @@ export const extractRecipe = task({
       let voiceNoteId: string | null = null;
       let fetchedMediaUrl: string | null = null;
       let fetchWarnings: string[] = [];
+      // Source metadata title + creator handle (changes.md §8). The model's
+      // own `title` is only used when this is absent or unusable.
+      let sourceTitle: string | null = null;
+      let sourceAuthor: string | null = null;
+      /** True when video understanding actually produced the recipe. */
+      let usedVideoUnderstanding = false;
 
       if (imp.payloadKind === 'url') {
         const fetched = await fetchShareable(imp.rawPayload);
@@ -48,21 +64,29 @@ export const extractRecipe = task({
         sourceUrl = imp.rawPayload;
         fetchedMediaUrl = fetched.mediaUrl;
         fetchWarnings = fetched.warnings ?? [];
+        sourceTitle = fetched.title ?? null;
+        sourceAuthor = fetched.author ?? null;
 
-        // Primary path (docs/09 §5, ADR-004): transient video download →
-        // Gemini video understanding (audio + on-screen text + frames in one
-        // call). Any failure falls back to the text/subtitle path below.
+        // Primary path (docs/09 §5, ADR-004, changes.md §7): transient video
+        // download → Gemini video understanding (audio + on-screen text +
+        // frames in one call). Any failure falls back to the text/subtitle
+        // path below, so one blocked platform never becomes a dead end.
         let videoDone = false;
-        if (fetched.kind === 'youtube' && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
+        if (fetched.hasVideo && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
           const video = await downloadVideo(imp.rawPayload).catch(() => null);
           if (video) {
             try {
               extracted = await extractRecipeFromVideo(video.bytes, video.mime);
-              fetcherUsed = 'youtube-video';
+              fetcherUsed = `${fetched.kind}-video`;
               videoDone = true;
+              usedVideoUnderstanding = true;
             } catch (e) {
               console.warn('[extract] video understanding fell back to text:', e instanceof Error ? e.message : e);
+              fetchWarnings.push('VIDEO_FALLBACK_TO_TEXT');
             }
+          } else {
+            // No rendition fit the cap — screenshot/text path, honestly noted.
+            fetchWarnings.push('VIDEO_UNAVAILABLE_TEXT_FALLBACK');
           }
         }
         if (!videoDone) {
@@ -121,6 +145,11 @@ export const extractRecipe = task({
       const servings = extracted.servings ?? prediction.serves;
       const thumbnailUrl = extracted.thumbnailUrl ?? (fetcherUsed ? fetchedMediaUrl : null);
 
+      // changes.md §8 — the recipe's NAME is the source's own title (video,
+      // blog or pin), stripped of platform noise. The model's guess only wins
+      // when the source has no usable title, and the origin is recorded.
+      const titled = chooseTitle(sourceTitle, extracted.title);
+
       const [recipe] = await d
         .insert(recipes)
         .values({
@@ -128,7 +157,8 @@ export const extractRecipe = task({
           createdBy: imp.ownerId,
           sourceType: 'import',
           sourceUrl,
-          title: extracted.title,
+          title: titled.title,
+          titleSource: titled.source,
           body: { description: extracted.description, ingredients: extracted.ingredients, steps: extracted.steps },
           servings: String(servings),
           servingPrediction: { serves: prediction.serves, basis: prediction.basis, confidence },
@@ -140,7 +170,16 @@ export const extractRecipe = task({
           thumbnailUrl,
           language: extracted.language,
           confidence: String(confidence),
-          sourceAttribution: { platform: fetcherUsed ?? undefined, url: sourceUrl ?? undefined },
+          // Attribution (FR-1.5 / changes.md §7): creator handle + source URL.
+          // fieldConfidence rides along so the review UI can point at the
+          // section to check instead of one blob score.
+          sourceAttribution: {
+            platform: fetcherUsed ?? undefined,
+            url: sourceUrl ?? undefined,
+            author: sourceAuthor ?? extracted.sourceAttribution?.author ?? undefined,
+            extractedViaVideo: usedVideoUnderstanding,
+            ...(extracted.fieldConfidence ? { fieldConfidence: extracted.fieldConfidence } : {}),
+          },
         })
         .returning({ id: recipes.id });
       if (!recipe) throw new Error('recipe insert returned no row');

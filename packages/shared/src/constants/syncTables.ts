@@ -41,6 +41,9 @@ export const OFFLINE_SYNCED_TABLES = [
   'ingredient_names',
   'memories',
   'notification_preferences',
+  // §9.8 (new_features.md): NF7 household guardian profiles are enforcement
+  // context the offline app reads (session start, cart drafts).
+  'dietary_profiles',
   // workspace_data
   'workspace_members',
 ] as const;

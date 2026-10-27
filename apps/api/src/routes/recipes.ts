@@ -89,14 +89,41 @@ export async function materializeRecipe(db: DbClient, id: string, userId: string
     voiceNotes = [];
   }
 
+  // FR-9.3 ingredient localization: ingredient lines render in the caller's
+  // UI locale when a canonical ingredient_name exists (user aliases win per
+  // the pantry read path's rules); the authored name stays the fallback so a
+  // recipe is never blank in an unseeded locale.
+  const locale = (await db.query.userSettings.findFirst({ where: (us, { eq }) => eq(us.userId, userId), columns: { uiLocale: true } }))?.uiLocale ?? 'en';
+  const ingredientIds = [...new Set(ingredients.map((i) => i.ingredientId).filter((x): x is string => x != null))];
+  const nameOverrides = new Map<string, string>();
+  if (ingredientIds.length > 0 && locale !== 'en') {
+    const names = await db.query.ingredientNames.findMany({
+      where: (n, { and, inArray, or, eq }) => and(inArray(n.ingredientId, ingredientIds), or(eq(n.locale, locale), eq(n.locale, 'en'))),
+    });
+    // Locale match wins over the English fallback (same ordering rule as
+    // pantry.ts localizedNames — first write per id after the sort).
+    for (const row of names.sort((a, _b) => (a.locale === locale ? -1 : 1))) {
+      if (!nameOverrides.has(row.ingredientId)) nameOverrides.set(row.ingredientId, row.name);
+    }
+  }
+
   return {
     id: recipe.id,
     title: recipe.title ?? (recipe.titleCiphertext ? '[encrypted]' : 'Untitled'),
+    // changes.md §8 — where the name came from (video / generated / user).
+    titleSource: recipe.titleSource ?? 'generated',
     description: (recipe.body as { description?: string } | null)?.description ?? undefined,
     servings: recipe.servings ? Number(recipe.servings) : undefined,
     prepMinutes: recipe.prepMinutes ?? undefined,
     cookMinutes: recipe.cookMinutes ?? undefined,
-    ingredients: ingredients.map((i) => ({ name: i.name!, quantity: i.quantity ? Number(i.quantity) : undefined, unit: i.unit ?? undefined })),
+    ingredients: ingredients.map((i) => ({
+      // Keep the canonical id on the wire so the client can re-localize
+      // offline (synced ingredient_names) or resolve aliases in editors.
+      ingredientId: i.ingredientId ?? undefined,
+      name: (i.ingredientId ? nameOverrides.get(i.ingredientId) : undefined) ?? i.name!,
+      quantity: i.quantity ? Number(i.quantity) : undefined,
+      unit: i.unit ?? undefined,
+    })),
     steps: steps.map((st) => ({ position: st.stepOrder, text: st.text, timerMinutes: st.timerSeconds ? Math.round(st.timerSeconds / 60) : undefined, mediaUrl: st.mediaUrl ?? undefined })),
     cuisine: recipe.cuisine ?? undefined,
     course: recipe.course ?? undefined,
@@ -405,7 +432,12 @@ recipeRoutes.patch('/:id', validate(createRecipeSchema.partial()), async (c) => 
     if (!workspaceId) throw err.forbidden('Workspace context required to edit a workspace recipe');
   }
   const patch: Record<string, unknown> = {};
-  if (body.title !== undefined) patch.title = body.title;
+  if (body.title !== undefined) {
+    patch.title = body.title;
+    // changes.md §8 — a user edit is final: the title's origin flips to 'user'
+    // and a later re-import can never overwrite what the cook typed.
+    patch.titleSource = 'user';
+  }
   if (body.servings !== undefined) patch.servings = String(body.servings);
   if (body.cuisine !== undefined) patch.cuisine = body.cuisine;
   if (body.course !== undefined) patch.course = body.course;
@@ -626,12 +658,15 @@ recipeRoutes.post('/:id/scale', validate(scaleRecipeSchema), async (c) => {
   }
 
   const ingredients = await db.query.recipeIngredients.findMany({ where: (i, { eq }) => eq(i.recipeId, id) });
-  const scaled: { name: string; quantity: number; unit: string | null }[] = ingredients
+  const scaled: { name: string; quantity: number; unit: string | null; ingredientId: string | null }[] = ingredients
     .filter((i) => i.name)
     .map((i) => ({
+      // Canonical id rides along (FR-9.3) so the client can re-localize the
+      // scaled lines; the authored name is the fallback.
       name: i.name!,
       quantity: scaleQuantity(Number(i.quantity ?? 1), i.unit ?? '', factor, i.name ?? ''),
       unit: i.unit ?? null,
+      ingredientId: i.ingredientId ?? null,
     }));
 
   // FR-10.3 bulk-scale batching advice for ×10+ (commercial mode).
@@ -731,6 +766,58 @@ recipeRoutes.post('/collections', validate(z.object({ name: z.string().min(1).ma
     .values({ ownerId: user.id, workspaceId: c.get('workspaceId') ?? null, name: body.name, coverUrl: body.coverUrl ?? null })
     .returning();
   return c.json({ id: row!.id, name: row!.name }, 201);
+});
+
+/** GET /collections/:id — collection detail with its recipes. NF6: when an
+ *  ACTIVE paid creator product exists for this collection, only the creator
+ *  and paying buyers get the recipe list — everyone else gets 402 with the
+ *  product pointer so the client can show the storefront. */
+recipeRoutes.get('/collections/:id', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+
+  const col = await db.query.collections.findFirst({
+    where: (c2, { and, eq, isNull }) => and(eq(c2.id, c.req.param('id')), isNull(c2.deletedAt)),
+  });
+  if (!col) throw err.notFound('Collection not found');
+
+  const { hasCollectionAccess } = await import('./creator');
+  const access = await hasCollectionAccess(db, col.id, user.id);
+  if (!access) {
+    const [product] = await db
+      .select({ id: s.creatorProducts.id, title: s.creatorProducts.title, priceMinor: s.creatorProducts.priceMinor })
+      .from(s.creatorProducts)
+      .where(and(
+        eq(s.creatorProducts.collectionId, col.id),
+        eq(s.creatorProducts.type, 'collection'),
+        eq(s.creatorProducts.active, true),
+      ));
+    throw new ApiError('ENTITLEMENT_PLAN_REQUIRED', 'This is a paid creator collection', {
+      productId: product?.id ?? null,
+      productTitle: product?.title ?? null,
+      priceMinor: product?.priceMinor ?? null,
+    });
+  }
+
+  const members = await db.query.collectionRecipes.findMany({
+    where: (cr, { eq }) => eq(cr.collectionId, col.id),
+    columns: { recipeId: true },
+  });
+  const recipesOut = [];
+  for (const m of members) {
+    const r = await db.query.recipes.findFirst({
+      where: (rc, { and, eq, isNull }) => and(eq(rc.id, m.recipeId), isNull(rc.deletedAt)),
+      columns: { id: true, title: true, thumbnailUrl: true, cuisine: true, servings: true },
+    });
+    if (r) recipesOut.push(r);
+  }
+  return c.json({
+    id: col.id,
+    name: col.name,
+    coverUrl: col.coverUrl,
+    recipes: recipesOut,
+  });
 });
 
 recipeRoutes.post('/collections/:id/recipes', validate(z.object({ recipeIds: z.array(z.string().uuid()).min(1).max(100) })), async (c) => {
@@ -836,7 +923,7 @@ recipeRoutes.post('/from-voice', async (c) => {
   let language = localeHint ?? 'unknown';
   try {
     const { transcribeAudio } = await import('../services/stt');
-    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY);
+    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY, { deepgramKey: c.env.DEEPGRAM_API_KEY, mimeType: contentType });
     transcript = result.transcript;
     language = result.language || language;
   } catch (e) {

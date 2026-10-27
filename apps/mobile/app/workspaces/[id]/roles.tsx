@@ -1,10 +1,12 @@
 // Custom role bundles (Team, FR-7.2)
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, Alert } from 'react-native';
+import { View, TextInput, Pressable, FlatList, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface Role { id: string; key: string; name: string; permissions: string[] }
 
@@ -29,17 +31,17 @@ export default function RolesScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <Text style={{ fontSize:20, fontWeight:'700' }}>{t('workspaces.rolesTitle')}</Text>
+      <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.rolesTitle')}</AppText>
       <FlatList data={roles} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-          <Text style={{ fontWeight:'600' }}>{item.name} · {item.key}</Text>
-          <Text style={{ color:theme.textSecondary, fontSize:12 }}>{item.permissions.join(', ')}</Text>
+          <AppText style={{ fontWeight:'600' }}>{item.name} · {item.key}</AppText>
+          <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{item.permissions.join(', ')}</AppText>
         </View>
       )} />
-      <Text style={{ fontWeight:'600', marginTop:8 }}>{t('workspaces.newRoleLabel')}</Text>
+      <AppText style={{ fontWeight:'600', marginTop:8 }}>{t('workspaces.newRoleLabel')}</AppText>
       <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.roleNamePlaceholder')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
       <TextInput value={perms} onChangeText={setPerms} placeholder={t('workspaces.permsPlaceholder')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
-      <Pressable onPress={create} style={{ padding:14, borderRadius:12, alignItems:'center', backgroundColor:theme.ai }}><Text style={{ color: theme.onAi, fontWeight:'700' }}>{t('workspaces.createRoleAction')}</Text></Pressable>
+      <Pressable onPress={create} style={{ padding:16, borderRadius:12, alignItems:'center', backgroundColor:theme.ai }}><AppText style={{ color: theme.onAi, fontWeight:'700' }}>{t('workspaces.createRoleAction')}</AppText></Pressable>
     </View>
   );
 }

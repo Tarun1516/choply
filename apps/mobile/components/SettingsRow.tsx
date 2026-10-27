@@ -1,8 +1,11 @@
 // SettingsRow — shared row primitive for the settings hub. All rows share the
 // same surface/border/text token surface so the hub reads as a single list
 // regardless of which section they belong to.
-import { View, Text, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 interface SettingsRowProps {
   label: string;
@@ -34,16 +37,16 @@ export default function SettingsRow({ label, description, badge, onPress, right,
         borderColor: theme.border,
       }}
     >
-      <Wrap style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontWeight: '600', color: destructive ? theme.error : theme.text }}>{label}</Text>
-        {description ? <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{description}</Text> : null}
+      <Wrap style={{ flex: 1, gap: 4 }}>
+        <AppText style={{ fontWeight: '600', color: destructive ? theme.error : theme.text }}>{label}</AppText>
+        {description ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{description}</AppText> : null}
       </Wrap>
       {badge ? (
-        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.primarySoft, marginRight: 8 }}>
-          <Text style={{ color: theme.primaryText, fontSize: 12, fontWeight: '700' }}>{badge}</Text>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.primarySoft, marginRight: 8 }}>
+          <AppText style={{ color: theme.primaryText, ...typeScale.captionStrong,}}>{badge}</AppText>
         </View>
       ) : null}
-      {right ?? (onPress ? <Text style={{ color: theme.textSecondary, fontSize: 20 }}>›</Text> : null)}
+      {right ?? (onPress ? <Icon name="chevron-right" size={20} color={theme.textSecondary} /> : null)}
     </Pressable>
   );
 }

@@ -166,7 +166,7 @@ describe('RTL is driven logically', () => {
     // Both were `right:`; both are the kind of thing that looks fine in English
     // and breaks only for Arabic/Hebrew users.
     expect(read('apps/mobile/app/partner/session/[id].tsx')).toMatch(/end: 12,/);
-    expect(read('apps/mobile/app/language.tsx')).toMatch(/end: 10,/);
+    expect(read('apps/mobile/app/language.tsx')).toMatch(/end: 8,/);
   });
 });
 

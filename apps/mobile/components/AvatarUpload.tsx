@@ -1,8 +1,10 @@
 // AvatarUpload: a circular avatar with a tap-to-pick-image affordance. The
 // caller handles the actual picker flow (passed as onPress).
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface AvatarUploadProps {
   /** Initial or current avatar URL. */
@@ -41,20 +43,20 @@ export default function AvatarUpload({ uri, name, size = 96, onPress }: AvatarUp
         }}
       >
         {uri ? (
-          <Text style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
+          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
             {/* Image would be rendered here; we fall back to initials if no loader */}
             {initials}
-          </Text>
+          </AppText>
         ) : (
-          <Text style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
+          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
             {initials}
-          </Text>
+          </AppText>
         )}
       </Pressable>
       <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button">
-        <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>
+        <AppText style={{ color: theme.primary, ...typeScale.captionStrong,}}>
           {uri ? t('pantry.retakePhoto') : t('pantry.takePhoto')}
-        </Text>
+        </AppText>
       </Pressable>
     </View>
   );

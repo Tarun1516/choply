@@ -3,10 +3,12 @@
 // badge chips, cooked-times line, and a Follow/Following toggle button —
 // the parent owns the optimistic follow state and passes it in via
 // `creator.isFollowing`. Tap → profile (parent's onPress).
-import { Pressable, Text, View, Image } from 'react-native';
+import { Pressable, View, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { creatorBadgeLabel, type CreatorBadge, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface CreatorCardProps {
   creator: CreatorSummary;
@@ -27,13 +29,13 @@ export function CreatorBadges({ badges }: { badges: CreatorBadge[] }) {
   const theme = useTheme();
   if (badges.length === 0) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {badges.map((b) => (
         <View
           key={b.id}
-          style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}
+          style={{ backgroundColor: theme.surfaceMuted, borderColor: theme.border, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}
         >
-          <Text style={{ color: theme.primaryText, fontSize: 11, fontWeight: '600' }}>{creatorBadgeLabel(b)}</Text>
+          <AppText style={{ color: theme.primaryText, ...typeScale.overline,}}>{creatorBadgeLabel(b)}</AppText>
         </View>
       ))}
     </View>
@@ -52,7 +54,7 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        padding: 14,
+        padding: 16,
         borderRadius: 14,
         backgroundColor: theme.surface,
         borderWidth: 1,
@@ -76,18 +78,18 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
             backgroundColor: tint === 'primary' ? theme.primarySoft : theme.aiSoft,
           }}
         >
-          <Text style={{ color: tint === 'primary' ? theme.primaryText : theme.ai, fontSize: 18, fontWeight: '700' }}>
+          <AppText style={{ color: tint === 'primary' ? theme.primaryText : theme.ai, ...typeScale.liveSubtitle,}}>
             {creator.displayName.slice(0, 1).toUpperCase() || '?'}
-          </Text>
+          </AppText>
         </View>
       )}
 
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={{ color: theme.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleM }} numberOfLines={1}>
           {creator.displayName}
-        </Text>
+        </AppText>
         <CreatorBadges badges={creator.badges} />
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('community.cookedTimes', { count: creator.cookedCount })}</Text>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('community.cookedTimes', { count: creator.cookedCount })}</AppText>
       </View>
 
       <Pressable
@@ -96,7 +98,7 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
         accessibilityRole="button"
         accessibilityLabel={creator.isFollowing ? t('community.following') : t('community.follow')}
         style={{
-          paddingHorizontal: 14,
+          paddingHorizontal: 16,
           paddingVertical: 8,
           borderRadius: 999,
           borderWidth: 1,
@@ -105,9 +107,9 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
           opacity: followBusy ? 0.5 : 1,
         }}
       >
-        <Text style={{ fontWeight: '700', fontSize: 13, color: creator.isFollowing ? theme.textSecondary : theme.onPrimary }}>
+        <AppText style={{ ...typeScale.bodyStrong,color: creator.isFollowing ? theme.textSecondary : theme.onPrimary }}>
           {creator.isFollowing ? t('community.following') : t('community.follow')}
-        </Text>
+        </AppText>
       </Pressable>
     </Pressable>
   );

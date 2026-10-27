@@ -15,6 +15,7 @@ import {
   agentRuns,
   budgetEntries,
   calendarEntries,
+  dietaryProfiles,
   ingredients,
   memories,
   pantryItems,
@@ -24,6 +25,7 @@ import {
   sessionEvents,
   shoppingCarts,
   shoppingCartItems,
+  substitutions,
   teamTasks,
 } from '@choply/db';
 import { LIMITS } from '@choply/shared';
@@ -66,6 +68,7 @@ const SYSTEM_BY_TYPE: Record<string, string> = {
   event_planning: `${FOOD_ANALYST} You plan event menus. Scale quantities for the guest count, propose a cook-day timeline. JSON shape: {"menu":[{"dish":string,"servingsMultiplier":number}],"shoppingSummary":[string],"timeline":[string]}`,
   kitchen_management: `${FOOD_ANALYST} You manage a kitchen. Given pantry + upcoming meals, produce a prep list and restock suggestions. JSON shape: {"prepList":[string],"restock":[string],"wasteWarnings":[string]}`,
   shopping: `${FOOD_ANALYST} You draft grocery carts. Given missing items, return cart lines with realistic Indian quick-commerce prices in paise-minor INR. JSON shape: {"items":[{"name":string,"quantity":number,"unit":string,"unitPriceMinor":number}],"notes":string}`,
+  meal_plan_optimizer: `${FOOD_ANALYST} You optimize a week of meals against a BUDGET. Use the pantry first (especially items expiring soon), respect the household's dietary profiles, and produce a 7-day plan whose projected grocery spend fits the budget. Propose calendar entries — NEVER write them. If the budget cannot be met, say so and give the cheapest feasible plan. JSON shape: {"days":[{"date":string,"slot":string,"recipeId":string,"title":string}],"projectedSpendMinor":number,"budgetMinor":number,"budgetMet":boolean,"shoppingItems":[{"name":string,"quantity":number,"unit":string,"unitPriceMinor":number}],"notes":string}`,
 };
 
 /** Deep link for a grocery platform. Checkout only ever PREPARES; it never spends. */
@@ -95,6 +98,10 @@ const TOOLS_BY_TYPE: Record<string, string[]> = {
   recipe_improvement: ['recipes.read', 'memory.recent'],
   event_planning: ['recipes.read', 'pantry.read', 'pantry.list', 'calendar.read', 'calendar.propose', 'scaling.scale'],
   kitchen_management: ['recipes.read', 'pantry.read', 'pantry.list', 'pantry.getExpiring', 'calendar.read', 'team.assignTask', 'team.logWastage'],
+  meal_plan_optimizer: [
+    'recipes.read', 'recipes.search', 'pantry.read', 'pantry.list', 'pantry.getExpiring',
+    'calendar.read', 'calendar.propose', 'cart.draft', 'memory.recent', 'dietary.read', 'substitutions.graph',
+  ],
 };
 
 const LOOP_PROTOCOL = `
@@ -118,6 +125,9 @@ function toolDocs(tools: string[]): string {
     'scaling.scale': '{recipeId, baseServings, targetServings} → unit-aware scaled ingredient list (FR-10.2)',
     'team.assignTask': '{assigneeId, label, kind?: "prep"|"restock"|"cleanup"|"other", priority?: "low"|"normal"|"high", dueAt?: ISO timestamp} → records a kitchen task (Team tier)',
     'team.logWastage': '{pantryItemId, quantity, reason} → records wastage in pantry_transactions',
+    'recipes.search': '{query: string} → up to 10 library recipes matching the title/ingredient text',
+    'dietary.read': '{} → the household\'s active health-guardian profiles (allergies/conditions to respect)',
+    'substitutions.graph': '{fromKey: string, toKey?: string} → community substitution knowledge for an ingredient pair',
   };
   return tools.map((t) => `- ${t}: ${docs[t] ?? '{}'}`).join('\n');
 }
@@ -600,6 +610,52 @@ export const agentRun = task({
                 observation = 'Entries recorded as PROPOSALS in the output. Nothing was written to the calendar.';
                 break;
               }
+              case 'recipes.search': {
+                const q = typeof args.query === 'string' ? args.query.trim() : '';
+                if (!q) { detail = 'skipped: no query'; observation = 'recipes.search needs a query.'; break; }
+                const rows = await d
+                  .select({ id: recipes.id, title: recipes.title, servings: recipes.servings })
+                  .from(recipes)
+                  .where(and(eq(recipes.ownerId, run.ownerId), sql`${recipes.title} ilike ${'%' + q + '%'}`))
+                  .limit(10);
+                detail = `${rows.length} matches`;
+                observation = `LIBRARY MATCHES: ${JSON.stringify(rows).slice(0, 2000)}`;
+                break;
+              }
+              case 'dietary.read': {
+                const rows = await d
+                  .select({
+                    memberName: dietaryProfiles.memberName,
+                    kind: dietaryProfiles.kind,
+                    severity: dietaryProfiles.severity,
+                    allergens: dietaryProfiles.allergens,
+                    conditions: dietaryProfiles.conditions,
+                  })
+                  .from(dietaryProfiles)
+                  .where(and(eq(dietaryProfiles.userId, run.ownerId), eq(dietaryProfiles.active, true)));
+                detail = `${rows.length} profiles`;
+                observation = `HEALTH GUARDIAN PROFILES (hard constraints — never propose anything conflicting): ${JSON.stringify(rows).slice(0, 2000)}`;
+                break;
+              }
+              case 'substitutions.graph': {
+                const fromKey = typeof args.fromKey === 'string' ? args.fromKey.toLowerCase().trim().replace(/\s+/g, '_') : '';
+                if (!fromKey) { detail = 'skipped: no fromKey'; observation = 'substitutions.graph needs fromKey.'; break; }
+                const rows = await d
+                  .select({
+                    fromKey: substitutions.fromKey,
+                    toKey: substitutions.toKey,
+                    ratioText: substitutions.ratioText,
+                    techniqueDelta: substitutions.techniqueDelta,
+                    flavorNote: substitutions.flavorNote,
+                    useCount: substitutions.useCount,
+                  })
+                  .from(substitutions)
+                  .where(and(eq(substitutions.fromKey, fromKey), eq(substitutions.status, 'active')))
+                  .limit(5);
+                detail = `${rows.length} known swaps`;
+                observation = `COMMUNITY SUBSTITUTIONS for "${fromKey}": ${JSON.stringify(rows).slice(0, 1500)}`;
+                break;
+              }
               default:
                 detail = 'unknown tool';
                 observation = `Unknown tool "${tool}". Available: ${allowedTools.join(', ')}.`;
@@ -618,6 +674,11 @@ export const agentRun = task({
         if ((type === 'shopping' || type === 'kitchen_management') && allowedTools.includes('pantry.list')) await execTool('pantry.list', {});
         if ((type === 'kitchen_management' || type === 'event_planning') && allowedTools.includes('calendar.read')) await execTool('calendar.read', {});
         if ((type === 'shopping' || type === 'budget') && allowedTools.includes('memory.recent')) await execTool('memory.recent', {});
+        if (type === 'meal_plan_optimizer') {
+          if (allowedTools.includes('pantry.getExpiring')) await execTool('pantry.getExpiring', {});
+          if (allowedTools.includes('calendar.read')) await execTool('calendar.read', {});
+          if (allowedTools.includes('dietary.read')) await execTool('dietary.read', {});
+        }
 
         const systemInstruction = `${baseSystem}${LOOP_PROTOCOL}\n\nYour tools:\n${toolDocs(allowedTools)}`;
         const buildPrompt = () =>

@@ -7,10 +7,12 @@
 // even once wired it would have 400'd on every submit. The labels below are
 // the human copy; `value` is the wire value the API expects.
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, TextInput, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
+import AppText from '@/components/AppText';
 
 /** Wire values must stay in lockstep with `reportSchema` in @choply/shared. */
 const REASONS = [
@@ -54,13 +56,13 @@ export default function ReportDialog({
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             padding: 20,
-            gap: 14,
+            gap: 16,
           }}
         >
-          <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>
+          <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>
             {targetLabel ? `${t('community.report')} · ${targetLabel}` : t('community.report')}
-          </Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{t('community.reportReason')}</Text>
+          </AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('community.reportReason')}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {REASONS.map((r) => {
               const selected = r.value === reason;
@@ -73,22 +75,21 @@ export default function ReportDialog({
                   accessibilityLabel={t(r.labelKey)}
                   style={{
                     paddingHorizontal: 12,
-                    paddingVertical: 6,
+                    paddingVertical: 8,
                     borderRadius: 999,
                     borderWidth: 1,
                     borderColor: selected ? theme.primary : theme.border,
                     backgroundColor: selected ? theme.primarySoft : theme.surface,
                   }}
                 >
-                  <Text
+                  <AppText
                     style={{
                       color: selected ? theme.primaryText : theme.text,
-                      fontSize: 12,
-                      fontWeight: '700',
+                      ...typeScale.captionStrong,
                     }}
                   >
                     {t(r.labelKey)}
-                  </Text>
+                  </AppText>
                 </Pressable>
               );
             })}

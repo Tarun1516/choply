@@ -2,10 +2,12 @@
 // expiring, import done, workspace activity, community, partner summary),
 // quiet hours, and the device-only sync note per spec.
 import { useEffect, useState } from 'react';
-import { View, Text, Switch, ScrollView, Alert, Pressable, TextInput } from 'react-native';
+import { View, Switch, ScrollView, Alert, Pressable, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 type ToggleKey = 'mealReminders' | 'pantryExpiring' | 'importDone' | 'workspaceActivity' | 'community' | 'partnerSummary';
 
@@ -123,21 +125,21 @@ export default function NotificationsSettingsScreen() {
   if (!loaded) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
-        <Text style={{ color: theme.textSecondary }}>{t('common.loading')}</Text>
+        <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
       </View>
     );
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('settings.notificationsTitle')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.notificationsTitle')}</AppText>
 
       <View style={{ gap: 4 }}>
         {TOGGLE_KEYS.map((key) => (
-          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '600', color: theme.text }}>{toggleLabel(key)}</Text>
-              <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{toggleDesc(key)}</Text>
+              <AppText style={{ fontWeight: '600', color: theme.text }}>{toggleLabel(key)}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{toggleDesc(key)}</AppText>
             </View>
             <Switch
               value={Boolean(prefs.perType[key])}
@@ -149,34 +151,34 @@ export default function NotificationsSettingsScreen() {
         ))}
       </View>
 
-      <View style={{ padding: 14, borderRadius: 16, gap: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('notifications.quietHours')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('notifications.quietHours')}</AppText>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Text style={{ color: theme.textSecondary, width: 60 }}>{t('notifications.quietFrom')}</Text>
+          <AppText style={{ color: theme.textSecondary, width: 60 }}>{t('notifications.quietFrom')}</AppText>
           <TextInput
             value={prefs.quietFrom ?? ''}
             onChangeText={(v) => setQuiet('quietFrom', v)}
             placeholder="22:00"
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel={t('notifications.quietHours')}
-            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 10, color: theme.text, backgroundColor: theme.surfaceMuted }}
+            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surfaceMuted }}
           />
-          <Text style={{ color: theme.textSecondary, width: 30 }}>{t('notifications.quietTo')}</Text>
+          <AppText style={{ color: theme.textSecondary, width: 30 }}>{t('notifications.quietTo')}</AppText>
           <TextInput
             value={prefs.quietTo ?? ''}
             onChangeText={(v) => setQuiet('quietTo', v)}
             placeholder="07:00"
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel={t('notifications.quietHours')}
-            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 10, color: theme.text, backgroundColor: theme.surfaceMuted }}
+            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surfaceMuted }}
           />
         </View>
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.text, fontWeight: '600' }}>{t('settings.notifPersistedLocally')}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('settings.notifPersistedLocally')}</Text>
+          <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('settings.notifPersistedLocally')}</AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.notifPersistedLocally')}</AppText>
         </View>
         <Switch value={Boolean(prefs.deviceOnly)} onValueChange={setDeviceOnly} trackColor={{ true: theme.ai }} accessibilityLabel={t('settings.notifPersistedLocally')} />
       </View>
@@ -187,7 +189,7 @@ export default function NotificationsSettingsScreen() {
         accessibilityLabel={t('common.more')}
         style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
       >
-        <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('common.more')}</Text>
+        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.more')}</AppText>
       </Pressable>
     </ScrollView>
   );

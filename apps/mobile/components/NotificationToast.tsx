@@ -1,8 +1,12 @@
 // NotificationToast: lightweight inline toast (vs. the system-level Toast that
 // wraps a portal). Use for in-screen confirmations ("Saved", "Removed").
 import { useEffect, useRef } from 'react';
-import { Animated, Text, View } from 'react-native';
+import { Animated, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
+import { haptics } from '@/lib/haptics';
 
 export type NotificationToastTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -27,6 +31,7 @@ export default function NotificationToast({
 
   useEffect(() => {
     if (!visible) return;
+    if (tone === 'error') haptics.warning();
     Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     if (duration > 0) {
       const t = setTimeout(() => {
@@ -35,7 +40,7 @@ export default function NotificationToast({
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [visible, duration, opacity, onHide]);
+  }, [visible, tone, duration, opacity, onHide]);
 
   if (!visible) return null;
   const bg =
@@ -62,10 +67,12 @@ export default function NotificationToast({
       accessibilityLabel={message}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ fontSize: 16 }}>
-          {tone === 'success' ? '✓' : tone === 'error' ? '✕' : tone === 'warning' ? '!' : 'ℹ'}
-        </Text>
-        <Text style={{ color: fg, fontSize: 14, fontWeight: '700', flex: 1 }}>{message}</Text>
+        <Icon
+          name={tone === 'success' ? 'check' : tone === 'error' ? 'x' : tone === 'warning' ? 'alert-triangle' : 'info'}
+          size={20}
+          color={fg}
+        />
+        <AppText style={{ color: fg, ...typeScale.bodyStrong, flex: 1 }}>{message}</AppText>
       </View>
     </Animated.View>
   );

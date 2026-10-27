@@ -1,8 +1,10 @@
 // RunTimeline: a vertical timeline of agent run events. Renders each step as
 // a row with a status dot, title, and timestamp.
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export type RunEventStatus = 'pending' | 'running' | 'success' | 'failed' | 'skipped';
 
@@ -48,7 +50,7 @@ export default function RunTimeline({ events }: RunTimelineProps) {
                   height: 12,
                   borderRadius: 6,
                   backgroundColor: color,
-                  marginTop: 6,
+                  marginTop: 8,
                 }}
               />
               {!isLast ? (
@@ -57,20 +59,20 @@ export default function RunTimeline({ events }: RunTimelineProps) {
                     width: 2,
                     flex: 1,
                     backgroundColor: theme.border,
-                    marginTop: 2,
+                    marginTop: 4,
                   }}
                 />
               ) : null}
             </View>
             <View style={{ flex: 1, paddingBottom: isLast ? 0 : 16 }}>
-              <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>{e.title}</Text>
+              <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{e.title}</AppText>
               {e.detail ? (
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }} numberOfLines={3}>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={3}>
                   {e.detail}
-                </Text>
+                </AppText>
               ) : null}
               {e.at ? (
-                <Text style={{ color: theme.textSecondary, fontSize: 11, marginTop: 2 }}>{e.at}</Text>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>{e.at}</AppText>
               ) : null}
             </View>
           </View>

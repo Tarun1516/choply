@@ -3,7 +3,9 @@
 // so one request renders the list. Tapping a row opens the detail checkout
 // screen; the header links to the monthly budget ledger (FR-4.4).
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, ActivityIndicator } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { listCarts, isEntitlementError, formatInr, type CartSummary } from '@/lib/shoppingApi';
 import { t } from '@/lib/i18n';
@@ -12,6 +14,7 @@ import CartStateChip from '@/components/shopping/CartStateChip';
 import EmptyState from '@/components/EmptyState';
 import PaywallSheet from '@/components/PaywallSheet';
 import { Illustrations } from '@/lib/illustrations';
+import AppText from '@/components/AppText';
 
 export default function ShoppingListScreen() {
   const theme = useTheme();
@@ -48,7 +51,7 @@ export default function ShoppingListScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textSecondary, marginTop: 10 }}>{t('common.loading')}</Text>
+        <AppText style={{ color: theme.textSecondary, marginTop: 12 }}>{t('common.loading')}</AppText>
       </View>
     );
   }
@@ -60,8 +63,8 @@ export default function ShoppingListScreen() {
   if (error && carts.length === 0 && paywall) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ color: theme.text, textAlign: 'center' }}>{t('shopping.planRequiredTitle')}</Text>
-        <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>{t('shopping.planRequiredBody')}</Text>
+        <AppText style={{ color: theme.text, textAlign: 'center' }}>{t('shopping.planRequiredTitle')}</AppText>
+        <AppText style={{ color: theme.textSecondary, textAlign: 'center' }}>{t('shopping.planRequiredBody')}</AppText>
         <PaywallSheet visible trigger="shopping_tab" onClose={() => setPaywall(false)} />
       </View>
     );
@@ -70,9 +73,9 @@ export default function ShoppingListScreen() {
   if (error && carts.length === 0) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ color: theme.error }}>{error}</Text>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10 }}>
-          <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</Text>
+        <AppText style={{ color: theme.error }}>{error}</AppText>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 }}>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
       </View>
     );
@@ -81,21 +84,21 @@ export default function ShoppingListScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 10 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={carts}
       keyExtractor={(c) => c.id}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text style={{ fontSize: 24, fontWeight: '700', color: theme.text }}>{t('shopping.title')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.title')}</AppText>
             <Pressable onPress={() => router.push('/shopping/budget')} accessibilityRole="button">
-              <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('shopping.budgetHeader')}</Text>
+              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('shopping.budgetHeader')}</AppText>
             </Pressable>
           </View>
           {/* Pull-to-refresh failure keeps the stale rows + a tap-to-retry line. */}
           {error ? (
             <Pressable onPress={() => void load()} accessibilityRole="button">
-              <Text style={{ color: theme.error }}>{error} — {t('common.retry')}</Text>
+              <AppText style={{ color: theme.error }}>{error} — {t('common.retry')}</AppText>
             </Pressable>
           ) : null}
         </View>
@@ -108,27 +111,30 @@ export default function ShoppingListScreen() {
           onPress={() => router.push(`/shopping/cart/${item.id}`)}
           accessibilityRole="button"
           accessibilityLabel={t('shopping.viewList')}
-          style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
+          style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               <CartStateChip state={item.state} />
-              {item.provider ? <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{item.provider}</Text> : null}
+              {item.provider ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{item.provider}</AppText> : null}
             </View>
-            <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(item.createdAt).toLocaleDateString()}</AppText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.text, fontWeight: '600' }}>{t('shopping.itemCount', { count: item.itemCount })}</Text>
-            <Text style={{ color: item.subtotalInr == null ? theme.textSecondary : theme.text, fontWeight: '700' }}>
+            <AppText style={{ color: theme.text, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{t('shopping.itemCount', { count: item.itemCount })}</AppText>
+            <AppText style={{ color: item.subtotalInr == null ? theme.textSecondary : theme.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
               {item.subtotalInr == null ? t('shopping.pricesUnchecked') : formatInr(item.subtotalInr)}
-            </Text>
+            </AppText>
           </View>
           {item.subtotalInr != null && item.priceCheckedAt ? (
-            <Text style={{ color: theme.textSecondary, fontSize: 11 }}>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
               {t('shopping.estimatedTotal')} · {new Date(item.priceCheckedAt).toLocaleString()}
-            </Text>
+            </AppText>
           ) : null}
-          <Text style={{ color: theme.primaryText, fontWeight: '600', fontSize: 13 }}>{t('shopping.viewList')} →</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <AppText style={{ color: theme.primaryText, ...typeScale.bodyStrong }}>{t('shopping.viewList')}</AppText>
+            <Icon name="chevron-right" size={16} color={theme.primaryText} />
+          </View>
         </Pressable>
       )}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.primary} />}

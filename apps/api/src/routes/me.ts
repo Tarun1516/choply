@@ -10,7 +10,8 @@ import { resolveTier } from '../middleware/entitlement';
 import {
   patchProfileSchema, patchSettingsSchema, deleteAccountSchema, vaultMigrateSchema, ssoStartSchema, vaultRecoveryCheckSchema, vaultRegisterSchema, autobuySettingsSchema,
 } from '@choply/shared';
-import { LIMITS, PLANS } from '@choply/shared';
+import { LIMITS, PLANS, ANALYTICS_EVENTS } from '@choply/shared';
+import { trackEvent } from '../lib/metrics';
 
 export const meRoutes = new Hono<{ Bindings: Env }>();
 
@@ -87,6 +88,8 @@ meRoutes.patch('/settings', validate(patchSettingsSchema), async (c) => {
     notificationPrefs?: { mealReminders?: boolean; importUpdates?: boolean; workspaceActivity?: boolean; budgetAlerts?: boolean; pantryAlerts?: boolean };
     memoryCategoryToggles?: { preferences?: boolean; cook_history?: boolean; session_summaries?: boolean };
     expiringSoonDays?: number;
+    // changes.md §5 — account-level mirror of the one-time capture-mode sheet.
+    partnerMode?: { hasSeenModeSheet?: boolean; lastFrameMode?: 'continuous' | 'ondemand' | 'phase_auto' };
   };
 
   // Per-type push opt-outs merge into the same jsonb (docs/05 §13) so a flip
@@ -146,6 +149,8 @@ meRoutes.patch('/settings', validate(patchSettingsSchema), async (c) => {
       ...(body.voice?.speechLocale ? { aiVoiceLocale: body.voice.speechLocale } : {}),
       ...(memoryToggles ? { memoryToggles: memoryToggles as never } : {}),
       ...(mergedCategoryToggles ? { memoryToggles: mergedCategoryToggles as never } : {}),
+      ...(body.partnerMode?.hasSeenModeSheet !== undefined ? { partnerModeSheetSeen: body.partnerMode.hasSeenModeSheet } : {}),
+      ...(body.partnerMode?.lastFrameMode ? { lastFrameMode: body.partnerMode.lastFrameMode } : {}),
     } as never)
     .onConflictDoUpdate({
       target: s.userSettings.userId,
@@ -158,6 +163,8 @@ meRoutes.patch('/settings', validate(patchSettingsSchema), async (c) => {
         ...(body.voice?.speechLocale ? { aiVoiceLocale: body.voice.speechLocale } : {}),
         ...(memoryToggles ? { memoryToggles: memoryToggles as never } : {}),
         ...(mergedCategoryToggles ? { memoryToggles: mergedCategoryToggles as never } : {}),
+        ...(body.partnerMode?.hasSeenModeSheet !== undefined ? { partnerModeSheetSeen: body.partnerMode.hasSeenModeSheet } : {}),
+        ...(body.partnerMode?.lastFrameMode ? { lastFrameMode: body.partnerMode.lastFrameMode } : {}),
       } as never,
     });
 
@@ -219,6 +226,32 @@ meRoutes.patch('/autobuy', validate(autobuySettingsSchema), async (c) => {
   return c.json({ ok: true });
 });
 
+/** POST /me/avatar — upload a profile photo to R2 and set avatarUrl in one
+ *  step. Same constraints as the recipe step-photo upload (jpeg/png/webp,
+ *  5 MB cap); the URL column stays a plain string so old URL-entry profiles
+ *  keep working. */
+meRoutes.post('/avatar', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  if (!c.env.MEDIA_BUCKET || !c.env.R2_PUBLIC_BASE) throw err.provider('Media storage is not configured on this deployment');
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get('media');
+  const isUpload = (v: unknown): v is { arrayBuffer: () => Promise<ArrayBuffer>; type: string; size: number } =>
+    typeof v === 'object' && v !== null && typeof (v as { arrayBuffer?: unknown }).arrayBuffer === 'function';
+  if (!isUpload(file)) throw err.validation('media file is required', { media: ['required'] });
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw err.validation(`Unsupported media type ${file.type} — jpeg/png/webp only`, { media: ['type'] });
+  }
+  if (file.size > 5 * 1024 * 1024) throw err.validation('Profile photos are capped at 5 MB', { media: ['size'] });
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const key = `avatars/${user.id}/${crypto.randomUUID()}.${ext}`;
+  await c.env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+  const url = `${c.env.R2_PUBLIC_BASE.replace(/\/$/, '')}/${key}`;
+  await db.update(s.profiles).set({ avatarUrl: url }).where(eq(s.profiles.id, user.id));
+  return c.json({ avatarUrl: url }, 201);
+});
+
 /** POST /me/autobuy/mandate — FR-4.2 M6: create / refresh the Razorpay UPI
  *  Autopay mandate used for auto-buy checkout. The caller must have already
  *  linked a payment method (Razorpay customer + token) via /linked-accounts. */
@@ -231,7 +264,7 @@ meRoutes.post('/autobuy/mandate', async (c) => {
   if (!PLANS[tier].autoBuy) {
     throw err.entitlementPlan('Auto-buy mandates require ai_pro_plus, team or enterprise');
   }
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+  if (!c.env.RAZORPAY_KEY_ID || !c.env.RAZORPAY_KEY_SECRET) {
     throw err.provider('Razorpay credentials missing — set RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET');
   }
   // Real integration: POST /v1/payments/create/recurring with customer + token
@@ -257,6 +290,7 @@ meRoutes.post('/autobuy/mandate', async (c) => {
     .insert(s.autobuySettings)
     .values({ userId: user.id, upiMandateId: mandateId, enabled: true, maxTxnMinor: LIMITS.autobuyDefaultTxnMinor } as never)
     .onConflictDoUpdate({ target: s.autobuySettings.userId, set: { upiMandateId: mandateId } as never });
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.autobuyConfirmed, { rail: 'razorpay' });
   return c.json({ mandateId, status: 'created' }, 201);
 });
 
@@ -447,7 +481,7 @@ meRoutes.put('/keys', validate(vaultRegisterSchema), async (c) => {
       },
     });
 
-  await db.update(s.profiles).set({ vaultEnabled: true }).where(eq(s.profiles.id, user.id));
+  await db.update(s.profiles).set({ vaultEnabled: true, vaultEnabledAt: new Date() }).where(eq(s.profiles.id, user.id));
   return c.json({ ok: true }, 201);
 });
 

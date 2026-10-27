@@ -2,7 +2,8 @@
 // land in Imports as queued. Quota errors (402 ENTITLEMENT_LIMIT) surface the
 // paywall trigger per PRD §9.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Alert, ActivityIndicator, ScrollView, TextInput } from 'react-native';
+import { View, Pressable, Alert, ActivityIndicator, ScrollView, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import {
   useAudioRecorder,
@@ -15,6 +16,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import PaywallSheet from '@/components/PaywallSheet';
+import AppText from '@/components/AppText';
 
 const MAX_SECONDS = 600; // FR-1.6 edge case: 10-minute clip cap
 
@@ -135,20 +137,20 @@ export default function VoiceRecipeScreen() {
   const draftIsEmpty = draft != null && !draftIsNotARecipe && draft.ingredients.length === 0 && draft.steps.length === 0;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 24, gap: 18 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('recipe.speakYourRecipe')}</Text>
-      <Text style={{ color: theme.textSecondary }}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 24, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('recipe.speakYourRecipe')}</AppText>
+      <AppText style={{ color: theme.textSecondary }}>
         {t('recipe.speakYourRecipeBody')}
-      </Text>
+      </AppText>
 
       <View style={{ alignItems: 'center', gap: 8, paddingVertical: 20 }}>
-        <Text style={{ fontSize: 44, fontWeight: '700', color: phase === 'recording' ? theme.error : theme.text }}>{mmss}</Text>
-        {phase === 'recording' ? <Text style={{ color: theme.error }}>{t('recipe.recMax', { max: '10:00' })}</Text> : null}
+        <AppText style={{ ...typeScale.displayXL, fontVariant: ['tabular-nums'], color: phase === 'recording' ? theme.error : theme.text }}>{mmss}</AppText>
+        {phase === 'recording' ? <AppText style={{ color: theme.error }}>{t('recipe.recMax', { max: '10:00' })}</AppText> : null}
       </View>
 
       {phase === 'recording' ? (
         <Pressable onPress={() => void stopAndUpload()} style={{ padding: 16, borderRadius: 999, alignItems: 'center', backgroundColor: theme.primary }}>
-          <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.stopAndTranscribe')}</Text>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.stopAndTranscribe')}</AppText>
         </Pressable>
       ) : (
         <Pressable
@@ -159,7 +161,7 @@ export default function VoiceRecipeScreen() {
           {phase === 'uploading' ? (
             <ActivityIndicator color={theme.onAi} />
           ) : (
-            <Text style={{ color: theme.onAi, fontWeight: '700' }}>{phase === 'queued' ? t('recipe.queuedRecordAnother') : t('recipe.startRecording')}</Text>
+            <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{phase === 'queued' ? t('recipe.queuedRecordAnother') : t('recipe.startRecording')}</AppText>
           )}
         </Pressable>
       )}
@@ -167,29 +169,29 @@ export default function VoiceRecipeScreen() {
       {/* FR-1.6 review-and-save: what the STT heard, and the structured draft
           the LLM produced from it, both editable before anything is filed. */}
       {transcript ? (
-        <View style={{ gap: 6, padding: 14, borderRadius: 12, backgroundColor: theme.surfaceMuted }}>
-          <Text style={{ fontWeight: '700', color: theme.text, fontSize: 12 }}>{t('recipe.voiceTranscriptLabel')}</Text>
-          <Text style={{ color: theme.textSecondary }}>{transcript}</Text>
+        <View style={{ gap: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surfaceMuted }}>
+          <AppText style={{ ...typeScale.captionStrong, color: theme.text }}>{t('recipe.voiceTranscriptLabel')}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>{transcript}</AppText>
         </View>
       ) : null}
 
       {structuring ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator size="small" color={theme.ai} />
-          <Text style={{ color: theme.textSecondary }}>{t('recipe.voiceStructuring')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('recipe.voiceStructuring')}</AppText>
         </View>
       ) : null}
 
       {draftIsNotARecipe ? (
-        <View style={{ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.warning }}>
-          <Text style={{ color: theme.warning, fontWeight: '700' }}>{t('recipe.voiceNotARecipe')}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('recipe.voiceNotARecipeBody')}</Text>
+        <View style={{ padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.warning }}>
+          <AppText style={{ color: theme.warningText, fontWeight: '700' }}>{t('recipe.voiceNotARecipe')}</AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('recipe.voiceNotARecipeBody')}</AppText>
         </View>
       ) : null}
 
       {draft && !draftIsNotARecipe && !draftIsEmpty ? (
-        <View style={{ gap: 10 }}>
-          <Text style={{ fontWeight: '700', color: theme.text }}>{t('recipe.voiceDraftLabel')}</Text>
+        <View style={{ gap: 12 }}>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('recipe.voiceDraftLabel')}</AppText>
           <TextInput
             value={draft.title}
             onChangeText={(v) => setDraft({ ...draft, title: v })}
@@ -198,7 +200,7 @@ export default function VoiceRecipeScreen() {
             style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
             accessibilityLabel={t('recipe.title')}
           />
-          <Text style={{ fontWeight: '700', color: theme.textSecondary, fontSize: 12 }}>{t('recipe.ingredients')}</Text>
+          <AppText style={{ ...typeScale.captionStrong, color: theme.textSecondary }}>{t('recipe.ingredients')}</AppText>
           {draft.ingredients.map((ing, i) => (
             <View key={`ing-${i}`} style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput
@@ -211,7 +213,7 @@ export default function VoiceRecipeScreen() {
                 keyboardType="decimal-pad"
                 placeholder="qty"
                 placeholderTextColor={theme.textSecondary}
-                style={{ width: 70, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, backgroundColor: theme.surface, color: theme.text }}
+                style={{ width: 70, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
               />
               <TextInput
                 value={ing.unit ?? ''}
@@ -222,7 +224,7 @@ export default function VoiceRecipeScreen() {
                 }}
                 placeholder={t('recipe.unit')}
                 placeholderTextColor={theme.textSecondary}
-                style={{ width: 80, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, backgroundColor: theme.surface, color: theme.text }}
+                style={{ width: 80, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
               />
               <TextInput
                 value={ing.name}
@@ -233,11 +235,11 @@ export default function VoiceRecipeScreen() {
                 }}
                 placeholder={t('recipe.ingredient')}
                 placeholderTextColor={theme.textSecondary}
-                style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, backgroundColor: theme.surface, color: theme.text }}
+                style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
               />
             </View>
           ))}
-          <Text style={{ fontWeight: '700', color: theme.textSecondary, fontSize: 12 }}>{t('recipe.steps')}</Text>
+          <AppText style={{ ...typeScale.captionStrong, color: theme.textSecondary }}>{t('recipe.steps')}</AppText>
           {draft.steps.map((st, i) => (
             <TextInput
               key={`st-${i}`}
@@ -250,7 +252,7 @@ export default function VoiceRecipeScreen() {
               }}
               placeholder={t('recipe.step')}
               placeholderTextColor={theme.textSecondary}
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, minHeight: 52, backgroundColor: theme.surface, color: theme.text, textAlignVertical: 'top' }}
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, minHeight: 52, backgroundColor: theme.surface, color: theme.text, textAlignVertical: 'top' }}
             />
           ))}
           <Pressable
@@ -258,15 +260,15 @@ export default function VoiceRecipeScreen() {
             disabled={saving}
             accessibilityRole="button"
             accessibilityLabel={t('recipe.saveDraftRecipe')}
-            style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: saving ? 0.6 : 1 }}
+            style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: saving ? 0.6 : 1 }}
           >
-            {saving ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.saveDraftRecipe')}</Text>}
+            {saving ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.saveDraftRecipe')}</AppText>}
           </Pressable>
         </View>
       ) : null}
 
       <Pressable onPress={() => router.back()} style={{ alignItems: 'center', paddingVertical: 8 }}>
-        <Text style={{ color: theme.textSecondary }}>{t('common.cancel')}</Text>
+        <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
       </Pressable>
 
       <PaywallSheet visible={paywall} trigger="voice_note" onClose={() => setPaywall(false)} />

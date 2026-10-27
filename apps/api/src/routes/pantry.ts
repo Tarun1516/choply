@@ -480,7 +480,7 @@ pantryRoutes.post('/from-voice', idempotency(), async (c) => {
   const { transcribeAudio } = await import('../services/stt');
   let transcript: string;
   try {
-    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY);
+    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY, { deepgramKey: c.env.DEEPGRAM_API_KEY, mimeType: c.req.header('Content-Type') ?? undefined });
     transcript = result.transcript;
   } catch (e) {
     console.error('[pantry] STT failed', e);

@@ -1,12 +1,14 @@
 // Pantry (FR-8.2): status views — in stock / missing / run out / expired / expiring.
 import { useCallback, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { listPantry, consumePantry, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
+import AppText from '@/components/AppText';
 
 const VIEWS: Array<{ key: PantryView; labelKey: 'inStock' | 'missing' | 'runOut' | 'expired' | 'expiring' }> = [
   { key: 'in_stock', labelKey: 'inStock' },
@@ -53,7 +55,7 @@ export default function PantryScreen() {
   const statusColor = (status: string): string => {
     switch (status) {
       case 'expired': return theme.error;
-      case 'expiring': return theme.warning;
+      case 'expiring': return theme.warningText;
       case 'run_out': return theme.textSecondary;
       case 'missing': return theme.info;
       default: return theme.success;
@@ -63,23 +65,23 @@ export default function PantryScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={items}
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('pantry.title')}</Text>
+            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('pantry.title')}</AppText>
             <Pressable
               onPress={() => router.push('/pantry/add')}
               accessibilityRole="button"
               accessibilityLabel={t('pantry.addItem')}
-              style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}
+              style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('pantry.addButton')}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('pantry.addButton')}</AppText>
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {VIEWS.map((v) => (
               <Pressable
                 key={v.key}
@@ -87,15 +89,15 @@ export default function PantryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={t(`pantry.${v.labelKey}` as const)}
                 accessibilityState={{ selected: view === v.key }}
-                style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 }, view === v.key && { backgroundColor: theme.ai, borderColor: theme.ai }]}
+                style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 8 }, view === v.key && { backgroundColor: theme.ai, borderColor: theme.ai }]}
               >
-                <Text style={view === v.key ? { color: theme.onAi, fontWeight: '600' } : { color: theme.textSecondary }}>{t(`pantry.${v.labelKey}` as const)}</Text>
+                <AppText style={view === v.key ? { color: theme.onAi, fontWeight: '600' } : { color: theme.textSecondary }}>{t(`pantry.${v.labelKey}` as const)}</AppText>
               </Pressable>
             ))}
           </View>
           {error ? (
             <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <Text style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</Text>
+              <AppText style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</AppText>
             </Pressable>
           ) : null}
         </View>
@@ -107,13 +109,13 @@ export default function PantryScreen() {
           onLongPress={() => consume(item)}
           accessibilityRole="button"
           accessibilityLabel={`${item.name} — ${item.status.replace('_', ' ')}`}
-          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
         >
-          <View style={{ gap: 2 }}>
-            <Text style={{ fontWeight: '600', color: theme.text }}>{item.name}</Text>
-            <Text style={{ color: theme.textSecondary }}>{item.quantity} {item.unit}{item.expiryDate ? ` · ${t('pantry.expiryShort', { date: item.expiryDate })}` : ''}</Text>
+          <View style={{ gap: 4 }}>
+            <AppText style={{ fontWeight: '600', color: theme.text }}>{item.name}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{item.quantity} {item.unit}{item.expiryDate ? ` · ${t('pantry.expiryShort', { date: item.expiryDate })}` : ''}</AppText>
           </View>
-          <Text style={{ color: statusColor(item.status), fontWeight: '600' }}>{item.status.replace('_', ' ')}</Text>
+          <AppText style={{ color: statusColor(item.status), fontWeight: '600' }}>{item.status.replace('_', ' ')}</AppText>
         </Pressable>
       )}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}

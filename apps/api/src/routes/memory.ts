@@ -200,7 +200,23 @@ memoryRoutes.post('/recall', validate(recallSchema), async (c) => {
       // all), lexical overlap takes the semantic slot so keyword queries
       // rank by words instead of pure recency.
       const semanticTerm = hasSemanticSignal ? semantic : overlap;
-      return { m, score: 0.55 * semanticTerm + 0.25 * recencyBoost + 0.15 * frequency + 0.05 * exactIngredient };
+      return {
+        m,
+        score: 0.55 * semanticTerm + 0.25 * recencyBoost + 0.15 * frequency + 0.05 * exactIngredient,
+        // FR-11.3 "why I suggested this": per-signal breakdown surfaced to the
+        // UI as chips instead of an opaque score.
+        parts: {
+          semanticTerm,
+          recencyBoost,
+          frequency,
+          exactIngredient,
+          matchedIngredients: (struct?.ingredients ?? [])
+            .map(String)
+            .filter((i) => queryIngredients.has(i.toLowerCase()))
+            .slice(0, 5),
+          hasSemanticSignal,
+        },
+      };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
@@ -208,7 +224,7 @@ memoryRoutes.post('/recall', validate(recallSchema), async (c) => {
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.memoryRecall, { succeeded: scored.length > 0, candidates: scored.length });
 
   return c.json({
-    candidates: scored.map(({ m, score }) => {
+    candidates: scored.map(({ m, score, parts }) => {
       const structured = m.structured as { recipeId?: string; title?: string } | null;
       return {
         memoryId: m.id,
@@ -217,6 +233,14 @@ memoryRoutes.post('/recall', validate(recallSchema), async (c) => {
         cookedAt: m.occurredAt,
         snippet: m.content.slice(0, 160),
         score: Number(score.toFixed(4)),
+        // FR-11.3: human-legible match reasons for the "why this" chips.
+        matchedOn: {
+          semantic: Number(parts.semanticTerm.toFixed(3)),
+          recency: Number(parts.recencyBoost.toFixed(3)),
+          frequency: Number(parts.frequency.toFixed(3)),
+          ingredientOverlap: Number(parts.exactIngredient.toFixed(3)),
+        },
+        matchedIngredients: parts.matchedIngredients,
       };
     }),
   });

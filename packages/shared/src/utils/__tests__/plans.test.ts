@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { periodStart, periodResetAt, memoryRetentionCutoff, chatRetentionCutoff } from '../time';
 import { PLANS, ALL_VOICE_LOCALES } from '../../constants/plans';
-import { PRICING } from '../../constants/pricing';
+import { PRICING, yearlySavingsPct } from '../../constants/pricing';
 
 describe('usage-counter period math (docs/05 §17)', () => {
   const now = new Date('2026-07-26T14:03:11Z');
@@ -59,10 +59,24 @@ describe('entitlement matrix is internally consistent (PRD §9)', () => {
     }
   });
 
-  it('pricing mirrors PRD §8 (₹349 / ₹699 / ₹2,499)', () => {
+  it('pricing mirrors PRD §8 (₹349 / ₹899 / ₹2,499)', () => {
     expect(PRICING.pro.monthlyInr).toBe(349);
-    expect(PRICING.ai_pro_plus.monthlyInr).toBe(699);
+    expect(PRICING.ai_pro_plus.monthlyInr).toBe(899);
+    expect(PRICING.ai_pro_plus.yearlyInr).toBe(7999);
     expect(PRICING.team.monthlyInr).toBe(2499);
+  });
+
+  it('partner-minute ladder is 5 / 60 / 250 / 100 (changes.md §2)', () => {
+    expect(PLANS.free.partnerMinutesPerMonth).toBe(5);
+    expect(PLANS.pro.partnerMinutesPerMonth).toBe(60);
+    expect(PLANS.ai_pro_plus.partnerMinutesPerMonth).toBe(250);
+    expect(PLANS.team.partnerMinutesPerMonth).toBe(100);
+  });
+
+  it('AI Pro+ yearly keeps the 25–30% discount band', () => {
+    const pct = yearlySavingsPct('ai_pro_plus');
+    expect(pct).toBeGreaterThanOrEqual(25);
+    expect(pct).toBeLessThanOrEqual(30);
   });
 
   it('AI voice: Free EN+HI only, paid tiers all 16 locales (PRD §9.6)', () => {

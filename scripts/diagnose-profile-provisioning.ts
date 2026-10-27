@@ -1,11 +1,17 @@
-// Minimal local diagnostic; no API server, JWTs, app migrations, or production DB.
+// Minimal local diagnostic; no API server, app migrations, or production DB.
 // Run: pnpm exec tsx scripts/diagnose-profile-provisioning.ts
+//
+// Verifies the FULL production auth path: a throwaway RSA keypair stands in
+// for Clerk's and is served as a real JWKS over a localhost HTTP server, so
+// middleware/auth.ts's RS256 + createRemoteJWKSet verification runs unmodified.
 import EmbeddedPostgres from 'embedded-postgres';
 import { Pool } from 'pg';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
-import { SignJWT } from 'jose';
+import { SignJWT, generateKeyPair, exportJWK } from 'jose';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
@@ -13,6 +19,29 @@ import { auth } from '../apps/api/src/middleware/auth';
 import { resolve } from 'node:path';
 
 async function main() {
+  // ── Stand-in Clerk: RSA keypair + real JWKS over localhost ──
+  const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
+  const kid = 'probe-key-1';
+  const jwk = await exportJWK(publicKey);
+  const jwks = { keys: [{ ...jwk, kid, alg: 'RS256', use: 'sig' }] };
+  const jwksServer = createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(jwks));
+  });
+  await new Promise<void>((done) => jwksServer.listen(0, '127.0.0.1', done));
+  const jwksPort = (jwksServer.address() as AddressInfo).port;
+
+  const env = {
+    CLERK_ISSUER: 'https://probe.invalid',
+    CLERK_JWKS_URL: `http://127.0.0.1:${jwksPort}/.well-known/jwks.json`,
+  };
+  const tokenFor = async (sub: string) =>
+    new SignJWT({ sub })
+      .setProtectedHeader({ alg: 'RS256', kid })
+      .setIssuer(env.CLERK_ISSUER)
+      .setExpirationTime('5m')
+      .sign(privateKey);
+
   const dir = await mkdtemp(resolve('.profile-probe-'));
   const server = new EmbeddedPostgres({ databaseDir: dir, user: 'postgres', password: 'local-probe', port: 55436, persistent: false });
   let admin: Pool | undefined;
@@ -63,9 +92,6 @@ async function main() {
         const rows = await requestDb.execute(sql`select id, clerk_id from profiles`);
         return c.json(rows);
       });
-      const secret = 'local-probe-auth-secret-for-test-only';
-      const env = { CLERK_ISSUER: 'https://probe.invalid', CLERK_TEST_HS_SECRET: secret };
-      const tokenFor = async (sub: string) => new SignJWT({ sub }).setProtectedHeader({ alg: 'HS256' }).setIssuer(env.CLERK_ISSUER).setExpirationTime('5m').sign(new TextEncoder().encode(secret));
       const login = async (sub: string) => {
         const result = await api.request('/profile', { headers: { Authorization: `Bearer ${await tokenFor(sub)}` } }, env);
         assert.equal(result.status, 200);
@@ -88,6 +114,7 @@ async function main() {
     await app?.end();
     await admin?.end();
     await server.stop();
+    jwksServer.close();
     await rm(dir, { recursive: true, force: true });
   }
 }

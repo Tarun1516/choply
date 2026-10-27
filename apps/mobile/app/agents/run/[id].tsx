@@ -5,12 +5,15 @@
 // render a structured diff with before/after + per-change Accept/Reject
 // toggles. Confirming applies the diff (POST /confirm), rejecting discards.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, Pressable, FlatList, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
+import LoadingScreen from '@/components/LoadingScreen';
 
 interface RunDetail { id: string; type: string; status: string; input: unknown; toolCalls: Array<{ name: string; args: unknown; resultSummary?: string; durationMs?: number }>; output?: unknown; costUsd: number; requiresConfirmation?: boolean | { action: string; summary: string }; createdAt: string }
 
@@ -85,39 +88,39 @@ export default function AgentRunScreen() {
 
   const acceptCount = Object.values(accepted).filter(Boolean).length;
 
-  if (!run) return <View style={{ flex:1, alignItems:'center', justifyContent:'center' }}><ActivityIndicator color={theme.ai} /></View>;
+  if (!run) return <LoadingScreen label={t('agents.loadingRun')} />;
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <Text style={{ fontSize:20, fontWeight:'700' }}>{run.type} · {run.status}</Text>
-      <Text style={{ color:theme.textSecondary }}>{new Date(run.createdAt).toLocaleString()} · ${run.costUsd.toFixed(3)}</Text>
+      <AppText style={{ ...typeScale.titleL,}}>{run.type} · {run.status}</AppText>
+      <AppText style={{ color:theme.textSecondary }}>{new Date(run.createdAt).toLocaleString()} · ${run.costUsd.toFixed(3)}</AppText>
       {run.requiresConfirmation ? (
         <View style={{ padding:12, borderRadius:12, backgroundColor:theme.primarySoft, borderWidth:1, borderColor:theme.primary, gap:8 }}>
-          <Text style={{ fontWeight:'600' }}>{t('agents.confirmationRequired')}</Text>
-          <Text style={{ color:theme.textSecondary }}>{typeof run.requiresConfirmation==='object' ? (run.requiresConfirmation as { summary: string }).summary : t('agents.confirmationDefault')}</Text>
+          <AppText style={{ fontWeight:'600' }}>{t('agents.confirmationRequired')}</AppText>
+          <AppText style={{ color:theme.textSecondary }}>{typeof run.requiresConfirmation==='object' ? (run.requiresConfirmation as { summary: string }).summary : t('agents.confirmationDefault')}</AppText>
           <View style={{ flexDirection:'row', gap:8 }}>
             <Pressable onPress={() => void confirm(true)} disabled={busy} style={{ flex:1, padding:12, borderRadius:999, alignItems:'center', backgroundColor:theme.ai }}>
-              <Text style={{ color: theme.onAi, fontWeight:'700' }}>{t('agents.confirm')}</Text>
+              <AppText style={{ color: theme.onAi, fontWeight:'700' }}>{t('agents.confirm')}</AppText>
             </Pressable>
             <Pressable onPress={() => void confirm(false)} disabled={busy} style={{ flex:1, padding:12, borderRadius:999, alignItems:'center', backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-              <Text style={{ color:'#1C1917', fontWeight:'600' }}>{t('common.cancel')}</Text>
+              <AppText style={{ color:theme.text, fontWeight:'600' }}>{t('common.cancel')}</AppText>
             </Pressable>
           </View>
         </View>
       ) : null}
-      <Text style={{ fontWeight:'600' }}>{t('agents.toolCalls')}</Text>
+      <AppText style={{ fontWeight:'600' }}>{t('agents.toolCalls')}</AppText>
       <FlatList
         data={run.toolCalls ?? []}
         keyExtractor={(t, i) => `${t.name}-${i}`}
         contentContainerStyle={{ gap:8 }}
         renderItem={({ item }) => (
-          <View style={{ padding:10, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-            <Text style={{ fontWeight:'600' }}>{item.name}</Text>
-            <Text style={{ color:theme.textSecondary, fontSize:12 }}>{JSON.stringify(item.args).slice(0,200)}</Text>
-            {item.resultSummary ? <Text style={{ color:theme.ai, fontSize:12, marginTop:4 }}>{item.resultSummary}</Text> : null}
+          <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
+            <AppText style={{ fontWeight:'600' }}>{item.name}</AppText>
+            <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{JSON.stringify(item.args).slice(0,200)}</AppText>
+            {item.resultSummary ? <AppText style={{ color:theme.ai, ...typeScale.caption,marginTop:4 }}>{item.resultSummary}</AppText> : null}
           </View>
         )}
-        ListEmptyComponent={<Text style={{ color:theme.textSecondary }}>{t('agents.noToolCalls', { status: run.status })}</Text>}
+        ListEmptyComponent={<AppText style={{ color:theme.textSecondary }}>{t('agents.noToolCalls', { status: run.status })}</AppText>}
       />
 
       {/* B11.2 — Recipe Improvement structured diff review (FR-4.6).
@@ -125,28 +128,28 @@ export default function AgentRunScreen() {
           When the user taps Confirm, the diff is materialised server-side
           (apps/workers/src/lib/recipeImprovement.ts:applyRecipeImprovement). */}
       {diff ? (
-        <View style={{ padding:14, borderRadius:16, backgroundColor:theme.aiSoft, borderWidth:1, borderColor:theme.ai, gap:10 }}>
-          <Text style={{ fontWeight:'700' }}>{t('agents.diffTitle')}</Text>
-          {diff.summary ? <Text style={{ color:'#1C1917' }}>{diff.summary}</Text> : null}
-          <Text style={{ color:theme.textSecondary, fontSize:12 }}>{t('agents.diffCount', { accepted: diff.changes?.length ?? 0 })}</Text>
+        <View style={{ padding:16, borderRadius:16, backgroundColor:theme.aiSoft, borderWidth:1, borderColor:theme.ai, gap:12 }}>
+          <AppText style={{ fontWeight:'700' }}>{t('agents.diffTitle')}</AppText>
+          {diff.summary ? <AppText style={{ color:theme.text }}>{diff.summary}</AppText> : null}
+          <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{t('agents.diffCount', { accepted: diff.changes?.length ?? 0 })}</AppText>
           <ScrollView style={{ maxHeight: 360 }}>
             {(diff.changes ?? []).map((c, i) => (
-              <View key={i} style={{ padding:10, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor: accepted[i] ? theme.success : theme.border, marginBottom: 8, gap:4 }}>
+              <View key={i} style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor: accepted[i] ? theme.success : theme.border, marginBottom: 8, gap:4 }}>
                 <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
-                  <Text style={{ fontWeight:'600', textTransform:'uppercase', fontSize:11, color:theme.ai }}>{c.section}</Text>
+                  <AppText style={{ ...typeScale.captionStrong, textTransform:'uppercase', color:theme.ai }}>{c.section}</AppText>
                   <Pressable
                     onPress={() => setAccepted((p) => ({ ...p, [i]: !p[i] }))}
                     accessibilityRole="switch"
                     accessibilityState={{ checked: Boolean(accepted[i]) }}
                     accessibilityLabel={accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}
-                    style={{ paddingHorizontal:10, paddingVertical:4, borderRadius:999, backgroundColor: accepted[i] ? theme.success : theme.surfaceMuted }}
+                    style={{ paddingHorizontal:12, paddingVertical:4, borderRadius:999, backgroundColor: accepted[i] ? theme.success : theme.surfaceMuted }}
                   >
-                    <Text style={{ color: accepted[i] ? '#fff' : theme.textSecondary, fontWeight:'600', fontSize: 12 }}>{accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}</Text>
+                    <AppText style={{ ...typeScale.captionStrong, color: accepted[i] ? theme.onSuccess : theme.textSecondary }}>{accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}</AppText>
                   </Pressable>
                 </View>
-                <Text style={{ color:theme.error, textDecorationLine:'line-through' }}>{c.before}</Text>
-                <Text style={{ color:theme.success }}>{c.after}</Text>
-                {c.reason ? <Text style={{ color:theme.textSecondary, fontSize:12 }}>{c.reason}</Text> : null}
+                <AppText style={{ color:theme.error, textDecorationLine:'line-through' }}>{c.before}</AppText>
+                <AppText style={{ color:theme.success }}>{c.after}</AppText>
+                {c.reason ? <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{c.reason}</AppText> : null}
               </View>
             ))}
           </ScrollView>
@@ -166,13 +169,13 @@ export default function AgentRunScreen() {
           >
             {busy
               ? <ActivityIndicator color={acceptCount === 0 ? theme.textSecondary : theme.onAi} />
-              : <Text style={{ color: acceptCount === 0 ? theme.textSecondary : theme.onAi, fontWeight:'700' }}>{t('agents.applyDiff', { count: acceptCount })}</Text>}
+              : <AppText style={{ color: acceptCount === 0 ? theme.textSecondary : theme.onAi, fontWeight:'700' }}>{t('agents.applyDiff', { count: acceptCount })}</AppText>}
           </Pressable>
         </View>
       ) : run.output ? (
         <View style={{ padding:12, borderRadius:12, backgroundColor:theme.aiSoft }}>
-          <Text style={{ fontWeight:'600' }}>{t('agents.output')}</Text>
-          <Text style={{ color:'#1C1917' }}>{JSON.stringify(run.output, null, 2).slice(0,2000)}</Text>
+          <AppText style={{ fontWeight:'600' }}>{t('agents.output')}</AppText>
+          <AppText style={{ color:theme.text }}>{JSON.stringify(run.output, null, 2).slice(0,2000)}</AppText>
         </View>
       ) : null}
     </View>

@@ -277,3 +277,17 @@ create index if not exists memories_embedding_hnsw on memories
 -- ── Retention sweep support ──────────────────────────────────────────────
 create index if not exists profiles_purge_due_idx on profiles (purge_at) where purge_at is not null;
 create index if not exists memories_expires_idx on memories (expires_at) where expires_at is not null;
+
+-- ── Subscription cancel-at-period-end (P4) ───────────────────────────────
+alter table subscriptions add column if not exists cancel_at_period_end boolean not null default false;
+
+-- ── Subscription dunning grace (P3) ──────────────────────────────────────
+alter table subscriptions add column if not exists grace_period_ends_at timestamptz;
+alter table subscriptions add column if not exists grace_reminder_sent_at timestamptz;
+create index if not exists subscriptions_grace_due_idx on subscriptions (grace_period_ends_at) where status = 'past_due';
+create index if not exists subscriptions_period_end_idx on subscriptions (current_period_end) where status in ('active', 'trialing');
+
+-- ── Recipe title provenance + partner quota burn (changes.md §8/§3/§6) ──
+alter table recipes add column if not exists title_source varchar(12) not null default 'generated';
+alter table partner_sessions add column if not exists frame_mode varchar(16) not null default 'phase_auto';
+alter table partner_sessions add column if not exists quota_burn_rate numeric;

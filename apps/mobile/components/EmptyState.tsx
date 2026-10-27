@@ -1,12 +1,15 @@
 // EmptyState: shown when a list has no content. Renders a hand-drawn
-// illustration (preferred) or a legacy emoji, plus title, body copy, and an
+// illustration (preferred) or a themed glyph, plus title, body copy, and an
 // optional call-to-action.
-import { Image, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Button from './Button';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface EmptyStateProps {
-  emoji?: string;
+  icon?: IconName;
   image?: ImageSourcePropType;
   title: string;
   body?: string;
@@ -16,7 +19,7 @@ export interface EmptyStateProps {
 }
 
 export default function EmptyState({
-  emoji = '🍳',
+  icon = 'cooking-pot',
   image,
   title,
   body,
@@ -28,7 +31,7 @@ export default function EmptyState({
   return (
     <View
       style={[
-        { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
+        { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
         style,
       ]}
       accessible
@@ -43,15 +46,15 @@ export default function EmptyState({
           accessibilityLabel={title}
         />
       ) : (
-        <Text style={{ fontSize: 48 }}>{emoji}</Text>
+        <Icon name={icon} size={48} color={theme.textSecondary} />
       )}
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>
+      <AppText style={{ color: theme.text, ...typeScale.liveSubtitle, textAlign: 'center' }}>
         {title}
-      </Text>
+      </AppText>
       {body ? (
-        <Text style={{ color: theme.textSecondary, fontSize: 14, textAlign: 'center' }}>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.body,textAlign: 'center' }}>
           {body}
-        </Text>
+        </AppText>
       ) : null}
       {ctaLabel && onCtaPress ? (
         <Button label={ctaLabel} onPress={onCtaPress} variant="primary" style={{ marginTop: 8 }} />

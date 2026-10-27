@@ -20,11 +20,26 @@ export const recipeStepSchema = z.object({
   referenceTimestampS: z.number().nonnegative().optional(),
 });
 
+// changes.md §7 — per-field import confidence (0-1 per section). The review
+// UI uses it to point at WHAT to check; absent sections fall back to the
+// recipe-level confidence.
+export const fieldConfidenceSchema = z.object({
+  title: z.number().min(0).max(1).optional(),
+  ingredients: z.number().min(0).max(1).optional(),
+  steps: z.number().min(0).max(1).optional(),
+  servings: z.number().min(0).max(1).optional(),
+  timing: z.number().min(0).max(1).optional(),
+});
+export type FieldConfidence = z.infer<typeof fieldConfidenceSchema>;
+
 export const recipeSourceSchema = z.object({
   type: z.enum(['manual', 'voice', 'import', 'ai_discovery', 'community']),
   platform: z.string().optional(),
   author: z.string().optional(),
   url: z.string().url().optional(),
+  // changes.md §7 — set by the import pipeline (worker sourceAttribution).
+  extractedViaVideo: z.boolean().optional(),
+  fieldConfidence: fieldConfidenceSchema.optional(),
 });
 
 export const recipeSchema = z.object({
@@ -76,6 +91,10 @@ export const extractionOutputSchema = z.object({
   })),
   isRecipe: z.boolean(),
   confidence: z.number().min(0).max(1),
+  // changes.md §7 — per-field import confidence so the review UI can point at
+  // WHAT to check ("check the steps") instead of one blob score. Optional so
+  // outputs that predate it stay valid; callers fall back to `confidence`.
+  fieldConfidence: fieldConfidenceSchema.optional(),
   sourceAttribution: z.object({
     platform: z.string().optional(),
     author: z.string().optional(),

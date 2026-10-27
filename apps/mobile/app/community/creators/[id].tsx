@@ -4,13 +4,16 @@
 // channel feed); and the follow/unfollow button (hidden for yourself, with a
 // community.you chip). Follow toggles optimistically and revert on error.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View, Image } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import PaywallSheet from '@/components/PaywallSheet';
 import { CreatorBadges } from '@/app/community/components/CreatorCard';
 import { fetchCreator, followCreator, unfollowCreator, isEntitlementError, type CreatorProfile } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export default function CreatorProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -61,41 +64,42 @@ export default function CreatorProfileScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{'‹ '}{t('common.back')}</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="chevron-left" size={16} color={theme.ai} />
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
         </Pressable>
-        <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text, flex: 1 }} numberOfLines={1}>
+        <AppText style={{ ...typeScale.titleM, color: theme.text, flex: 1 }} numberOfLines={1}>
           {profile?.displayName ?? t('community.creatorProfile')}
-        </Text>
+        </AppText>
       </View>
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           <ActivityIndicator color={theme.primary} />
-          <Text style={{ color: theme.textSecondary }}>{t('common.loading')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
         </View>
       ) : !profile ? (
-        <View style={{ padding: 20, alignItems: 'center', gap: 10 }}>
-          <Text style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('common.empty')}</Text>
+        <View style={{ padding: 16, alignItems: 'center', gap: 12 }}>
+          <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('common.empty')}</AppText>
           <Pressable
             onPress={() => { setLoading(true); void load(); }}
             accessibilityRole="button"
             accessibilityLabel={t('common.retry')}
             style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: theme.primary }}
           >
-            <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.retry')}</Text>
+            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.retry')}</AppText>
           </Pressable>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
           {error ? (
             <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <Text style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</Text>
+              <AppText style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</AppText>
             </Pressable>
           ) : null}
 
           {/* Header: avatar + name + badges + counts */}
-          <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
+          <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               {profile.avatarUrl ? (
                 <Image
@@ -107,26 +111,26 @@ export default function CreatorProfileScreen() {
                 <View
                   style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primarySoft }}
                 >
-                  <Text style={{ color: theme.primaryText, fontSize: 26, fontWeight: '700' }}>
+                  <AppText style={{ color: theme.primaryText, ...typeScale.displayL,}}>
                     {profile.displayName.slice(0, 1).toUpperCase() || '?'}
-                  </Text>
+                  </AppText>
                 </View>
               )}
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700' }}>{profile.displayName}</Text>
-                <Text style={{ color: theme.textSecondary, fontSize: 13 }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText style={{ color: theme.text, ...typeScale.titleL,}}>{profile.displayName}</AppText>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
                   {t('community.cookedTimes', { count: profile.cookedCountBadge })} · {t('community.members', { count: profile.followers })}
-                </Text>
+                </AppText>
               </View>
             </View>
 
             <CreatorBadges badges={profile.badges} />
 
-            {profile.bio ? <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{profile.bio}</Text> : null}
+            {profile.bio ? <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 20 }}>{profile.bio}</AppText> : null}
 
             {profile.isSelf ? (
-              <View style={{ alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}>
-                <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>{t('community.you')}</Text>
+              <View style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}>
+                <AppText style={{ color: theme.textSecondary, fontWeight: '700' }}>{t('community.you')}</AppText>
               </View>
             ) : (
               <Pressable
@@ -148,9 +152,9 @@ export default function CreatorProfileScreen() {
                 {busy ? (
                   <ActivityIndicator color={profile.isFollowing ? theme.textSecondary : theme.onPrimary} />
                 ) : (
-                  <Text style={{ color: profile.isFollowing ? theme.textSecondary : theme.onPrimary, fontWeight: '700', fontSize: 15 }}>
+                  <AppText style={{ color: profile.isFollowing ? theme.textSecondary : theme.onPrimary, ...typeScale.titleM }}>
                     {profile.isFollowing ? t('community.unfollow') : t('community.follow')}
-                  </Text>
+                  </AppText>
                 )}
               </Pressable>
             )}
@@ -159,9 +163,9 @@ export default function CreatorProfileScreen() {
           {/* Channels this creator owns → channel feed */}
           {profile.channelsOwned.length > 0 ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ color: theme.textSecondary, fontWeight: '700', fontSize: 13 }}>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.bodyStrong }}>
                 {t('community.channelsOwned', { count: profile.channelsOwned.length })}
-              </Text>
+              </AppText>
               {profile.channelsOwned.map((ch) => (
                 <Pressable
                   key={ch.id}
@@ -172,15 +176,15 @@ export default function CreatorProfileScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: 14,
+                    padding: 16,
                     borderRadius: 12,
                     backgroundColor: theme.surface,
                     borderWidth: 1,
                     borderColor: theme.border,
                   }}
                 >
-                  <Text style={{ color: theme.text, fontWeight: '600', flex: 1 }} numberOfLines={1}>#{ch.name}</Text>
-                  <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('community.open')}</Text>
+                  <AppText style={{ color: theme.text, fontWeight: '600', flex: 1 }} numberOfLines={1}>#{ch.name}</AppText>
+                  <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('community.open')}</AppText>
                 </Pressable>
               ))}
             </View>

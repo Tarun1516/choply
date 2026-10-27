@@ -3,7 +3,7 @@
 // Reads from session_events + usage_counters + the audit log to compute the
 // numbers and writes a single eval_history row per day.
 
-import { task, logger } from '@trigger.dev/sdk/v3';
+import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { sql, and, gte } from 'drizzle-orm';
 import { sessionEvents, evalHistory } from '@choply/db';
 import { db } from './_db';
@@ -19,8 +19,9 @@ export interface PerfCronOutput {
   crashFreePct: number | null;
 }
 
-export const perfCron = task({
+export const perfCron = schedules.task({
   id: 'perf-cron',
+  cron: '15 5 * * *',
   machine: 'small-1x',
   retry: { maxAttempts: 1 },
   run: async (): Promise<PerfCronOutput> => {

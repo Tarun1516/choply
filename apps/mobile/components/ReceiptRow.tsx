@@ -1,8 +1,11 @@
 // ReceiptRow: a single line item from a scanned receipt (line + price + qty).
 // Renders an optional "reviewed" check to mark items the user confirmed.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface ReceiptRowProps {
   name: string;
@@ -30,7 +33,7 @@ export default function ReceiptRow({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 16,
-        paddingVertical: 10,
+        paddingVertical: 12,
         gap: 8,
         borderBottomWidth: 1,
         borderBottomColor: theme.border,
@@ -39,23 +42,23 @@ export default function ReceiptRow({
       accessibilityLabel={`${name}, quantity ${quantity ?? 1}, total ${currency}${total.toFixed(2)}`}
     >
       <View style={{ flex: 1 }}>
-        <Text
-          style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}
+        <AppText
+          style={{ color: theme.text, ...typeScale.bodyStrong,}}
           numberOfLines={2}
         >
           {name}
-        </Text>
+        </AppText>
         {quantity !== undefined && quantity > 1 && unitPrice !== undefined ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
             {quantity} × {currency}
             {unitPrice.toFixed(2)}
-          </Text>
+          </AppText>
         ) : null}
       </View>
-      <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
+      <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>
         {currency}
         {total.toFixed(2)}
-      </Text>
+      </AppText>
       {onToggleReviewed ? (
         <Pressable
           onPress={onToggleReviewed}
@@ -75,7 +78,7 @@ export default function ReceiptRow({
           }}
         >
           {reviewed ? (
-            <Text style={{ color: theme.onPrimary, fontSize: 14, fontWeight: '700' }}>✓</Text>
+            <Icon name="check" size={16} color={theme.onSuccess} />
           ) : null}
         </Pressable>
       ) : null}

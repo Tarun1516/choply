@@ -1,12 +1,15 @@
 // Community tab (F12): my channels + discover; opens channel feeds.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { listChannels, type ChannelBrief } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export default function CommunityTabScreen() {
   const theme = useTheme();
@@ -31,20 +34,20 @@ export default function CommunityTabScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={channels}
       keyExtractor={(c) => c.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('community.title')}</Text>
+            <AppText style={{ ...typeScale.titleL,}}>{t('community.title')}</AppText>
             <Pressable
               onPress={() => router.push('/community/channels/create')}
               accessibilityRole="button"
               accessibilityLabel={t('community.createChannel')}
-              style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8 }}
+              style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('community.newChannel')}</Text>
+              <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{t('community.newChannel')}</AppText>
             </Pressable>
           </View>
           {/* FR-12.5 — top creators directory entry. */}
@@ -52,13 +55,16 @@ export default function CommunityTabScreen() {
             onPress={() => router.push('/community/creators')}
             accessibilityRole="button"
             accessibilityLabel={t('community.creatorsTitle')}
-            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 16 }}>👨‍🍳</Text>
-              <Text style={{ fontWeight: '700', color: theme.text }}>{t('community.creatorsTitle')}</Text>
+              <Icon name="chef-hat" size={16} color={theme.primaryText} />
+              <AppText style={{ fontWeight: '700', color: theme.text }}>{t('community.creatorsTitle')}</AppText>
             </View>
-            <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('community.open')} ›</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('community.open')}</AppText>
+              <Icon name="chevron-right" size={16} color={theme.ai} />
+            </View>
           </Pressable>
         </View>
       }
@@ -82,14 +88,14 @@ export default function CommunityTabScreen() {
           }}
           accessibilityRole="button"
           accessibilityLabel={`${item.name} — ${t('community.members', { count: item.memberCount })}`}
-          style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+          style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontWeight: '600' }}>{item.name}</Text>
-            <Text style={{ color: theme.textSecondary }}>{t('community.members', { count: item.memberCount })}</Text>
+            <AppText style={{ fontWeight: '600' }}>{item.name}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{t('community.members', { count: item.memberCount })}</AppText>
           </View>
-          {item.description ? <Text style={{ color: theme.textSecondary }} numberOfLines={1}>{item.description}</Text> : null}
-          <Text style={{ color: theme.ai, fontWeight: '600', marginTop: 6 }}>{item.isMember ? t('community.open') : t('community.join')}</Text>
+          {item.description ? <AppText style={{ color: theme.textSecondary }} numberOfLines={1}>{item.description}</AppText> : null}
+          <AppText style={{ color: theme.ai, fontWeight: '600', marginTop: 8 }}>{item.isMember ? t('community.open') : t('community.join')}</AppText>
         </Pressable>
       )}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}

@@ -1,7 +1,8 @@
 // ExpiringBadge: small status pill for items nearing or past their expiry.
 // Uses theme.warning for "soon" and theme.error for "today/expired".
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface ExpiringBadgeProps {
   daysLeft: number;
@@ -23,7 +24,7 @@ export default function ExpiringBadge({ daysLeft, size = 'md' }: ExpiringBadgePr
       }}
       accessibilityLabel={`Expiring in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
     >
-      <Text
+      <AppText
         style={{
           color: theme.onSecondary,
           fontSize: size === 'sm' ? 10 : 11,
@@ -31,7 +32,7 @@ export default function ExpiringBadge({ daysLeft, size = 'md' }: ExpiringBadgePr
         }}
       >
         {label}
-      </Text>
+      </AppText>
     </View>
   );
 }

@@ -23,6 +23,10 @@ export const ANALYTICS_EVENTS = {
   partnerTaskCompleted: 'partner_task_completed',
   partnerSessionEnded: 'partner_session_ended', // { reason: 'auto' | 'user' | 'error' }
   partnerMicToggled: 'partner_mic_toggled', // { muted: boolean }
+  // changes.md §4/§10 — capture mode + phase telemetry. Metadata only: the
+  // event carries the mode names, never any frame content.
+  partnerFrameModeChanged: 'partner_frame_mode_changed', // { from, to }
+  partnerPhaseChanged: 'partner_phase_changed', // { from, to }
 
   // F4 agents & commerce
   agentRun: 'agent_run', // { agent, tools }
@@ -54,6 +58,23 @@ export const ANALYTICS_EVENTS = {
   // Monetization funnel (docs/12 §8 paywall tile)
   paywallShown: 'paywall_shown', // { trigger }
   planPurchased: 'plan_purchased', // { plan, term, rail }
+
+  // §9.8 — new_features.md (NF1–NF8, B1–B2)
+  videoSyncUsed: 'video_sync_used', // { recipeId }
+  stepReplayed: 'step_replayed', // { recipeId, stepOrder }
+  heirloomRecorded: 'heirloom_recorded', // { language, durationSec }
+  heirloomRecipeCreated: 'heirloom_recipe_created', // { language }
+  savingsCardViewed: 'savings_card_viewed', // { period }
+  savingsPdfExported: 'savings_pdf_exported',
+  techniqueInsightShown: 'technique_insight_shown', // { recipeId }
+  substitutionContributed: 'substitution_contributed', // { source }
+  substitutionGraphHit: 'substitution_graph_hit', // { fromKey, toKey }
+  creatorProductPurchased: 'creator_product_purchased', // { type }
+  cookalongTicketed: 'cookalong_ticketed', // { cookalongId }
+  guardianCheck: 'guardian_check', // { surface, conflicts }
+  mealPlanOptimized: 'meal_plan_optimized', // { budgetMet }
+  complianceViewed: 'compliance_viewed', // { scope }
+  opsReportExported: 'ops_report_exported', // { format }
 } as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS];
@@ -65,6 +86,8 @@ export type AnalyticsProps = {
   [ANALYTICS_EVENTS.partnerSessionStarted]: { recipe_id: string; camera: boolean };
   [ANALYTICS_EVENTS.partnerSessionEnded]: { reason: 'auto' | 'user' | 'error' };
   [ANALYTICS_EVENTS.partnerMicToggled]: { muted: boolean };
+  [ANALYTICS_EVENTS.partnerFrameModeChanged]: { from: string; to: string };
+  [ANALYTICS_EVENTS.partnerPhaseChanged]: { from: string | null; to: string };
   [ANALYTICS_EVENTS.agentRun]: { agent: string; tools?: number };
   [ANALYTICS_EVENTS.mealBooked]: { slot: string };
   [ANALYTICS_EVENTS.inventoryAdded]: { mode: 'manual' | 'voice' | 'receipt' };

@@ -30,6 +30,15 @@ export function setTokenProvider(fn: (() => Promise<string | null>) | null) {
   tokenProvider = fn;
 }
 
+let authInvalidHandler: ((code: string) => void) | null = null;
+
+/** Session-expiry sink: ApiClient fires this on every 401-class response.
+ *  lib/session.tsx registers the handler that signs the cook out with a
+ *  "session expired" explanation. Same slot pattern as setTokenProvider. */
+export function setAuthInvalidHandler(fn: ((code: string) => void) | null) {
+  authInvalidHandler = fn;
+}
+
 export function setWorkspaceId(id: string | null) {
   workspaceId = id;
   // Persist asynchronously; the local variable is the source of truth for
@@ -63,4 +72,5 @@ export const api = new ApiClient({
     requestId = id;
     tagRequestId(id); // crash ↔ server-log correlation (API spec §1.4)
   },
+  onAuthInvalid: (code) => authInvalidHandler?.(code),
 });

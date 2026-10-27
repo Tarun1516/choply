@@ -4,13 +4,16 @@
 // surface is plan-gated upstream even though the current route isn't — we
 // handle both). Tap a card → the creator profile screen.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import PaywallSheet from '@/components/PaywallSheet';
 import CreatorCard from '@/app/community/components/CreatorCard';
 import { listCreators, followCreator, unfollowCreator, isEntitlementError, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export default function CreatorsDirectoryScreen() {
   const theme = useTheme();
@@ -62,16 +65,17 @@ export default function CreatorsDirectoryScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{'‹ '}{t('common.back')}</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="chevron-left" size={16} color={theme.ai} />
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
         </Pressable>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text, flex: 1 }}>{t('community.creatorsTitle')}</Text>
+        <AppText style={{ ...typeScale.titleL, color: theme.text, flex: 1 }}>{t('community.creatorsTitle')}</AppText>
       </View>
 
       {loading ? (
         <View style={{ paddingVertical: 40, alignItems: 'center', gap: 8 }}>
           <ActivityIndicator color={theme.primary} />
-          <Text style={{ color: theme.textSecondary }}>{t('common.loading')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
         </View>
       ) : (
         <FlatList
@@ -90,11 +94,11 @@ export default function CreatorsDirectoryScreen() {
           ListHeaderComponent={
             error ? (
               <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-                <Text style={{ color: theme.error, marginBottom: 4 }}>{error} — {t('common.tapToRetry')}</Text>
+                <AppText style={{ color: theme.error, marginBottom: 4 }}>{error} — {t('common.tapToRetry')}</AppText>
               </Pressable>
             ) : null
           }
-          ListEmptyComponent={<Text style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 40 }}>{t('community.noCreators')}</Text>}
+          ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 40 }}>{t('community.noCreators')}</AppText>}
           renderItem={({ item }) => (
             <CreatorCard
               creator={item}

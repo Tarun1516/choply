@@ -7,11 +7,11 @@ import { PRICING as PRICING_CONST, ADDONS } from '../packages/shared/src/constan
 import { PLANS } from '../packages/shared/src/constants/plans';
 import { ERROR_CODES, ERROR_HTTP_STATUS } from '../packages/shared/src/constants/errorCodes';
 
-// PRD §8 table (INR, yearly effective discount ~= 28% Pro, 28% AI Pro+, 23% Team)
+// PRD §8 table (INR, yearly effective discount ~= 28% Pro, 26% AI Pro+, 23% Team)
 const PRD_PRICING: Record<string, { monthlyInr: number; yearlyInr: number }> = {
   free: { monthlyInr: 0, yearlyInr: 0 },
   pro: { monthlyInr: 349, yearlyInr: 2999 },
-  ai_pro_plus: { monthlyInr: 699, yearlyInr: 5999 },
+  ai_pro_plus: { monthlyInr: 899, yearlyInr: 7999 },
   team: { monthlyInr: 2499, yearlyInr: 22999 },
   enterprise: { monthlyInr: -1, yearlyInr: -1 },
 };
@@ -39,10 +39,10 @@ const PRD_ENTITLEMENTS: Array<{ tier: keyof typeof PLANS; field: string; expecte
   { tier: 'free', field: 'chatRetentionDays', expected: 7 },
   { tier: 'pro', field: 'chatRetentionDays', expected: 365 },
   // §9.3 Cooking Partner
-  { tier: 'free', field: 'partnerMinutesPerMonth', expected: 30 },
-  { tier: 'pro', field: 'partnerMinutesPerMonth', expected: 180 },
-  { tier: 'ai_pro_plus', field: 'partnerMinutesPerMonth', expected: 1000 },
-  { tier: 'team', field: 'partnerMinutesPerMonth', expected: 300 },
+  { tier: 'free', field: 'partnerMinutesPerMonth', expected: 5 },
+  { tier: 'pro', field: 'partnerMinutesPerMonth', expected: 60 },
+  { tier: 'ai_pro_plus', field: 'partnerMinutesPerMonth', expected: 250 },
+  { tier: 'team', field: 'partnerMinutesPerMonth', expected: 100 },
   // §9.4 Agents (caps; -1 = unlimited* fair-use)
   { tier: 'free', field: 'agentCaps', expected: { nutrition: 3 } },
   { tier: 'pro', field: 'shoppingDraftsPerMonth', expected: 5 },

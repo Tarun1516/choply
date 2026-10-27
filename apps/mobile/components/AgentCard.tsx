@@ -1,7 +1,10 @@
 // AgentCard: a card showing an AI agent (name, description, run state).
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export type AgentState = 'idle' | 'running' | 'paused' | 'error';
 
@@ -41,7 +44,7 @@ export default function AgentCard({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        padding: 14,
+        padding: 16,
         borderRadius: 16,
         borderWidth: 1,
         borderColor: theme.border,
@@ -58,13 +61,13 @@ export default function AgentCard({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: 18 }}>🤖</Text>
+        <Icon name="bot" size={20} color={theme.ai} />
       </View>
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}} numberOfLines={1}>
             {name}
-          </Text>
+          </AppText>
           <View
             style={{
               width: 8,
@@ -75,14 +78,14 @@ export default function AgentCard({
           />
         </View>
         {description ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }} numberOfLines={2}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={2}>
             {description}
-          </Text>
+          </AppText>
         ) : null}
         {lastRunAt ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 11, marginTop: 2 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>
             {t('recipe.lastCooked', { date: lastRunAt })}
-          </Text>
+          </AppText>
         ) : null}
       </View>
       {onToggle ? (
@@ -92,9 +95,7 @@ export default function AgentCard({
           accessibilityRole="button"
           accessibilityLabel={state === 'paused' ? `Resume ${name}` : `Pause ${name}`}
         >
-          <Text style={{ color: theme.textSecondary, fontSize: 16, fontWeight: '700' }}>
-            {state === 'paused' ? '▶' : '⏸'}
-          </Text>
+          <Icon name={state === 'paused' ? 'play' : 'pause'} size={16} color={theme.textSecondary} />
         </Pressable>
       ) : null}
     </Pressable>

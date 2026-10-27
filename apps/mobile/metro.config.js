@@ -10,16 +10,41 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// `watchFolders` comes from Expo's default, which is already precise: it names
-// apps/* and packages/* explicitly (so every @choply/* resolves) plus the
-// hoisted node_modules. Do NOT widen it to the monorepo root as this config
-// used to — that makes Metro's file map crawl .git, docs/, scripts/ and .claude
-// for no purpose. Metro's recursive FallbackWatcher spends one inotify watch
-// per crawled directory, and every extra one eats into a budget that is often
-// already nearly spent by desktop daemons, so a plain `expo start` dies with:
+// ── Watch only what the app actually compiles ─────────────────────────────
+// ENOSPC root cause. Linux gives every user ONE shared inotify budget
+// (`fs.inotify.max_user_watches`, 65536 by default) and the recursive
+// FallbackWatcher (used whenever Watchman is absent) burns one watch per
+// crawled directory. On a normal desktop that budget is already mostly spent
+// by other daemons before Expo starts — here: opencode 39,478 + VS Code's
+// fileWatcher 21,990 = 62,905 of 65,536, leaving ~2,600. Expo's default
+// watchFolders name the whole monorepo (node_modules, apps/api, apps/workers,
+// packages/db, packages/ai) = 22,338 directories, so `expo start` died with:
 //   Error: ENOSPC: System limit for number of file watchers reached
-// Resolution is unaffected either way: nodeModulesPaths below is what finds
-// third-party packages in the hoisted root node_modules.
+//     at #watchdir (FallbackWatcher.js) ... path: '/home/tarun/choply/apps/api'
+//
+// Metro's file map therefore watches ONLY first-party source: this app plus the
+// two workspace packages it imports (@choply/shared, @choply/config). Measured:
+// 80 directories (70 mobile + 8 shared + 2 config) instead of 22,338 — a 99.6%
+// cut, which fits even in the ~2,600 leftover on a busy host. Observed inotify
+// watches for a running `expo start`: 144 (was: ENOSPC before the file map was
+// even built).
+//
+// node_modules is deliberately NOT a watch root, and resolution is unaffected:
+// Metro 0.84 resolves imports from the filesystem (`nodeModulesPaths` below
+// walks mobile/node_modules → workspaceRoot/node_modules), not from the haste
+// map, and metro-file-map's DependencyPlugin skips node_modules files outright
+// (`if (isNodeModules) return false`). Third-party upgrades are the one thing
+// that now needs a restart (`r`) instead of a hot rebuild — a fair trade for
+// starting at all. apps/api, apps/workers, packages/db and packages/ai are
+// never imported by the app, so they are not watched either.
+//
+// Raising the host budget is still worth doing once; see
+// `scripts/setup-inotify-limits.sh`.
+config.watchFolders = [
+  projectRoot,
+  path.resolve(workspaceRoot, 'packages/shared'),
+  path.resolve(workspaceRoot, 'packages/config'),
+];
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
@@ -61,6 +86,12 @@ config.resolver.blockList = exclusionList([
   // Prebuilt native projects (the app ships as a dev client, not Expo Go).
   anchored(path.join(projectRoot, 'android')),
   anchored(path.join(projectRoot, 'ios')),
+  // Build output — never imported by JS, and `dist/` holds a copy of every
+  // bundled module (~8MB of duplicates) that Metro would otherwise watch.
+  anchored(path.join(projectRoot, 'dist')),
+  anchored(path.join(projectRoot, '.expo')),
+  anchored(path.join(workspaceRoot, '.turbo')),
+  anchored(path.join(workspaceRoot, '.artifacts')),
   // Version control and the transient local-stack database state.
   anchored(path.join(workspaceRoot, '.git')),
   anchored(path.join(workspaceRoot, '.local-stack')),

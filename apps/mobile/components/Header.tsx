@@ -1,9 +1,11 @@
 // Header: top bar with optional back button, title, and right slot. Sticky at
 // the top of screens that opt into it.
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { type ReactNode } from 'react';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface HeaderProps {
   title: string;
@@ -23,7 +25,7 @@ export default function Header({ title, onBack, right, bordered = true, style }:
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 12,
-          paddingVertical: 10,
+          paddingVertical: 12,
           backgroundColor: theme.bg,
           borderBottomWidth: bordered ? 1 : 0,
           borderBottomColor: theme.border,
@@ -41,17 +43,17 @@ export default function Header({ title, onBack, right, bordered = true, style }:
           hitSlop={8}
           style={{ padding: 8 }}
         >
-          <Text style={{ color: theme.primary, fontSize: 17, fontWeight: '700' }}>{'<'}</Text>
+          <AppText style={{ color: theme.primary, ...typeScale.titleM,}}>{'<'}</AppText>
         </Pressable>
       ) : (
         <View style={{ width: 8 }} />
       )}
-      <Text
+      <AppText
         numberOfLines={1}
-        style={{ color: theme.text, fontSize: 17, fontWeight: '700', flex: 1 }}
+        style={{ color: theme.text, ...typeScale.titleM, flex: 1 }}
       >
         {title}
-      </Text>
+      </AppText>
       {right ? <View>{right}</View> : <View style={{ width: 8 }} />}
     </View>
   );

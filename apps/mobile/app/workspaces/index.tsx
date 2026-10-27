@@ -1,6 +1,7 @@
 // Workspaces (FR-7.1/7.4): list + create. Scope switch sets X-Workspace-Id.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { listWorkspaces, createWorkspace, searchWorkspaces, requestJoinWorkspace, fetchEntitlements, type WorkspaceBrief } from '@/lib/endpoints';
 import { setWorkspaceId, getWorkspaceIdSnapshot } from '@/lib/client';
@@ -8,6 +9,7 @@ import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 /** FR-7.1 — the four workspace types the API accepts. */
 type WorkspaceType = 'home' | 'cloud_kitchen' | 'hotel' | 'restaurant';
@@ -108,15 +110,15 @@ export default function WorkspacesScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={workspaces}
       keyExtractor={(w) => w.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('workspaces.title')}</Text>
-          <Text style={{ color: theme.textSecondary }}>
+          <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.title')}</AppText>
+          <AppText style={{ color: theme.textSecondary }}>
             {t('workspaces.activeScope', { scope: getWorkspaceIdSnapshot() ?? t('workspaces.personal') })}
-          </Text>
+          </AppText>
           {/* C10 admin console. The screen was fully built but nothing ever
               navigated to it. Gated on the plan because /admin/workspaces is
               Team+ server-side, so showing the link on Free would be a dead
@@ -128,7 +130,7 @@ export default function WorkspacesScreen() {
               accessibilityLabel={t('workspaces.adminConsole')}
               style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
             >
-              <Text style={{ fontWeight: '600' }}>{t('workspaces.adminConsole')}</Text>
+              <AppText style={{ fontWeight: '600' }}>{t('workspaces.adminConsole')}</AppText>
             </Pressable>
           ) : null}
           {/* FR-7.1 type picker: home | cloud kitchen | hotel | restaurant. */}
@@ -143,46 +145,46 @@ export default function WorkspacesScreen() {
                   accessibilityState={{ selected }}
                   accessibilityLabel={t(opt.labelKey)}
                   style={{
-                    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
+                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
                     borderWidth: 1,
                     borderColor: selected ? theme.primary : theme.border,
-                    backgroundColor: selected ? theme.primarySoft : '#FFFFFF',
+                    backgroundColor: selected ? theme.primarySoft : theme.surface,
                   }}
                 >
-                  <Text style={{ color: selected ? theme.primary : theme.textSecondary, fontWeight: '600', fontSize: 13 }}>
+                  <AppText style={{ color: selected ? theme.primary : theme.textSecondary, ...typeScale.bodyStrong }}>
                     {t(opt.labelKey)}
-                  </Text>
+                  </AppText>
                 </Pressable>
               );
             })}
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.newNamePlaceholder')} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface }} />
-            <Pressable onPress={create} disabled={creating} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' }}>
-              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</Text>
+            <Pressable onPress={create} disabled={creating} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}>
+              <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</AppText>
             </Pressable>
           </View>
           {error ? (
             <Pressable onPress={() => void load()}>
-              <Text style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</Text>
+              <AppText style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
             </Pressable>
           ) : null}
           {/* FR-7.4: find a workspace by name and request to join */}
-          <Text style={{ fontWeight: '700', marginTop: 4 }}>{t('workspaces.findTitle')}</Text>
+          <AppText style={{ fontWeight: '700', marginTop: 4 }}>{t('workspaces.findTitle')}</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={search} onChangeText={setSearch} placeholder={t('workspaces.searchPlaceholder')} onSubmitEditing={() => void doSearch()} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface }} />
-            <Pressable onPress={() => void doSearch()} disabled={searching} style={{ backgroundColor: theme.ai, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center', opacity: searching ? 0.6 : 1 }}>
-              <Text style={{ color: theme.onAi, fontWeight: '600' }}>{t('workspaces.searchAction')}</Text>
+            <Pressable onPress={() => void doSearch()} disabled={searching} style={{ backgroundColor: theme.ai, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center', opacity: searching ? 0.6 : 1 }}>
+              <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('workspaces.searchAction')}</AppText>
             </Pressable>
           </View>
           {results.map((r) => (
             <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '600' }}>{r.name}</Text>
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{r.type} · {r.memberCount} {t('workspaces.members')}</Text>
+                <AppText style={{ fontWeight: '600' }}>{r.name}</AppText>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{r.type} · {r.memberCount} {t('workspaces.members')}</AppText>
               </View>
               <Pressable onPress={() => void doRequestJoin(r.id, r.name)} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
-                <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('workspaces.requestJoin')}</Text>
+                <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{t('workspaces.requestJoin')}</AppText>
               </Pressable>
             </View>
           ))}
@@ -193,13 +195,13 @@ export default function WorkspacesScreen() {
         <Pressable
           onPress={() => router.push(`/workspaces/${item.id}`)}
           onLongPress={() => switchScope(item)}
-          style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 2 }}
+          style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontWeight: '600' }}>{item.name}</Text>
-            <Text style={{ color: theme.textSecondary }}>{item.plan}</Text>
+            <AppText style={{ fontWeight: '600' }}>{item.name}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{item.plan}</AppText>
           </View>
-          <Text style={{ color: theme.textSecondary }}>{t('workspaces.roleScopeHint', { role: item.role, seats: item.seats })}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('workspaces.roleScopeHint', { role: item.role, seats: item.seats })}</AppText>
         </Pressable>
       )}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}

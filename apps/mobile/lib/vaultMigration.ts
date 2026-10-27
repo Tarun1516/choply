@@ -212,13 +212,22 @@ export async function runVaultMigration(
       // rejects 409 if the plaintext changed since the snapshot was taken.
       const snapshot = await deps.api.get<Record<string, unknown>>(`/recipes/${item.id}/migration-snapshot`);
       const token = String(snapshot.token ?? '');
-      const { bodyCiphertextB64, wrappedRckB64 } = await Crypto.sealRecipeBody(JSON.stringify(snapshot), deps.dekB64);
+      const { bodyCiphertextB64, rckB64, wrappedRckB64 } = await Crypto.sealRecipeBody(JSON.stringify(snapshot), deps.dekB64);
+      // changes.md §8 — the title gets its own sealed copy so a finalized
+      // recipe keeps a decryptable title after the plaintext column is wiped.
+      // The raw RCK stays in memory; only ciphertext leaves the device.
+      const snapshotTitle = (snapshot.recipe as { title?: unknown } | null | undefined)?.title;
+      const titleCiphertextB64 =
+        typeof snapshotTitle === 'string' && snapshotTitle.length > 0
+          ? await Crypto.encryptWithRck(snapshotTitle, rckB64)
+          : undefined;
       await deps.api.post(`/recipes/${item.id}/finalize-archive`, {
         archiveCiphertextB64: bodyCiphertextB64,
         wrappedArchiveKeyB64: wrappedRckB64,
         // Wrapped DEK accompanies the envelope so a new install can recover.
         dekWrappedB64: deps.wrappedDekB64,
         token,
+        ...(titleCiphertextB64 ? { titleCiphertextB64 } : {}),
       });
       progress.sealed += 1;
     } catch (e) {

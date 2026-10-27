@@ -25,6 +25,14 @@ export interface RateLimitOptions {
 export function rateLimit(opts: RateLimitOptions = {}): MiddlewareHandler<{ Bindings: Env }> {
   const stage = opts.stage ?? 'pre';
   return async (c, next) => {
+    // A missing KV binding is a deployment misconfiguration, not an abusive
+    // caller — shed the limiter (with a loud log) rather than 500 every
+    // request. Actual over-limit calls still fail closed below.
+    if (!c.env.RATE_LIMIT_KV) {
+      console.error('[rateLimit] RATE_LIMIT_KV binding missing — limiter disabled for this request');
+      await next();
+      return;
+    }
     if (stage === 'post' && !c.get('entitlement')) {
       // No entitlement resolved (should not happen on authed routes) —
       // fail open to the pre-auth bucket rather than mis-bucketing.

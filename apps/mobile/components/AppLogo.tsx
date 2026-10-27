@@ -1,9 +1,10 @@
 // AppLogo: the Choply brand lockup. Uses the real App_logo.png display icon
 // (assets/logo/App_logo.png master, bundled as assets/icon.png) next to a
 // typographic wordmark. Used in onboarding, login, and marketing surfaces.
-import { Image, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { AppIcon } from '@/lib/illustrations';
+import AppText from '@/components/AppText';
 
 export interface AppLogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -12,9 +13,9 @@ export interface AppLogoProps {
 }
 
 const SIZE_MAP = {
-  sm: { mark: 32, font: 18, gap: 6, radius: 9 },
+  sm: { mark: 32, font: 18, gap: 8, radius: 9 },
   md: { mark: 48, font: 26, gap: 8, radius: 13 },
-  lg: { mark: 88, font: 38, gap: 10, radius: 22 },
+  lg: { mark: 88, font: 38, gap: 12, radius: 22 },
 } as const;
 
 export default function AppLogo({ size = 'md', showWordmark = true, style }: AppLogoProps) {
@@ -32,9 +33,9 @@ export default function AppLogo({ size = 'md', showWordmark = true, style }: App
         accessibilityIgnoresInvertColors
       />
       {showWordmark ? (
-        <Text style={{ color: theme.text, fontSize: s.font, fontWeight: '800', letterSpacing: 0.5 }}>
+        <AppText style={{ color: theme.text, fontSize: s.font, fontWeight: '800', letterSpacing: 0.5 }}>
           Choply
-        </Text>
+        </AppText>
       ) : null}
     </View>
   );

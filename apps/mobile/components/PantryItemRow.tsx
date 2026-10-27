@@ -1,8 +1,11 @@
 // PantryItemRow: a single pantry item. Displays name, quantity, expiry, and a
 // quick "+" button to add to a meal plan / recipe.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface PantryItem {
   id: string;
@@ -58,25 +61,25 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: 18 }}>🥫</Text>
+        <Icon name="cooking-pot" size={18} color={theme.textSecondary} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>{item.name}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+        <AppText style={{ color: theme.text, ...typeScale.titleS,}}>{item.name}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {item.quantity} {item.unit}
           {days !== null ? ` · expires in ${days}d` : ''}
-        </Text>
+        </AppText>
       </View>
       {expiring ? (
         <View
           style={{
             paddingHorizontal: 8,
-            paddingVertical: 3,
+            paddingVertical: 4,
             borderRadius: 8,
             backgroundColor: theme.warning,
           }}
         >
-          <Text style={{ color: theme.onSecondary, fontSize: 11, fontWeight: '700' }}>{t('pantry.expiring')}</Text>
+          <AppText style={{ color: theme.onWarning, ...typeScale.overline,}}>{t('pantry.expiring')}</AppText>
         </View>
       ) : null}
       {onAddPress ? (
@@ -94,7 +97,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
             backgroundColor: theme.primary,
           }}
         >
-          <Text style={{ color: theme.onPrimary, fontWeight: '700', fontSize: 18 }}>+</Text>
+          <Icon name="plus" size={18} color={theme.onPrimary} />
         </Pressable>
       ) : null}
     </Pressable>

@@ -2,9 +2,11 @@
 // live in settings/language.tsx, the single switcher. All controls are
 // tokens-only via useTheme().
 import { useCallback } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Pressable, ScrollView } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 const THEME_OPTIONS: ThemePreference[] = ['light', 'dark', 'system'];
 
@@ -36,8 +38,8 @@ export default function AppearanceScreen() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 18 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('settings.appearance')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.appearance')}</AppText>
 
       <Section title={t('settings.appearance')}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -51,7 +53,7 @@ export default function AppearanceScreen() {
               accessibilityState={{ selected: themeChoice === opt, disabled: locked }}
               style={{
                 flex: 1,
-                paddingVertical: 10,
+                paddingVertical: 12,
                 borderRadius: 12,
                 alignItems: 'center',
                 opacity: locked ? 0.5 : 1,
@@ -60,14 +62,14 @@ export default function AppearanceScreen() {
                 borderColor: themeChoice === opt ? theme.ai : theme.border,
               }}
             >
-              <Text style={{ color: themeChoice === opt ? theme.onAi : theme.text, fontWeight: '600' }}>{themeLabel(opt)}</Text>
+              <AppText style={{ color: themeChoice === opt ? theme.onAi : theme.text, fontWeight: '600' }}>{themeLabel(opt)}</AppText>
             </Pressable>
           ))}
         </View>
         {locked ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 13 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
             {t('settings.themeLockedUntilSignIn')}
-          </Text>
+          </AppText>
         ) : null}
       </Section>
     </ScrollView>
@@ -78,7 +80,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const theme = useTheme();
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ fontWeight: '700', color: theme.text }}>{title}</Text>
+      <AppText style={{ fontWeight: '700', color: theme.text }}>{title}</AppText>
       {children}
     </View>
   );

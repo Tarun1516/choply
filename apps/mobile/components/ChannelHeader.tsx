@@ -1,15 +1,18 @@
 // ChannelHeader: header strip for a channel screen. Shows channel name,
 // member count, and an action button (settings/join/leave).
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface ChannelHeaderProps {
   name: string;
   description?: string;
   memberCount?: number;
   isMember?: boolean;
-  emoji?: string;
+  icon?: IconName;
   onActionPress?: () => void;
   actionLabel?: string;
 }
@@ -19,7 +22,7 @@ export default function ChannelHeader({
   description,
   memberCount,
   isMember = false,
-  emoji = '🍽️',
+  icon = 'utensils-crossed',
   onActionPress,
   actionLabel,
 }: ChannelHeaderProps) {
@@ -48,21 +51,21 @@ export default function ChannelHeader({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: 24 }}>{emoji}</Text>
+        <Icon name={icon} size={24} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleM,}} numberOfLines={1}>
           {name}
-        </Text>
+        </AppText>
         {description ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }} numberOfLines={1}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={1}>
             {description}
-          </Text>
+          </AppText>
         ) : null}
         {memberCount !== undefined ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 11 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
             {t('community.members', { count: memberCount ?? 0 })}
-          </Text>
+          </AppText>
         ) : null}
       </View>
       {onActionPress ? (
@@ -72,22 +75,20 @@ export default function ChannelHeader({
           accessibilityLabel={label}
           style={{
             paddingHorizontal: 12,
-            paddingVertical: 6,
+            paddingVertical: 8,
             borderRadius: 8,
             backgroundColor: isMember ? theme.surfaceMuted : theme.primary,
             borderWidth: 1,
             borderColor: isMember ? theme.border : theme.primary,
           }}
         >
-          <Text
+          <AppText
             style={{
               color: isMember ? theme.text : theme.onPrimary,
-              fontWeight: '700',
-              fontSize: 12,
-            }}
+              ...typeScale.captionStrong,}}
           >
             {label}
-          </Text>
+          </AppText>
         </Pressable>
       ) : null}
     </View>

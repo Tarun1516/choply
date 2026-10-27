@@ -15,6 +15,7 @@
     "@choply/ai": "workspace:*",
     "@choply/db": "workspace:*",
     "@choply/shared": "workspace:*",
+    "@clerk/backend": "^1.0.0",
     "hono": "^4.6.5",
     "jose": "^5.9.6",
     "xml-crypto": "^6.3.2",

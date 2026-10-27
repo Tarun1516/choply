@@ -12,6 +12,18 @@ export interface ApiClientOptions {
   getWorkspaceId: () => string | null;
   getRequestId: () => string | null;
   onRequestId?: (id: string) => void;
+  /** Fired on an auth-invalid response (HTTP 401 or an AUTH_* error code).
+   *  The session layer registers a handler that signs the cook out with a
+   *  "session expired" explanation instead of leaving a dead session attached
+   *  to the UI. Network-down failures never fire this (no response exists). */
+  onAuthInvalid?: (code: string) => void;
+}
+
+/** Error codes the API maps to HTTP 401 (packages/shared errorCodes §1.9). */
+const AUTH_INVALID_CODES = new Set(['AUTH_REQUIRED', 'AUTH_TOKEN_EXPIRED', 'AUTH_INVALID_TOKEN']);
+
+function isAuthInvalidStatus(status: number, code: string): boolean {
+  return status === 401 || AUTH_INVALID_CODES.has(code);
 }
 
 export class ApiClient {
@@ -39,8 +51,10 @@ export class ApiClient {
       } catch {
         // non-JSON error body — surface generic
       }
+      const code = body?.error?.code ?? String(res.status);
+      if (isAuthInvalidStatus(res.status, code)) this.opts.onAuthInvalid?.(code);
       throw new ApiClientError(
-        body?.error?.code ?? String(res.status),
+        code,
         body?.error?.message ?? `Request failed with status ${res.status}`,
         body?.error?.details,
         body?.error?.requestId ?? requestId ?? null,
@@ -90,5 +104,9 @@ export class ApiClientError extends Error {
   }
   get isRateLimited() {
     return this.code === ERROR_CODES.RATE_LIMITED;
+  }
+  /** 401-class failures — callers use this to react to session loss. */
+  get isAuthError() {
+    return isAuthInvalidStatus(401, this.code) || this.code === '401';
   }
 }

@@ -15,7 +15,9 @@
 // without touching the 838-LOC flagship file. The host's session screen can
 // later link into here via router.push(`/cook-together/${cookSessionId}`).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { listCookTogetherMessages, postCookTogetherMessage, getCookTogetherState, type CookTogetherMessage, type CookTogetherState } from '@/lib/endpoints';
@@ -24,6 +26,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
+import AppText from '@/components/AppText';
 
 export default function CookTogetherChatScreen() {
   const theme = useTheme();
@@ -151,12 +154,13 @@ export default function CookTogetherChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.surface, gap: 12 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{'‹ '}{t('common.back')}</Text>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="chevron-left" size={16} color={theme.ai} />
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{sessionId.slice(0, 8)}</Text>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{sessionId.slice(0, 8)}</AppText>
         </View>
         {loading ? <ActivityIndicator color={theme.ai} /> : null}
       </View>
@@ -167,27 +171,32 @@ export default function CookTogetherChatScreen() {
         contentContainerStyle={{ padding: 16, gap: 8 }}
         ListHeaderComponent={
           live && live.tasks.length > 0 ? (
-            <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 6 }}>
-              <Text style={{ fontWeight: '700', color: theme.text }}>
+            <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+              <AppText style={{ fontWeight: '700', color: theme.text }}>
                 {t('sharing.liveProgress')} · {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
-              </Text>
+              </AppText>
               {live.tasks.slice(0, 8).map((task) => (
                 <View key={task.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <Text style={{ color: task.status === 'completed' ? theme.success : task.status === 'active' ? theme.ai : theme.textSecondary }}>
-                    {task.status === 'completed' ? '✓' : task.status === 'active' ? '▶' : '○'}
-                  </Text>
-                  <Text style={{ flex: 1, color: theme.text }} numberOfLines={2}>{task.label}</Text>
+                  <Icon
+                    name={task.status === 'completed' ? 'check' : task.status === 'active' ? 'play' : 'circle'}
+                    size={16}
+                    color={task.status === 'completed' ? theme.success : task.status === 'active' ? theme.ai : theme.textSecondary}
+                  />
+                  <AppText style={{ flex: 1, color: theme.text }} numberOfLines={2}>{task.label}</AppText>
                 </View>
               ))}
               {live.timers.filter((x) => x.status === 'running').map((tm) => (
-                <Text key={tm.id} style={{ color: theme.warning }}>⏱ {tm.label}</Text>
+                <View key={tm.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name="clock" size={16} color={theme.warningText} />
+                  <AppText style={{ color: theme.warningText }}>{tm.label}</AppText>
+                </View>
               ))}
             </View>
           ) : null
         }
         ListEmptyComponent={
           error ? (
-            <Text style={{ color: theme.error, padding: 16 }}>{error}</Text>
+            <AppText style={{ color: theme.error, padding: 16 }}>{error}</AppText>
           ) : (
             <EmptyState image={Illustrations.cookTogether} title={t('community.noCommentsYet')} />
           )
@@ -199,17 +208,17 @@ export default function CookTogetherChatScreen() {
               style={{
                 alignSelf: mine ? 'flex-end' : 'flex-start',
                 maxWidth: '80%',
-                padding: 10,
+                padding: 12,
                 borderRadius: 12,
                 backgroundColor: mine ? theme.ai : theme.surface,
                 borderWidth: mine ? 0 : 1,
                 borderColor: theme.border,
               }}
             >
-              <Text style={{ color: mine ? theme.onAi : theme.textSecondary, fontSize: 11, marginBottom: 2 }}>
+              <AppText style={{ color: mine ? theme.onAi : theme.textSecondary, ...typeScale.caption,marginBottom: 4 }}>
                 {item.senderName} · {new Date(item.createdAt).toLocaleTimeString()}
-              </Text>
-              <Text style={{ color: mine ? theme.onAi : theme.text }}>{item.body}</Text>
+              </AppText>
+              <AppText style={{ color: mine ? theme.onAi : theme.text }}>{item.body}</AppText>
             </View>
           );
         }}
@@ -231,7 +240,7 @@ export default function CookTogetherChatScreen() {
             borderWidth: 1,
             borderColor: theme.border,
             borderRadius: 12,
-            padding: 10,
+            padding: 12,
             backgroundColor: theme.bg,
             color: theme.text,
           }}
@@ -242,14 +251,14 @@ export default function CookTogetherChatScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('common.send')}
           style={{
-            paddingHorizontal: 14,
+            paddingHorizontal: 16,
             paddingVertical: 12,
             borderRadius: 12,
             backgroundColor: draft_.trim().length === 0 ? theme.border : theme.primary,
             opacity: sending ? 0.6 : 1,
           }}
         >
-          {sending ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</Text>}
+          {sending ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</AppText>}
         </Pressable>
       </View>
     </KeyboardAvoidingView>

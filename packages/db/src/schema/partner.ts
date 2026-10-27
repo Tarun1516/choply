@@ -93,6 +93,11 @@ export const partnerSessions = pgTable('partner_sessions', {
   recipeId: uuid('recipe_id').notNull().references(() => recipes.id),
   state: varchar('state', { length: 20 }).notNull().default('setup'),
   cameraEnabled: boolean('camera_enabled').notNull().default(false),
+  // FR-3.14 — capture cadence (changes.md §3). 'continuous' = 1 FPS;
+  // 'ondemand' = the AI asks for a frame; 'phase_auto' = automatic phase-based
+  // routing (§10). This enum is the ONLY thing persisted about capture — frame
+  // pixels are never written anywhere (FR-3.13).
+  frameMode: varchar('frame_mode', { length: 16 }).notNull().default('phase_auto'),
   language: text('language').notNull(),
   liveProvider: varchar('live_provider', { length: 20 }).notNull().default('gemini_live'),
   livekitRoom: text('livekit_room'),
@@ -106,8 +111,16 @@ export const partnerSessions = pgTable('partner_sessions', {
   // -1 = unlimited fair-use. NULL (pre-migration rows) → worker default.
   minutesBudget: integer('minutes_budget'),
   costUsd: numeric('cost_usd'),
+  // Quota-burn accounting (changes.md §6): `minutes_consumed` records QUOTA
+  // UNITS (real minutes × the mode's burn rate) while `cost_usd` records
+  // actual provider spend. Kept separate so tier margin is auditable.
+  quotaBurnRate: numeric('quota_burn_rate'),
   substitutionsCount: integer('substitutions_count').notNull().default(0),
   summary: jsonb('summary'),
+  // NF7 health guardian (new_features.md): household profiles snapshotted at
+  // session start so the worker grounds its guidance without a re-query.
+  // Structured {memberName, kind, severity, tokens[]} — never free-form prose.
+  dietaryContext: jsonb('dietary_context'),
   // CONTEXT §Derived Recipe — the fork saved from this session's working copy.
   derivedRecipeId: uuid('derived_recipe_id'),
   resumeTokenRef: text('resume_token_ref'),

@@ -48,6 +48,29 @@ export interface PlanEntitlements {
   memoryRetentionDays: number; // -1 = full history
   aiVoiceLocales: string[];
   ingredientLocalization: boolean;
+  /** §9.8 New Features (new_features.md NF1–NF8, B1–B2) */
+  /** NF1 — synced "cook with the video" playback in partner sessions. */
+  videoSync: boolean;
+  /** NF2 — heirloom ("Grandma mode") recordings per month; -1 = unlimited*. */
+  heirloomRecordingsPerMonth: number;
+  /** NF3 — savings receipt PDF + >3-month history (card itself is free). */
+  savingsPdfExport: boolean;
+  /** NF4 — raw per-recipe technique stats from session history. */
+  cookingIqStats: boolean;
+  /** NF4 — AI-generated technique insights (Flash-Lite pass over stats). */
+  cookingIqInsights: boolean;
+  /** NF5 — community substitution graph lookups per day; -1 = unlimited*. */
+  substitutionLookupsPerDay: number;
+  /** NF5 — contribute substitutions back to the community graph. */
+  substitutionContribute: boolean;
+  /** NF7 — health-guardian household profiles cap; -1 = unlimited. */
+  dietaryProfilesMax: number;
+  /** NF7 — live voice enforcement of profiles inside partner sessions. */
+  healthGuardianLive: boolean;
+  /** B1 — cloud-kitchen consistency dashboard (per-cook/dish compliance). */
+  complianceDashboard: boolean;
+  /** B2 — dish costing + ops exports. */
+  dishCosting: boolean;
   /** §9.7 Workspaces & Administration */
   canCreateWorkspace: boolean;
   homeWorkspaceMembers: number;
@@ -65,7 +88,11 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     discoveryMsgsPerDay: 15,
     chatRetentionDays: 7,
     citations: true,
-    partnerMinutesPerMonth: 30,
+    // 2026-10-23 tier ladder. Free drops 30 → 5: at ~₹1.30/min, 30 free
+    // minutes was ₹39/month/user of pure cost; five still lets a cook SEE the
+    // partner work. The vision trial is not a second allowance — it is the
+    // first FREE_VISION_TRIAL_MINUTES of these five (see partnerCost.ts).
+    partnerMinutesPerMonth: 5,
     visionMode: 'trial',
     subtitles: true,
     taskListAutoComplete: true,
@@ -86,6 +113,18 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     memoryRetentionDays: 30,
     aiVoiceLocales: ['en', 'hi'],
     ingredientLocalization: true,
+    // §9.8 — new_features.md gates
+    videoSync: false,
+    heirloomRecordingsPerMonth: 1,
+    savingsPdfExport: false,
+    cookingIqStats: false,
+    cookingIqInsights: false,
+    substitutionLookupsPerDay: 10,
+    substitutionContribute: false,
+    dietaryProfilesMax: 1,
+    healthGuardianLive: false,
+    complianceDashboard: false,
+    dishCosting: false,
     canCreateWorkspace: false,
     homeWorkspaceMembers: 0,
     seatsPerWorkspace: 0,
@@ -100,7 +139,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     discoveryMsgsPerDay: 100,
     chatRetentionDays: 365,
     citations: true,
-    partnerMinutesPerMonth: 180,
+    partnerMinutesPerMonth: 60,
     visionMode: 'limited',
     subtitles: true,
     taskListAutoComplete: true,
@@ -108,7 +147,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     ownRecipeIntelligence: false,
     sessionSummaryToMemory: true,
     minutePacks: true,
-    agentCaps: { nutrition: 30, budget: -1, learning: -1, recipe_improvement: -1, shopping: 5 },
+    agentCaps: { nutrition: 30, budget: -1, learning: -1, recipe_improvement: -1, shopping: 5, meal_plan_optimizer: 4 },
     shoppingDraftsPerMonth: 5,
     autoBuy: false,
     calendarWindowDays: 3650,
@@ -121,6 +160,18 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     memoryRetentionDays: 730,
     aiVoiceLocales: [...ALL_VOICE_LOCALES],
     ingredientLocalization: true,
+    // §9.8
+    videoSync: true,
+    heirloomRecordingsPerMonth: 5,
+    savingsPdfExport: true,
+    cookingIqStats: true,
+    cookingIqInsights: false,
+    substitutionLookupsPerDay: -1,
+    substitutionContribute: true,
+    dietaryProfilesMax: 5,
+    healthGuardianLive: false,
+    complianceDashboard: false,
+    dishCosting: false,
     canCreateWorkspace: true,
     homeWorkspaceMembers: 2,
     seatsPerWorkspace: 2,
@@ -135,7 +186,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     discoveryMsgsPerDay: -1,
     chatRetentionDays: -1,
     citations: true,
-    partnerMinutesPerMonth: 1000,
+    partnerMinutesPerMonth: 250,
     visionMode: 'full',
     subtitles: true,
     taskListAutoComplete: true,
@@ -151,6 +202,7 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
       event_planning: -1,
       shopping: -1,
       kitchen_management: -1,
+      meal_plan_optimizer: -1,
     },
     shoppingDraftsPerMonth: -1,
     autoBuy: true,
@@ -164,6 +216,18 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     memoryRetentionDays: -1,
     aiVoiceLocales: [...ALL_VOICE_LOCALES],
     ingredientLocalization: true,
+    // §9.8
+    videoSync: true,
+    heirloomRecordingsPerMonth: -1,
+    savingsPdfExport: true,
+    cookingIqStats: true,
+    cookingIqInsights: true,
+    substitutionLookupsPerDay: -1,
+    substitutionContribute: true,
+    dietaryProfilesMax: 20,
+    healthGuardianLive: true,
+    complianceDashboard: false,
+    dishCosting: false,
     canCreateWorkspace: true,
     homeWorkspaceMembers: 5,
     seatsPerWorkspace: 5,
@@ -178,7 +242,8 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     discoveryMsgsPerDay: -1,
     chatRetentionDays: -1,
     citations: true,
-    partnerMinutesPerMonth: 300,
+    // Per SEAT, pooled across the workspace (100/seat — was 300).
+    partnerMinutesPerMonth: 100,
     visionMode: 'full',
     subtitles: true,
     taskListAutoComplete: true,
@@ -207,6 +272,18 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     memoryRetentionDays: -1,
     aiVoiceLocales: [...ALL_VOICE_LOCALES],
     ingredientLocalization: true,
+    // §9.8
+    videoSync: true,
+    heirloomRecordingsPerMonth: -1,
+    savingsPdfExport: true,
+    cookingIqStats: true,
+    cookingIqInsights: true,
+    substitutionLookupsPerDay: -1,
+    substitutionContribute: true,
+    dietaryProfilesMax: 50,
+    healthGuardianLive: true,
+    complianceDashboard: true,
+    dishCosting: true,
     canCreateWorkspace: true,
     homeWorkspaceMembers: -1,
     seatsPerWorkspace: 10,
@@ -250,6 +327,18 @@ export const PLANS: Record<PlanTier, PlanEntitlements> = {
     memoryRetentionDays: -1,
     aiVoiceLocales: [...ALL_VOICE_LOCALES],
     ingredientLocalization: true,
+    // §9.8
+    videoSync: true,
+    heirloomRecordingsPerMonth: -1,
+    savingsPdfExport: true,
+    cookingIqStats: true,
+    cookingIqInsights: true,
+    substitutionLookupsPerDay: -1,
+    substitutionContribute: true,
+    dietaryProfilesMax: -1,
+    healthGuardianLive: true,
+    complianceDashboard: true,
+    dishCosting: true,
     canCreateWorkspace: true,
     homeWorkspaceMembers: -1,
     seatsPerWorkspace: -1,

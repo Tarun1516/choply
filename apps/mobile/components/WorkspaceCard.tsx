@@ -1,8 +1,11 @@
 // WorkspaceCard: a card showing a workspace the user can switch to. Shows the
 // workspace name, member count, and the user's role.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 // MemberRow was removed (unused component, P2 cleanup) but it owned this
 // type, which WorkspaceCard consumes. Kept here now that it is the only user.
 /** A workspace member's role, as the API returns it. */
@@ -14,7 +17,7 @@ export interface WorkspaceCardProps {
   memberCount?: number;
   channelCount?: number;
   userRole?: MemberRole;
-  emoji?: string;
+  icon?: IconName;
   isActive?: boolean;
   onPress?: () => void;
 }
@@ -24,7 +27,7 @@ export default function WorkspaceCard({
   memberCount,
   channelCount,
   userRole,
-  emoji = '🏠',
+  icon = 'house',
   isActive = false,
   onPress,
 }: WorkspaceCardProps) {
@@ -39,7 +42,7 @@ export default function WorkspaceCard({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        padding: 14,
+        padding: 16,
         borderRadius: 16,
         borderWidth: 1,
         borderColor: isActive ? theme.primary : theme.border,
@@ -56,24 +59,24 @@ export default function WorkspaceCard({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: 22 }}>{emoji}</Text>
+        <Icon name={icon} size={22} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleS,}} numberOfLines={1}>
           {name}
-        </Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+        </AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {t('community.members', { count: memberCount ?? 0 })}
           {channelCount !== undefined ? ` · ${channelCount} ${t('community.channels')}` : ''}
-        </Text>
+        </AppText>
         {userRole ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 11, marginTop: 2 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>
             You: {userRole}
-          </Text>
+          </AppText>
         ) : null}
       </View>
       {isActive ? (
-        <Text style={{ color: theme.primary, fontWeight: '700' }}>✓</Text>
+        <Icon name="check" size={16} color={theme.primary} />
       ) : null}
     </Pressable>
   );

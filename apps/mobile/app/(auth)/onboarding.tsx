@@ -8,7 +8,8 @@
 // is set. The "Finish setup" button stays disabled until vaultReady is true
 // — by design (docs/10 §2.6: "key loss = data loss").
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, Alert, ScrollView, Image } from 'react-native';
+import { View, Pressable, Alert, ScrollView, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useFocusEffect } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { updateMeSettings, getMeKeys, migrateExistingRecipes, type MeSettings } from '@/lib/endpoints';
@@ -16,6 +17,7 @@ import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import { setLanguage, getLanguage, t, type LanguageCode } from '@/lib/i18n';
 import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 /**
  * Same order as the first-run chooser (task C4): Tamil, then English, then the
@@ -38,7 +40,8 @@ type Unit = 'metric' | 'us';
 export default function OnboardingScreen() {
   const theme = useTheme();
 
-const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, marginBottom: 8, alignSelf: 'flex-start' } as const;const chipActive = { backgroundColor: theme.ai, borderColor: theme.ai, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, marginBottom: 8 } as const;
+const chip = { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, marginBottom: 8, alignSelf: 'flex-start' } as const;const chipActive = { backgroundColor: theme.ai, borderColor: theme.ai, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 999, marginBottom: 8 } as const;
+  const vaultCard = { padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.primarySoft, marginBottom: 8 } as const;
   const { user } = useSession();
   const [language, setLang] = useState<LanguageCode>(() => getLanguage());
   const [units, setUnits] = useState<Unit>('metric');
@@ -137,19 +140,19 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
         resizeMode="cover"
         accessibilityIgnoresInvertColors
       />
-      <Text style={{ fontSize: 24, fontWeight: '700', marginBottom: 4 }}>{t('onboarding.title')}</Text>
-      <Text style={{ color: theme.textSecondary, marginBottom: 20 }}>{t('onboarding.subtitle')}</Text>
+      <AppText style={{ ...typeScale.titleL, marginBottom: 4 }}>{t('onboarding.title')}</AppText>
+      <AppText style={{ color: theme.textSecondary, marginBottom: 20 }}>{t('onboarding.subtitle')}</AppText>
 
       {/* A4: vault-setup step — required for paid plans (PRD §9.6 vault),
           optional for Free (plaintext by plan). */}
       {vaultRequired ? (
         <View style={vaultCard}>
-          <Text style={{ fontSize: 15, fontWeight: '600' }}>{t('onboarding.vaultStepTitle')}</Text>
-          <Text style={{ color: theme.textSecondary, marginTop: 4, marginBottom: 12 }}>{t('onboarding.vaultStepBody')}</Text>
+          <AppText style={{ ...typeScale.titleS,}}>{t('onboarding.vaultStepTitle')}</AppText>
+          <AppText style={{ color: theme.textSecondary, marginTop: 4, marginBottom: 12 }}>{t('onboarding.vaultStepBody')}</AppText>
           {vaultReady === null ? (
-            <Text style={{ color: '#78716C' }}>{t('common.loading')}</Text>
+            <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
           ) : vaultReady ? (
-            <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('onboarding.vaultReady')}</Text>
+            <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('onboarding.vaultReady')}</AppText>
           ) : (
             <Pressable
               onPress={goToVaultSetup}
@@ -157,13 +160,13 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
               accessibilityLabel={t('onboarding.vaultSetupCta')}
               style={[chipActive, { alignSelf: 'flex-start' }]}
             >
-              <Text style={{ color: theme.onAi, fontWeight: '600' }}>{t('onboarding.vaultSetupCta')}</Text>
+              <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('onboarding.vaultSetupCta')}</AppText>
             </Pressable>
           )}
         </View>
       ) : null}
 
-      <Text style={label}>{t('onboarding.languageLabel')}</Text>
+      <AppText style={label}>{t('onboarding.languageLabel')}</AppText>
       {ORDERED_LANGUAGES.map((l) => (
         <Pressable
           key={l.code}
@@ -172,23 +175,23 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
           style={[chip, language === l.code && chipActive]}
         >
           {/* C3: native script only — the same affordance as the chooser. */}
-          <Text style={language === l.code ? { color: theme.onAi, fontWeight: '600' } : {}}>{l.nativeLabel}</Text>
+          <AppText style={language === l.code ? { color: theme.onAi, fontWeight: '600' } : {}}>{l.nativeLabel}</AppText>
         </Pressable>
       ))}
 
-      <Text style={label}>{t('onboarding.unitsLabel')}</Text>
+      <AppText style={label}>{t('onboarding.unitsLabel')}</AppText>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {(['metric', 'us'] as const).map((u) => (
           <Pressable key={u} onPress={() => setUnits(u)} style={[chip, units === u && chipActive]}>
-            <Text style={units === u ? { color: theme.onAi, fontWeight: '600' } : {}}>{u === 'metric' ? t('onboarding.metric') : t('onboarding.us')}</Text>
+            <AppText style={units === u ? { color: theme.onAi, fontWeight: '600' } : {}}>{u === 'metric' ? t('onboarding.metric') : t('onboarding.us')}</AppText>
           </Pressable>
         ))}
       </View>
 
-      <Text style={label}>{t('onboarding.skillLabel')}</Text>
+      <AppText style={label}>{t('onboarding.skillLabel')}</AppText>
       {(['beginner', 'intermediate', 'advanced'] as const).map((s) => (
         <Pressable key={s} onPress={() => toggleSkill(s)} style={[chip, skills.includes(s) && chipActive]}>
-          <Text style={skills.includes(s) ? { color: theme.onAi, fontWeight: '600' } : {}}>{t(`onboarding.skill.${s}`)}</Text>
+          <AppText style={skills.includes(s) ? { color: theme.onAi, fontWeight: '600' } : {}}>{t(`onboarding.skill.${s}`)}</AppText>
         </Pressable>
       ))}
 
@@ -199,26 +202,17 @@ const chip = { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, bo
         accessibilityLabel={t('onboarding.finish')}
         style={{
           marginTop: 24,
-          padding: 14,
+          padding: 16,
           borderRadius: 12,
           alignItems: 'center',
           backgroundColor: vaultRequired && !vaultReady ? theme.textSecondary : theme.primary,
         }}
       >
-        <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{user ? t('onboarding.finish') : t('common.continue')}</Text>
+        <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{user ? t('onboarding.finish') : t('common.continue')}</AppText>
       </Pressable>
     </ScrollView>
   );
 }
 
-const label = { fontSize: 15, fontWeight: '600', marginTop: 16, marginBottom: 8 } as const;
+const label = { ...typeScale.titleS, marginTop: 16, marginBottom: 8 } as const;
 
-
-const vaultCard = {
-  padding: 16,
-  borderRadius: 12,
-  borderWidth: 1,
-  borderColor: '#FCD9B6',
-  backgroundColor: '#FFF5E6',
-  marginBottom: 8,
-} as const;

@@ -1,8 +1,11 @@
 // ChannelCard: a community/recipe-sharing channel. Avatar, name, member count,
 // and a CTA to enter the channel.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface ChannelCardProps {
   id: string;
@@ -10,7 +13,7 @@ export interface ChannelCardProps {
   description?: string;
   memberCount?: number;
   postCount?: number;
-  emoji?: string;
+  icon?: IconName;
   isPrivate?: boolean;
   onPress?: () => void;
   onJoin?: () => void;
@@ -21,7 +24,7 @@ export default function ChannelCard({
   description,
   memberCount,
   postCount,
-  emoji = '🍽️',
+  icon = 'utensils-crossed',
   isPrivate = false,
   onPress,
   onJoin,
@@ -54,26 +57,26 @@ export default function ChannelCard({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: 24 }}>{emoji}</Text>
+        <Icon name={icon} size={24} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <AppText style={{ color: theme.text, ...typeScale.titleS,}} numberOfLines={1}>
             {name}
-          </Text>
+          </AppText>
           {isPrivate ? (
-            <Text style={{ color: theme.textSecondary, fontSize: 12 }}>🔒</Text>
+            <Icon name="lock" size={16} color={theme.textSecondary} />
           ) : null}
         </View>
         {description ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }} numberOfLines={1}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={1}>
             {description}
-          </Text>
+          </AppText>
         ) : null}
-        <Text style={{ color: theme.textSecondary, fontSize: 11, marginTop: 2 }}>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>
           {t('community.members', { count: memberCount ?? 0 })}
           {postCount !== undefined ? ` · ${postCount} posts` : ''}
-        </Text>
+        </AppText>
       </View>
       {onJoin ? (
         <Pressable
@@ -83,12 +86,12 @@ export default function ChannelCard({
           accessibilityLabel={`${t('community.join')} ${name}`}
           style={{
             paddingHorizontal: 12,
-            paddingVertical: 6,
+            paddingVertical: 8,
             borderRadius: 8,
             backgroundColor: theme.primary,
           }}
         >
-          <Text style={{ color: theme.onPrimary, fontWeight: '700', fontSize: 12 }}>{t('community.join')}</Text>
+          <AppText style={{ color: theme.onPrimary, ...typeScale.captionStrong }}>{t('community.join')}</AppText>
         </Pressable>
       ) : null}
     </Pressable>

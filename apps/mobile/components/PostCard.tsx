@@ -1,8 +1,11 @@
 // PostCard: a single post in a channel feed. Includes author, body, and a
 // small footer with reactions + comment count.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface PostCardProps {
   id: string;
@@ -49,7 +52,7 @@ export default function PostCard({
         borderRadius: 16,
         borderWidth: 1,
         borderColor: theme.border,
-        padding: 14,
+        padding: 16,
         gap: 8,
       }}
     >
@@ -64,25 +67,27 @@ export default function PostCard({
             justifyContent: 'center',
           }}
         >
-          <Text style={{ color: theme.primaryText, fontSize: 13, fontWeight: '700' }}>
+          <AppText style={{ color: theme.primaryText, ...typeScale.bodyStrong,}}>
             {authorName.slice(0, 1).toUpperCase()}
-          </Text>
+          </AppText>
         </View>
-        <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>{authorName}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 11 }}>· {timeAgo(createdAt)}</Text>
+        <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{authorName}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>· {timeAgo(createdAt)}</AppText>
       </View>
-      <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{body}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 20 }}>{body}</AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         {onLike ? (
           <Pressable
             onPress={onLike}
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={isLiked ? 'Unlike' : t('community.like')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
           >
-            <Text style={{ color: isLiked ? theme.error : theme.textSecondary, fontSize: 13, fontWeight: '700' }}>
-              {isLiked ? '♥' : '♡'} {likeCount}
-            </Text>
+            <Icon name="heart" size={16} color={isLiked ? theme.error : theme.textSecondary} filled={isLiked} />
+            <AppText style={{ color: isLiked ? theme.error : theme.textSecondary, ...typeScale.bodyStrong,}}>
+              {likeCount}
+            </AppText>
           </Pressable>
         ) : null}
         {onComment ? (
@@ -92,9 +97,12 @@ export default function PostCard({
             accessibilityRole="button"
             accessibilityLabel={t('community.comment')}
           >
-            <Text style={{ color: theme.textSecondary, fontSize: 13, fontWeight: '700' }}>
-              💬 {commentCount}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="message-circle" size={16} color={theme.textSecondary} />
+              <AppText style={{ color: theme.textSecondary, ...typeScale.bodyStrong,}}>
+                {commentCount}
+              </AppText>
+            </View>
           </Pressable>
         ) : null}
       </View>

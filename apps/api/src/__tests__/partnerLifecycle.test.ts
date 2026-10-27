@@ -234,7 +234,7 @@ describe('partner session heartbeat / detail / end', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
     expect(body.minutesUsed).toBe(1);
-    expect(body.minutesRemaining).toBe(29);
+    expect(body.minutesRemaining).toBe(4);
     expect(body.exhausted).toBe(false);
   });
 
@@ -252,7 +252,7 @@ describe('partner session heartbeat / detail / end', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
     expect(body.minutesUsed).toBe(3);
-    expect(body.minutesRemaining).toBe(177);
+    expect(body.minutesRemaining).toBe(57);
   });
 
   it('end rejects bad reasons with 400 and double-end with 409', async () => {
@@ -301,7 +301,7 @@ describe('partner session heartbeat / detail / end', () => {
     const res = await app.request('/partner/minutes-balance', {}, baseEnv());
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
-    expect(body).toMatchObject({ plan: 'pro', includedMinutes: 180, usedMinutes: 5, remainingMinutes: 175 });
+    expect(body).toMatchObject({ plan: 'pro', includedMinutes: 60, usedMinutes: 5, remainingMinutes: 55 });
   });
 });
 

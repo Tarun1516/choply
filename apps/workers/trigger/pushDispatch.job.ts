@@ -15,6 +15,25 @@ interface ExpoMessage {
   channelId?: string;
 }
 
+/** Deep-link route per inbox type — the client opens this on push tap
+ *  (lib/notifications.ts routeFromNotification). Keys mirror the canonical
+ *  INBOX_KINDS vocabulary (apps/mobile/lib/inboxKinds.ts). Default: inbox. */
+function routeFor(type: string): string {
+  switch (type) {
+    case 'meal_reminder': return '/calendar';
+    case 'pantry_expiring': return '/pantry';
+    case 'import_done': return '/library';
+    case 'import_failed': return '/library';
+    case 'cart_ready': return '/shopping';
+    case 'agent_confirmation': return '/agents/history';
+    case 'payment_failed':
+    case 'subscription_expiring':
+    case 'refund_issued': return '/settings/billing';
+    case 'moderation_action': return '/community';
+    default: return '/inbox';
+  }
+}
+
 /** Human copy per inbox type (docs/08 §520 routing table). */
 function copyFor(type: string): { title: string; body: string; channelId?: string } {
   switch (type) {
@@ -47,6 +66,12 @@ function copyFor(type: string): { title: string; body: string; channelId?: strin
       return { title: 'Recipe saved', body: 'Your import is ready in your library.' };
     case 'import_failed':
       return { title: 'Import failed', body: 'We could not read that recipe — tap to retry.' };
+    case 'payment_failed':
+      return { title: 'Payment failed', body: 'Update your payment method to keep your plan active.' };
+    case 'subscription_expiring':
+      return { title: 'Plan expiring', body: 'Your plan is about to expire — renew to keep access.' };
+    case 'refund_issued':
+      return { title: 'Refund issued', body: 'A refund has been issued to your account.' };
     default:
       return { title: 'Choply', body: 'You have a new update.' };
   }
@@ -91,7 +116,7 @@ export const pushDispatch = schedules.task({
       const c = copyFor(item.type);
       for (const token of tokens) {
         inboxByIndex.set(messages.length, item.id);
-        messages.push({ to: token, title: c.title, body: c.body, data: { inboxId: item.id, type: item.type }, channelId: c.channelId });
+        messages.push({ to: token, title: c.title, body: c.body, data: { inboxId: item.id, type: item.type, route: routeFor(item.type) }, channelId: c.channelId });
       }
     }
 

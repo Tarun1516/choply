@@ -18,7 +18,7 @@ const applySchema = z.object({
 });
 
 const AGENT_TYPES = [
-  'shopping', 'nutrition', 'budget', 'learning', 'recipe_improvement', 'event_planning', 'kitchen_management',
+  'shopping', 'nutrition', 'budget', 'learning', 'recipe_improvement', 'event_planning', 'kitchen_management', 'meal_plan_optimizer',
 ] as const;
 
 /** Minimum plan per agent when the tier's cap table omits the agent. */
@@ -27,7 +27,7 @@ const REQUIRED_PLAN: Record<string, string> = {
   kitchen_management: 'ai_pro_plus',
 };
 
-/** Catalog copy (docs/09 agent family). Mobile overlays localized strings. */
+/** Catalog copy (docs/09 agent family + new_features.md NF8). Mobile overlays localized strings. */
 const AGENT_META: Record<string, { name: string; description: string }> = {
   shopping: { name: 'Shopping Agent', description: 'Order what you are missing' },
   nutrition: { name: 'Nutrition Coach', description: 'Macros, goals, swaps' },
@@ -36,6 +36,7 @@ const AGENT_META: Record<string, { name: string; description: string }> = {
   recipe_improvement: { name: 'Recipe Improvement', description: 'Propose better versions' },
   event_planning: { name: 'Event Planning', description: 'Menu, scaling, timeline' },
   kitchen_management: { name: 'Kitchen Management', description: 'Prep lists, par levels, waste' },
+  meal_plan_optimizer: { name: 'Budget Meal-Plan Optimizer', description: 'A week of meals under your budget' },
 };
 
 export const agentRoutes = new Hono<{ Bindings: Env }>();
@@ -69,7 +70,7 @@ agentRoutes.post('/transcribe', async (c) => {
 
   const { transcribeAudio } = await import('../services/stt');
   try {
-    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY!);
+    const result = await transcribeAudio(new Uint8Array(raw), c.env.SARVAM_API_KEY!, { deepgramKey: c.env.DEEPGRAM_API_KEY, mimeType: c.req.header('Content-Type') ?? undefined });
     return c.json({ transcript: result.transcript }, 200);
   } catch (e) {
     console.error('[agents] command STT failed', e);

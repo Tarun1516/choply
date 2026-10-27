@@ -91,8 +91,14 @@ beforeAll(async () => {
       'drizzle/0004_user_blocks.sql',
       'drizzle/0005_minutes_budget.sql',
       'drizzle/0008_profiles_clerk_id.sql',
+      'drizzle/0012_schema_drift_columns.sql',
       'drizzle/0014_vault_archives.sql',
       'sql/hardening.sql',
+      // 0032 references community tables (cook_along_events FK) that the
+      // abbreviated harness list only creates via hardening.sql — so it runs
+      // AFTER hardening here. In production the full migration set (0025)
+      // creates those tables, so journal order is fine.
+      'drizzle/0032_new_features.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));

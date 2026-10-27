@@ -117,6 +117,44 @@ describe('primaryText stays distinct from primary', () => {
   });
 });
 
+describe('amber text tokens are legible on their intended surfaces', () => {
+  // Turmeric (2.1:1) and ghee (3.4:1) are fills, not text. The *Text tokens
+  // exist for star ratings and "expiring soon" labels, so they must clear AA
+  // at body size on both the page and card surfaces — in both themes.
+  it('secondaryText meets AA in both themes', () => {
+    expect(contrast(light.secondaryText, light.bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(light.secondaryText, light.surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(dark.secondaryText, dark.bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(dark.secondaryText, dark.surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+  it('warningText meets AA in both themes', () => {
+    expect(contrast(light.warningText, light.bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(light.warningText, light.surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(dark.warningText, dark.bg)).toBeGreaterThanOrEqual(AA_NORMAL);
+    expect(contrast(dark.warningText, dark.surface)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+  it('the fill colours still fail as small light-mode text, which is why the *Text tokens exist', () => {
+    expect(contrast(light.secondary, light.surface)).toBeLessThan(AA_NORMAL);
+    expect(contrast(light.warning, light.surface)).toBeLessThan(AA_NORMAL);
+  });
+});
+
+describe('subtitles read on the 70% black scrim', () => {
+  // The live session forces dark mode, so dark.textInverse is what the
+  // subtitle actually renders in. It used to be castIron — near-black on
+  // black. Assert luminance rather than a specific hex so the token can be
+  // re-pointed without losing the guarantee.
+  it('dark.textInverse stays light (luminance > 0.5)', () => {
+    expect(luminance(dark.textInverse)).toBeGreaterThan(0.5);
+    expect(luminance(light.textInverse)).toBeGreaterThan(0.5);
+  });
+  it('onScrim is white in both themes and legible on black', () => {
+    expect(light.onScrim).toBe(dark.onScrim);
+    expect(luminance(dark.onScrim)).toBeGreaterThan(0.5);
+    expect(contrast(dark.onScrim, '#000000')).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+});
+
 describe('no hardcoded whites remain in components', () => {
   it('no component hardcodes a white background', () => {
     const offenders: string[] = [];

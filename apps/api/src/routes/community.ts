@@ -6,6 +6,8 @@ import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
+import { trackEvent } from '../lib/metrics';
+import { ANALYTICS_EVENTS } from '@choply/shared';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
@@ -96,6 +98,7 @@ communityRoutes.post('/channels', validate(createChannelSchema), async (c) => {
     .returning();
 
   await db.insert(s.channelMembers).values({ channelId: row!.id, userId: user.id, role: 'owner' });
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.channelCreated, { visibility: row!.visibility });
   return c.json({ id: row!.id, name: row!.name, description: row!.description, coverUrl: row!.coverUrl, visibility: row!.visibility }, 201);
 });
 
@@ -345,6 +348,7 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
       state: 'open',
     });
   }
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.channelPostAdded, { kind: body.kind });
   return c.json({ id: row!.id, flagged }, 201);
 });
 
@@ -569,6 +573,13 @@ communityRoutes.post('/reports', validate(reportSchema), async (c) => {
   const rows = Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? []);
   const row = rows[0] as { report_id?: string } | undefined;
   if (!row?.report_id) throw err.internal('Report could not be filed');
+  // FR-12.4 auto-screening: a fresh report triggers the AI classifier
+  // (Gemini Flash-Lite + keyword pre-filter) immediately — the nightly
+  // moderation sweep remains the backstop. Fire-and-forget: enqueue
+  // failures never fail the report itself (Trigger.dev retries on its side).
+  void import('../services/jobQueue').then(({ triggerTask }) =>
+    triggerTask(c.env, 'community-moderation', {}),
+  );
   return c.json({ reportId: row.report_id }, 201);
 });
 // ── Follow creators (FR-12.1) — idempotent follow/unfollow + follower counts.

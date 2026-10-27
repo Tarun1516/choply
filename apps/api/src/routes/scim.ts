@@ -31,21 +31,28 @@
 // a single indexed profiles scan; push the predicate into SQL if a tenant
 // ever exceeds low-thousands of users.
 //
-// TODO(live-key): when the customer's IdP is onboarded, the shared secret
-// in `ssoSecret` is provisioned out-of-band and matched via timing-safe
-// comparison. We also wire SCIM rate limits and a per-IP allowlist.
+// The shared secret in `ssoSecret` is provisioned out-of-band at IdP
+// onboarding and matched via timing-safe comparison; SCIM traffic is bounded
+// by a dedicated rate-limit bucket (below) and an optional per-IP allowlist
+// (`SCIM_ALLOWED_IPS`) enforced in the auth middleware.
 
 import { Hono } from 'hono';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { err } from '../middleware/errors';
+import { rateLimit } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 
 export const scimRoutes = new Hono<{ Bindings: Env }>();
+
+// Dedicated bucket (60 rpm/IP) — IdP sync loops are chatty and must not
+// crowd out the general API budget. Runs before auth so flooded IPs are
+// shed before the DB sees them.
+scimRoutes.use('*', rateLimit({ bucket: 'scim', perPlanRpm: { free: 60 } }));
 
 // ── Auth: timing-safe shared-secret check ────────────────────────────────
 scimRoutes.use('*', async (c, next) => {

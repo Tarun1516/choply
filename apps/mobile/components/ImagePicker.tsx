@@ -1,14 +1,17 @@
 // ImagePicker: a placeholder tile for a selected image. The actual image
 // rendering is left to the caller (avoids a hard dep on a specific image lib).
 // Tapping triggers the onPress callback.
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface ImagePickerProps {
   uri?: string | null;
-  /** Optional emoji to overlay when no image is set. */
-  emoji?: string;
+  /** Optional glyph to overlay when no image is set. */
+  icon?: IconName;
   width?: number;
   height?: number;
   onPress?: () => void;
@@ -17,7 +20,7 @@ export interface ImagePickerProps {
 
 export default function ImagePicker({
   uri,
-  emoji = '🖼️',
+  icon = 'camera',
   width = 120,
   height = 120,
   onPress,
@@ -38,19 +41,19 @@ export default function ImagePicker({
         borderColor: theme.border,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 6,
+        gap: 8,
       }}
     >
       {uri ? (
-        <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+        <AppText style={{ color: theme.text, ...typeScale.captionStrong, textAlign: 'center' }}>
           {label ?? t('pantry.retakePhoto')}
-        </Text>
+        </AppText>
       ) : (
         <>
-          <Text style={{ fontSize: 28 }}>{emoji}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 11, fontWeight: '600' }}>
+          <Icon name={icon} size={28} color={theme.textSecondary} />
+          <AppText style={{ color: theme.textSecondary, ...typeScale.overline,}}>
             {label ?? t('pantry.takePhoto')}
-          </Text>
+          </AppText>
         </>
       )}
     </Pressable>

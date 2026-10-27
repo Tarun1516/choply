@@ -2,8 +2,15 @@
 // a 70% black scrim — for both AI speech and recognized user speech.
 //
 // C8 — uses design tokens via `useTheme()` instead of hardcoded hex literals.
-import { View, Text } from 'react-native';
+// §9 — Reduce Transparency swaps the translucent scrim for an opaque one so the
+// captions never sit over mixed video content.
+import { View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { useAccessibilityPrefs } from '@/lib/theme/useAccessibilityPrefs';
+import { typeScale } from '@choply/config';
+import AppText from '@/components/AppText';
+
+const OPAQUE_SCRIM = 'rgba(0,0,0,0.95)';
 
 interface Props {
   /** Current spoken line; null hides the overlay entirely. */
@@ -14,6 +21,7 @@ interface Props {
 
 export default function SubtitleOverlay({ text, fromUser = false }: Props) {
   const theme = useTheme();
+  const { reduceTransparency } = useAccessibilityPrefs();
   if (!text?.trim()) return null;
   return (
     <View
@@ -23,18 +31,18 @@ export default function SubtitleOverlay({ text, fromUser = false }: Props) {
         left: 12,
         right: 12,
         bottom: 84,
-        backgroundColor: theme.scrim,
+        backgroundColor: reduceTransparency ? OPAQUE_SCRIM : theme.scrim,
         borderRadius: 12,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
       }}
       accessibilityLiveRegion="polite"
       accessibilityLabel={text}
     >
-      <Text style={{ color: theme.textInverse, fontSize: 16, lineHeight: 22, textAlign: 'center' }}>
-        {!fromUser ? <Text style={{ color: theme.ai, fontWeight: '700' }}>Choply </Text> : null}
+      <AppText style={{ ...typeScale.liveSubtitle, color: theme.onScrim, textAlign: 'center' }}>
+        {!fromUser ? <AppText style={{ color: theme.ai, fontWeight: '700' }}>Choply </AppText> : null}
         {text}
-      </Text>
+      </AppText>
     </View>
   );
 }

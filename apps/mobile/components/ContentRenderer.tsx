@@ -1,8 +1,10 @@
 // ContentRenderer: a minimal block-based content renderer. Accepts a list of
 // blocks (heading, paragraph, bullet, image) and renders them with theme
 // styles. Sufficient for blog-style posts without pulling in a markdown lib.
-import { Text, View, type ViewStyle, type StyleProp } from 'react-native';
+import { View, type ViewStyle, type StyleProp } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export type ContentBlock =
   | { type: 'heading'; level: 1 | 2 | 3; text: string }
@@ -25,28 +27,28 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
           case 'heading': {
             const size = b.level === 1 ? 22 : b.level === 2 ? 18 : 15;
             return (
-              <Text
+              <AppText
                 key={i}
                 style={{ color: theme.text, fontSize: size, fontWeight: '700' }}
                 accessibilityRole="header"
               >
                 {b.text}
-              </Text>
+              </AppText>
             );
           }
           case 'paragraph':
             return (
-              <Text key={i} style={{ color: theme.text, fontSize: 15, lineHeight: 22 }}>
+              <AppText key={i} style={{ color: theme.text, ...typeScale.bodyL,lineHeight: 22 }}>
                 {b.text}
-              </Text>
+              </AppText>
             );
           case 'bullet':
             return (
               <View key={i} style={{ gap: 4 }}>
                 {b.items.map((item, j) => (
-                  <View key={j} style={{ flexDirection: 'row', gap: 8 }}>
-                    <Text style={{ color: theme.primary, fontWeight: '700' }}>•</Text>
-                    <Text style={{ color: theme.text, fontSize: 15, lineHeight: 22, flex: 1 }}>{item}</Text>
+                  <View key={j} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.primary }} />
+                    <AppText style={{ color: theme.text, ...typeScale.bodyL,flex: 1 }}>{item}</AppText>
                   </View>
                 ))}
               </View>
@@ -61,7 +63,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
                   borderLeftColor: theme.primary,
                 }}
               >
-                <Text style={{ color: theme.textSecondary, fontSize: 14, fontStyle: 'italic' }}>{b.text}</Text>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.body,fontStyle: 'italic' }}>{b.text}</AppText>
               </View>
             );
           case 'image':
@@ -78,7 +80,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
                 accessibilityLabel={b.alt}
                 accessibilityRole="image"
               >
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{b.alt}</Text>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{b.alt}</AppText>
               </View>
             );
         }

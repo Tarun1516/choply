@@ -3,13 +3,16 @@
 // lives at the nested route /agents/[type]/index so the agents subtree is
 // routable from the hub.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import type { I18nKey } from '@choply/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 const AGENT_META: Record<string, { nameKey: I18nKey; descKey: I18nKey; prompts: string[] }> = {
   shopping: {
@@ -137,27 +140,27 @@ export default function AgentDetailScreen() {
   }, [recorder, stopVoiceAndRun]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t(meta.nameKey)}</Text>
-      <Text style={{ color: theme.textSecondary }}>{t(meta.descKey)} — {t('agents.runsLoggedNote')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t(meta.nameKey)}</AppText>
+      <AppText style={{ color: theme.textSecondary }}>{t(meta.descKey)} — {t('agents.runsLoggedNote')}</AppText>
 
-      <View style={{ padding: 14, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('agents.suggestedPrompts')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('agents.suggestedPrompts')}</AppText>
         {meta.prompts.map((p) => (
           <Pressable
             key={p}
             onPress={() => setInput(p)}
             accessibilityRole="button"
             accessibilityLabel={t('agents.usePromptLabel', { prompt: p })}
-            style={{ padding: 10, borderRadius: 10, backgroundColor: theme.surfaceMuted }}
+            style={{ padding: 12, borderRadius: 10, backgroundColor: theme.surfaceMuted }}
           >
-            <Text style={{ color: theme.text }}>{p}</Text>
+            <AppText style={{ color: theme.text }}>{p}</AppText>
           </Pressable>
         ))}
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('agents.askInOwnWords')}</Text>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('agents.askInOwnWords')}</AppText>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -174,7 +177,7 @@ export default function AgentDetailScreen() {
             accessibilityLabel={t('agents.runAgent')}
             style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai, opacity: busy || !input.trim() ? 0.6 : 1 }}
           >
-            {busy ? <ActivityIndicator color={theme.onAi} /> : <Text style={{ color: theme.onAi, fontWeight: '700' }}>{t('agents.runAgent')}</Text>}
+            {busy ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('agents.runAgent')}</AppText>}
           </Pressable>
           <Pressable
             onPress={() => void (recording ? stopVoiceAndRun() : startVoice())}
@@ -185,7 +188,12 @@ export default function AgentDetailScreen() {
           >
             {voiceBusy
               ? <ActivityIndicator color={theme.ai} />
-              : <Text style={{ color: recording ? '#fff' : theme.ai, fontWeight: '700' }}>🎙️ {recording ? t('agents.stopAndRun') : t('agents.voice')}</Text>}
+              : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="mic" size={16} color={recording ? theme.onError : theme.ai} />
+                    <AppText style={{ ...typeScale.bodyStrong, color: recording ? theme.onError : theme.ai }}>{recording ? t('agents.stopAndRun') : t('agents.voice')}</AppText>
+                  </View>
+                )}
           </Pressable>
         </View>
       </View>
@@ -196,7 +204,7 @@ export default function AgentDetailScreen() {
         accessibilityLabel={t('agents.seeAllRuns')}
         style={{ alignSelf: 'flex-start', padding: 8 }}
       >
-        <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('agents.recentRuns')}</Text>
+        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('agents.recentRuns')}</AppText>
       </Pressable>
     </ScrollView>
   );

@@ -1,59 +1,50 @@
-# Choply — AI-native recipe tracker, branded as a Cooking Partner
+# Choply — Cooking Partner
 
-Monorepo: `apps/*` (api, mobile) + `packages/*` (db, shared, config).
-Engineering handbook lives in `docs/` (00-README through 12-Development-Roadmap).
+Choply is an AI-native recipe tracker branded as a **Cooking Partner**: save any recipe from any social media app, discover recipes with a food-only AI, and cook with a live voice + camera AI assistant — backed by agentic shopping, pantry inventory, meal calendar, workspaces for homes/hotels/restaurants, and community channels.
 
-## Stack
+## Repository layout
 
-- **API** — Hono on Cloudflare Workers (`apps/api`), HS256 JWT auth, KV rate
-  limiting/idempotency, RFC 9457 error envelope; middleware chain order is
-  contract-critical (docs/06-API-Specification.md §5.1).
-- **DB** — PostgreSQL 16 on Supabase with RLS; Drizzle ORM (`packages/db`),
-  schema + migrations + `sql/` (RLS policies, seeds).
-- **Shared** — `@choply/shared` (error codes, plans, units, cursors) and
-  `@choply/config` (design tokens + Tailwind preset).
-- **Mobile** — Expo SDK 57 (App Router, New Architecture) in `apps/mobile`,
-  PowerSync offline-first, LiveKit + Gemini Live partner sessions.
+```
+apps/
+  api/        Hono API on Cloudflare Workers (auth: Clerk, DB: PostgreSQL/Drizzle)
+  mobile/     iOS + Android + web app (React Native + Expo)
+  workers/    Background jobs (Trigger.dev + BullMQ)
+packages/
+  db/         Drizzle schema + client (PostgreSQL)
+  ai/         AI plumbing (Gemini, embeddings, agents)
+  shared/     DTOs, schemas, constants, utils
+  config/     Theme/token config
+docs/         Product + engineering handbook
+scripts/       Local stack, checks, CI helpers
+```
 
-## Requirements
+## Running locally
 
-- Node >= 20, pnpm 9.12 (`corepack enable` if needed)
+Requires Node ≥ 20 and pnpm. Install once:
 
-## Quickstart
-
-```sh
+```bash
+corepack enable pnpm
 pnpm install
-pnpm typecheck   # all 5 packages
-pnpm test        # shared (23) + api (15) unit/contract tests
 ```
 
-Run the API locally:
+Backend (embedded Postgres + API on `http://localhost:8787`):
 
-```sh
-cp .env.example .env
-pnpm --filter @choply/api dev        # wrangler dev (respects wrangler.toml)
+```bash
+cp .env.example .env        # set CLERK_ISSUER; leave DATABASE_URL empty for embedded PG
+pnpm tsx scripts/local-stack.ts
 ```
 
-Run the app:
+Frontend (web, or `npm run android` for an emulator):
 
-```sh
-pnpm --filter @choply/mobile start   # Expo dev client
+```bash
+cd apps/mobile
+npx expo start              # press w for web
 ```
 
-## Workspace layout
+Workers (optional):
 
-| Package            | Purpose                                                   |
-| ------------------ | --------------------------------------------------------- |
-| `apps/api`         | Public HTTP API — 14 route domains, 8 middleware layers   |
-| `apps/mobile`      | Expo SDK 57 app — 47 routes, lib layer (api/supabase/...) |
-| `packages/db`      | Drizzle schema, RLS SQL, seeds                            |
-| `packages/shared`  | Error codes, plans, unit conversion, cursor pagination    |
-| `packages/config`  | Design tokens + Tailwind preset                           |
+```bash
+cd apps/workers && npm run dev
+```
 
-## Guards for agents
-
-- Middleware order in `apps/api/src/index.ts` must not be reordered (§5.1).
-- RLS is the authz boundary — the Worker uses the user's JWT (RLS passthrough),
-  never `SERVICE_ROLE_KEY` (see `apps/api/src/db.ts`).
-- Drizzle 0.36: awaited queries — `.run()` does not exist.
-- Mobile screens are placeholders until feature work per docs/08.
+See `scripts/local-stack.ts` and `.env.example` for full configuration details.

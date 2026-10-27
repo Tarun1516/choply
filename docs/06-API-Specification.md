@@ -604,7 +604,7 @@ Files the post's structured recipe into the caller's library (FR-12.3), respecti
 ### 2.14 Billing
 
 #### GET /billing/plans
-**Public**. → `200 { data: [{ id: enum{free,pro,ai_pro_plus,team,enterprise}, monthlyInr, yearlyInr, features }], addons: [{ id: enum{minutes_60,minutes_300,extra_seat,extra_workspace,priority_voice}, priceInr }] }` — mirrors PRD §8 exactly (₹349/₹2,999 Pro; ₹699/₹5,999 AI Pro+; ₹2,499/₹22,999 Team; add-ons ₹99/₹399/₹149/₹2,499/₹79).
+**Public**. → `200 { data: [{ id: enum{free,pro,ai_pro_plus,team,enterprise}, monthlyInr, yearlyInr, features }], addons: [{ id: enum{minutes_60,minutes_300,extra_seat,extra_workspace,priority_voice}, priceInr }] }` — mirrors PRD §8 exactly (₹349/₹2,999 Pro; ₹899/₹7,999 AI Pro+; ₹2,499/₹22,999 Team; add-ons ₹99/₹399/₹149/₹2,499/₹79).
 
 #### GET /billing/entitlements
 → `200 { plan, source: enum{revenuecat,razorpay,manual}, expiresAt?, entitlements: { socialImportsPerMonth, voiceNotesPerMonth, discoveryMsgsPerDay, partnerMinutesPerMonth, agentCaps: {...}, pantryItems, shareLinks, reminders, calendarWindowDays, memoryRetentionDays, chatRetentionDays, workspaces, seatsPerWorkspace, auditRetentionDays, visionMode: enum{none,trial,limited,full}, aiVoices: string[] } }` — the **typed mirror of PRD §9**; clients cache ≤5 min.

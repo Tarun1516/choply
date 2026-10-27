@@ -12,7 +12,7 @@ import { db } from './_db';
 const PLAN_PRICE_INR: Record<string, number> = {
   free: 0,
   pro: 349,
-  ai_pro_plus: 699,
+  ai_pro_plus: 899,
   team: 2499,
   enterprise: 0, // custom
 };

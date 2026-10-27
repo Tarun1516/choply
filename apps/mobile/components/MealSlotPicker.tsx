@@ -14,18 +14,21 @@
 // A drop never mutates anything itself; the caller decides, which is what lets
 // the calendar screen show its scope sheet (this / following / all) before a
 // recurring series is altered.
-import { Pressable, Text, View, PanResponder, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Pressable, View, PanResponder, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useMemo, useRef, useState } from 'react';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
-export const MEAL_SLOTS: { value: MealSlot; label: string; emoji: string }[] = [
-  { value: 'breakfast', label: 'Breakfast', emoji: '🥞' },
-  { value: 'lunch', label: 'Lunch', emoji: '🥗' },
-  { value: 'snack', label: 'Snack', emoji: '🍎' },
-  { value: 'dinner', label: 'Dinner', emoji: '🍛' },
+export const MEAL_SLOTS: { value: MealSlot; label: string; icon: IconName }[] = [
+  { value: 'breakfast', label: 'Breakfast', icon: 'croissant' },
+  { value: 'lunch', label: 'Lunch', icon: 'cooking-pot' },
+  { value: 'snack', label: 'Snack', icon: 'cookie' },
+  { value: 'dinner', label: 'Dinner', icon: 'utensils-crossed' },
 ];
 
 function mealSlotLabel(value: MealSlot): string {
@@ -170,18 +173,19 @@ export default function MealSlotPicker({
         <View style={{ width: 80 }} />
         {days.map((d, i) => (
           <View key={d} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
-            <Text style={{ color: theme.textSecondary, fontSize: 11, fontWeight: '700' }}>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.overline,}}>
               {dayLabels[i] ?? ''}
-            </Text>
+            </AppText>
           </View>
         ))}
       </View>
       {MEAL_SLOTS.map((slot) => (
         <View key={slot.value} style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ width: 80, paddingVertical: 6 }}>
-            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-              {slot.emoji} {mealSlotLabel(slot.value)}
-            </Text>
+          <View style={{ width: 80, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name={slot.icon} size={16} color={theme.textSecondary} />
+            <AppText style={{ color: theme.text, ...typeScale.captionStrong,}}>
+              {mealSlotLabel(slot.value)}
+            </AppText>
           </View>
           {days.map((d) => {
             const assigned = schedule[d]?.[slot.value];
@@ -195,7 +199,7 @@ export default function MealSlotPicker({
                 // implying it can be pressed.
                 style={{
                   flex: 1,
-                  margin: 2,
+                  margin: 4,
                   minHeight: 44,
                   borderRadius: 8,
                   backgroundColor: isHover ? theme.aiSoft : assigned ? theme.primarySoft : theme.surfaceMuted,
@@ -203,17 +207,17 @@ export default function MealSlotPicker({
                   borderColor: isHover ? theme.ai : assigned ? theme.primary : theme.border,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  paddingHorizontal: 2,
+                  paddingHorizontal: 4,
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${mealSlotLabel(slot.value)} on ${d}${assigned ? `, ${assigned}` : ', empty'}`}
               >
-                <Text
+                <AppText
                   numberOfLines={1}
-                  style={{ color: assigned ? theme.primaryText : theme.textSecondary, fontSize: 10, fontWeight: '600' }}
+                  style={{ color: assigned ? theme.primaryText : theme.textSecondary, ...typeScale.overline,}}
                 >
                   {assigned ?? '+'}
-                </Text>
+                </AppText>
               </Pressable>
             );
           })}

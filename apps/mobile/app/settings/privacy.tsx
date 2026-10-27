@@ -2,12 +2,14 @@
 // summaries), data export, and the irreversible delete-account flow with the
 // "type your email to confirm" guard.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Switch, Pressable, Alert, TextInput, ActivityIndicator } from 'react-native';
+import { View, ScrollView, Switch, Pressable, Alert, TextInput, ActivityIndicator } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 type ToggleKey = 'preferences' | 'cook_history' | 'session_summaries';
 
@@ -156,17 +158,17 @@ export default function PrivacyScreen() {
   }, [confirmEmail, signOut, user]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('settings.vaultPrivacy')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
 
-      <View style={{ padding: 14, borderRadius: 16, gap: 6, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('memory.title')}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('memory.whatChoplyRemembers')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('memory.title')}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('memory.whatChoplyRemembers')}</AppText>
         {TOGGLE_KEYS.map((key) => (
           <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{toggleLabel(key)}</Text>
-              <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{toggleDesc(key)}</Text>
+              <AppText style={{ color: theme.text, fontWeight: '600' }}>{toggleLabel(key)}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{toggleDesc(key)}</AppText>
             </View>
             <Switch
               value={toggles[key]}
@@ -180,14 +182,14 @@ export default function PrivacyScreen() {
 
       {/* Consent toggles → PATCH /me/settings consentToggles (previously
           unwired anywhere in mobile). Copy reuses existing keys only. */}
-      <View style={{ padding: 14, borderRadius: 16, gap: 6, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '700', color: theme.text }}>{t('settings.memory')}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('memory.whatChoplyRemembers')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.memory')}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('memory.whatChoplyRemembers')}</AppText>
         {(['memoryPersonalization', 'pantryContext'] as ConsentKey[]).map((key) => (
           <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{consentLabel(key)}</Text>
-              <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{consentDesc(key)}</Text>
+              <AppText style={{ color: theme.text, fontWeight: '600' }}>{consentLabel(key)}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{consentDesc(key)}</AppText>
             </View>
             <Switch
               value={consent[key]}
@@ -204,14 +206,14 @@ export default function PrivacyScreen() {
         disabled={exporting}
         accessibilityRole="button"
         accessibilityLabel={t('settings.exportData')}
-        style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
+        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
       >
-        {exporting ? <ActivityIndicator color={theme.onAi} /> : <Text style={{ color: theme.onAi, fontWeight: '700' }}>{t('settings.exportData')}</Text>}
+        {exporting ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('settings.exportData')}</AppText>}
       </Pressable>
 
-      <View style={{ padding: 14, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error }}>
-        <Text style={{ fontWeight: '700', color: theme.error }}>{t('settings.deleteAccountTitle')}</Text>
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('settings.deleteAccountIntro')}</Text>
+      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error }}>
+        <AppText style={{ fontWeight: '700', color: theme.error }}>{t('settings.deleteAccountTitle')}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.deleteAccountIntro')}</AppText>
         <TextInput
           value={confirmEmail}
           onChangeText={setConfirmEmail}
@@ -220,7 +222,7 @@ export default function PrivacyScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           accessibilityLabel={t('settings.deleteAccountConfirmLabel')}
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 10, color: theme.text, backgroundColor: theme.surfaceMuted }}
+          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surfaceMuted }}
         />
         <Pressable
           onPress={() => void deleteAccount()}
@@ -229,7 +231,7 @@ export default function PrivacyScreen() {
           accessibilityLabel={t('settings.deleteAccountAction')}
           style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.error, opacity: busy ? 0.6 : 1 }}
         >
-          {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('settings.deleteAccountAction')}</Text>}
+          {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('settings.deleteAccountAction')}</AppText>}
         </Pressable>
       </View>
     </ScrollView>

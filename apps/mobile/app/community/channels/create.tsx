@@ -1,13 +1,15 @@
 // Create channel form (FR-12.2) — name, description, cover image (optional),
 // public/private visibility toggle.
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { createChannel } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export default function CreateChannelScreen() {
   const theme = useTheme();
@@ -48,8 +50,8 @@ export default function CreateChannelScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('channel.createChannelTitle')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('channel.createChannelTitle')}</AppText>
       <TextInput
         value={name}
         onChangeText={setName}
@@ -67,7 +69,7 @@ export default function CreateChannelScreen() {
       />
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '600', color: theme.text }}>{t('channel.coverImage')}</Text>
+        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('channel.coverImage')}</AppText>
         <Pressable
           onPress={pickCover}
           accessibilityRole="button"
@@ -77,13 +79,13 @@ export default function CreateChannelScreen() {
           {coverUri ? (
             <Image source={{ uri: coverUri }} style={{ width: '100%', height: 120, borderRadius: 8 }} resizeMode="cover" />
           ) : (
-            <Text style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('channel.coverPickerCTA')}</Text>
+            <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('channel.coverPickerCTA')}</AppText>
           )}
         </Pressable>
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '600', color: theme.text }}>{t('channel.visibility')}</Text>
+        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('channel.visibility')}</AppText>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['public', 'private'] as const).map((v) => (
             <Pressable
@@ -92,9 +94,9 @@ export default function CreateChannelScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('channel.visibilityPrefix', { value: v })}
               accessibilityState={{ selected: visibility === v }}
-              style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: visibility === v ? theme.ai : theme.surface, borderWidth: 1, borderColor: visibility === v ? theme.ai : theme.border }}
+              style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: visibility === v ? theme.ai : theme.surface, borderWidth: 1, borderColor: visibility === v ? theme.ai : theme.border }}
             >
-              <Text style={{ color: visibility === v ? theme.onAi : theme.text, fontWeight: '600', textTransform: 'capitalize' }}>{v}</Text>
+              <AppText style={{ color: visibility === v ? theme.onAi : theme.text, fontWeight: '600', textTransform: 'capitalize' }}>{v}</AppText>
             </Pressable>
           ))}
         </View>
@@ -105,9 +107,9 @@ export default function CreateChannelScreen() {
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel={t('channel.createChannelTitle')}
-        style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}
+        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}
       >
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.createChannelAction')}</Text>}
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.createChannelAction')}</AppText>}
       </Pressable>
     </ScrollView>
   );

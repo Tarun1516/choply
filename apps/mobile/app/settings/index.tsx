@@ -1,13 +1,15 @@
 // Settings hub — single source of truth for navigating into the per-section
 // screens. Each row uses the SettingsRow primitive so visual rhythm is held
 // constant across the app.
-import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
+import { View, ScrollView, Pressable, Alert } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import SettingsRow from '@/components/SettingsRow';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import AppText from '@/components/AppText';
 
 // Keys resolve against en.json at render (FR-9.1) — no hard-coded English.
 const SECTIONS: Array<{
@@ -39,8 +41,8 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 8 }}>
-      <Text style={{ fontSize: 24, fontWeight: '700', color: theme.text, marginBottom: 8 }}>{t('settings.title')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 8 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text, marginBottom: 8 }}>{t('settings.title')}</AppText>
       {SECTIONS.map((s) => (
         <SettingsRow
           key={s.href}
@@ -57,9 +59,9 @@ export default function SettingsScreen() {
       ))}
 
       {user ? (
-        <View style={{ marginTop: 8, gap: 2 }}>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('settings.signedInAs')}</Text>
-          <Text style={{ color: theme.text, fontWeight: '600' }}>{user.email ?? user.displayName ?? '—'}</Text>
+        <View style={{ marginTop: 8, gap: 4 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.signedInAs')}</AppText>
+          <AppText style={{ color: theme.text, fontWeight: '600' }}>{user.email ?? user.displayName ?? '—'}</AppText>
         </View>
       ) : null}
 
@@ -67,9 +69,9 @@ export default function SettingsScreen() {
         onPress={handleSignOut}
         accessibilityRole="button"
         accessibilityLabel={t('settings.signOut')}
-        style={{ marginTop: 12, padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
+        style={{ marginTop: 12, padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
       >
-        <Text style={{ color: theme.error, fontWeight: '700' }}>{t('settings.signOut')}</Text>
+        <AppText style={{ color: theme.error, fontWeight: '700' }}>{t('settings.signOut')}</AppText>
       </Pressable>
     </ScrollView>
   );

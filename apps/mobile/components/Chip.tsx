@@ -1,14 +1,26 @@
-// Chip: pill-shaped tag/filter with optional selected state. Used for cuisine
-// filters, tag selection, and quick-pick options.
-import { Pressable, Text, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+// Chip: pill-shaped tag/filter with optional selected state. Filter chips gain
+// a check glyph when selected; status/ai/tag variants cover the remaining
+// design-system chip roles (docs/11 §6.2).
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { radius, typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon, { type IconName } from './Icon';
+import AppText from '@/components/AppText';
+
+export type ChipVariant = 'filter' | 'status' | 'ai' | 'tag';
+export type ChipTone = 'success' | 'warning' | 'error';
 
 export interface ChipProps {
   label: string;
   selected?: boolean;
   onPress?: () => void;
-  /** Disables interaction; reduces opacity to 0.5. */
+  /** Disables interaction; reduces opacity to 0.4. */
   disabled?: boolean;
+  variant?: ChipVariant;
+  /** Status tint; only used when `variant="status"`. */
+  tone?: ChipTone;
+  /** Optional 16-pt leading glyph. */
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
   /** A11y label override. Defaults to `label`. */
   accessibilityLabel?: string;
@@ -19,11 +31,16 @@ export default function Chip({
   selected = false,
   onPress,
   disabled = false,
+  variant = 'filter',
+  tone = 'success',
+  icon,
   style,
   accessibilityLabel,
 }: ChipProps) {
   const theme = useTheme();
-  const styles = makeStyles(theme, selected, disabled);
+  const isSelected = variant === 'filter' && selected;
+  const styles = makeStyles(theme, variant, isSelected, tone, disabled);
+  const leadingIcon = isSelected ? 'check' : (icon ?? (variant === 'ai' ? 'brain' : undefined));
   return (
     <Pressable
       onPress={onPress}
@@ -33,27 +50,58 @@ export default function Chip({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected, disabled }}
     >
-      <Text style={styles.text}>{label}</Text>
+      {variant === 'status' ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tint]} />
+      ) : null}
+      {leadingIcon ? (
+        <Icon name={leadingIcon} size={isSelected ? 14 : 16} color={styles.foreground} />
+      ) : null}
+      <AppText style={styles.text}>{label}</AppText>
     </Pressable>
   );
 }
 
-function makeStyles(theme: ReturnType<typeof useTheme>, selected: boolean, disabled: boolean): { chip: ViewStyle; text: TextStyle } {
+interface Styles {
+  chip: ViewStyle;
+  tint: ViewStyle;
+  text: TextStyle;
+  foreground: string;
+}
+
+function makeStyles(
+  theme: ReturnType<typeof useTheme>,
+  variant: ChipVariant,
+  selected: boolean,
+  tone: ChipTone,
+  disabled: boolean,
+): Styles {
+  const toneColor = { success: theme.success, warning: theme.warning, error: theme.error }[tone];
+  const colors: Record<ChipVariant, { bg: string; fg: string; border: string; borderWidth: number }> = {
+    filter: selected
+      ? { bg: theme.primary, fg: theme.onPrimary, border: 'transparent', borderWidth: 0 }
+      : { bg: theme.surfaceMuted, fg: theme.text, border: 'transparent', borderWidth: 0 },
+    status: { bg: 'transparent', fg: toneColor, border: 'transparent', borderWidth: 0 },
+    ai: { bg: theme.aiSoft, fg: theme.ai, border: 'transparent', borderWidth: 0 },
+    tag: { bg: 'transparent', fg: theme.text, border: theme.border, borderWidth: 1 },
+  };
+  const c = colors[variant];
   return {
     chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 7,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: selected ? theme.primary : theme.border,
-      backgroundColor: selected ? theme.primarySoft : theme.surface,
-      opacity: disabled ? 0.5 : 1,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: radius.chip,
+      borderWidth: c.borderWidth,
+      borderColor: c.border,
+      backgroundColor: c.bg,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
       alignSelf: 'flex-start',
-    } as ViewStyle,
-    text: {
-      color: selected ? theme.primaryText : theme.text,
-      fontSize: 13,
-      fontWeight: '600' as const,
+      overflow: 'hidden',
+      opacity: disabled ? 0.4 : 1,
     },
+    tint: { backgroundColor: toneColor, opacity: 0.12 },
+    text: { ...typeScale.captionStrong, color: c.fg },
+    foreground: c.fg,
   };
 }

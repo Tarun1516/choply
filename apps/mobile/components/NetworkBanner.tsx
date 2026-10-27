@@ -1,9 +1,11 @@
 // NetworkBanner: dismissable banner that appears at the top of the screen when
 // the app detects the device is offline. Uses theme.warning for high-contrast
 // visibility.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface NetworkBannerProps {
   visible: boolean;
@@ -23,7 +25,7 @@ export default function NetworkBanner({
     <View
       style={{
         backgroundColor: theme.warning,
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
         paddingVertical: 8,
         flexDirection: 'row',
         alignItems: 'center',
@@ -32,9 +34,9 @@ export default function NetworkBanner({
       accessibilityRole="alert"
       accessibilityLabel={resolvedMessage}
     >
-      <Text style={{ color: theme.onSecondary, fontSize: 13, fontWeight: '700', flex: 1 }}>
+      <AppText style={{ color: theme.onSecondary, ...typeScale.bodyStrong, flex: 1 }}>
         {resolvedMessage}
-      </Text>
+      </AppText>
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
@@ -42,7 +44,7 @@ export default function NetworkBanner({
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
         >
-          <Text style={{ color: theme.onSecondary, fontSize: 13, fontWeight: '700' }}>{t('common.close')}</Text>
+          <AppText style={{ color: theme.onSecondary, ...typeScale.bodyStrong,}}>{t('common.close')}</AppText>
         </Pressable>
       ) : null}
     </View>

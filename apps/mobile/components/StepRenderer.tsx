@@ -1,8 +1,11 @@
 // StepRenderer: a single recipe step. Shows the step number, instruction
 // text, optional duration, and an optional start-timer affordance.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface StepRendererProps {
   index: number;
@@ -53,25 +56,24 @@ export default function StepRenderer({
         }}
       >
         {isCompleted ? (
-          <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>✓</Text>
+          <Icon name="check" size={16} color={theme.onSuccess} />
         ) : (
-          <Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>{index + 1}</Text>
+          <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{index + 1}</AppText>
         )}
       </Pressable>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text
+        <AppText
           style={{
             color: theme.text,
-            fontSize: 14,
-            lineHeight: 20,
-            textDecorationLine: isCompleted ? 'line-through' : 'none',
+            ...typeScale.body,textDecorationLine: isCompleted ? 'line-through' : 'none',
           }}
         >
           {instruction}
-        </Text>
+        </AppText>
         {durationMinutes ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ color: theme.textSecondary, fontSize: 12 }}>⏱ {durationMinutes} {t('recipe.minShortLabel')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="clock" size={16} color={theme.textSecondary} />
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{durationMinutes} {t('recipe.minShortLabel')}</AppText>
             {onStartTimer ? (
               <Pressable
                 onPress={onStartTimer}
@@ -79,7 +81,7 @@ export default function StepRenderer({
                 accessibilityRole="button"
                 accessibilityLabel={t('partner.startTimer')}
               >
-                <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>{t('partner.startTimer')}</Text>
+                <AppText style={{ color: theme.primary, ...typeScale.captionStrong,}}>{t('partner.startTimer')}</AppText>
               </Pressable>
             ) : null}
           </View>

@@ -218,3 +218,58 @@ export async function exportRecipePdf(db: DbClient, recipeId: string, userId: st
     attributionUrl: recipe.sourceUrl,
   });
 }
+
+export interface SavingsPdfRow {
+  periodStart: string | Date;
+  foodSavedMinor: number;
+  wasteLostMinor: number;
+  mealsCooked: number;
+  orderingBaselineMinor: number;
+}
+
+/** NF3 savings receipt — one page per month row the sweep produced. */
+export function renderSavingsPdf(rows: SavingsPdfRow[]): Uint8Array {
+  const doc = new PdfDoc();
+  doc.line({ text: 'Your savings with Choply', size: 22, bold: true });
+  doc.line({ text: 'Pantry savings + waste avoided vs ordering in', size: 10, bold: false });
+  doc.line({ text: 'Month        Cooked   vs ordering-in   Food saved   Waste lost', size: 10, bold: true });
+  let totalSaved = 0;
+  for (const r of rows) {
+    const month = new Date(r.periodStart).toISOString().slice(0, 7);
+    totalSaved += r.foodSavedMinor;
+    doc.line({
+      text: `${month}   ${r.mealsCooked}        ${inr(r.orderingBaselineMinor)}          ${inr(r.foodSavedMinor)}       ${inr(r.wasteLostMinor)}`,
+      size: 10, bold: false,
+    });
+  }
+  doc.line({ text: `Total food saved: ${inr(totalSaved)}`, size: 14, bold: true });
+  doc.line({ text: 'Choply — Cooking Partner', size: 9, bold: false });
+  return doc.build();
+}
+
+export interface OpsPdfRow {
+  periodStart: string | Date;
+  recipeId: string;
+  costMinor: number;
+  servings: number;
+  wasteMinor: number;
+  unpricedCount: number;
+}
+
+/** B2 dish-cost report — monthly per-recipe cost rollups for Team/Enterprise. */
+export function renderOpsPdf(rows: OpsPdfRow[]): Uint8Array {
+  const doc = new PdfDoc();
+  doc.line({ text: 'Dish cost report', size: 22, bold: true });
+  doc.line({ text: 'Cost per plate from actual pantry consumption (Team/Enterprise)', size: 10, bold: false });
+  doc.line({ text: 'Month      Recipe                                  Cost       /serving   Waste', size: 10, bold: true });
+  for (const r of rows) {
+    const month = new Date(r.periodStart).toISOString().slice(0, 7);
+    const perServing = r.servings > 0 ? inr(Math.round(r.costMinor / r.servings)) : '—';
+    doc.line({
+      text: `${month}   ${r.recipeId.slice(0, 36).padEnd(38)}  ${inr(r.costMinor).padEnd(10)}  ${perServing.padEnd(10)}  ${inr(r.wasteMinor)}${r.unpricedCount > 0 ? ` (${r.unpricedCount} unpriced items excluded)` : ''}`,
+      size: 10, bold: false,
+    });
+  }
+  doc.line({ text: 'Choply — Cooking Partner', size: 9, bold: false });
+  return doc.build();
+}

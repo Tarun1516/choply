@@ -8,7 +8,8 @@
 // Video shares degrade to a friendly "share the link instead" message: the
 // worker video path only handles YouTube URLs, not uploaded blobs.
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, ScrollView, Image } from 'react-native';
+import { View, TextInput, Pressable, ActivityIndicator, Alert, ScrollView, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
@@ -19,6 +20,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import PaywallSheet from '@/components/PaywallSheet';
 import { Illustrations } from '@/lib/illustrations';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 function platformOf(url: string): string {
   const u = url.toLowerCase();
@@ -288,9 +290,9 @@ export default function ShareIntentScreen() {
   }, [kind, preview, user, imageDataUrl, imageUri, imageType]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 14, justifyContent: 'center' }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('channel.addToLibraryTitle')}</Text>
-      <Text style={{ color: theme.textSecondary }}>{t('library.empty')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16, justifyContent: 'center' }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('channel.addToLibraryTitle')}</AppText>
+      <AppText style={{ color: theme.textSecondary }}>{t('library.empty')}</AppText>
       <TextInput
         value={preview}
         onChangeText={setPreview}
@@ -300,22 +302,22 @@ export default function ShareIntentScreen() {
         style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, minHeight: 96, color: theme.text }}
       />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable onPress={() => setKind('url')} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='url'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='url'?theme.ai:theme.border }}>
-          <Text style={{ color: kind==='url'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('common.share')}</Text>
+        <Pressable onPress={() => setKind('url')} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='url'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='url'?theme.ai:theme.border }}>
+          <AppText style={{ color: kind==='url'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('common.share')}</AppText>
         </Pressable>
-        <Pressable onPress={() => setKind('text')} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='text'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='text'?theme.ai:theme.border }}>
-          <Text style={{ color: kind==='text'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('pantry.manual')}</Text>
+        <Pressable onPress={() => setKind('text')} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='text'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='text'?theme.ai:theme.border }}>
+          <AppText style={{ color: kind==='text'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('pantry.manual')}</AppText>
         </Pressable>
-        <Pressable onPress={() => void pickFromGallery()} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='media'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='media'?theme.ai:theme.border }}>
-          <Text style={{ color: kind==='media'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('pantry.pickPhoto')}</Text>
+        <Pressable onPress={() => void pickFromGallery()} style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: kind==='media'?theme.ai:theme.surface, borderWidth:1, borderColor: kind==='media'?theme.ai:theme.border }}>
+          <AppText style={{ color: kind==='media'?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{t('pantry.pickPhoto')}</AppText>
         </Pressable>
       </View>
       {kind === 'media' ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {mediaLoading ? (
-            <View style={{ padding: 20, alignItems: 'center', gap: 8 }}>
+            <View style={{ padding: 16, alignItems: 'center', gap: 8 }}>
               <ActivityIndicator color={theme.primary} />
-              <Text style={{ color: theme.textSecondary }}>{t('common.uploading')}</Text>
+              <AppText style={{ color: theme.textSecondary }}>{t('common.uploading')}</AppText>
             </View>
           ) : imageDataUrl || imageUri ? (
             <View style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: theme.border }}>
@@ -329,20 +331,20 @@ export default function ShareIntentScreen() {
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable onPress={() => void takePhoto()} style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{t('pantry.takePhoto')}</Text>
+              <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('pantry.takePhoto')}</AppText>
             </Pressable>
             <Pressable onPress={() => void pickFromGallery()} style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-              <Text style={{ color: theme.text, fontWeight: '600' }}>{t('pantry.pickPhoto')}</Text>
+              <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('pantry.pickPhoto')}</AppText>
             </Pressable>
           </View>
         </View>
       ) : null}
-      <Pressable onPress={enqueue} disabled={busy} style={{ padding: 14, borderRadius: 12, alignItems:'center', backgroundColor: theme.primary, opacity: busy?0.6:1 }}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color:theme.onPrimary, fontWeight:'700' }}>{user ? t('common.save') : t('library.offlineNotice')}</Text>}
+      <Pressable onPress={enqueue} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems:'center', backgroundColor: theme.primary, opacity: busy?0.6:1 }}>
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color:theme.onPrimary, fontWeight:'700' }}>{user ? t('common.save') : t('library.offlineNotice')}</AppText>}
       </Pressable>
 
       {/* A1: How-to-share illustration strip (docs/08 F1) */}
-      <View style={{ marginTop: 8, padding: 14, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
+      <View style={{ marginTop: 8, padding: 16, backgroundColor: theme.surface, borderRadius: 12, borderWidth: 1, borderColor: theme.border, gap: 12 }}>
         <Image
           source={Illustrations.importHowTo}
           style={{ width: '100%', height: 170, borderRadius: 10 }}
@@ -350,25 +352,25 @@ export default function ShareIntentScreen() {
           accessibilityIgnoresInvertColors
           accessibilityLabel={t('recipe.shareThisRecipe')}
         />
-        <Text style={{ fontWeight: '700', color: theme.text, fontSize: 16 }}>{t('recipe.shareThisRecipe')}</Text>
-        <Text style={{ color: theme.textSecondary }}>
+        <AppText style={{ ...typeScale.bodyL, fontWeight: '700', color: theme.text }}>{t('recipe.shareThisRecipe')}</AppText>
+        <AppText style={{ color: theme.textSecondary }}>
           {t('library.empty')}
-        </Text>
+        </AppText>
         {STEPS.map((s) => (
-          <View key={s.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <View key={s.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
             <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: theme.primaryText, fontWeight: '700' }}>{s.id}</Text>
+              <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{s.id}</AppText>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '600', color: theme.text }}>{s.platform}</Text>
-              <Text style={{ color: theme.textSecondary }}>{t('common.share')}</Text>
+              <AppText style={{ fontWeight: '600', color: theme.text }}>{s.platform}</AppText>
+              <AppText style={{ color: theme.textSecondary }}>{t('common.share')}</AppText>
             </View>
           </View>
         ))}
       </View>
 
       <Pressable onPress={() => router.back()} style={{ alignItems:'center', paddingVertical: 8 }}>
-        <Text style={{ color: theme.textSecondary }}>{t('common.cancel')}</Text>
+        <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
       </Pressable>
 
       <PaywallSheet visible={paywall} trigger="import" onClose={() => setPaywall(false)} />

@@ -5,12 +5,14 @@
 // resumes the client-only migration loop against the restored DEK. The phrase,
 // KEK and UMK never leave the device.
 import { useState, useCallback } from 'react';
-import { View, Text, Pressable, ScrollView, Alert, TextInput, ActivityIndicator } from 'react-native';
+import { View, Pressable, ScrollView, Alert, TextInput, ActivityIndicator } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { restoreVault, runVaultMigration } from '@/lib/vaultMigration';
 import { api } from '@/lib/client';
+import AppText from '@/components/AppText';
 
 const GROUPS = 8;
 
@@ -33,7 +35,9 @@ export default function VaultRecoverScreen() {
     try {
       const payload = await restoreVault(phrase, { api, secureStore: await import('expo-secure-store') });
       if (!payload) {
-        Alert.alert(t('vault.couldNotSave'), t('vault.recoverPhraseHelp'));
+        // Defensive failure point — same honest copy as the wrong-phrase path:
+        // nothing here implies a support ticket can recover the recipes.
+        Alert.alert(t('vault.unrecoverableCopy'), t('vault.recoverPhraseHelp'));
         return;
       }
       // Resume sealing the remaining plaintext recipes with the restored DEK.
@@ -48,21 +52,24 @@ export default function VaultRecoverScreen() {
       );
       router.replace('/(tabs)/home');
     } catch (e) {
-      Alert.alert(t('vault.phraseMismatch'), e instanceof Error ? e.message : t('vault.tryAgainBody'));
+      Alert.alert(
+        t('vault.unrecoverableCopy'),
+        t('vault.recoverPhraseHelp'),
+      );
     } finally {
       setBusy(false);
     }
   }, [phrase, busy]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('vault.recoverPhrase')}</Text>
-      <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{t('vault.recoverPhraseHelp')}</Text>
-      <Text style={{ color: theme.error, fontWeight: '600' }}>{t('vault.dontScreenshot')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('vault.recoverPhrase')}</AppText>
+      <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('vault.recoverPhraseHelp')}</AppText>
+      <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('vault.dontScreenshot')}</AppText>
 
       {GROUPS % 2 === 0 && groups.map((g, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={{ width: 90, color: theme.textSecondary }}>{t('vault.groupN', { n: i + 1 })}</Text>
+          <AppText style={{ width: 90, color: theme.textSecondary }}>{t('vault.groupN', { n: i + 1 })}</AppText>
           <TextInput
             value={g}
             onChangeText={(v) => setGroup(i, v)}
@@ -76,9 +83,9 @@ export default function VaultRecoverScreen() {
       ))}
 
       {progress ? (
-        <Text style={{ color: theme.textSecondary, fontSize: 12 }}>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {t('vault.migrateProgress', { done: progress.done, total: progress.total })}
-        </Text>
+        </AppText>
       ) : null}
 
       <Pressable
@@ -86,12 +93,12 @@ export default function VaultRecoverScreen() {
         disabled={!phrase || busy}
         accessibilityRole="button"
         accessibilityLabel={t('vault.recoverPhrase')}
-        style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: !phrase || busy ? 0.6 : 1 }}
+        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: !phrase || busy ? 0.6 : 1 }}
       >
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.recoverPhrase')}</Text>}
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.recoverPhrase')}</AppText>}
       </Pressable>
-      <Pressable onPress={() => router.back()} style={{ alignItems: 'center', padding: 10 }}>
-        <Text style={{ color: theme.textSecondary }}>{t('common.back')}</Text>
+      <Pressable onPress={() => router.back()} style={{ alignItems: 'center', padding: 12 }}>
+        <AppText style={{ color: theme.textSecondary }}>{t('common.back')}</AppText>
       </Pressable>
     </ScrollView>
   );

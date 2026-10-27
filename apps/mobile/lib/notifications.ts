@@ -5,6 +5,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { api } from './client';
+import { t } from './i18n';
 
 let configured = false;
 
@@ -26,7 +27,7 @@ export function configureForegroundPresentation(): void {
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync('reminders', {
-    name: 'Meal reminders & alerts',
+    name: t('notifications.channelReminders'),
     importance: Notifications.AndroidImportance.HIGH,
     lightColor: '#E85D04',
   }).catch(() => undefined);
@@ -68,6 +69,50 @@ export async function registerForPush(): Promise<string | null> {
 
 export function addNotificationResponseListener(handler: (response: { notification: { request: { content: { data?: unknown } } } }) => void): () => void {
   const sub = Notifications.addNotificationResponseReceivedListener(handler);
+  return () => sub.remove();
+}
+
+/** Map a notification's data payload to an in-app route (docs/08 §14: every
+ *  push deep-links). Covers server push (pushDispatch `data.route`/`type`)
+ *  and local schedules (meal reminders, partner timer alarms). Null → no
+ *  specific destination; the caller stays put. */
+export function routeFromNotification(data?: Record<string, unknown> | null): string | null {
+  if (!data) return null;
+  if (typeof data.route === 'string' && data.route) return data.route;
+  const kind = typeof data.kind === 'string' ? data.kind : typeof data.type === 'string' ? data.type : '';
+  switch (kind) {
+    case 'meal_reminder': return data.entryId ? `/calendar/entry/${String(data.entryId)}` : '/calendar';
+    case 'partner_timer': return data.sessionId ? `/partner/session/${String(data.sessionId)}` : null;
+    case 'pantry_expiring': return '/pantry';
+    case 'import_done':
+    case 'import_failed': return '/library';
+    case 'cart_ready': return '/shopping';
+    case 'agent_confirmation': return '/agents/history';
+    case 'payment_failed':
+    case 'subscription_expiring':
+    case 'refund_issued': return '/settings/billing';
+    default: return '/inbox';
+  }
+}
+
+/**
+ * Wire push/notification taps to in-app routing — warm start via the response
+ * listener, cold start (app launched by the tap) via the last stored response.
+ * Returns an unsubscribe fn for useEffect.
+ */
+export function attachPushTapRouter(navigate: (route: string) => void): () => void {
+  const open = (data?: Record<string, unknown> | null) => {
+    const route = routeFromNotification(data);
+    if (route) navigate(route);
+  };
+  void Notifications.getLastNotificationResponseAsync()
+    .then((res) => {
+      open(res?.notification.request.content.data as Record<string, unknown> | undefined);
+    })
+    .catch(() => undefined);
+  const sub = Notifications.addNotificationResponseReceivedListener((res) => {
+    open(res.notification.request.content.data as Record<string, unknown> | undefined);
+  });
   return () => sub.remove();
 }
 
@@ -130,11 +175,12 @@ export async function syncMealReminders(input: {
   for (const [i, offset] of input.offsetMinutes.entries()) {
     const fire = when(offset);
     if (fire.getTime() <= Date.now()) continue;
-    const label = offset >= 12 * 60 ? 'Today' : 'Starting soon';
     await scheduleLocalAt({
       identifier: `${MEAL_PREFIX}${input.entryId}-${i}`,
-      title: label === 'Today' ? `Cook ${input.recipeTitle} today` : `${input.recipeTitle} — ${input.slotLabel}`,
-      body: offset >= 12 * 60 ? 'Your planned meal is today. Check the pantry flags before you shop.' : 'Start cooking in about an hour — ingredients were checked when you booked.',
+      title: offset >= 12 * 60
+        ? t('notifications.cookToday', { recipe: input.recipeTitle })
+        : t('notifications.startingSoon', { recipe: input.recipeTitle, slot: input.slotLabel }),
+      body: offset >= 12 * 60 ? t('notifications.cookTodayBody') : t('notifications.startingSoonBody'),
       date: fire,
       data: { kind: 'meal_reminder', entryId: input.entryId },
     });
@@ -146,14 +192,14 @@ export async function cancelMealReminders(entryId: string): Promise<void> {
 }
 
 /** FR-3.8 persistent alarm: named timer fires even on a locked screen. */
-export async function scheduleTimerAlarm(timerId: string, label: string, firesAt: string | Date): Promise<void> {
+export async function scheduleTimerAlarm(timerId: string, label: string, firesAt: string | Date, sessionId?: string): Promise<void> {
   await cancelScheduled(`${TIMER_PREFIX}${timerId}`);
   await scheduleLocalAt({
     identifier: `${TIMER_PREFIX}${timerId}`,
-    title: '⏲ Timer done',
+    title: t('notifications.timerDone'),
     body: label,
     date: typeof firesAt === 'string' ? new Date(firesAt) : firesAt,
-    data: { kind: 'partner_timer', timerId },
+    data: { kind: 'partner_timer', timerId, ...(sessionId ? { sessionId } : {}) },
   });
 }
 

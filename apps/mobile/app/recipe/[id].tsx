@@ -2,7 +2,7 @@
 // CTA + plan-a-meal booking (FR-5.1) + cooked-it consumption prompt (FR-5.4)
 // + serving prediction chip (FR-10.1).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Pressable, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import { fetchRecipe, deleteRecipe, scaleRecipe, bookMeal, predictServings, addRecipeToPantry, type RecipeDetail } from '@/lib/endpoints';
 import { api } from '@/lib/client';
@@ -10,11 +10,14 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { scaleQuantity } from '@choply/shared';
+import { typeScale } from '@choply/config';
 import { cacheRecipeDetail, getCachedRecipeDetail } from '@/lib/powersync';
 import { useUnits } from '@/lib/useUnits';
 import { isEntitlementError } from '@/lib/communityApi';
 import PaywallSheet from '@/components/PaywallSheet';
+import Icon from '@/components/Icon';
 import { isVaultEncrypted, withVaultDecrypted, type VaultReadResult } from '@/lib/vaultRead';
+import AppText from '@/components/AppText';
 
 const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 
@@ -105,6 +108,7 @@ export default function RecipeDetailScreen() {
           name: ing.name,
           quantity: ing.quantity ?? undefined,
           unit: ing.unit ?? undefined,
+          ingredientId: ing.ingredientId ?? undefined,
         })),
       });
       // `batches` is a number from the server (batchingAdvice), so it has to be
@@ -232,12 +236,12 @@ export default function RecipeDetailScreen() {
   if (error) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <Text style={{ color: theme.error }}>{error}</Text>
+        <AppText style={{ color: theme.error }}>{error}</AppText>
         <Pressable onPress={() => void load()} style={pillBtn}>
-          <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</Text>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()}>
-          <Text style={{ color: theme.textSecondary }}>{t('recipe.backToLibrary')}</Text>
+          <AppText style={{ color: theme.textSecondary }}>{t('recipe.backToLibrary')}</AppText>
         </Pressable>
       </View>
     );
@@ -252,40 +256,74 @@ export default function RecipeDetailScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 14 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
       <Stack.Screen options={{ title: recipe.title }} />
       <View style={{ gap: 4 }}>
-        <Text style={{ fontSize: 26, fontWeight: '700' }}>{recipe.title}</Text>
-        <Text style={{ color: theme.textSecondary }}>
+        <AppText style={{ ...typeScale.displayL }}>{recipe.title}</AppText>
+        <AppText style={{ color: theme.textSecondary }}>
           {[recipe.cuisine, recipe.prepMinutes ? t('recipe.prepShort', { min: recipe.prepMinutes }) : null, recipe.cookMinutes ? t('recipe.cookShort', { min: recipe.cookMinutes }) : null].filter(Boolean).join(' · ')}
-        </Text>
+        </AppText>
+        {/* changes.md §8 — show where an imported name came from so the user
+            knows it is the creator's own words (and that their edit sticks). */}
+        {recipe.titleSource === 'video' ? (
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
+            {recipe.source?.author ? t('recipe.titleFromVideoBy', { author: recipe.source.author }) : t('recipe.titleFromVideo')}
+          </AppText>
+        ) : null}
       </View>
 
+      {/* changes.md §7 — per-field import confidence: point at the sections
+          worth double-checking instead of hiding a single blob score. */}
+      {(() => {
+        const fc = recipe.source?.fieldConfidence;
+        if (!fc) return null;
+        const LOW = 0.8;
+        const fields = (['title', 'ingredients', 'steps', 'servings', 'timing'] as const).filter(
+          (f) => typeof fc[f] === 'number' && (fc[f] as number) < LOW,
+        );
+        if (fields.length === 0) return null;
+        return (
+          <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warning, gap: 8 }}>
+            <AppText style={{ color: theme.onWarning, ...typeScale.bodyStrong }}>{t('recipe.reviewHint')}</AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {fields.map((f) => (
+                <View key={f} style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.surface }}>
+                  <AppText style={{ color: theme.text, ...typeScale.caption }}>{t(`recipe.reviewField.${f}`)}</AppText>
+                </View>
+              ))}
+            </View>
+          </View>
+        );
+      })()}
+
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text style={{ fontWeight: '600' }}>{t('recipe.servingsLabel')}</Text>
+        <AppText style={{ fontWeight: '600' }}>{t('recipe.servingsLabel')}</AppText>
         {[recipe.servings ?? 1, 2, 4, 6].map((s) => (
           <Pressable
             key={s}
             onPress={() => setTargetServings(s)}
-            style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 }, (targetServings ?? recipe.servings) === s && { backgroundColor: theme.primary, borderColor: theme.primary }]}
+            style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 8 }, (targetServings ?? recipe.servings) === s && { backgroundColor: theme.primary, borderColor: theme.primary }]}
           >
-            <Text style={(targetServings ?? recipe.servings) === s ? { color: theme.onPrimary, fontWeight: '600' } : {}}>{s}</Text>
+            <AppText style={[{ ...typeScale.bodyStrong, fontVariant: ['tabular-nums'], color: theme.text }, (targetServings ?? recipe.servings) === s && { color: theme.onPrimary }]}>{s}</AppText>
           </Pressable>
         ))}
         {targetServings && targetServings !== recipe.servings ? (
           <Pressable onPress={applyScale} disabled={busy} style={{ backgroundColor: theme.ai, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
-            <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{busy ? '…' : t('common.apply')}</Text>
+            <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{busy ? '…' : t('common.apply')}</AppText>
           </Pressable>
         ) : null}
       </View>
 
-      <Text style={sectionTitle}>{t('recipe.ingredients')}</Text>
+      <AppText style={sectionTitle}>{t('recipe.ingredients')}</AppText>
       {/* FR-6.3: a sealed recipe that cannot be decrypted on this device must
           say why and offer the fix — never render a silently empty list. */}
       {vault && !vault.ok ? (
-        <View style={{ gap: 10, padding: 14, borderRadius: 14, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <Text style={{ color: theme.warning, fontWeight: '700' }}>🔒 {t('recipe.vaultLockedTitle')}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t(`recipe.vaultReason.${vault.reason}`)}</Text>
+        <View style={{ gap: 12, padding: 16, borderRadius: 14, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="lock" size={16} color={theme.warningText} />
+            <AppText style={{ color: theme.warningText, fontWeight: '700' }}>{t('recipe.vaultLockedTitle')}</AppText>
+          </View>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t(`recipe.vaultReason.${vault.reason}`)}</AppText>
           {vault.reason === 'no_umk' ? (
             <Pressable
               onPress={() => router.push('/(auth)/vault-recover')}
@@ -293,14 +331,14 @@ export default function RecipeDetailScreen() {
               accessibilityLabel={t('recipe.vaultRestoreAction')}
               style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.vaultRestoreAction')}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.vaultRestoreAction')}</AppText>
             </Pressable>
           ) : null}
         </View>
       ) : null}
       {scaledIngredients.map((ing, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
-          <Text style={{ color: theme.textSecondary, width: 70 }}>
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+          <AppText style={{ ...typeScale.body, color: theme.textSecondary, width: 70, fontVariant: ['tabular-nums'] }}>
             {/* FR-9.4: render the quantity in the user's unit system. A recipe
                 authored in grams used to show grams to everyone. */}
             {(() => {
@@ -308,17 +346,25 @@ export default function RecipeDetailScreen() {
               const qty = ing.displayQty ?? (d.value ? String(d.value) : '');
               return `${qty}${d.unit ? ` ${d.unit}` : ''}`;
             })()}
-          </Text>
-          <Text style={{ flex: 1 }}>{ing.name}</Text>
+          </AppText>
+          <AppText style={{ flex: 1 }}>{ing.name}</AppText>
+          {/* changes.md §7 — a null quantity is VALID ("add some turmeric"):
+              surfaced as a chip to fill in, never a zero and never an import
+              failure. */}
+          {(ing.quantity === null || ing.quantity === undefined) ? (
+            <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: theme.warningText }}>
+              <AppText style={{ color: theme.warningText, ...typeScale.caption }}>{t('recipe.needsAmount')}</AppText>
+            </View>
+          ) : null}
         </View>
       ))}
 
-      <Text style={sectionTitle}>{t('recipe.steps')}</Text>
+      <AppText style={sectionTitle}>{t('recipe.steps')}</AppText>
       {recipe.steps.map((s) => (
-        <View key={s.position} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
-          <Text style={{ color: theme.ai, fontWeight: '700', width: 22 }}>{s.position}</Text>
-          <Text style={{ flex: 1 }}>{s.text}</Text>
-          {s.timerMinutes ? <Text style={{ color: theme.textSecondary }}>{t('recipe.minShort', { count: s.timerMinutes })}</Text> : null}
+        <View key={s.position} style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>
+          <AppText style={{ ...typeScale.bodyStrong, color: theme.ai, width: 22, fontVariant: ['tabular-nums'] }}>{s.position}</AppText>
+          <AppText style={{ flex: 1 }}>{s.text}</AppText>
+          {s.timerMinutes ? <AppText style={{ ...typeScale.caption, color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>{t('recipe.minShort', { count: s.timerMinutes })}</AppText> : null}
         </View>
       ))}
 
@@ -326,29 +372,38 @@ export default function RecipeDetailScreen() {
           short-lived URL, with the transcript TTS as a guarded fallback. */}
       {recipe.voiceNotes && recipe.voiceNotes.length > 0 ? (
         <View style={{ gap: 8 }}>
-          <Text style={sectionTitle}>🎙️ {t('recipe.voiceNote')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icon name="mic" size={16} color={theme.text} />
+            <AppText style={sectionTitle}>{t('recipe.voiceNote')}</AppText>
+          </View>
           {recipe.voiceNotes.map((note) => (
             <View
               key={note.id}
-              style={{ gap: 6, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+              style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
             >
-              <Text style={{ color: theme.text }}>{note.transcript ?? ''}</Text>
+              <AppText style={{ color: theme.text }}>{note.transcript ?? ''}</AppText>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ color: playErrorId === note.id ? theme.error : theme.textSecondary, fontSize: 12 }}>
+                <AppText style={{ color: playErrorId === note.id ? theme.error : theme.textSecondary, ...typeScale.caption }}>
                   {playErrorId === note.id
                     ? t('recipe.voicePlaybackFailed')
                     : [note.locale, note.createdAt ? new Date(note.createdAt).toLocaleDateString() : null].filter(Boolean).join(' · ')}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+                </AppText>
+                <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
                   {playingId === note.id ? (
-                    <Text style={{ color: theme.success, fontWeight: '600' }}>▶ {t('recipe.voicePlaying')}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Icon name="play" size={16} color={theme.success} />
+                      <AppText style={{ color: theme.success, fontWeight: '600' }}>{t('recipe.voicePlaying')}</AppText>
+                    </View>
                   ) : (
                     <Pressable
                       onPress={() => void playAudio(note.id, note.transcript ?? null)}
                       accessibilityRole="button"
                       accessibilityLabel={t('recipe.voicePlay')}
                     >
-                      <Text style={{ color: theme.primary, fontWeight: '600' }}>▶ {t('recipe.voicePlay')}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Icon name="play" size={16} color={theme.primary} />
+                        <AppText style={{ color: theme.primary, fontWeight: '600' }}>{t('recipe.voicePlay')}</AppText>
+                      </View>
                     </Pressable>
                   )}
                   {speakingId === note.id ? (
@@ -357,7 +412,10 @@ export default function RecipeDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={t('recipe.voiceStop')}
                     >
-                      <Text style={{ color: theme.error, fontWeight: '600' }}>⏹ {t('recipe.voiceStop')}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Icon name="square" size={16} color={theme.error} />
+                        <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('recipe.voiceStop')}</AppText>
+                      </View>
                     </Pressable>
                   ) : note.transcript ? (
                     <Pressable
@@ -365,7 +423,10 @@ export default function RecipeDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={t('recipe.voiceListen')}
                     >
-                      <Text style={{ color: theme.ai, fontWeight: '600' }}>🔊 {t('recipe.voiceListen')}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Icon name="volume-2" size={16} color={theme.ai} />
+                        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.voiceListen')}</AppText>
+                      </View>
                     </Pressable>
                   ) : null}
                 </View>
@@ -377,7 +438,7 @@ export default function RecipeDetailScreen() {
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Pressable onPress={() => router.push({ pathname: '/partner/setup', params: { recipeId: recipe.id } })} style={[pillBtn, { backgroundColor: theme.primary }]}>
-          <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.startCookingPartner')}</Text>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('recipe.startCookingPartner')}</AppText>
         </Pressable>
         {/* FR-8.6 — one-tap pantry stock from the recipe. */}
         <Pressable
@@ -387,9 +448,9 @@ export default function RecipeDetailScreen() {
           accessibilityLabel={t('pantry.addToPantryFromRecipe')}
           style={[pillBtn, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.ai, opacity: addingToPantry ? 0.6 : 1 }]}
         >
-          <Text style={{ color: theme.ai, fontWeight: '700' }}>
+          <AppText style={{ color: theme.ai, fontWeight: '700' }}>
             {addingToPantry ? t('common.saving') : t('pantry.addToPantryFromRecipe')}
-          </Text>
+          </AppText>
         </Pressable>
       </View>
 
@@ -397,7 +458,7 @@ export default function RecipeDetailScreen() {
 
       {/* FR-5.1 book onto the meal calendar */}
       <View style={{ gap: 8 }}>
-        <Text style={sectionTitle}>{t('recipe.planAMeal')}</Text>
+        <AppText style={sectionTitle}>{t('recipe.planAMeal')}</AppText>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           {SLOTS.map((slot) => (
             <Pressable
@@ -411,31 +472,31 @@ export default function RecipeDetailScreen() {
                   })
                   .catch((e) => Alert.alert(t('recipe.bookingFailed'), e instanceof Error ? e.message : t('errors.unknown')));
               }}
-              style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 }, { backgroundColor: theme.primarySoft, borderColor: theme.secondary }]}
+              style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 8 }, { backgroundColor: theme.primarySoft, borderColor: theme.secondary }]}
             >
-              <Text style={{ textTransform: 'capitalize', fontWeight: '600' }}>{slot}</Text>
+              <AppText style={{ textTransform: 'capitalize', fontWeight: '600' }}>{slot}</AppText>
             </Pressable>
           ))}
         </View>
       </View>
 
       {/* FR-10.1 serving prediction chip */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Pressable
           onPress={() =>
             void predictServings(recipe.id)
               .then((r) => Alert.alert(t('recipe.servesAbout'), t('recipe.servesPeople', { serves: r.serves, basis: r.basis })))
               .catch((e) => Alert.alert(t('recipe.predictionFailed'), e instanceof Error ? e.message : t('errors.unknown')))
           }
-          style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 }, { alignSelf: 'flex-start' }]}
+          style={[{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 8 }, { alignSelf: 'flex-start' }]}
         >
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.howManyWillThisServe')}</Text>
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.howManyWillThisServe')}</AppText>
         </Pressable>
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable onPress={() => router.push({ pathname: '/recipe/share', params: { id: recipe.id } })}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.shareCookTogether')}</Text>
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.shareCookTogether')}</AppText>
         </Pressable>
         {/* FR-2.6 "Find similar" entry point — seeds a discovery chat and
             auto-sends the seed ask with recipe context (no retyping). */}
@@ -446,13 +507,13 @@ export default function RecipeDetailScreen() {
               .catch((e) => Alert.alert(t('recipe.couldNotStartSearch'), e instanceof Error ? e.message : t('errors.unknown')));
           }}
         >
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.findSimilar')}</Text>
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('recipe.findSimilar')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.push({ pathname: '/recipe/edit', params: { id: recipe.id } })}>
-          <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('common.edit')}</Text>
+          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.edit')}</AppText>
         </Pressable>
         <Pressable onPress={remove}>
-          <Text style={{ color: theme.error, fontWeight: '600' }}>{t('common.delete')}</Text>
+          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('common.delete')}</AppText>
         </Pressable>
       </View>
     </ScrollView>
@@ -462,5 +523,5 @@ export default function RecipeDetailScreen() {
 function roundQty(q: number): string {
   return Math.abs(q % 1) < 0.05 ? String(Math.round(q)) : q.toFixed(1).replace(/\.0$/, '');
 }
-const sectionTitle = { fontSize: 16, fontWeight: '700', marginTop: 8 } as const;
-const pillBtn = { padding: 14, borderRadius: 12, alignItems: 'center' } as const;
+const sectionTitle = { ...typeScale.titleM, marginTop: 8 } as const;
+const pillBtn = { padding: 16, borderRadius: 12, alignItems: 'center' } as const;

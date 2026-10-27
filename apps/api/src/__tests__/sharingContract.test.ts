@@ -337,26 +337,41 @@ describe('cook-together lifecycle', () => {
 });
 
 describe('public link views', () => {
-  const link = { tokenHash: createHash('sha256').update(LINK_TOKEN).digest('hex'), recipeId: RECIPE_ID, permission: 'view', revokedAt: null, expiresAt: null, viewCount: 0, previewBlob: null };
+  // The viewer routes read through the get_shared_recipe() SECURITY DEFINER
+  // (0031) — direct table queries are RLS-blocked for anonymous callers. The
+  // fake below answers db.execute() in call order: first call = definer row,
+  // later calls (record_share_view) = empty.
+  function definerDb(row: Record<string, unknown> | null): DbClient {
+    // Every execute() answers with the definer row (or none): both public
+    // routes issue exactly one meaningful query, and record_share_view's
+    // result is ignored, so echoing the row is harmless there.
+    return {
+      query: new Proxy({}, { get: () => ({ findFirst: async () => null, findMany: async () => [] }) }),
+      insert: (_t: unknown) => ({ values: (_v: unknown) => valuesResult([{ id: 'row-1' }]) }),
+      update: (_t: unknown) => ({ set: (_v: unknown) => ({ where: (_w: unknown) => whereResult([]) }) }),
+      delete: (_t: unknown) => ({ where: (_w: unknown) => whereResult([]) }),
+      execute: async () => ({ rows: row ? [row] : [] }),
+    } as unknown as DbClient;
+  }
+
+  const definerRow = (over: Record<string, unknown> = {}) => ({
+    link_id: 'link-1', recipe_id: RECIPE_ID, title: 'Dal', thumbnail_url: null, cuisine: 'Indian',
+    permission: 'view', vault_encrypted: false, body: { servings: '2', ingredients: [], steps: [] },
+    wrapped_rck: null, preview_blob: null, preview_key_salt: null, state: 'active', ...over,
+  });
 
   it('404s unknown tokens and 410s revoked ones', async () => {
-    const missing = buildApp(makeDb({ shareLinks: q(null) }), true);
+    const missing = buildApp(definerDb(null), true);
     const nf = await missing.request(`/public/r/${LINK_TOKEN}`, {}, baseEnv());
     expect(nf.status).toBe(404);
-    const revoked = buildApp(makeDb({ shareLinks: q({ ...link, revokedAt: new Date() }) }), true);
+    const revoked = buildApp(definerDb(definerRow({ state: 'revoked' })), true);
     const gone = await revoked.request(`/public/r/${LINK_TOKEN}`, {}, baseEnv());
     expect(gone.status).toBe(410);
     expect(((await gone.json()) as Record<string, any>).error.code).toBe('LINK_REVOKED');
   });
 
   it('renders plain recipes with 200 JSON and HTML', async () => {
-    const app = buildApp(
-      makeDb({
-        shareLinks: q(link),
-        recipes: q({ id: RECIPE_ID, title: 'Dal', servings: '2', cuisine: 'Indian', thumbnailUrl: null, vaultEncrypted: false, body: { ingredients: [], steps: [] } }),
-      }),
-      true,
-    );
+    const app = buildApp(definerDb(definerRow()), true);
     const res = await app.request(`/public/r/${LINK_TOKEN}`, {}, baseEnv());
     expect(res.status).toBe(200);
     expect(((await res.json()) as Record<string, any>).recipe.title).toBe('Dal');

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { pgTable, uuid, text, boolean, jsonb, integer, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, boolean, jsonb, integer, timestamp, varchar } from 'drizzle-orm/pg-core';
 
 // ── profiles · 1:1 with auth identity (05-Data-Model §2) ──
 // Clerk cutover: `id` stays the internal uuid (stable across providers);
@@ -16,6 +16,9 @@ export const profiles = pgTable('profiles', {
   bio: text('bio'),
   homeWorkspaceId: uuid('home_workspace_id'),
   vaultEnabled: boolean('vault_enabled').notNull().default(false),
+  // changes.md §9.2 — timestamp the first vault enablement so day 1/3/7 nag
+  // can trigger. Null means never enabled or pre-migration.
+  vaultEnabledAt: timestamp('vault_enabled_at', { withTimezone: true }),
   referralCode: text('referral_code'),
   // DPDP/GDPR account deletion (FR §10): set at DELETE /me, hard-purged by
   // the workers accountPurge job when now() >= purge_at.
@@ -35,6 +38,11 @@ export const userSettings = pgTable('user_settings', {
   expiryWarningDays: integer('expiry_warning_days').notNull().default(3),
   memoryToggles: jsonb('memory_toggles').notNull().default('{"preferences":true,"cook_history":true,"session_summaries":true}'),
   darkMode: text('dark_mode').notNull().default('auto'),
+  // changes.md §5 — one-time partner capture-mode sheet. Mirrored to the
+  // ACCOUNT so a reinstall on the same device never re-shows the sheet; the
+  // on-device flag is only the fast path. Null last_frame_mode = never chose.
+  partnerModeSheetSeen: boolean('partner_mode_sheet_seen').notNull().default(false),
+  lastFrameMode: varchar('last_frame_mode', { length: 16 }),
 });
 
 // ── devices · push tokens ──

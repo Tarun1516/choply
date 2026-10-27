@@ -2,20 +2,23 @@
 // "Open" CTA. Run history link at top. Reachable from the (tabs) agent tab
 // and via the universal "Agents" entry point.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, RefreshControl } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { listAgents, type AgentBrief } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon, { type IconName } from '@/components/Icon';
+import AppText from '@/components/AppText';
 
-const ICONS: Record<string, string> = {
-  shopping: '🛒',
-  nutrition: '🥗',
-  budget: '💰',
-  learning: '📚',
-  recipe_improvement: '✨',
-  event_planning: '🎉',
-  kitchen_management: '🧊',
+const ICONS: Record<string, IconName> = {
+  shopping: 'shopping-cart',
+  nutrition: 'salad',
+  budget: 'wallet',
+  learning: 'book-open',
+  recipe_improvement: 'sparkles',
+  event_planning: 'party-popper',
+  kitchen_management: 'refrigerator',
 };
 
 export default function AgentsHubScreen() {
@@ -41,22 +44,22 @@ export default function AgentsHubScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('agents.title')}</Text>
+        <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('agents.title')}</AppText>
         <Pressable
           onPress={() => router.push('/agents/history')}
           accessibilityRole="button"
           accessibilityLabel={t('agents.runHistory')}
-          style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+          style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
         >
-          <Text style={{ color: theme.ai, fontWeight: '600', fontSize: 12 }}>{t('agents.runHistory')}</Text>
+          <AppText style={{ color: theme.ai, ...typeScale.captionStrong }}>{t('agents.runHistory')}</AppText>
         </Pressable>
       </View>
 
-      {error ? <Text style={{ color: theme.error }}>{error}</Text> : null}
+      {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
 
       {agents.map((a) => (
         <Pressable
@@ -65,18 +68,18 @@ export default function AgentsHubScreen() {
           disabled={!a.available}
           accessibilityRole="button"
           accessibilityLabel={`Open ${a.name}`}
-          style={{ padding: 16, borderRadius: 16, gap: 6, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: a.available ? 1 : 0.55 }}
+          style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: a.available ? 1 : 0.55 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Text style={{ fontSize: 28 }}>{ICONS[a.type] ?? '🤖'}</Text>
+            <Icon name={ICONS[a.type] ?? 'bot'} size={24} color={theme.primaryText} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text }}>{a.name}</Text>
-              <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{a.description}</Text>
+              <AppText style={{ ...typeScale.titleM, color: theme.text }}>{a.name}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{a.description}</AppText>
             </View>
-            <Text style={{ color: a.available ? theme.success : theme.textSecondary, fontWeight: '700' }}>{a.available ? t('agents.open') : t('agents.locked')}</Text>
+            <AppText style={{ color: a.available ? theme.success : theme.textSecondary, fontWeight: '700' }}>{a.available ? t('agents.open') : t('agents.locked')}</AppText>
           </View>
-          {a.runsRemaining !== null ? <Text style={{ color: theme.textSecondary, fontSize: 11 }}>{a.runsRemaining} {t('agents.runsLeft')}</Text> : null}
-          {a.requiresPlan ? <Text style={{ color: theme.warning, fontSize: 11 }}>{t('agents.needsPlan', { plan: a.requiresPlan })}</Text> : null}
+          {a.runsRemaining !== null ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{a.runsRemaining} {t('agents.runsLeft')}</AppText> : null}
+          {a.requiresPlan ? <AppText style={{ color: theme.warningText, ...typeScale.caption }}>{t('agents.needsPlan', { plan: a.requiresPlan })}</AppText> : null}
         </Pressable>
       ))}
     </ScrollView>

@@ -1,9 +1,9 @@
 // FR-5.2: push fallback for meal reminders (calendar_reminders state
 // scheduled → sent) and local-notification hand-off.
-// Two entry points share dispatchOne():
+// Single entry point (the cron sweep) shares dispatchOne():
 //   • task('reminder-dispatch', {reminderId}) — targeted, from API routes
 //   • schedules.task('reminder-dispatch-sweep') — cron every 5 min sweeps due
-import { task, schedules } from '@trigger.dev/sdk/v3';
+import { schedules } from '@trigger.dev/sdk/v3';
 import { eq, lte, and } from 'drizzle-orm';
 import { calendarReminders, calendarEntries, inboxItems } from '@choply/db';
 import { db } from './_db';
@@ -43,16 +43,6 @@ async function dispatchOne(d: ReturnType<typeof db>, reminderId: string): Promis
     return false;
   }
 }
-
-export const reminderDispatch = task({
-  id: 'reminder-dispatch',
-  machine: 'small-1x',
-  run: async (payload: { reminderId: string }) => {
-    const d = db();
-    const ok = await dispatchOne(d, payload.reminderId);
-    return { dispatched: ok ? 1 : 0 };
-  },
-});
 
 export const reminderDispatchSweep = schedules.task({
   id: 'reminder-dispatch-sweep',

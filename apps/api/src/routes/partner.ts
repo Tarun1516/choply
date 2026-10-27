@@ -17,10 +17,12 @@ import { logAudit } from '../services/auditLogger';
 import { trackEvent } from '../lib/metrics';
 import {
   PLANS, createPartnerSessionSchema, endPartnerSessionSchema, patchTaskSchema, sessionEventSchema, heartbeatSchema,
-  rateSessionSchema,
+  rateSessionSchema, patchFrameModeSchema, frameModeSchema,
   createSessionTimerSchema, patchSessionTimerSchema, sessionMessageSchema, replanSubstitutionSchema, frameCheckSchema, nextStepSchema,
-  convertToUnit, ANALYTICS_EVENTS,
+  convertToUnit, ANALYTICS_EVENTS, quotaBurnFor, realMinutesFromQuota, PARTNER_COST,
+  type FrameMode, type PartnerPhase, planPhase, videoSyncEventSchema,
 } from '@choply/shared';
+import { resolvePartnerBudget, consumePartnerQuota, quotaProjection, assertVisionEntitled, inrCostOf } from '../services/partnerMetering';
 
 export const partnerRoutes = new Hono<{ Bindings: Env }>();
 
@@ -45,6 +47,7 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
     voice?: string;
     dietaryTweaks?: string;
     resumeSessionId?: string;
+    frameMode?: FrameMode;
   };
 
   const recipe = await db.query.recipes.findFirst({
@@ -52,14 +55,18 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
   });
   if (!recipe) throw err.notFound('Recipe not found');
 
-  // Minutes reserve + vision entitlement (PRD §9.3).
+  // Minutes reserve + vision entitlement (PRD §9.3, changes.md §2/§6).
   const tier = await resolveTier(db, user.id);
-  const planCap = PLANS[tier].partnerMinutesPerMonth;
-  const unlimited = planCap === -1;
-  const minutesLeft = unlimited ? Infinity : await remainingMinutes(db, user.id, tier);
-  if (!unlimited && minutesLeft <= 0) throw err.minutesExhausted({ limit: planCap, used: planCap, resetsAt: null });
-  if (body.camera && PLANS[tier].visionMode === 'none') {
-    throw err.entitlementPlan('Camera (vision) requires at least the Free trial vision entitlement');
+  const frameMode: FrameMode = body.frameMode ?? 'phase_auto';
+  const budget = await resolvePartnerBudget(db, user.id, tier, c.get('workspaceId') ?? null);
+  if (!budget.unlimited && budget.quotaRemaining <= 0) {
+    throw err.minutesExhausted({ limit: budget.quotaCap, used: budget.quotaUsed, resetsAt: null });
+  }
+  if (body.camera) {
+    // Free's vision trial is the first 2 of its 5 minutes — one cap, not two.
+    // Camera sessions therefore start at the camera rate; a spent trial blocks
+    // the camera but never blocks audio-only cooking.
+    await assertVisionEntitled(db, user.id, tier);
   }
   // FR-9.2 / §9.6: Free-tier AI voice is EN + HI only — enforce server-side
   // so the client language picker can't promise voices the plan doesn't cover.
@@ -77,14 +84,35 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
       state: 'active',
       startedAt: new Date(),
       cameraEnabled: body.camera,
+      frameMode,
       language: body.language,
       servings: body.servings ? String(body.servings) : null,
       livekitRoom: `partner-${crypto.randomUUID()}`,
       resumeTokenRef: body.resumeSessionId ?? null,
-      // Supervisory budget for the worker backstop: remaining minutes after
-      // the 1-minute reserve (-1 = unlimited). The heartbeat keeps it synced;
-      // the worker seeds SessionSupervisor from this column (never consumed).
-      minutesBudget: unlimited ? -1 : Math.max(0, Math.floor(minutesLeft) - 1),
+      // Supervisory budget for the worker backstop: remaining QUOTA UNITS after
+      // the 1-unit reserve (-1 = unlimited). The heartbeat keeps it synced; the
+      // worker seeds SessionSupervisor from this column (never consumed).
+      minutesBudget: budget.unlimited ? -1 : Math.max(0, Math.floor(budget.quotaRemaining) - 1),
+      quotaBurnRate: String(quotaBurnFor(frameMode)),
+      // NF7 health guardian: household profiles snapshotted onto the session so
+      // the live worker grounds guidance ("Aarav's nut allergy") without a
+      // re-query. Structured tokens only — never free prose. `live` gates
+      // ACTIVE mid-cook voicing (AI Pro+); lower plans still get the
+      // double-confirm gates on replan, just no live interruption.
+      dietaryContext: (await (async () => {
+        const profiles = await db.query.dietaryProfiles.findMany({
+          where: (p, { and, eq }) => and(eq(p.userId, user.id), eq(p.active, true)),
+        });
+        return {
+          live: PLANS[tier].healthGuardianLive,
+          profiles: profiles.map((p) => ({
+            memberName: p.memberName,
+            kind: p.kind,
+            severity: p.severity,
+            tokens: [...(p.allergens ?? []), ...(p.conditions ?? [])],
+          })),
+        };
+      })()) as never,
     })
     .returning({ id: s.partnerSessions.id });
 
@@ -151,18 +179,19 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
     timerMinutes: t.timerMinutes,
   }));
 
-  // Reserve the first minute up-front so a zero-balance caller can't even
+  // Reserve the first quota unit up-front so a zero-balance caller can't even
   // connect (PRD §9.3 hard caps fail-closed at the door). Unlimited* tiers
   // (-1) skip metering entirely — fair-use only.
-  const cap = planCap + (await addonMinutes(db, user.id));
-  let minutesRemaining = minutesLeft === Infinity ? -1 : minutesLeft;
-  if (!unlimited) {
+  let minutesRemaining = budget.unlimited ? -1 : budget.quotaRemaining;
+  if (!budget.unlimited) {
     try {
-      const consumed = await consumePartnerMinutes(db, user.id, cap, 1, tier === 'free' ? 'pro' : undefined);
-      minutesRemaining = Math.max(0, cap - consumed.used);
+      const charge = await consumePartnerQuota(
+        db, user.id, budget, 1, frameMode, tier === 'free' ? 'pro' : undefined,
+      );
+      minutesRemaining = Math.max(0, budget.quotaCap - charge.quotaUsed);
     } catch {
       // Race: balance hit 0 between pre-flight and reserve — refuse cleanly.
-      throw err.minutesExhausted({ limit: cap, used: cap, resetsAt: null });
+      throw err.minutesExhausted({ limit: budget.quotaCap, used: budget.quotaCap, resetsAt: null });
     }
   }
 
@@ -203,6 +232,8 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
       livekit,
       gemini,
       tasks,
+      frameMode,
+      ...quotaProjection({ ...budget, quotaRemaining: minutesRemaining }, frameMode),
       minutesRemaining,
       resumptionToken: null,
     },
@@ -211,9 +242,11 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
 });
 
 /**
- * Minute heartbeat (PRD §9.3 metering): clients report elapsed session time
- * every ~60s while the mic is open. Atomic gate-and-consume against the plan
- * cap + addon balance; response carries the low-minute warning threshold.
+ * Minute heartbeat (PRD §9.3 metering): clients report elapsed REAL time every
+ * ~60s while the mic is open. Quota is charged as `realMinutes × burnRate`
+ * (changes.md §6), so `minutesConsumed` records quota units while `costUsd`
+ * records provider spend. Atomic gate-and-consume against the plan cap + addon
+ * balance; response carries the low-minute warning threshold.
  */
 partnerRoutes.post('/sessions/:id/heartbeat', validate(heartbeatSchema), async (c) => {
   const user = c.get('user');
@@ -224,32 +257,56 @@ partnerRoutes.post('/sessions/:id/heartbeat', validate(heartbeatSchema), async (
   if (session.state === 'ended') throw err.conflict('Session already ended');
 
   const body = c.get('validated') as { type: 'heartbeat'; payload: { minutes: number } };
-  const minutes = Number(body.payload?.minutes ?? 1);
+  const realMinutes = Number(body.payload?.minutes ?? 1);
+  const frameMode = (session.frameMode as FrameMode | null) ?? 'phase_auto';
 
   const tier = await resolveTier(db, user.id);
-  const planCap = PLANS[tier].partnerMinutesPerMonth;
-  if (planCap === -1) {
-    // Unlimited* tier — fair-use metering only; never refuse the door.
-  await db
-    .update(s.partnerSessions)
-    .set({ minutesConsumed: String(Number(session.minutesConsumed ?? 0) + minutes), minutesBudget: -1, updatedAt: new Date() })
-    .where(eq(s.partnerSessions.id, session.id));
-    return c.json({ minutesUsed: Number(session.minutesConsumed ?? 0) + minutes, minutesRemaining: -1, lowMinutesWarning: false, exhausted: false });
-  }
-  const cap = planCap + (await addonMinutes(db, user.id));
-  const consumed = await consumePartnerMinutes(db, user.id, cap, minutes, tier === 'free' ? 'pro' : undefined);
-  const remaining = Math.max(0, cap - consumed.used);
+  const budget = await resolvePartnerBudget(db, user.id, tier, session.workspaceId ?? null);
 
+  let quotaUsed: number;
+  let quotaRemaining: number;
+  let exhausted = false;
+  if (budget.unlimited) {
+    // Unlimited* tier — fair-use metering only; never refuse the door.
+    const charge = await consumePartnerQuota(db, user.id, budget, realMinutes, frameMode);
+    quotaUsed = charge.quotaUsed;
+    quotaRemaining = -1;
+  } else {
+    const charge = await consumePartnerQuota(
+      db, user.id, budget, realMinutes, frameMode, tier === 'free' ? 'pro' : undefined,
+    );
+    quotaUsed = charge.quotaUsed;
+    quotaRemaining = Math.max(0, budget.quotaCap - charge.quotaUsed);
+    exhausted = charge.exhausted;
+  }
+
+  // Provider spend is tracked separately from quota so margin stays auditable.
+  const priorCostInr = Number(session.costUsd ?? 0);
+  const costInr = Number((priorCostInr + inrCostOf(realMinutes, frameMode)).toFixed(2));
+
+  const quotaConsumed = Number(session.minutesConsumed ?? 0) + realMinutes * quotaBurnFor(frameMode);
   await db
     .update(s.partnerSessions)
-    .set({ minutesConsumed: String(Number(session.minutesConsumed ?? 0) + minutes), minutesBudget: remaining, updatedAt: new Date() })
+    .set({
+      minutesConsumed: quotaConsumed.toFixed(2),
+      minutesBudget: budget.unlimited ? -1 : quotaRemaining,
+      costUsd: costInr.toFixed(2),
+      quotaBurnRate: String(quotaBurnFor(frameMode)),
+      updatedAt: new Date(),
+    })
     .where(eq(s.partnerSessions.id, session.id));
 
   return c.json({
-    minutesUsed: consumed.used,
-    minutesRemaining: remaining,
-    lowMinutesWarning: remaining <= 2 && cap > 2,
-    exhausted: consumed.used >= cap,
+    minutesUsed: Number(quotaUsed.toFixed(2)),
+    minutesRemaining: quotaRemaining,
+    quotaBurnRate: quotaBurnFor(frameMode),
+    realMinutesUsed: realMinutes,
+    // Amber warning fires at 20% remaining (changes.md §6) — cooking cannot be
+    // paused to deal with a paywall, so the warning arrives early.
+    lowMinutesWarning: quotaRemaining > 0 && budget.quotaCap > 0
+      ? quotaRemaining <= budget.quotaCap * 0.2
+      : false,
+    exhausted,
   });
 });
 
@@ -259,12 +316,23 @@ partnerRoutes.get('/sessions/:id', async (c) => {
   if (!db) throw err.provider('Database unavailable');
   const session = await ownedSession(db, c.req.param('id'), user.id);
 
-  // Live minutes balance rides the detail payload (-1 = unlimited*).
+  // Live minutes balance rides the detail payload (-1 = unlimited*). The
+  // quota projection (changes.md §6) is what the in-session HUD renders: the
+  // burn rate for the current mode plus the REAL minutes that balance buys.
   const tier = await resolveTier(db, user.id);
-  const planCap = PLANS[tier].partnerMinutesPerMonth;
-  const usedTotal = Number(session.minutesConsumed ?? 0);
-  const minutesRemaining =
-    planCap === -1 ? -1 : Math.max(0, planCap + (await addonMinutes(db, user.id)) - usedTotal);
+  const budget = await resolvePartnerBudget(db, user.id, tier, session.workspaceId ?? null);
+  const frameMode = (session.frameMode as FrameMode | null) ?? 'phase_auto';
+  const projection = quotaProjection(budget, frameMode);
+  const minutesRemaining = projection.quotaRemaining;
+
+  // Latest phase the router has applied (changes.md §10) — drives the HUD copy
+  // ("I'll check back in 10 minutes") so the partner "going quiet" during a
+  // simmer never looks like a fault.
+  const lastPhaseEvent = await db.query.sessionEvents.findFirst({
+    where: (e, { and, eq }) => and(eq(e.sessionId, session.id), eq(e.kind, 'phase_change')),
+    orderBy: (e, { desc }) => [desc(e.createdAt)],
+  });
+  const phase = ((lastPhaseEvent?.payload as { to?: PartnerPhase } | null)?.to ?? null) as PartnerPhase | null;
 
   const tasks = await db.query.sessionTasks.findMany({
     where: (t, { eq }) => eq(t.sessionId, session.id),
@@ -301,6 +369,9 @@ partnerRoutes.get('/sessions/:id', async (c) => {
     endedAt: session.endedAt,
     minutesUsed: Number(session.minutesConsumed ?? 0),
     minutesRemaining,
+    ...projection,
+    frameMode,
+    phase,
     camera: session.cameraEnabled,
     language: session.language,
     summary: session.summary,
@@ -311,6 +382,172 @@ partnerRoutes.get('/sessions/:id', async (c) => {
     },
     tasks: tasks.map((t) => ({ id: `${t.sessionId}:${t.taskOrder}`, position: t.taskOrder, kind: t.kind, label: t.label, status: t.status })),
     timers: timers.map((t) => ({ id: t.id, label: t.label, endsAt: t.firesAt, status: t.state })),
+  });
+});
+
+/**
+ * PATCH /sessions/:id/frame-mode — mid-session capture-mode switch
+ * (changes.md §4, FR-3.14).
+ *
+ * This is an IN-STREAM parameter update by design: the client must never tear
+ * down the LiveKit room to change cadence. Reconnecting burns the ~10-minute
+ * socket cap and forces a resume-token round-trip (docs/03 §2.4).
+ *
+ * Debounced server-side at 5s so a UI slider cannot hammer the API and thrash
+ * the capture loop. A debounced call is a 200 with `applied: false` — it is a
+ * no-op, not an error.
+ */
+export const FRAME_MODE_MIN_INTERVAL_MS = 5_000;
+
+partnerRoutes.patch('/sessions/:id/frame-mode', validate(patchFrameModeSchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+
+  const session = await ownedSession(db, c.req.param('id'), user.id);
+  if (session.state !== 'active') {
+    throw err.conflict('Capture mode can only change while the session is active');
+  }
+  const body = c.get('validated') as { frameMode: FrameMode };
+  const to = body.frameMode;
+  const from = (session.frameMode as FrameMode | null) ?? 'phase_auto';
+
+  const tier = await resolveTier(db, user.id);
+  const budget = await resolvePartnerBudget(db, user.id, tier, session.workspaceId ?? null);
+  const projection = quotaProjection(budget, to);
+
+  // Debounce against the last APPLIED switch (not the last attempt), so a
+  // burst of identical taps settles and the final value wins.
+  const lastSwitch = await db.query.sessionEvents.findFirst({
+    where: (e, { and, eq }) => and(eq(e.sessionId, session.id), eq(e.kind, 'frame_mode_change')),
+    orderBy: (e, { desc }) => [desc(e.createdAt)],
+  });
+  const since = lastSwitch ? Date.now() - lastSwitch.createdAt.getTime() : FRAME_MODE_MIN_INTERVAL_MS;
+  if (since < FRAME_MODE_MIN_INTERVAL_MS) {
+    return c.json({
+      applied: false,
+      debounced: true,
+      retryAfterMs: FRAME_MODE_MIN_INTERVAL_MS - since,
+      frameMode: from,
+      ...projection,
+    }, 200);
+  }
+
+  if (to === from) {
+    return c.json({ applied: false, debounced: false, frameMode: from, ...projection }, 200);
+  }
+
+  await db
+    .update(s.partnerSessions)
+    .set({ frameMode: to, quotaBurnRate: String(quotaBurnFor(to)), updatedAt: new Date() })
+    .where(eq(s.partnerSessions.id, session.id));
+
+  // Telemetry (metadata only — never frame bytes). `atMinutes` attributes the
+  // switch against cost in the session ledger (changes.md §6).
+  const realMinutesElapsed = session.startedAt
+    ? Math.max(0, Math.round((Date.now() - session.startedAt.getTime()) / 60_000))
+    : 0;
+  await db.insert(s.sessionEvents).values({
+    sessionId: session.id,
+    kind: 'frame_mode_change',
+    payload: { from, to, atMinutes: realMinutesElapsed },
+  });
+
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerFrameModeChanged, { from, to });
+
+  return c.json({
+    applied: true,
+    debounced: false,
+    frameMode: to,
+    from,
+    ...projection,
+  }, 200);
+});
+
+/**
+ * POST /sessions/:id/phase — `phase_auto` routing tick (changes.md §10).
+ *
+ * The API is stateless per request, so the phase condition is evaluated here
+ * against durable session state and the last applied/probed timestamps. The
+ * worker calls this on its frame path; the mobile HUD rides the same endpoint.
+ * Only `phase_auto` sessions route — a cook who chose continuous or ondemand is
+ * never auto-downgraded.
+ */
+partnerRoutes.post('/sessions/:id/phase', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+
+  const session = await ownedSession(db, c.req.param('id'), user.id);
+  if (session.state !== 'active') throw err.conflict('Session is not active');
+
+  const frameMode = (session.frameMode as FrameMode | null) ?? 'phase_auto';
+  const tasks = await db.query.sessionTasks.findMany({
+    where: (t, { eq }) => eq(t.sessionId, session.id),
+    columns: { taskOrder: true, status: true, kind: true },
+  });
+  const timers = await db.query.sessionTimers.findMany({
+    where: (t, { and, eq }) => and(eq(t.sessionId, session.id), eq(t.state, 'running')),
+    columns: { firesAt: true, durationS: true },
+  });
+
+  const now = Date.now();
+  // A running timer's arming moment is derived from its duration: `firesAt`
+  // only tells us when it will fire, so the row's `durationS` gives us the
+  // elapsed time without adding a column to a table we do not otherwise touch.
+  const runningTimers = await db.query.sessionTimers.findMany({
+    where: (t, { and, eq }) => and(eq(t.sessionId, session.id), eq(t.state, 'running')),
+  });
+  const phaseTimers = runningTimers.map((tm) => ({
+    firesAt: tm.firesAt ? tm.firesAt.getTime() : null,
+    startedAt: tm.firesAt ? tm.firesAt.getTime() - tm.durationS * 1000 : null,
+  }));
+
+  const [lastPhase, lastQuestion] = await Promise.all([
+    db.query.sessionEvents.findFirst({
+      where: (e, { and, eq }) => and(eq(e.sessionId, session.id), eq(e.kind, 'phase_change')),
+      orderBy: (e, { desc }) => [desc(e.createdAt)],
+    }),
+    db.query.sessionEvents.findFirst({
+      where: (e, { and, eq }) => and(eq(e.sessionId, session.id), eq(e.kind, 'question')),
+      orderBy: (e, { desc }) => [desc(e.createdAt)],
+    }),
+  ]);
+
+  const currentPhase = ((lastPhase?.payload as { to?: PartnerPhase } | null)?.to ?? null) as PartnerPhase | null;
+  // A question counts as "just asked" for the same window as the hysteresis,
+  // so the qa phase ends on its own without another write.
+  const askedQuestion = Boolean(lastQuestion && now - lastQuestion.createdAt.getTime() < 30_000);
+
+  const decision = planPhase({
+    frameMode,
+    tasks,
+    runningTimers: phaseTimers,
+    askedQuestion,
+    currentPhase,
+    lastPhaseChangeAt: lastPhase?.createdAt.getTime() ?? null,
+    now,
+  });
+
+  if (decision.changed && decision.routed) {
+    await db.insert(s.sessionEvents).values({
+      sessionId: session.id,
+      kind: 'phase_change',
+      payload: {
+        from: currentPhase,
+        to: decision.phase,
+        taskId: tasks.find((t) => t.status === 'active')?.taskOrder ?? null,
+      },
+    });
+  }
+
+  return c.json({
+    phase: decision.phase,
+    changed: decision.changed,
+    debouncing: decision.debouncing,
+    routed: decision.routed,
+    frameIntervalMs: decision.frameIntervalMs,
+    frameMode,
   });
 });
 
@@ -360,6 +597,40 @@ partnerRoutes.post('/sessions/:id/end', validate(endPartnerSessionSchema), async
   // Summary card → cook history + memory (FR-3.11) runs in the worker.
   void triggerTask(c.env, 'session-summary', { sessionId: session.id });
 
+  // NF4 Cooking IQ: upsert per-recipe technique stats from this session's
+  // durable rows (numeric aggregates only). B1: workspace sessions also
+  // produce a compliance row for the consistency dashboard.
+  try {
+    const { upsertTechniqueStats, computeSessionCompliance, sessionOnPathRate } = await import('../services/techniqueStats');
+    const onPathRate = await sessionOnPathRate(db, session.id);
+    const sessionSeconds = Math.max(0, durationMin) * 60;
+    await upsertTechniqueStats(db, {
+      userId: user.id,
+      recipeId: session.recipeId,
+      sessionSeconds,
+      substitutionsCount: session.substitutionsCount ?? 0,
+      rating: body.rating ?? null,
+      visionOnPathRate: onPathRate,
+    });
+    if (session.workspaceId) {
+      await computeSessionCompliance(db, {
+        sessionId: session.id,
+        workspaceId: session.workspaceId,
+        recipeId: session.recipeId,
+        cookUserId: user.id,
+        durationSec: sessionSeconds,
+        substitutionsCount: session.substitutionsCount ?? 0,
+      });
+    }
+    const tierNow = await resolveTier(db, user.id);
+    if (PLANS[tierNow].cookingIqInsights) {
+      void triggerTask(c.env, 'technique-insight', { userId: user.id, recipeId: session.recipeId });
+    }
+  } catch (e) {
+    // Analytics finalize is best-effort — never fail the cook's end call.
+    console.warn('[partner] finalize analytics failed:', e instanceof Error ? e.message : e);
+  }
+
   // North-star numerator + session-quality metric (PRD §11 completion rate).
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerSessionEnded, {
     recipe_id: session.recipeId,
@@ -368,8 +639,10 @@ partnerRoutes.post('/sessions/:id/end', validate(endPartnerSessionSchema), async
   });
 
   const tier = await resolveTier(db, user.id);
-  const planCap = PLANS[tier].partnerMinutesPerMonth;
-  const cap = planCap === -1 ? -1 : planCap + (await addonMinutes(db, user.id));
+  const budget = await resolvePartnerBudget(db, user.id, tier, session.workspaceId ?? null);
+  const frameMode = (session.frameMode as FrameMode | null) ?? 'phase_auto';
+  const projection = quotaProjection(budget, frameMode);
+  const cap = budget.unlimited ? -1 : budget.quotaCap;
 
   // Pantry-decrement proposal: what the recipe consumed, for one-tap confirm.
   const ingredients = await db.query.recipeIngredients.findMany({
@@ -387,7 +660,9 @@ partnerRoutes.post('/sessions/:id/end', validate(endPartnerSessionSchema), async
 
   return c.json({
     minutesUsed,
-    minutesRemaining: cap === -1 ? -1 : Math.max(0, cap - minutesUsed),
+    minutesRemaining: cap === -1 ? -1 : projection.quotaRemaining,
+    ...projection,
+    frameMode,
     summary: summaryCard,
     pantryDecrementProposal,
     // FR-3.13: every summary carries the uncertainty disclaimer.
@@ -906,6 +1181,47 @@ partnerRoutes.post('/sessions/:id/replan', validate(replanSubstitutionSchema), a
     }
   }
 
+  // NF7 health guardian: household profiles gate the swap too. A FATAL
+  // profile hit is refused outright (same posture as the declared-allergy
+  // block); moderate/mild hits ride the existing double-confirm gate below.
+  const { conflictsForIngredients } = await import('./dietary');
+  const guardianConflicts = await conflictsForIngredients(db, user.id, [
+    sub.toIngredient,
+    ...(sub.allergens ?? []),
+  ]);
+  const fatalGuardian = guardianConflicts.filter((gc) => gc.severity === 'fatal');
+  if (fatalGuardian.length > 0) {
+    await db.insert(s.sessionEvents).values({
+      sessionId: session.id,
+      kind: 'safety_warning',
+      payload: { event: 'guardian_block', substitution: sub, conflicts: fatalGuardian },
+    });
+    throw err.validation(
+      `This swap conflicts with ${fatalGuardian.map((g) => g.memberName).join(', ')}'s health profile — blocked for safety`,
+      { guardian: fatalGuardian.map((g) => `${g.memberName}:${g.matchedOn.join('|')}`) },
+    );
+  }
+
+  // NF5 substitution graph: resolve the swap from the community graph BEFORE
+  // any model pass — deterministic, cheaper, and it feeds the announcement.
+  // Client-supplied ratio/technique always win over stored ones.
+  let graphHit: { source: string; ratioText: string | null; techniqueDelta: string | null; flavorNote: string | null } | null = null;
+  const { lookupForPair } = await import('./substitutions');
+  const graphRow = await lookupForPair(db, sub.fromIngredient, sub.toIngredient);
+  if (graphRow) {
+    if (sub.quantityRatio == null && graphRow.ratioText) {
+      const parsed = Number(graphRow.ratioText);
+      if (Number.isFinite(parsed) && parsed > 0) sub.quantityRatio = parsed;
+    }
+    if (!sub.technique && graphRow.techniqueDelta) sub.technique = graphRow.techniqueDelta;
+    if (!sub.note && graphRow.flavorNote) sub.note = graphRow.flavorNote;
+    graphHit = { source: graphRow.source, ratioText: graphRow.ratioText, techniqueDelta: graphRow.techniqueDelta, flavorNote: graphRow.flavorNote };
+    await db.update(s.substitutions).set({ useCount: graphRow.useCount + 1 }).where(eq(s.substitutions.id, graphRow.id));
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.substitutionGraphHit, {
+      fromKey: graphRow.fromKey, toKey: graphRow.toKey,
+    });
+  }
+
   const { replanSubstitution } = await import('../lib/substitutionReplan');
   const result = replanSubstitution({
     tasks: allTasks.map((t) => ({
@@ -932,7 +1248,9 @@ partnerRoutes.post('/sessions/:id/replan', validate(replanSubstitutionSchema), a
   // Allergen double-confirm (docs/09 §11): when the swap introduces an
   // allergen and the caller has NOT confirmed, NOTHING persists — the client
   // shows the warning and re-POSTs with confirmed:true.
-  if (result.requiresConfirm && !sub.confirmed) {
+  // NF7 extends the same gate to moderate/mild household-profile conflicts.
+  const guardianModerate = guardianConflicts.some((gc) => gc.severity !== 'fatal');
+  if ((result.requiresConfirm || guardianModerate) && !sub.confirmed) {
     const introduced = (sub.allergens ?? []).filter((a) => a.trim().length > 0);
     await db.insert(s.sessionEvents).values({
       sessionId: session.id,
@@ -941,13 +1259,18 @@ partnerRoutes.post('/sessions/:id/replan', validate(replanSubstitutionSchema), a
         substitution: sub,
         requiresConfirm: true,
         allergens: introduced,
+        guardianConflicts,
         announcedText: result.announcement,
       },
+    });
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.guardianCheck, {
+      surface: 'replan', conflicts: guardianConflicts.length,
     });
     return c.json(
       {
         requiresConfirm: true,
         allergens: introduced,
+        guardianConflicts,
         announcement: result.announcement,
         rewrittenTaskOrders: result.rewrittenOrders,
       },
@@ -1060,6 +1383,9 @@ partnerRoutes.post('/sessions/:id/replan', validate(replanSubstitutionSchema), a
       invalidatedTimerOrders: result.invalidatedTimerOrders,
       cancelledTimers,
       announcedText: result.announcement,
+      // NF5: when the community graph (not a model pass) supplied the swap's
+      // ratio/technique, record it so replans are auditable by source.
+      graphHit,
     },
   });
   await db
@@ -1089,6 +1415,28 @@ function escapeRegExp(s: string): string {
 
 // ── Vision path-check (FR-3.4): client-driven frame compare, process-only ──
 
+/** NF1 "cook with the video" telemetry (new_features.md): the client reports
+ *  sync usage + step replays so the KPI dashboards can measure the feature.
+ *  Gated on the videoSync entitlement — free callers get a clean 402. */
+partnerRoutes.post('/sessions/:id/video-events', validate(videoSyncEventSchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const session = await ownedSession(db, c.req.param('id'), user.id);
+  const tier = await resolveTier(db, user.id);
+  if (!PLANS[tier].videoSync) {
+    throw err.entitlementPlan('Synced video cooking requires Pro or higher');
+  }
+  const body = c.get('validated') as { recipeId: string; stepOrder?: number };
+  if (body.recipeId !== session.recipeId) throw err.validation('recipeId does not match this session');
+  if (body.stepOrder != null) {
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.stepReplayed, { recipeId: body.recipeId, stepOrder: body.stepOrder });
+  } else {
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.videoSyncUsed, { recipeId: body.recipeId });
+  }
+  return c.json({ ok: true });
+});
+
 partnerRoutes.post('/sessions/:id/frame-check', validate(frameCheckSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -1097,6 +1445,10 @@ partnerRoutes.post('/sessions/:id/frame-check', validate(frameCheckSchema), asyn
   if (session.state === 'ended') throw err.conflict('Session already ended');
   if (!session.cameraEnabled) throw err.validation('camera is disabled for this session');
   if (!c.env.GEMINI_API_KEY) throw err.provider('Vision check unavailable without GEMINI_API_KEY');
+  // Free's vision trial is the first 2 of its 5 minutes — a spent trial blocks
+  // the camera server-side rather than failing silently mid-cook.
+  const frameTier = await resolveTier(db, user.id);
+  await assertVisionEntitled(db, user.id, frameTier);
 
   const body = c.get('validated') as { frameBase64: string; stepOrder?: number };
   const active = await db.query.sessionTasks.findFirst({
@@ -1269,21 +1621,30 @@ partnerRoutes.get('/minutes-balance', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
+  // Pooled for Team (per-seat × seats, summed across members); personal
+  // counters otherwise. `includedMinutes` is the per-seat figure so the client
+  // can render "100/seat × 4 seats" instead of an unexplained total.
   const tier = await resolveTier(db, user.id);
-  const used = await minutesUsed(db, user.id);
-  const addon = await addonMinutes(db, user.id);
+  const budget = await resolvePartnerBudget(db, user.id, tier, c.get('workspaceId') ?? null);
   const included = PLANS[tier].partnerMinutesPerMonth;
-  // -1 = unlimited* fair-use — report as-is, never clamp to 0.
-  const remaining = included === -1 ? -1 : Math.max(0, included + addon - used);
 
   return c.json({
     plan: tier,
     includedMinutes: included,
-    usedMinutes: used,
-    addonMinutes: addon,
-    remainingMinutes: remaining,
+    usedMinutes: budget.quotaUsed,
+    addonMinutes: budget.addonMinutes,
+    remainingMinutes: budget.quotaRemaining,
+    totalMinutes: budget.quotaCap,
+    pooled: budget.pooled,
+    seats: budget.seats,
+    // All three capture modes' projections, so the mode sheet can show real
+    // minutes per option (changes.md §5) without a second round-trip.
+    projections: {
+      continuous: quotaProjection(budget, 'continuous').estimatedRealMinutesRemaining,
+      phase_auto: quotaProjection(budget, 'phase_auto').estimatedRealMinutesRemaining,
+      ondemand: quotaProjection(budget, 'ondemand').estimatedRealMinutesRemaining,
+    },
     resetsAt: null,
-    pooled: tier === 'team',
     workspaceId: c.get('workspaceId') ?? null,
   });
 });
@@ -1382,6 +1743,9 @@ partnerRoutes.post('/tts', validate(z.object({ text: z.string().min(1).max(500),
 });
 
 // ── metering helpers ──
+// Quota accounting lives in services/partnerMetering (burn-rate aware, Team
+// pooling aware). These two thin readers remain because callers outside the
+// route (ops dashboards, tests) read the raw counter columns.
 export async function minutesUsed(db: DbClient, userId: string): Promise<number> {
   const row = await db.query.usageCounters.findFirst({
     where: (u, { and, eq }) => and(eq(u.userId, userId), eq(u.periodKind, 'monthly')),
@@ -1394,14 +1758,4 @@ export async function addonMinutes(db: DbClient, userId: string): Promise<number
     where: (u, { and, eq }) => and(eq(u.userId, userId), eq(u.periodKind, 'monthly')),
   });
   return Number(row?.addonMinutesBalance ?? 0);
-}
-
-async function remainingMinutes(db: DbClient, userId: string, tier: string): Promise<number> {
-  const plan = PLANS[tier as keyof typeof PLANS];
-  // -1 = unlimited* — the caller treats Infinity as "never refuse".
-  const cap = plan === undefined ? 10 : (PLANS[tier as keyof typeof PLANS] as typeof PLANS['free']).partnerMinutesPerMonth;
-  if (cap === -1) return Infinity;
-  const used = await minutesUsed(db, userId);
-  const addon = await addonMinutes(db, userId);
-  return Math.max(0, cap + addon - used);
 }

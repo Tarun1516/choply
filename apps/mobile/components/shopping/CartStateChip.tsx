@@ -1,9 +1,11 @@
 // Cart state pill shared by the shopping list + detail screens. Labels reuse
 // the strict shopping.cartState_* i18n keys (no free-text states on screen).
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import type { CartState } from '@/lib/shoppingApi';
+import AppText from '@/components/AppText';
 
 /** Exhaustive so a new server state can't render an untranslated chip. */
 export function cartStateLabel(state: CartState): string {
@@ -48,13 +50,13 @@ export default function CartStateChip({ state }: { state: CartState }) {
         borderWidth: 1,
         borderColor: color,
         backgroundColor: theme.surfaceMuted,
-        paddingHorizontal: 10,
-        paddingVertical: 3,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
       }}
     >
-      <Text style={{ color, fontSize: 11, fontWeight: '700', letterSpacing: 0.3 }}>
+      <AppText style={{ color, ...typeScale.overline, letterSpacing: 0.3 }}>
         {cartStateLabel(state)}
-      </Text>
+      </AppText>
     </View>
   );
 }

@@ -21,7 +21,7 @@ const repoRoot = resolve(here, '..', '..', '..');
 const read = (p: string) => readFileSync(join(repoRoot, p), 'utf8');
 
 const picker = read('apps/mobile/components/MealSlotPicker.tsx');
-const screen = read('apps/mobile/app/calendar/index.tsx');
+const screen = read('apps/mobile/app/(tabs)/calendar.tsx');
 const route = read('apps/api/src/routes/calendar.ts');
 const migration = read('packages/db/drizzle/0024_calendar_exception_slot.sql');
 

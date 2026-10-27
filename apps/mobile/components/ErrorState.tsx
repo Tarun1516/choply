@@ -1,9 +1,12 @@
 // ErrorState: shown when a load fails. Mirrors EmptyState but uses theme.error
 // and a retry CTA. Distinct from ErrorBoundary (which catches render errors).
-import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface ErrorStateProps {
   message?: string;
@@ -24,16 +27,16 @@ export default function ErrorState({
   return (
     <View
       style={[
-        { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
+        { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
         style,
       ]}
       accessibilityRole="alert"
       accessibilityLabel={resolvedMessage}
     >
-      <Text style={{ fontSize: 40 }}>⚠️</Text>
-      <Text style={{ color: theme.error, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>
+      <Icon name="alert-triangle" size={40} color={theme.error} />
+      <AppText style={{ color: theme.error, ...typeScale.titleM, textAlign: 'center' }}>
         {resolvedMessage}
-      </Text>
+      </AppText>
       {onRetry ? (
         <Button label={resolvedRetryLabel} onPress={onRetry} variant="primary" style={{ marginTop: 8 }} />
       ) : null}

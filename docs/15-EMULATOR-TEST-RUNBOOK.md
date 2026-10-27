@@ -57,13 +57,22 @@ When the .apk is ready:
 
 ```bash
 # boot the AVD
-emulator -avd Pixel_10_Pro_API_34
+emulator -avd Pixel_10_Pro
 # install + launch
 adb install -r build/choply-dev.apk
 adb shell am start -n app.choply/.MainActivity
 ```
 
 Alternatively press **Run → Run 'app'** in Android Studio after `eas build --profile development --platform android` completes the Gradle sync.
+
+**Faster local alternative (verified on this machine):** skip EAS and the dev client entirely —
+
+```bash
+# from repo root; builds, installs and launches the debug-signed release APK
+ORG_GRADLE_PROJECT_reactNativeArchitectures=x86_64 pnpm --filter @choply/mobile android:release
+```
+
+The arch override drops the first build from tens of minutes to ~3–4 minutes; without it Gradle builds every ABI. The release APK bundles JS at build time, so a new `.env` requires a rebuild. See the README's "Run the app" section for details.
 
 ## 3. Sign in + enable Cooking Partner
 

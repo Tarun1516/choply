@@ -4,11 +4,13 @@
 // location, brand and purchase-price fields the PRD names were readable on the
 // API but not editable anywhere in the app.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router, useLocalSearchParams } from 'expo-router';
 import { listPantry, updatePantryItem, type PantryInput } from '@/lib/endpoints';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 const QUALITY_OPTIONS: {
   value: NonNullable<PantryInput['quality']>;
@@ -96,11 +98,11 @@ export default function PantryItemScreen() {
     );
   }
 
-  const chipBase = { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 } as const;
+  const chipBase = { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1 } as const;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('pantry.editItem')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('pantry.editItem')}</AppText>
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
@@ -118,7 +120,7 @@ export default function PantryItemScreen() {
         />
       </View>
 
-      <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>{t('pantry.qualityFresh')}</Text>
+      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>{t('pantry.qualityFresh')}</AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {QUALITY_OPTIONS.map((opt) => {
           const selected = quality === opt.value;
@@ -131,7 +133,7 @@ export default function PantryItemScreen() {
               accessibilityLabel={t(opt.labelKey)}
               style={[chipBase, { borderColor: selected ? theme.warning : theme.border, backgroundColor: selected ? theme.surfaceMuted : theme.surface }]}
             >
-              <Text style={{ color: selected ? theme.warning : theme.text, fontWeight: '600', fontSize: 13 }}>{t(opt.labelKey)}</Text>
+              <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.bodyStrong }}>{t(opt.labelKey)}</AppText>
             </Pressable>
           );
         })}
@@ -149,7 +151,7 @@ export default function PantryItemScreen() {
               accessibilityLabel={t(opt.labelKey)}
               style={[chipBase, { borderColor: selected ? theme.ai : theme.border, backgroundColor: selected ? theme.aiSoft : theme.surface }]}
             >
-              <Text style={{ color: selected ? theme.ai : theme.text, fontWeight: '600', fontSize: 13 }}>{t(opt.labelKey)}</Text>
+              <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.bodyStrong }}>{t(opt.labelKey)}</AppText>
             </Pressable>
           );
         })}
@@ -193,9 +195,9 @@ export default function PantryItemScreen() {
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel={t('pantry.saveChanges')}
-        style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
+        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
       >
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.saveChanges')}</Text>}
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.saveChanges')}</AppText>}
       </Pressable>
     </ScrollView>
   );

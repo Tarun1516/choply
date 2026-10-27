@@ -1,12 +1,14 @@
 // Calendar entry detail: servings scale, inventory flags, reminders (FR-5.2/5.3)
 // + "Cooked it" post-cook flow (FR-5.4): mark cooked → one-tap pantry decrement.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, Alert, ScrollView, TextInput } from 'react-native';
+import { View, Pressable, ActivityIndicator, Alert, ScrollView, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { syncMealReminders, cancelMealReminders } from '@/lib/notifications';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 interface Entry { id: string; date: string; slot: string; servings: number; recipeTitle?: string; inventoryFlags: { kind: string; ingredientName: string }[] }
 interface InventoryCheck { flags: { ingredientName: string; kind: string; have?: { value: number; unit: string }; need: { value: number; unit: string }; expiryDate?: string }[]; shoppingDraftHint: { items: { name: string; quantity: number; unit: string }[] } }
@@ -128,60 +130,60 @@ export default function CalendarEntryScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text }}>{entry.recipeTitle ?? slotLabel(entry.slot)} · {entry.date}</Text>
-      <Text style={{ color: theme.textSecondary }}>{slotLabel(entry.slot)} · {entry.servings} {t('calendar.servings')}</Text>
+      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{entry.recipeTitle ?? slotLabel(entry.slot)} · {entry.date}</AppText>
+      <AppText style={{ color: theme.textSecondary }}>{slotLabel(entry.slot)} · {entry.servings} {t('calendar.servings')}</AppText>
 
       {/* FR-5.5 serving-aware scaling on existing entries */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <Text style={{ fontWeight: '600', color: theme.text }}>{t('calendar.servingsLabel')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.servingsLabel')}</AppText>
         <Pressable
           onPress={() => void saveServings((servingsDraft ?? entry.servings) - 1)}
           accessibilityRole="button"
           accessibilityLabel="fewer servings"
-          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 6 }}
+          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
         >
-          <Text style={{ fontWeight: '700', color: theme.text }}>−</Text>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>−</AppText>
         </Pressable>
-        <Text style={{ fontWeight: '700', minWidth: 24, textAlign: 'center', color: theme.text }}>{servingsDraft ?? entry.servings}</Text>
+        <AppText style={{ fontWeight: '700', minWidth: 24, textAlign: 'center', color: theme.text }}>{servingsDraft ?? entry.servings}</AppText>
         <Pressable
           onPress={() => void saveServings((servingsDraft ?? entry.servings) + 1)}
           accessibilityRole="button"
           accessibilityLabel="more servings"
-          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 6 }}
+          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
         >
-          <Text style={{ fontWeight: '700', color: theme.text }}>+</Text>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>+</AppText>
         </Pressable>
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '600', color: theme.text }}>{t('calendar.inventoryFlags')}</Text>
+        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.inventoryFlags')}</AppText>
         {check?.flags?.length ? (
           <>
             {check.flags.map((f) => (
-              <View key={f.ingredientName} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 10, borderRadius: 12, backgroundColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error + '18' : theme.warning + '22', borderWidth: 1, borderColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error : theme.warning }}>
-                <Text style={{ fontWeight: '600', color: theme.text }}>{f.ingredientName}</Text>
-                <Text style={{ color: f.kind === 'missing' ? theme.error : f.kind === 'expired' ? theme.error : theme.warning }}>{f.kind}</Text>
+              <View key={f.ingredientName} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error + '18' : theme.warning + '22', borderWidth: 1, borderColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error : theme.warning }}>
+                <AppText style={{ fontWeight: '600', color: theme.text }}>{f.ingredientName}</AppText>
+                <AppText style={{ color: f.kind === 'missing' ? theme.error : f.kind === 'expired' ? theme.error : theme.warningText }}>{f.kind}</AppText>
               </View>
             ))}
             <Pressable onPress={addToShopping} style={{ padding: 12, borderRadius: 999, alignItems: 'center', backgroundColor: theme.ai }}>
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</AppText>
             </Pressable>
           </>
         ) : (
-          <Text style={{ color: theme.success }}>{t('calendar.allIngredientsFresh')}</Text>
+          <AppText style={{ color: theme.success }}>{t('calendar.allIngredientsFresh')}</AppText>
         )}
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '600', color: theme.text }}>{t('calendar.remindersLabel')}</Text>
+        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.remindersLabel')}</AppText>
         {reminders.data.length === 0 ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{t('calendar.noRemindersSet')}</Text>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.noRemindersSet')}</AppText>
         ) : (
           reminders.data.map((r) => (
-            <View key={r.offsetMinutes} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
-              <Text style={{ color: theme.text }}>{r.offsetMinutes >= 12 * 60 ? t('calendar.dayOf0800') : t('calendar.minBefore', { count: r.offsetMinutes })}</Text>
+            <View key={r.offsetMinutes} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
+              <AppText style={{ color: theme.text }}>{r.offsetMinutes >= 12 * 60 ? t('calendar.dayOf0800') : t('calendar.minBefore', { count: r.offsetMinutes })}</AppText>
               <Pressable onPress={() => removeReminder(r.offsetMinutes)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                <Text style={{ color: theme.error }}>{t('calendar.remove')}</Text>
+                <AppText style={{ color: theme.error }}>{t('calendar.remove')}</AppText>
               </Pressable>
             </View>
           ))
@@ -195,17 +197,17 @@ export default function CalendarEntryScreen() {
             placeholderTextColor={theme.textSecondary}
             style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.surface }}
           />
-          <Pressable onPress={addReminder} disabled={saving} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.primary }}>
-            <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</Text>
+          <Pressable onPress={addReminder} disabled={saving} style={{ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: theme.primary }}>
+            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</AppText>
           </Pressable>
         </View>
       </View>
 
       <Pressable onPress={markCooked} style={{ padding: 12, borderRadius: 999, alignItems: 'center', backgroundColor: theme.primary }}>
-        <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.iCookedThisToday')}</Text>
+        <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.iCookedThisToday')}</AppText>
       </Pressable>
       <Pressable onPress={() => router.back()} style={{ padding: 12, alignItems: 'center' }}>
-        <Text style={{ color: theme.textSecondary }}>{t('common.back')}</Text>
+        <AppText style={{ color: theme.textSecondary }}>{t('common.back')}</AppText>
       </Pressable>
     </ScrollView>
   );

@@ -38,6 +38,13 @@ import { auditRoutes } from './routes/audit';
 import { usageRoutes } from './routes/usage';
 import { profileRoutes } from './routes/profile';
 import { voiceRoutes, voicePublicRoutes } from './routes/voiceNotes';
+import { savingsRoutes } from './routes/savings';
+import { dietaryRoutes } from './routes/dietary';
+import { substitutionRoutes } from './routes/substitutions';
+import { heirloomRoutes, heirloomPublicRoutes } from './routes/heirlooms';
+import { creatorRoutes } from './routes/creator';
+import { opsRoutes } from './routes/ops';
+import { cookingIqRoutes } from './routes/cookingIq';
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -53,11 +60,27 @@ app.use('*', async (c, next) => {
 app.route('/v1/billing', billingPublicRoutes);
 app.route('/v1/public', publicRoutes);
 app.route('/v1/public', voicePublicRoutes);
+app.route('/v1/public', heirloomPublicRoutes);
 app.route('/v1/webhooks', ondcRoutes);
 app.route('/v1/sso', samlRoutes);
 app.route('/v1/scim', scimRoutes);
 app.route('/v1/mcp', mcpServer);
 app.get('/v1/health', (c) => c.json({ ok: true }));
+// B3 (new_features.md): dependency posture for status-page/SLA monitoring.
+// Booleans only — never secret values, never key material.
+app.get('/v1/status', (c) => c.json({
+  ok: true,
+  time: new Date().toISOString(),
+  dependencies: {
+    database: Boolean(c.env.DATABASE_URL),
+    mediaBucket: Boolean(c.env.MEDIA_BUCKET),
+    livekit: Boolean(c.env.LIVEKIT_URL && c.env.LIVEKIT_API_KEY),
+    geminiLive: Boolean(c.env.GEMINI_EPHEMERAL_URL || c.env.GEMINI_API_KEY),
+    stt: Boolean(c.env.SARVAM_API_KEY),
+    payments: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+    jobQueue: Boolean(c.env.TRIGGER_SECRET_KEY),
+  },
+}));
 
 // ── Authenticated v1 ──
 // Middleware order (docs/06-API-Specification.md §5.1; fixed by PRD):
@@ -104,6 +127,16 @@ api.route('/billing', billingRoutes);
 api.route('/usage', usageRoutes);
 api.route('/audit', auditRoutes);
 api.route('/admin', adminRoutes);
+// §9.8 (new_features.md): NF3 savings, NF7 guardian, NF5 graph, NF2 heirlooms,
+// NF6 creator storefront, B1/B2 ops dashboards. `/creator` (singular) avoids
+// colliding with community's `/creators/:id/follow` mounted at root.
+api.route('/savings', savingsRoutes);
+api.route('/dietary', dietaryRoutes);
+api.route('/substitutions', substitutionRoutes);
+api.route('/heirlooms', heirloomRoutes);
+api.route('/creator', creatorRoutes);
+api.route('/ops', opsRoutes);
+api.route('/cooking-iq', cookingIqRoutes);
 
 app.route('/v1', api);
 app.route('/v1', authRoutes);

@@ -1,8 +1,11 @@
 // FeatureHint: a small inline tooltip that points at a feature. Can be
 // rendered as a callout above a UI element.
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface FeatureHintProps {
   title: string;
@@ -37,11 +40,11 @@ export default function FeatureHint({
       ]}
       accessibilityRole="alert"
     >
-      <Text style={{ fontSize: 16, color: theme.ai }}>💡</Text>
+      <Icon name="lightbulb" size={20} color={theme.ai} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>{title}</Text>
+        <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{title}</AppText>
         {body ? (
-          <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }}>{body}</Text>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>{body}</AppText>
         ) : null}
       </View>
       {dismissible && onDismiss ? (
@@ -51,7 +54,7 @@ export default function FeatureHint({
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
         >
-          <Text style={{ color: theme.ai, fontSize: 14, fontWeight: '700' }}>×</Text>
+          <AppText style={{ color: theme.ai, ...typeScale.bodyStrong,}}>×</AppText>
         </Pressable>
       ) : null}
     </View>

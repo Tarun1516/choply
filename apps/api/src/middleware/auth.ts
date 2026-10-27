@@ -42,13 +42,11 @@ export const auth: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   if (!issuer) throw err.clerkNotConfigured();
   let payload: JWTPayload;
   try {
+    // Clerk session JWTs are RS256, verified against the issuer's published
+    // JWKS. This is the ONLY acceptance path — no HS256/dev gate exists.
     const options = { issuer, ...(c.env.CLERK_AUDIENCE ? { audience: c.env.CLERK_AUDIENCE } : {}) };
-    if (c.env.CLERK_TEST_HS_SECRET) {
-      ({ payload } = await jwtVerify(header.slice(7), new TextEncoder().encode(c.env.CLERK_TEST_HS_SECRET), { ...options, algorithms: ['HS256'] }));
-    } else {
-      const url = c.env.CLERK_JWKS_URL?.trim() || `${issuer.replace(/\/$/, '')}/.well-known/jwks.json`;
-      ({ payload } = await jwtVerify(header.slice(7), createRemoteJWKSet(new URL(url)), { ...options, algorithms: ['RS256'] }));
-    }
+    const url = c.env.CLERK_JWKS_URL?.trim() || `${issuer.replace(/\/$/, '')}/.well-known/jwks.json`;
+    ({ payload } = await jwtVerify(header.slice(7), createRemoteJWKSet(new URL(url)), { ...options, algorithms: ['RS256'] }));
     if (typeof payload.sub !== 'string' || !payload.sub) throw err.authInvalid();
   } catch (error) {
     if (error instanceof ApiError) throw error;

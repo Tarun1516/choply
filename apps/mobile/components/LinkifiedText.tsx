@@ -1,7 +1,9 @@
 // LinkifiedText: renders text with auto-detected URLs turned into tappable
 // links. Stays in the React Native core (no link lib dep).
-import { Text, type StyleProp, type TextStyle } from 'react-native';
+import { type StyleProp, type TextStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"]+|www\.[^\s<>"]+/gi;
 
@@ -26,21 +28,21 @@ export default function LinkifiedText({ text, onLinkPress, style, numberOfLines 
   if (lastIndex < text.length) chunks.push({ value: text.slice(lastIndex), isLink: false });
 
   return (
-    <Text style={[{ color: theme.text, fontSize: 14, lineHeight: 20 }, style]} numberOfLines={numberOfLines}>
+    <AppText style={[{ color: theme.text, ...typeScale.body,lineHeight: 20 }, style]} numberOfLines={numberOfLines}>
       {chunks.map((c, i) =>
         c.isLink ? (
-          <Text
+          <AppText
             key={i}
             style={{ color: theme.primary, textDecorationLine: 'underline' }}
             onPress={() => onLinkPress?.(c.value)}
             accessibilityRole="link"
           >
             {c.value}
-          </Text>
+          </AppText>
         ) : (
-          <Text key={i}>{c.value}</Text>
+          <AppText key={i}>{c.value}</AppText>
         ),
       )}
-    </Text>
+    </AppText>
   );
 }

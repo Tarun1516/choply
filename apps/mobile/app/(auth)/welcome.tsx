@@ -7,14 +7,17 @@
 // Responsive (task C1): the content lives in a ScrollView inside a
 // width-capped, safe-area-inset column, so a 5" handset, a notched phone and a
 // tablet all get a layout that fits instead of a fixed-size block overflowing.
-import { View, Text, Pressable, ActivityIndicator, Image, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Pressable, ActivityIndicator, Image, ScrollView, useWindowDimensions } from 'react-native';
+import { typeScale } from '@choply/config';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
+import { wasSessionExpired, clearSessionExpiredFlag } from '@/lib/session';
 import { useSession } from '@/lib/session';
 import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 /** Content never grows past this; the illustration is the widest element. */
 const MAX_CONTENT_WIDTH = 420;
@@ -25,6 +28,13 @@ export default function WelcomeScreen() {
   const { width } = useWindowDimensions();
   const { user, loading, signOut } = useSession();
   const [signingOut, setSigningOut] = useState(false);
+  // Consume-on-read: the "session expired" explanation shows exactly once, at
+  // the moment the cook lands back on the auth screen after a 401 sign-out.
+  const [expired] = useState(() => {
+    const was = wasSessionExpired();
+    if (was) clearSessionExpiredFlag();
+    return was;
+  });
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -56,6 +66,16 @@ export default function WelcomeScreen() {
       }}
     >
       <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignItems: 'center', gap: 16 }}>
+        {expired ? (
+          <View
+            style={{ width: '100%', padding: 12, borderRadius: 12, backgroundColor: theme.warning, gap: 4 }}
+            accessibilityRole="alert"
+            accessibilityLabel={`${t('auth.sessionExpiredTitle')}. ${t('auth.sessionExpiredBody')}`}
+          >
+            <AppText style={{ color: theme.onWarning, fontWeight: '700' }}>{t('auth.sessionExpiredTitle')}</AppText>
+            <AppText style={{ color: theme.onWarning, fontSize: 13 }}>{t('auth.sessionExpiredBody')}</AppText>
+          </View>
+        ) : null}
         <Image
           source={Illustrations.welcome}
           style={{ width: illustrationWidth, height: illustrationHeight, borderRadius: 20 }}
@@ -63,8 +83,8 @@ export default function WelcomeScreen() {
           accessibilityIgnoresInvertColors
           accessibilityLabel={t('auth.welcomeSubtitle')}
         />
-        <Text style={{ fontSize: 32, fontWeight: '700', textAlign: 'center' }}>{t('common.appName')}</Text>
-        <Text style={{ textAlign: 'center' }}>{t('auth.welcomeSubtitle')}</Text>
+        <AppText style={{ ...typeScale.displayXL, textAlign: 'center' }}>{t('common.appName')}</AppText>
+        <AppText style={{ textAlign: 'center' }}>{t('auth.welcomeSubtitle')}</AppText>
         {loading ? (
           <ActivityIndicator size="large" color={theme.primary} style={{ marginVertical: 24 }} />
         ) : user ? (
@@ -80,45 +100,45 @@ export default function WelcomeScreen() {
                 alignSelf: 'center',
               }}
             >
-              <Text style={{ color: theme.onPrimary, fontSize: 28, fontWeight: '700' }}>{initial}</Text>
+              <AppText style={{ color: theme.onPrimary, ...typeScale.displayL,}}>{initial}</AppText>
             </View>
-            <Text style={{ fontWeight: '600', textAlign: 'center' }}>{user.displayName ?? user.email ?? ''}</Text>
+            <AppText style={{ fontWeight: '600', textAlign: 'center' }}>{user.displayName ?? user.email ?? ''}</AppText>
             <Pressable
               onPress={() => router.replace('/(tabs)/home')}
-              style={{ padding: 14, backgroundColor: theme.primary, borderRadius: 12, alignItems: 'center' }}
+              style={{ padding: 16, backgroundColor: theme.primary, borderRadius: 12, alignItems: 'center' }}
               accessibilityRole="button"
               accessibilityLabel={t('common.continue')}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.continue')}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.continue')}</AppText>
             </Pressable>
             <Pressable
               onPress={() => void handleSignOut()}
               disabled={signingOut}
-              style={{ padding: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 12, alignItems: 'center' }}
+              style={{ padding: 16, borderWidth: 1, borderColor: theme.border, borderRadius: 12, alignItems: 'center' }}
               accessibilityRole="button"
               accessibilityLabel="Sign out"
             >
-              {signingOut ? <ActivityIndicator color={theme.primary} /> : <Text style={{ fontWeight: '600' }}>Sign out</Text>}
+              {signingOut ? <ActivityIndicator color={theme.primary} /> : <AppText style={{ fontWeight: '600' }}>Sign out</AppText>}
             </Pressable>
           </View>
         ) : (
           <View style={{ width: '100%', gap: 12 }}>
             <Link href="/(auth)/login" asChild>
               <Pressable
-                style={{ padding: 14, backgroundColor: theme.primary, borderRadius: 12, alignItems: 'center' }}
+                style={{ padding: 16, backgroundColor: theme.primary, borderRadius: 12, alignItems: 'center' }}
                 accessibilityRole="button"
                 accessibilityLabel={t('auth.logIn')}
               >
-                <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('auth.logIn')}</Text>
+                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('auth.logIn')}</AppText>
               </Pressable>
             </Link>
             <Link href="/(auth)/signup" asChild>
               <Pressable
-                style={{ padding: 14, borderWidth: 1, borderColor: theme.border, borderRadius: 12, alignItems: 'center' }}
+                style={{ padding: 16, borderWidth: 1, borderColor: theme.border, borderRadius: 12, alignItems: 'center' }}
                 accessibilityRole="button"
                 accessibilityLabel={t('auth.signup')}
               >
-                <Text style={{ fontWeight: '600' }}>{t('auth.signup')}</Text>
+                <AppText style={{ fontWeight: '600' }}>{t('auth.signup')}</AppText>
               </Pressable>
             </Link>
           </View>

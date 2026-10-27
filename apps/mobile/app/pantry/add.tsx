@@ -4,13 +4,17 @@
 // cap meters real additions, not dictation. Receipt-photo mode (ReceiptScanSheet)
 // posts /pantry/from-receipt and reuses the same review-and-confirm list.
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { typeScale } from '@choply/config';
+import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { addPantryItem, pantryFromVoice, type PantryInput } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import ReceiptScanSheet from '@/components/ReceiptScanSheet';
+import Input from '@/components/Input';
+import AppText from '@/components/AppText';
 
 interface DraftItem { name: string; quantity: number | null; unit: string | null }
 
@@ -50,12 +54,15 @@ export default function PantryAddScreen() {
   const [busy, setBusy] = useState(false);
   // FR-8.3 receipt-photo entry
   const [receiptVisible, setReceiptVisible] = useState(false);
+  // Per-field validation errors (checklist #8) — the field says what to fix.
+  const [errors, setErrors] = useState<{ name?: string; quantity?: string }>({});
 
   const save = async () => {
-    if (!name.trim()) {
-      Alert.alert(t('pantry.nameRequired'));
-      return;
-    }
+    const next: typeof errors = {};
+    if (!name.trim()) next.name = t('pantry.nameRequired');
+    if (quantity.trim() && !(Number(quantity) >= 1)) next.quantity = t('pantry.quantityInvalid');
+    setErrors(next);
+    if (!name.trim() || Object.keys(next).length > 0) return;
     setBusy(true);
     try {
       await addPantryItem({
@@ -177,9 +184,9 @@ export default function PantryAddScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Text style={{ fontSize: 22, fontWeight: '700' }}>{t('pantry.addItemsTitle')}</Text>
-      <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 3 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+      <AppText style={{ ...typeScale.titleL,}}>{t('pantry.addItemsTitle')}</AppText>
+      <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
         {(['manual', 'voice'] as const).map((k) => (
           <Pressable
             key={k}
@@ -189,7 +196,7 @@ export default function PantryAddScreen() {
             accessibilityState={{ selected: mode === k }}
             style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: mode === k ? theme.surface : 'transparent' }}
           >
-            <Text style={{ fontWeight: '600', textTransform: 'capitalize', color: mode === k ? theme.text : theme.textSecondary }}>{t(`pantry.${k}` as const)}</Text>
+            <AppText style={{ fontWeight: '600', textTransform: 'capitalize', color: mode === k ? theme.text : theme.textSecondary }}>{t(`pantry.${k}` as const)}</AppText>
           </Pressable>
         ))}
       </View>
@@ -201,17 +208,43 @@ export default function PantryAddScreen() {
         accessibilityLabel={t('pantry.scanReceipt')}
         style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.primary, backgroundColor: theme.primarySoft }}
       >
-        <Text style={{ color: theme.primaryText, fontWeight: '700' }}>🧾 {t('pantry.scanReceipt')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+          <Icon name="receipt-text" size={16} color={theme.primaryText} />
+          <AppText style={{ ...typeScale.bodyStrong, color: theme.primaryText }}>{t('pantry.scanReceipt')}</AppText>
+        </View>
       </Pressable>
 
       {mode === 'manual' ? (
         <>
-          <TextInput value={name} onChangeText={setName} placeholder={t('pantry.itemNamePlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
+          <Input
+            label={t('pantry.itemNameLabel')}
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
+            }}
+            placeholder={t('pantry.itemNamePlaceholder')}
+            error={errors.name}
+          />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput value={quantity} onChangeText={setQuantity} placeholder={t('pantry.qtyPlaceholder')} keyboardType="numeric" placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
-            <TextInput value={unit} onChangeText={setUnit} placeholder={t('pantry.unitPlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { flex: 1, backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
+            <View style={{ flex: 1 }}>
+              <Input
+                label={t('pantry.qtyLabel')}
+                value={quantity}
+                onChangeText={(v) => {
+                  setQuantity(v);
+                  if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
+                }}
+                placeholder={t('pantry.qtyPlaceholder')}
+                keyboardType="numeric"
+                error={errors.quantity}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input label={t('pantry.unitLabel')} value={unit} onChangeText={setUnit} placeholder={t('pantry.unitPlaceholder')} />
+            </View>
           </View>
-          <TextInput value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryPlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
+          <Input label={t('pantry.expiryLabel')} value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryPlaceholder')} helperText={t('pantry.expiryHint')} />
           {/* FR-8.1 quality — drives Herb/Ghee/Chili status semantics. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {QUALITY_OPTIONS.map((opt) => {
@@ -224,15 +257,15 @@ export default function PantryAddScreen() {
                   accessibilityState={{ selected }}
                   accessibilityLabel={t(opt.labelKey)}
                   style={{
-                    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
+                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
                     borderWidth: 1,
                     borderColor: selected ? theme.warning : theme.border,
                     backgroundColor: selected ? theme.surfaceMuted : theme.surface,
                   }}
                 >
-                  <Text style={{ color: selected ? theme.warning : theme.text, fontWeight: '600', fontSize: 13 }}>
+                  <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.bodyStrong }}>
                     {t(opt.labelKey)}
-                  </Text>
+                  </AppText>
                 </Pressable>
               );
             })}
@@ -249,15 +282,15 @@ export default function PantryAddScreen() {
                   accessibilityState={{ selected }}
                   accessibilityLabel={t(opt.labelKey)}
                   style={{
-                    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999,
+                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
                     borderWidth: 1,
                     borderColor: selected ? theme.ai : theme.border,
                     backgroundColor: selected ? theme.aiSoft : theme.surface,
                   }}
                 >
-                  <Text style={{ color: selected ? theme.ai : theme.text, fontWeight: '600', fontSize: 13 }}>
+                  <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.bodyStrong }}>
                     {t(opt.labelKey)}
-                  </Text>
+                  </AppText>
                 </Pressable>
               );
             })}
@@ -271,33 +304,38 @@ export default function PantryAddScreen() {
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel={t('pantry.addToPantryAction')}
-            style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
+            style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
           >
-            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addToPantryAction')}</Text>}
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addToPantryAction')}</AppText>}
           </Pressable>
         </>
       ) : (
         <>
-          <Text style={{ color: theme.textSecondary }}>
+          <AppText style={{ color: theme.textSecondary }}>
             {t('pantry.voiceHintLong')}
-          </Text>
+          </AppText>
           <Pressable
             onPress={() => void startVoice()}
             disabled={listening}
             accessibilityRole="button"
             accessibilityLabel={t('pantry.startDictating')}
-            style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
+            style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
           >
-            {listening ? <ActivityIndicator color={theme.onAi} /> : <Text style={{ color: theme.onAi, fontWeight: '700' }}>🎙️ {t('pantry.startDictating')}</Text>}
+            {listening ? <ActivityIndicator color={theme.onAi} /> : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="mic" size={16} color={theme.onAi} />
+                <AppText style={{ ...typeScale.bodyStrong, color: theme.onAi }}>{t('pantry.startDictating')}</AppText>
+              </View>
+            )}
           </Pressable>
           {drafts ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ fontWeight: '600', color: theme.text }}>{t('pantry.reviewCount', { count: drafts.length })}</Text>
+              <AppText style={{ fontWeight: '600', color: theme.text }}>{t('pantry.reviewCount', { count: drafts.length })}</AppText>
               {drafts.map((d, i) => (
-                <View key={`${d.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                  <Text style={{ flex: 1, color: theme.text }}>{[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}</Text>
+                <View key={`${d.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+                  <AppText style={{ flex: 1, color: theme.text }}>{[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}</AppText>
                   <Pressable onPress={() => setDrafts((prev) => prev!.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={t('pantry.remove')}>
-                    <Text style={{ color: theme.error, fontWeight: '600' }}>{t('pantry.remove')}</Text>
+                    <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('pantry.remove')}</AppText>
                   </Pressable>
                 </View>
               ))}
@@ -306,9 +344,9 @@ export default function PantryAddScreen() {
                 disabled={busy}
                 accessibilityRole="button"
                 accessibilityLabel={t('pantry.addAll')}
-                style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.success }}
+                style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.success }}
               >
-                {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addAll')}</Text>}
+                {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addAll')}</AppText>}
               </Pressable>
             </View>
           ) : null}

@@ -3,7 +3,7 @@
 // and drops partitions older than the per-org retention policy (Team 30d,
 // Enterprise 1-7yr). The partition table is declared in 0002_enterprise_m6.sql.
 
-import { task, logger } from '@trigger.dev/sdk/v3';
+import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
 import { db } from './_db';
 
@@ -19,8 +19,9 @@ export interface AuditPartitionSweepOutput {
   finishedAt: string;
 }
 
-export const auditPartitionSweep = task({
+export const auditPartitionSweep = schedules.task({
   id: 'audit-partition-sweep',
+  cron: '10 6 * * *',
   machine: 'small-1x',
   retry: { maxAttempts: 1 },
   run: async (): Promise<AuditPartitionSweepOutput> => {

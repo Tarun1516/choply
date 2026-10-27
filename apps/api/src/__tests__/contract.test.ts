@@ -1,9 +1,16 @@
 // Contract tests for the middleware chain (docs/06 §1.4/§1.9/§5.1):
 // error envelope, request-id correlation, Clerk JWT authn, zod validation
 // flattening, and edge rate-limit token buckets. No DB/network required.
-import { describe, it, expect } from 'vitest';
+//
+// Clerk JWTs are RS256 verified against the issuer's JWKS. These tests keep
+// the REAL crypto path — an in-test RSA keypair stands in for Clerk's — and
+// mock only the network hop (createRemoteJWKSet resolves the test public key
+// instead of fetching it over HTTP). There is no HS256 acceptance gate in the
+// middleware any more, so nothing here can mint a token the prod path would
+// accept.
+import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { Hono } from 'hono';
-import { SignJWT } from 'jose';
+import { SignJWT, generateKeyPair } from 'jose';
 import { z } from 'zod';
 import type { Env } from '../env';
 import { requestId } from '../middleware/requestId';
@@ -12,12 +19,22 @@ import { auth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { sendError, ApiError, err } from '../middleware/errors';
 
-// Clerk-shaped issuer for tests. Prod verifies RS256 via JWKS; unit tests
-// use the CLERK_TEST_HS_SECRET gate (HS256) so no RSA keys are needed —
-// mirrors the ALLOW_UNSIGNED_SAML_FOR_TESTS precedent. Prod never sets the
-// gate, so the prod path stays JWKS-only.
 const CLERK_ISSUER = 'https://clerk.test.choply.app';
-const TEST_HS_SECRET = 'test-clerk-hs-secret-with-at-least-32-chars';
+
+type JwkPublicKey = Awaited<ReturnType<typeof generateKeyPair>>['publicKey'];
+type JwkPrivateKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
+
+// The mocked JWKS resolver hands jwtVerify this key at call time (set in
+// beforeAll — vi.mock factories are hoisted above module scope).
+const jwks = vi.hoisted(() => ({ publicKey: null as unknown as Awaited<ReturnType<typeof import('jose')['generateKeyPair']>>['publicKey'] | null }));
+
+vi.mock('jose', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('jose')>();
+  return {
+    ...actual,
+    createRemoteJWKSet: () => async () => jwks.publicKey!,
+  };
+});
 
 class MemKV {
   private m = new Map<string, { v: string; exp: number }>();
@@ -39,18 +56,28 @@ function makeEnv() {
   return {
     RATE_LIMIT_KV: new MemKV(),
     CLERK_ISSUER,
-    CLERK_TEST_HS_SECRET: TEST_HS_SECRET,
   } as unknown as Env;
 }
 
+let privateKey: JwkPrivateKey = null as unknown as JwkPrivateKey;
+let foreignPrivateKey: JwkPrivateKey = null as unknown as JwkPrivateKey;
+
+beforeAll(async () => {
+  const trusted = await generateKeyPair('RS256', { extractable: true });
+  jwks.publicKey = trusted.publicKey;
+  privateKey = trusted.privateKey;
+  const foreign = await generateKeyPair('RS256', { extractable: true });
+  foreignPrivateKey = foreign.privateKey;
+});
+
 async function sign(payload: Record<string, unknown>, opts: { subject?: string; iat?: number; exp?: string; issuer?: string } = {}) {
   return new SignJWT(payload)
-    .setProtectedHeader({ alg: 'HS256' })
+    .setProtectedHeader({ alg: 'RS256' })
     .setSubject(opts.subject ?? 'user-123')
     .setIssuedAt(opts.iat ?? Math.floor(Date.now() / 1000))
     .setIssuer(opts.issuer ?? CLERK_ISSUER)
     .setExpirationTime(opts.exp ?? '1h')
-    .sign(new TextEncoder().encode(TEST_HS_SECRET));
+    .sign(privateKey);
 }
 
 // Chain under test — order mirrors index.ts §5.1
@@ -127,7 +154,7 @@ describe('§1.4 request id', () => {
 describe('§1.2 Clerk JWT authn', () => {
   const app = buildApp();
 
-  it('valid Clerk token (test HS256 gate) → user context', async () => {
+  it('valid Clerk token (RS256, JWKS-resolved) → user context', async () => {
     const token = await sign({ email: 'chef@choply.app', role: 'authenticated' }, { subject: 'user-abc' });
     const res = await app.request('/secure/echo', {
       method: 'POST',
@@ -158,14 +185,14 @@ describe('§1.2 Clerk JWT authn', () => {
     expect(((await res.json()) as Record<string, any>).error.code).toBe('AUTH_REQUIRED');
   });
 
-  it('wrong secret → 401 AUTH_INVALID_TOKEN', async () => {
+  it('token signed by a key outside the JWKS → 401 AUTH_INVALID_TOKEN', async () => {
     const token = await new SignJWT({})
-      .setProtectedHeader({ alg: 'HS256' })
+      .setProtectedHeader({ alg: 'RS256' })
       .setSubject('u1')
       .setIssuedAt()
       .setIssuer(CLERK_ISSUER)
       .setExpirationTime('1h')
-      .sign(new TextEncoder().encode('wrong-secret'));
+      .sign(foreignPrivateKey);
     const res = await app.request('/secure/echo', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },

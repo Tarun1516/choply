@@ -13,10 +13,13 @@
 // C8 — uses `useTheme()` design tokens instead of hardcoded hex literals so
 // dark-mode and brand-palette changes propagate without a per-screen fork.
 import { useState } from 'react';
-import { Modal, View, Text, Pressable, Image, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { Modal, View, Pressable, Image, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { typeScale } from '@choply/config';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 interface ReceiptItem {
   name: string;
@@ -129,12 +132,12 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={close}>
       <View style={styles.sheet}>
         <View style={styles.header}>
-          <Text style={styles.title}>{t('pantry.receiptSheetTitle')}</Text>
+          <AppText style={styles.title}>{t('pantry.receiptSheetTitle')}</AppText>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={12}>
-            <Text style={styles.close}>✕</Text>
+            <Icon name="x" size={20} color={theme.textSecondary} />
           </Pressable>
         </View>
-        <Text style={styles.hint}>{t('pantry.receiptSheetHint')}</Text>
+        <AppText style={styles.hint}>{t('pantry.receiptSheetHint')}</AppText>
 
         {photoUri && !items ? (
           <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="contain" accessibilityLabel={t('pantry.receiptSheetTitle')} />
@@ -142,12 +145,12 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
 
         {items ? (
           <>
-            <Text style={styles.reviewTitle}>{t('pantry.reviewCount', { count: items.length })}</Text>
+            <AppText style={styles.reviewTitle}>{t('pantry.reviewCount', { count: items.length })}</AppText>
             {items.map((d, i) => (
               <View key={`${d.name}-${i}`} style={styles.row}>
-                <Text style={styles.rowText}>{[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}</Text>
+                <AppText style={styles.rowText}>{[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}</AppText>
                 <Pressable onPress={() => setItems((prev) => prev!.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={t('pantry.remove')}>
-                  <Text style={styles.remove}>{t('pantry.remove')}</Text>
+                  <AppText style={styles.remove}>{t('pantry.remove')}</AppText>
                 </Pressable>
               </View>
             ))}
@@ -158,22 +161,22 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
               accessibilityLabel={t('pantry.addAll')}
               style={[styles.primaryBtn, { backgroundColor: theme.success }]}
             >
-              <Text style={styles.primaryBtnText}>{t('pantry.addAll')}</Text>
+              <AppText style={styles.primaryBtnText}>{t('pantry.addAll')}</AppText>
             </Pressable>
           </>
         ) : (
           <>
             {photoUri ? (
               <Pressable onPress={() => void read()} disabled={reading} accessibilityRole="button" accessibilityLabel={t('pantry.readReceipt')} style={[styles.primaryBtn, { backgroundColor: theme.ai }]}>
-                {reading ? <ActivityIndicator color={theme.onAi} /> : <Text style={styles.primaryBtnText}>{t('pantry.readReceipt')}</Text>}
+                {reading ? <ActivityIndicator color={theme.onAi} /> : <AppText style={styles.primaryBtnText}>{t('pantry.readReceipt')}</AppText>}
               </Pressable>
             ) : (
               <>
                 <Pressable onPress={() => void pick(true)} accessibilityRole="button" accessibilityLabel={t('pantry.takePhoto')} style={[styles.primaryBtn, { backgroundColor: theme.primary }]}>
-                  <Text style={styles.primaryBtnText}>{t('pantry.takePhoto')}</Text>
+                  <AppText style={styles.primaryBtnText}>{t('pantry.takePhoto')}</AppText>
                 </Pressable>
                 <Pressable onPress={() => void pick(false)} accessibilityRole="button" accessibilityLabel={t('pantry.pickPhoto')} style={styles.secondaryBtn}>
-                  <Text style={styles.secondaryBtnText}>{t('pantry.pickPhoto')}</Text>
+                  <AppText style={styles.secondaryBtnText}>{t('pantry.pickPhoto')}</AppText>
                 </Pressable>
               </>
             )}
@@ -189,17 +192,17 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: theme.bg, padding: 20, gap: 12 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { fontSize: 22, fontWeight: '700', color: theme.text },
-    close: { fontSize: 20, color: theme.textSecondary, paddingHorizontal: 4 },
+    title: { ...typeScale.titleL, color: theme.text },
+    close: { ...typeScale.liveSubtitle,color: theme.textSecondary, paddingHorizontal: 4 },
     hint: { color: theme.textSecondary },
     preview: { flex: 1, borderRadius: 12, backgroundColor: theme.text },
     reviewTitle: { fontWeight: '600', color: theme.text },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
     rowText: { flex: 1, color: theme.text },
     remove: { color: theme.error, fontWeight: '600' },
-    primaryBtn: { padding: 14, borderRadius: 12, alignItems: 'center' },
+    primaryBtn: { padding: 16, borderRadius: 12, alignItems: 'center' },
     primaryBtnText: { color: theme.onPrimary, fontWeight: '700' },
-    secondaryBtn: { padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+    secondaryBtn: { padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
     secondaryBtnText: { fontWeight: '600', color: theme.text },
   });
 }

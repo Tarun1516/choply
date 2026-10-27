@@ -13,6 +13,7 @@ import { resolveTier } from '../middleware/entitlement';
 import { extraWorkspaceBalance, consumeExtraWorkspaceSlot } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
 import { trackEvent } from '../lib/metrics';
+import { verifyRecentClerkSession } from '../lib/clerk';
 import {
   PLANS, createWorkspaceSchema, updateWorkspaceSchema, inviteSchema, joinRequestSchema, createRoleSchema, roleChangeSchema, LIMITS, directInviteSchema, ownershipTransferSchema, deleteWorkspaceSchema, ANALYTICS_EVENTS,
 } from '@choply/shared';
@@ -702,8 +703,8 @@ workspaceRoutes.post('/:id/rotate-key', workspaceRole({ permission: 'members.man
 });
 
 /** POST /workspaces/:id/members/:userId/transfer-owner — ADR-0008.
- *  Requires the Owner's password re-auth (verified against the legacy
- *  Supabase provider; Clerk-native re-auth is a follow-up) and moves
+ *  Requires the Owner's recent Clerk session re-auth (Clerk-native;
+ *  verifies a session active within the last 5 minutes) and moves
  *  role, billing ownership, and key-admin in one transaction. */
 workspaceRoutes.post('/:id/members/:userId/transfer-owner', validate(ownershipTransferSchema), async (c) => {
   const user = c.get('user');
@@ -717,9 +718,9 @@ workspaceRoutes.post('/:id/members/:userId/transfer-owner', validate(ownershipTr
   if (ws.ownerId !== user.id) throw err.forbidden('Only the owner can transfer ownership');
 
   const body = c.get('validated') as { password: string };
-  if (!body.password || !user.email) throw err.validation('password re-authentication is required to transfer ownership');
-  const ok = await verifySupabasePassword(c.env, user.email, body.password).catch(() => false);
-  if (!ok) throw err.authInvalid('Password re-authentication failed');
+  if (!body.password || !user.clerkSub) throw err.validation('re-authentication is required to transfer ownership');
+  const ok = await verifyRecentClerkSession(user.clerkSub, c.env).catch(() => false);
+  if (!ok) throw err.authInvalid('Recent session re-authentication failed (sign in again to confirm)');
 
   const targetMember = await db.query.workspaceMembers.findFirst({
     where: (m, { and, eq }) => and(eq(m.workspaceId, wsId), eq(m.userId, targetId)),
@@ -747,17 +748,6 @@ workspaceRoutes.post('/:id/members/:userId/transfer-owner', validate(ownershipTr
   ]);
   return c.json({ ok: true, newOwnerId: targetId });
 });
-
-async function verifySupabasePassword(env: Env, email: string, password: string): Promise<boolean> {
-  // Legacy provider check (fail-closed when unconfigured).
-  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return false;
-  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: env.SUPABASE_ANON_KEY },
-    body: JSON.stringify({ email, password }),
-  });
-  return res.ok;
-}
 
 /** PATCH /workspaces/:id — settings.update (FR-7.1): rename, avatar,
  *  joinability. Owner + Admin only (docs/10 §3.2 — Editor/Member excluded).

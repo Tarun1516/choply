@@ -2,8 +2,10 @@
 // tap-in. Redirects to (auth)/welcome or (tabs)/home by session state (FR-1).
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
@@ -14,12 +16,22 @@ import { hydrateStoredLocale, useAppLanguage, applyRtlLayout, hasChosenLanguage,
 import { initSentry, tagRequestId } from '@/lib/sentry';
 import { initAnalytics } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
-import { configureForegroundPresentation, registerForPush } from '@/lib/notifications';
+import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
+import { useIsOffline } from '@/lib/network';
+import NetworkBanner from '@/components/NetworkBanner';
+import AppText from '@/components/AppText';
 
 // Custom-flow quickstart (Expo Go compatible): publishable key + SecureStore
 // token cache. When MISSING the app must not crash — SessionProvider runs in
 // its offline signed-out mode and Shell shows a localized dev notice.
 const CLERK_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
+
+// Typeface: the app renders in the SYSTEM face — San Francisco on iOS, the
+// platform default on Android (HIG typography.md › Using system fonts: don't
+// embed system fonts). No font load gates first paint; the splash holds only
+// until the persisted locale has resolved so no screen flashes the wrong
+// language.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function Gate() {
   const { user, loading } = useSession();
@@ -75,9 +87,12 @@ function Gate() {
       return;
     }
 
-    // Signed in: never leave someone on the chooser or the auth stack — except
-    // for the post-sign-up screens, which are part of that stack by design.
-    if (onChooser || (inAuth && !postSignup)) router.replace('/(tabs)/home');
+    // Signed in: never leave someone on the chooser, the entry route, or the
+    // auth stack — except for the post-sign-up screens, which are part of that
+    // stack by design. The entry route matters on every cold start that
+    // restores a session (and for the dev auth bypass): app/index.tsx renders
+    // null, so staying there is a blank screen.
+    if (atRoot || onChooser || (inAuth && !postSignup)) router.replace('/(tabs)/home');
     tagRequestId(null);
   }, [user, loading, segments, router]);
 
@@ -87,6 +102,14 @@ function Gate() {
     configureForegroundPresentation();
     void registerForPush();
   }, [user, loading]);
+
+  // Notification tap → deep-link (docs/08 §14: every push deep-links). Warm
+  // start rides the response listener; cold start (tap launched the app) is
+  // recovered from the last stored notification response.
+  useEffect(() => {
+    if (!user || loading) return;
+    return attachPushTapRouter((route) => router.push(route as never));
+  }, [user, loading, router]);
 
   // RevenueCat rail: configure once the session resolves and attach the user
   // id so store entitlements survive reinstalls. No-op when the SDK/key are
@@ -103,12 +126,19 @@ function Gate() {
 
 function Shell() {
   const theme = useTheme();
+  const { user } = useSession();
+  const offline = useIsOffline();
   return (
     <>
       <StatusBar style="auto" />
-      {!CLERK_PUBLISHABLE_KEY && __DEV__ ? (
+      {/* changes.md checklist #6 — a device-level connectivity failure is
+          announced once, globally, instead of every screen failing in place. */}
+      <NetworkBanner visible={offline} />
+      {/* Only warn while actually signed out — the EXPO_PUBLIC_DEV_TOKEN E2E
+          path is intentionally key-less yet fully signed in. */}
+      {!CLERK_PUBLISHABLE_KEY && !user && __DEV__ ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: theme.warning }}>
-          <Text style={{ color: theme.onWarning, fontSize: 12, textAlign: 'center' }}>{t('auth.clerkKeyMissing')}</Text>
+          <AppText style={{ color: theme.onWarning, ...typeScale.caption,textAlign: 'center' }}>{t('auth.clerkKeyMissing')}</AppText>
         </View>
       ) : null}
       <Gate />
@@ -149,7 +179,12 @@ export default function RootLayout() {
   }, []);
   // Subscribed: re-renders the whole tree whenever the language changes.
   useAppLanguage();
-  if (!booted) return null;
+  // Nothing gates on fonts — the system face is always available.
+  const appReady = booted;
+  useEffect(() => {
+    if (appReady) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [appReady]);
+  if (!appReady) return null;
 
   const inner = (
     // SafeAreaProvider was never mounted even though the package is a

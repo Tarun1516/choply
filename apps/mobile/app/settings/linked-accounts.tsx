@@ -1,9 +1,11 @@
 // Linked grocery accounts (FR-4.2): Blinkit/Zepto/Instamart/BigBasket + ONDC
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, Alert, TextInput } from 'react-native';
+import { View, Pressable, FlatList, Alert, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface Linked { id: string; platform: string; status: string; linkedAt: string; scopes: string[] }
 
@@ -32,23 +34,23 @@ export default function LinkedAccountsScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <Text style={{ fontSize:22, fontWeight:'700' }}>{t('settings.linkedGroceryAccounts')}</Text>
-      <Text style={{ color:theme.textSecondary }}>{t('settings.linkedAccountsDesc')}</Text>
+      <AppText style={{ ...typeScale.titleL,}}>{t('settings.linkedGroceryAccounts')}</AppText>
+      <AppText style={{ color:theme.textSecondary }}>{t('settings.linkedAccountsDesc')}</AppText>
       <FlatList data={rows} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <View style={{ flexDirection:'row', justifyContent:'space-between', padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-          <View><Text style={{ fontWeight:'600' }}>{item.platform}</Text><Text style={{ color:theme.textSecondary, fontSize:12 }}>{item.status} · {new Date(item.linkedAt).toLocaleDateString()}</Text></View>
-          <Pressable onPress={() => void unlink(item.id)} style={{ paddingHorizontal:12, justifyContent:'center' }}><Text style={{ color:theme.error, fontWeight:'600' }}>{t('settings.unlink')}</Text></Pressable>
+          <View><AppText style={{ fontWeight:'600' }}>{item.platform}</AppText><AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{item.status} · {new Date(item.linkedAt).toLocaleDateString()}</AppText></View>
+          <Pressable onPress={() => void unlink(item.id)} style={{ paddingHorizontal:12, justifyContent:'center' }}><AppText style={{ color:theme.error, fontWeight:'600' }}>{t('settings.unlink')}</AppText></Pressable>
         </View>
-      )} ListEmptyComponent={<Text style={{ color:theme.textSecondary }}>{t('settings.linkedAccountsEmpty')}</Text>} />
+      )} ListEmptyComponent={<AppText style={{ color:theme.textSecondary }}>{t('settings.linkedAccountsEmpty')}</AppText>} />
       <View style={{ flexDirection:'row', gap:8, flexWrap:'wrap' }}>
         {PROVIDERS.map(p=>(
-          <Pressable key={p} onPress={()=>setPlatform(p)} style={{ paddingHorizontal:12, paddingVertical:8, borderRadius:999, backgroundColor: platform===p?theme.ai:'#FFFFFF', borderWidth:1, borderColor: platform===p?theme.ai:theme.border }}>
-            <Text style={{ color: platform===p?'#fff':theme.textSecondary, fontWeight:'600' }}>{p}</Text>
+          <Pressable key={p} onPress={()=>setPlatform(p)} style={{ paddingHorizontal:12, paddingVertical:8, borderRadius:999, backgroundColor: platform===p?theme.ai:theme.surface, borderWidth:1, borderColor: platform===p?theme.ai:theme.border }}>
+            <AppText style={{ color: platform===p?theme.onAi:theme.textSecondary, fontWeight:'600' }}>{p}</AppText>
           </Pressable>
         ))}
       </View>
       <TextInput value={code} onChangeText={setCode} placeholder={t('settings.authCodePlaceholder')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
-      <Pressable onPress={link} style={{ padding:14, borderRadius:12, alignItems:'center', backgroundColor:theme.primary }}><Text style={{ color: theme.onPrimary, fontWeight:'700' }}>{t('settings.linkPlatform', { platform })}</Text></Pressable>
+      <Pressable onPress={link} style={{ padding:16, borderRadius:12, alignItems:'center', backgroundColor:theme.primary }}><AppText style={{ color: theme.onPrimary, fontWeight:'700' }}>{t('settings.linkPlatform', { platform })}</AppText></Pressable>
     </View>
   );
 }

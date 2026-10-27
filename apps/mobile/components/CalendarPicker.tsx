@@ -2,9 +2,12 @@
 // date library — renders the days of a single month and emits ISO yyyy-mm-dd
 // strings. Locale is honored for month names.
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface CalendarPickerProps {
   value?: string; // yyyy-mm-dd
@@ -69,25 +72,25 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
           accessibilityLabel={t('common.previous')}
           hitSlop={8}
         >
-          <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 16 }}>‹</Text>
+          <Icon name="chevron-left" size={20} color={theme.primary} />
         </Pressable>
-        <Text style={{ color: theme.text, fontWeight: '700', fontSize: 15 }}>
+        <AppText style={{ color: theme.text, ...typeScale.titleM }}>
           {MONTH_NAMES[view.m]} {view.y}
-        </Text>
+        </AppText>
         <Pressable
           onPress={() => shift(1)}
           accessibilityRole="button"
           accessibilityLabel={t('common.next')}
           hitSlop={8}
         >
-          <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 16 }}>›</Text>
+          <Icon name="chevron-right" size={20} color={theme.primary} />
         </Pressable>
       </View>
 
       <View style={{ flexDirection: 'row' }}>
         {WEEKDAYS.map((d, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
-            <Text style={{ color: theme.textSecondary, fontSize: 11, fontWeight: '700' }}>{d}</Text>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.overline,}}>{d}</AppText>
           </View>
         ))}
       </View>
@@ -122,15 +125,14 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
                   backgroundColor: selected ? theme.primary : 'transparent',
                 }}
               >
-                <Text
+                <AppText
                   style={{
                     color: selected ? theme.onPrimary : theme.text,
-                    fontSize: 13,
-                    fontWeight: '600',
+                    ...typeScale.bodyStrong,
                   }}
                 >
                   {cell.day}
-                </Text>
+                </AppText>
               </View>
             </Pressable>
           );

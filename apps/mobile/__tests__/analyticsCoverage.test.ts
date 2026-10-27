@@ -42,6 +42,11 @@ const SERVER_SIDE_OR_MISSING_UI: Record<string, string> = {
   [ANALYTICS_EVENTS.cookTogetherJoined]: 'the mobile cook-together screen has no join flow yet (its own comment says the join flow is out of scope); a guest joining via link never reaches mobile code',
   [ANALYTICS_EVENTS.cartDraftCreated]: 'cart drafts are created server-side from a booked meal; the client only lists them',
   [ANALYTICS_EVENTS.recipeCreated]: 'emitted for voice capture only; the manual editor does not emit it (see below)',
+  // ── new_features.md §9.8 (NF1–NF8, B1–B2) — the NF surfaces shipped with
+  // their screens (savings/, dietary/, substitutions/, heirloom/, cooking-iq/,
+  // creator/, ops/, calendar optimizer block, session video-sync card). The
+  // only entry that remains here is genuinely server-side.
+  [ANALYTICS_EVENTS.substitutionGraphHit]: 'substitution graph hits resolve server-side during replan',
 };
 
 describe('analytics events are emitted, not just declared', () => {

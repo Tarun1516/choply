@@ -210,14 +210,22 @@ describe('public share-link path (FR-6.1)', () => {
     expect(pub).toMatch(/sl\.token_hash\s*=\s*get_shared_recipe\.token_hash/);
   });
 
-  it('security definer + revoked/expired links excluded', () => {
+  it('security definer + revoked/expired links answer with link state', () => {
+    // 0030/0031 upgrade: the definer exposes link STATE so the route answers
+    // revoked/expired with their specific errors instead of a bare 404.
+    // Serving content for those states is the API boundary's job, asserted here
+    // via the state CASE the route switches on.
     expect(pub).toMatch(/security\s+definer/i);
-    expect(pub).toMatch(/sl\.revoked_at\s+is\s+null/);
-    expect(pub).toMatch(/expires_at\s+is\s+null\s+or\s+.*expires_at\s*>\s*now\(\)/);
+    expect(pub).toMatch(/when sl\.revoked_at is not null then 'revoked'/);
+    expect(pub).toMatch(/when sl\.expires_at is not null and sl\.expires_at <= now\(\) then 'expired'/);
   });
 
   it('vault bodies are never exposed through the public projection', () => {
-    expect(pub).toMatch(/case when r\.vault_encrypted then null else r\.body end/);
+    // 0030/0031 upgrade: even non-vault bodies are rebuilt as an aggregated
+    // projection (ingredients/steps from child tables) — raw recipes.body is
+    // never returned for any link, vault or not.
+    expect(pub).toMatch(/case when r\.vault_encrypted then null else\s*jsonb_build_object/);
+    expect(pub).not.toMatch(/else r\.body end/);
   });
 });
 

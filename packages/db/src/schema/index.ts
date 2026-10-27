@@ -13,3 +13,10 @@ export * from './memory';
 export * from './community';
 export * from './billing';
 export * from './sharing';
+// §9.8 — new_features.md domains (NF3/NF4, NF7, NF5, NF6, B1/B2, NF2).
+export * from './growth';
+export * from './wellness';
+export * from './knowledge';
+export * from './creator';
+export * from './b2b';
+export * from './heirloom';

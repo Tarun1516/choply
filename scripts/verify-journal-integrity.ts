@@ -25,6 +25,14 @@ const expected = [
   '0023_cart_item_quotes',
   '0024_calendar_exception_slot',
   '0025_hardening_objects',
+  '0026_subscription_cancel_at_period_end',
+  '0027_recipe_title_source_partner_burn',
+  '0028_subscription_dunning_grace',
+  '0029_profile_vault_enabled_at',
+  '0030_daily_night_thrasher',
+  '0031_share_viewer_definer',
+  '0032_new_features',
+  '0033_stormy_marrow',
 ];
 const tags = entries.map((e) => e.tag);
 const idxSeq = entries.map((e) => e.idx);

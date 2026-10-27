@@ -21,12 +21,12 @@ const screens = [
   // only picks an AuthView mode. All of its styling lives in the shared
   // component below, which is what actually binds a theme now.
   'components/ClerkAuthView.tsx',
-  'app/(tabs)/agents.tsx',
+  'app/agents/index.tsx',
   'app/agents/history.tsx',
   'app/agents/run/[id].tsx',
   'app/ai/history.tsx',
   'app/ai/chat/[id].tsx',
-  'app/calendar/index.tsx',
+  'app/(tabs)/calendar.tsx',
   'app/language.tsx',
   'app/settings/linked-accounts.tsx',
   'app/workspaces/index.tsx',

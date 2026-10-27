@@ -317,7 +317,7 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 |---|---|---|---|
 | **Free** | ₹0 | ₹0 | — |
 | **Pro** | **₹349** | **₹2,999** | Lowered from ₹399/₹3,999 for conversion |
-| **AI Pro+** | **₹699** | **₹5,999** | Lowered from ₹799/₹7,999; still covers AI COGS |
+| **AI Pro+** | **₹899** | **₹7,999** | Raised from ₹699/₹5,999 (2026-10-23) with the partner-minute cut; covers AI COGS |
 | **Team** (Workspace) | **₹2,499** | **₹22,999** | Monthly kept; better annual |
 | **Enterprise** | Custom | Custom | Not self-serve; sales-led |
 
@@ -372,9 +372,9 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 | Feature | Free | Pro | AI Pro+ | Team | Enterprise |
 |---|---|---|---|---|---|
-| Sessions (minutes) | **30 min/mo** | **180 min/mo** | **1,000 min/mo** | **300 min/seat/mo** (pool option) | Custom |
+| Sessions (minutes) | **5 min/mo** | **60 min/mo** | **250 min/mo** | **100 min/seat/mo** (pool option) | Custom |
 | Mic + voice coach | ✓ in minutes | ✓ | ✓ | ✓ | ✓ |
-| Camera / vision path check | — (trial 10 min) | ~ limited | ✓ full | ✓ | ✓ |
+| Camera / vision path check | — (trial: first 2 of the 5 min) | ~ limited | ✓ full | ✓ | ✓ |
 | Subtitles | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Task list + auto complete | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Substitutions replan pending tasks | ~ basic | ✓ | ✓ advanced | ✓ | ✓ |

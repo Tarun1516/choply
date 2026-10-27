@@ -1,10 +1,12 @@
 // Audit log viewer (Team+ 30d, Enterprise 1-7yr FR-7.7)
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList } from 'react-native';
+import { View, FlatList } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 interface Row { id: string; actorId: string; action: string; targetType: string | null; targetId: string | null; createdAt: string }
 
@@ -19,15 +21,15 @@ export default function AuditScreen() {
   useEffect(()=>{ void load(); }, [load]);
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <Text style={{ fontSize:20, fontWeight:'700' }}>{t('workspaces.auditLog')}</Text>
-      <Text style={{ color:theme.textSecondary }}>{t('workspaces.auditSubtitle')}</Text>
+      <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.auditLog')}</AppText>
+      <AppText style={{ color:theme.textSecondary }}>{t('workspaces.auditSubtitle')}</AppText>
       <FlatList data={rows} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-          <Text style={{ fontWeight:'600' }}>{item.action}</Text>
-          <Text style={{ color:theme.textSecondary, fontSize:12 }}>{item.targetType ?? ''} {item.targetId?.slice(0,8) ?? ''} · {new Date(item.createdAt).toLocaleString()}</Text>
-          <Text style={{ color:theme.textSecondary, fontSize:12 }}>{t('workspaces.byActor', { actor: item.actorId.slice(0,8) })}</Text>
+          <AppText style={{ fontWeight:'600' }}>{item.action}</AppText>
+          <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{item.targetType ?? ''} {item.targetId?.slice(0,8) ?? ''} · {new Date(item.createdAt).toLocaleString()}</AppText>
+          <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{t('workspaces.byActor', { actor: item.actorId.slice(0,8) })}</AppText>
         </View>
-      )} ListEmptyComponent={<Text style={{ color:theme.textSecondary, textAlign:'center', marginTop:20 }}>{t('workspaces.noAudit')}</Text>} />
+      )} ListEmptyComponent={<AppText style={{ color:theme.textSecondary, textAlign:'center', marginTop:20 }}>{t('workspaces.noAudit')}</AppText>} />
     </View>
   );
 }

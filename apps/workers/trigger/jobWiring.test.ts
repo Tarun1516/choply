@@ -72,16 +72,13 @@ describe('P0-11 — no orphaned background jobs', () => {
     'expiry-sweep',
     'retention-sweep',
     'budget-sweep',
-    'usage-rollup',
     'push-dispatch',
-    'notification-pace',
+    // M6 phase 2: ONDC buyer flow is env-gated (registry credentials);
+    // the webhook path enqueues it once provisioned.
     'ondc-buyer',
-    'community-moderation',
-    'moderate-target',
     'recipe-extraction',
     'discovery',
     'eval-nightly',
-    'perf-cron',
   ]);
 
   it('every job is either cron-scheduled or enqueued from the API', () => {

@@ -4,8 +4,12 @@
 //
 // C8 — uses design tokens (`useTheme()`) so the partner-session forced-dark
 // surface picks up theme overrides without hardcoded hex literals.
-import { Pressable, Text } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { haptics } from '@/lib/haptics';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 interface Props {
   order: number;
@@ -27,22 +31,13 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
       accessibilityState={{ checked: done }}
       onPress={() => {
         if (!done && !skipped) {
-          // Optional dep — haptic tick when expo-haptics is available.
-          void import('expo-haptics' as string)
-            .then((m) =>
-              ((m as { notificationAsync?: (t: number) => Promise<unknown> }).notificationAsync?.(1) ?? null),
-            )
-            .catch(() => undefined);
+          haptics.success();
           onToggle();
         }
       }}
       onLongPress={() => {
         if (!done && !skipped && onSkip) {
-          void import('expo-haptics' as string)
-            .then((m) =>
-              ((m as { notificationAsync?: (t: number) => Promise<unknown> }).notificationAsync?.(2) ?? null),
-            )
-            .catch(() => undefined);
+          haptics.warning();
           onSkip();
         }
       }}
@@ -50,8 +45,8 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        padding: 14,
+        gap: 12,
+        padding: 16,
         borderRadius: 12,
         backgroundColor: theme.surface,
         borderWidth: 1,
@@ -59,10 +54,16 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
         opacity: skipped ? 0.7 : 1,
       }}
     >
-      <Text style={{ fontWeight: '700', width: 24, textAlign: 'center', fontSize: 16, color: done ? theme.success : skipped ? theme.warning : theme.ai }}>
-        {done ? '✓' : skipped ? '–' : order}
-      </Text>
-      <Text
+      {done || skipped ? (
+        <View style={{ width: 24, alignItems: 'center' }}>
+          <Icon name={done ? 'check' : 'minus'} size={20} color={done ? theme.success : theme.warningText} />
+        </View>
+      ) : (
+        <AppText style={{ ...typeScale.bodyL, fontWeight: '700', width: 24, textAlign: 'center', color: theme.ai }}>
+          {order}
+        </AppText>
+      )}
+      <AppText
         style={{
           flex: 1,
           color: done ? theme.textSecondary : theme.text,
@@ -72,7 +73,7 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
         numberOfLines={2}
       >
         {label}
-      </Text>
+      </AppText>
     </Pressable>
   );
 }

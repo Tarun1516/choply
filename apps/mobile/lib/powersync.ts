@@ -184,6 +184,9 @@ export interface PowerSyncClient {
   flush(api?: { fetch: typeof fetch; baseUrl: string; token: () => Promise<string | null> }): Promise<number>;
   /** Offline read helper — SQLite when available, null otherwise. */
   getCached<T>(table: string, id: string): Promise<T | null>;
+  /** One-off read query over the synced dataset (FR-9.3 ingredient names).
+   *  Returns null when the real SQLite DB is unavailable (stub fallback). */
+  lookup<T>(sql: string, params?: unknown[]): Promise<T | null>;
 }
 
 let _client: PowerSyncClient | null = null;
@@ -262,6 +265,14 @@ async function createRealClient(mod: { PowerSyncDatabase: new (opts: { schema: u
     },
     async disconnect() {
       await psdb.disconnect();
+    },
+    async lookup<T>(sql: string, params?: unknown[]) {
+      try {
+        // PowerSyncDatabase.get throws on zero rows — treat as "no match".
+        return await psdb.get<T>(sql, params);
+      } catch {
+        return null;
+      }
     },
     async queueWrite(table, op, payload) {
       assertSyncableTable(table);
@@ -546,6 +557,10 @@ function createStubClient(): PowerSyncClient {
     },
     async getCached<T>(table: string, id: string) {
       return (await getCachedFromSecureStore<T>(table, id)) ?? null;
+    },
+    async lookup(_sql: string, _params?: unknown[]) {
+      // Stub has no SQLite dataset — callers fall back to the authored name.
+      return null;
     },
   };
 }

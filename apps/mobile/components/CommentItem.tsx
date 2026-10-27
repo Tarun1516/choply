@@ -1,8 +1,11 @@
 // CommentItem: a single comment with author, body, time, and an optional
 // reply action.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface CommentItemProps {
   id: string;
@@ -58,38 +61,38 @@ export default function CommentItem({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ color: theme.primaryText, fontSize: 11, fontWeight: '700' }}>
+        <AppText style={{ color: theme.primaryText, ...typeScale.overline,}}>
           {authorName.slice(0, 1).toUpperCase()}
-        </Text>
+        </AppText>
       </View>
       <View style={{ flex: 1, gap: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>{authorName}</Text>
-          <Text style={{ color: theme.textSecondary, fontSize: 11 }}>· {timeAgo(createdAt)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <AppText style={{ color: theme.text, ...typeScale.captionStrong,}}>{authorName}</AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>· {timeAgo(createdAt)}</AppText>
         </View>
-        <Text style={{ color: theme.text, fontSize: 14, lineHeight: 18 }}>{body}</Text>
+        <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 18 }}>{body}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {onLike ? (
-            <Pressable onPress={onLike} hitSlop={6} accessibilityRole="button">
-              <Text
+            <Pressable onPress={onLike} hitSlop={6} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="heart" size={16} color={isLiked ? theme.error : theme.textSecondary} filled={isLiked} />
+              <AppText
                 style={{
                   color: isLiked ? theme.error : theme.textSecondary,
-                  fontSize: 11,
-                  fontWeight: '700',
+                  ...typeScale.overline,
                 }}
               >
-                {isLiked ? '♥' : '♡'} {likeCount}
-              </Text>
+                {likeCount}
+              </AppText>
             </Pressable>
           ) : null}
           {onReply ? (
             <Pressable onPress={onReply} hitSlop={6} accessibilityRole="button">
-              <Text style={{ color: theme.textSecondary, fontSize: 11, fontWeight: '700' }}>{t('community.comment')}</Text>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.overline,}}>{t('community.comment')}</AppText>
             </Pressable>
           ) : null}
           {isOwn && onDelete ? (
             <Pressable onPress={onDelete} hitSlop={6} accessibilityRole="button">
-              <Text style={{ color: theme.error, fontSize: 11, fontWeight: '700' }}>{t('common.delete')}</Text>
+              <AppText style={{ color: theme.error, ...typeScale.overline,}}>{t('common.delete')}</AppText>
             </Pressable>
           ) : null}
         </View>

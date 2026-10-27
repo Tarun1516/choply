@@ -2,10 +2,12 @@
 // cart. Checkout always posts mode='deep_link' — spending rails (ondc_init)
 // require a confirmed agent run server-side (missing.md A3) and are not
 // offered from this screen.
-import { Modal, View, Text, Pressable } from 'react-native';
+import { Modal, View, Pressable } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import type { CheckoutPlatform } from '@/lib/shoppingApi';
+import AppText from '@/components/AppText';
 
 export const PLATFORMS: CheckoutPlatform[] = ['blinkit', 'zepto', 'instamart', 'bigbasket', 'ondc'];
 
@@ -49,17 +51,17 @@ export default function PlatformPicker({
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             padding: 20,
-            gap: 6,
+            gap: 8,
           }}
         >
-          <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text }}>{t('shopping.orderVia')}</Text>
+          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.orderVia')}</AppText>
           {PLATFORMS.map((p) => (
             <Pressable
               key={p}
               onPress={() => onPick(p)}
               disabled={busy}
               style={{
-                padding: 14,
+                padding: 16,
                 borderRadius: 12,
                 backgroundColor: theme.surface,
                 borderWidth: 1,
@@ -68,11 +70,11 @@ export default function PlatformPicker({
               }}
               accessibilityRole="button"
             >
-              <Text style={{ color: theme.text, fontWeight: '600', fontSize: 16 }}>{platformLabel(p)}</Text>
+              <AppText style={{ color: theme.text, ...typeScale.bodyStrong }}>{platformLabel(p)}</AppText>
             </Pressable>
           ))}
           <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 12 }}>
-            <Text style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</Text>
+            <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</AppText>
           </Pressable>
         </View>
       </Pressable>

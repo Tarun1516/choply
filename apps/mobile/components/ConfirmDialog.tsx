@@ -1,9 +1,11 @@
 // ConfirmDialog: generic yes/no confirmation sheet. Used for destructive
 // actions (delete, leave workspace, cancel subscription).
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, TextInput, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
+import AppText from '@/components/AppText';
 
 export type ConfirmTone = 'default' | 'danger';
 
@@ -64,15 +66,15 @@ export default function ConfirmDialog({
             gap: 12,
           }}
         >
-          <Text style={{ color: theme.text, fontSize: 17, fontWeight: '700' }}>{title}</Text>
+          <AppText style={{ color: theme.text, ...typeScale.titleM,}}>{title}</AppText>
           {message ? (
-            <Text style={{ color: theme.textSecondary, fontSize: 14, lineHeight: 20 }}>{message}</Text>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.body,lineHeight: 20 }}>{message}</AppText>
           ) : null}
           {requireTyped ? (
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                Type <Text style={{ color: theme.text }}>{requireTyped}</Text> to confirm
-              </Text>
+            <View style={{ gap: 8 }}>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>
+                Type <AppText style={{ color: theme.text }}>{requireTyped}</AppText> to confirm
+              </AppText>
               <TextInput
                 value={confirmText ?? ''}
                 onChangeText={onChangeConfirmText}
@@ -83,11 +85,10 @@ export default function ConfirmDialog({
                   borderColor: theme.border,
                   borderRadius: 12,
                   paddingHorizontal: 12,
-                  paddingVertical: 10,
+                  paddingVertical: 12,
                   backgroundColor: theme.surfaceMuted,
                   color: theme.text,
-                  fontSize: 14,
-                }}
+                  ...typeScale.body,}}
                 accessibilityLabel={t('common.confirm')}
               />
             </View>

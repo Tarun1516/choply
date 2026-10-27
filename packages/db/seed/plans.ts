@@ -10,7 +10,7 @@ export const PLANS_SEED: Array<{
 }> = [
   { tier: 'free', monthlyMinor: 0, yearlyMinor: 0 },
   { tier: 'pro', monthlyMinor: 34900, yearlyMinor: 299900 }, // ₹349 / ₹2,999
-  { tier: 'ai_pro_plus', monthlyMinor: 69900, yearlyMinor: 599900 }, // ₹699 / ₹5,999
+  { tier: 'ai_pro_plus', monthlyMinor: 89900, yearlyMinor: 799900 }, // ₹899 / ₹7,999
   { tier: 'team', monthlyMinor: 249900, yearlyMinor: 2299900 }, // ₹2,499 / ₹22,999
   { tier: 'enterprise', monthlyMinor: -1, yearlyMinor: -1 }, // custom
 ];

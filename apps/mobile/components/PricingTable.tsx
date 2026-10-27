@@ -1,9 +1,11 @@
 // PricingTable: a compact tabular view of plan tiers. Used in pricing pages
 // and the admin panel. Highlight one column with `highlight` (e.g. AI Pro+).
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
+import AppText from '@/components/AppText';
 
 export interface PricingRow {
   label: string;
@@ -39,8 +41,8 @@ export default function PricingTable({
       }}
     >
       <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted }}>
-        <View style={{ flex: 1.2, padding: 10 }}>
-          <Text style={{ color: theme.textSecondary, fontSize: 11, fontWeight: '700' }}>{t('paywall.features')}</Text>
+        <View style={{ flex: 1.2, padding: 12 }}>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.overline,}}>{t('paywall.features')}</AppText>
         </View>
         {tiers.map((t) => {
           const isHi = t.id === highlight;
@@ -49,28 +51,26 @@ export default function PricingTable({
               key={t.id}
               style={{
                 flex: 1,
-                padding: 10,
+                padding: 12,
                 alignItems: 'center',
                 backgroundColor: isHi ? theme.primarySoft : 'transparent',
               }}
             >
-              <Text
+              <AppText
                 style={{
                   color: isHi ? theme.primaryText : theme.text,
-                  fontSize: 12,
-                  fontWeight: '700',
+                  ...typeScale.captionStrong,
                 }}
               >
                 {t.label}
-              </Text>
-              <Text
+              </AppText>
+              <AppText
                 style={{
                   color: isHi ? theme.primaryText : theme.textSecondary,
-                  fontSize: 11,
-                }}
+                  ...typeScale.caption,}}
               >
                 {t.priceLabel}
-              </Text>
+              </AppText>
             </View>
           );
         })}
@@ -84,8 +84,8 @@ export default function PricingTable({
             borderTopColor: theme.border,
           }}
         >
-          <View style={{ flex: 1.2, padding: 10 }}>
-            <Text style={{ color: theme.text, fontSize: 12 }}>{row.label}</Text>
+          <View style={{ flex: 1.2, padding: 12 }}>
+            <AppText style={{ color: theme.text, ...typeScale.caption }}>{row.label}</AppText>
           </View>
           {tiers.map((t) => {
             const isHi = t.id === highlight;
@@ -94,14 +94,14 @@ export default function PricingTable({
                 key={t.id}
                 style={{
                   flex: 1,
-                  padding: 10,
+                  padding: 12,
                   alignItems: 'center',
                   backgroundColor: isHi ? theme.primarySoft : 'transparent',
                 }}
               >
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>
+                <AppText style={{ color: theme.text, ...typeScale.captionStrong,}}>
                   {row.values[t.id] ?? '—'}
-                </Text>
+                </AppText>
               </View>
             );
           })}

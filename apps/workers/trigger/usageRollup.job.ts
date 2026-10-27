@@ -3,7 +3,7 @@
 // numbers, and writes a single eval_history row per day. The data drives
 // the COGS guard tile and the "users at >80% plan limit" alerts.
 
-import { task, logger } from '@trigger.dev/sdk/v3';
+import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
 import { evalHistory } from '@choply/db';
 import { db } from './_db';
@@ -17,8 +17,9 @@ export interface UsageRollupOutput {
   usersOver80Pct: number;
 }
 
-export const usageRollup = task({
+export const usageRollup = schedules.task({
   id: 'usage-rollup',
+  cron: '30 0 * * *',
   machine: 'small-1x',
   retry: { maxAttempts: 1 },
   run: async (): Promise<UsageRollupOutput> => {

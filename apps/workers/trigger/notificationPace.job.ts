@@ -3,7 +3,7 @@
 // and writes a one-shot inbox item. The actual push delivery still flows
 // through pushDispatch.job.ts (which reads inboxItems and hits Expo).
 
-import { task, logger } from '@trigger.dev/sdk/v3';
+import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { and, eq, lte } from 'drizzle-orm';
 import { calendarReminders, calendarEntries, inboxItems } from '@choply/db';
 import { db } from './_db';
@@ -13,8 +13,9 @@ export interface NotificationPaceOutput {
   finishedAt: string;
 }
 
-export const notificationPace = task({
+export const notificationPace = schedules.task({
   id: 'notification-pace',
+  cron: '*/10 * * * *',
   machine: 'small-1x',
   retry: { maxAttempts: 1 },
   run: async (): Promise<NotificationPaceOutput> => {

@@ -50,3 +50,8 @@ coverage/
 .runtime/
 .local-stack/
 .e2e/logs/
+.scratch/
+
+# Cloudflare wrangler runtime state (never source)
+apps/api/.wrangler/
+.wrangler/

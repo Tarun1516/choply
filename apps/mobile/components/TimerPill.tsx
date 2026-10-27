@@ -3,10 +3,14 @@
 // and fire server-side via the sweep, so a killed app never loses one.
 //
 // C8 — uses design tokens via `useTheme()` instead of hardcoded hex literals.
-import { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import { typeScale } from '@choply/config';
+import { haptics } from '@/lib/haptics';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 interface Props {
   label: string;
@@ -26,6 +30,11 @@ export default function TimerPill({ label, endsAt, status, onCancel }: Props) {
   }, [endsAt, status]);
 
   const fired = status === 'fired' || (status === 'running' && remaining <= 0);
+  const wasFired = useRef(fired);
+  useEffect(() => {
+    if (fired && !wasFired.current) haptics.warning();
+    wasFired.current = fired;
+  }, [fired]);
 
   return (
     <View
@@ -41,10 +50,10 @@ export default function TimerPill({ label, endsAt, status, onCancel }: Props) {
         borderColor: fired ? theme.success : theme.border,
       }}
     >
-      <Text style={{ color: theme.text, fontSize: 13, maxWidth: 140 }} numberOfLines={1}>
+      <AppText style={{ ...typeScale.caption, color: theme.text, maxWidth: 140 }} numberOfLines={1}>
         {label}
-      </Text>
-      <Text style={{ color: fired ? theme.success : theme.ai, fontWeight: '700', fontVariant: ['tabular-nums'] as never }}>
+      </AppText>
+      <AppText style={{ ...typeScale.timerNumeral, color: fired ? theme.success : theme.ai }}>
         {status === 'cancelled'
           ? t('common.cancel')
           : status === 'paused'
@@ -52,11 +61,17 @@ export default function TimerPill({ label, endsAt, status, onCancel }: Props) {
             : remaining > 0
               ? format(remaining)
               : t('common.done')}
-      </Text>
+      </AppText>
       {onCancel && !fired && status === 'running' ? (
-        <Text onPress={onCancel} style={{ color: theme.textSecondary, paddingHorizontal: 4 }}>
-          ✕
-        </Text>
+        <Pressable
+          onPress={onCancel}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+          style={{ paddingHorizontal: 4 }}
+        >
+          <Icon name="x" size={16} color={theme.textSecondary} />
+        </Pressable>
       ) : null}
     </View>
   );

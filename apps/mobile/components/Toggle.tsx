@@ -1,8 +1,10 @@
 // Toggle: a Switch with theme colors for the track and thumb. Re-exports the
 // RN Switch but applies the design system tokens and exposes a consistent
 // component API.
-import { Platform, Switch, View, Text } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface ToggleProps {
   value: boolean;
@@ -35,9 +37,9 @@ export default function Toggle({
       accessibilityLabel={accessibilityLabel ?? label}
     >
       {label ? (
-        <Text style={{ color: theme.text, fontSize: 15, fontWeight: '500', flex: 1, marginRight: 12 }}>
+        <AppText style={{ color: theme.text, ...typeScale.bodyL, flex: 1, marginRight: 12 }}>
           {label}
-        </Text>
+        </AppText>
       ) : null}
       <Switch
         value={value}

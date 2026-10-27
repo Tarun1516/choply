@@ -53,12 +53,14 @@ export const light = {
   text:          palette.castIron,
   textSecondary: palette.cocoa,
   textInverse:   palette.inverse,
+  onScrim:       palette.inverse,      // text on the 70% black subtitle scrim — intentionally not inverted
   primary:       palette.saffron,
   primaryPressed:palette.tandoorClay,
   primarySoft:   palette.paprikaMist,
   onPrimary:     palette.inverse,      // white text on saffron (bold ≥14pt only — see §10)
   primaryText:   palette.tandoorClay,  // saffron-family TEXT on light bg (small labels use this, never #E85D04)
   secondary:     palette.turmeric,
+  secondaryText: '#B45309',            // amber-700: turmeric is a fill, never small text (2.1:1)
   onSecondary:   palette.castIron,     // dark text on turmeric (white fails contrast)
   // warning/error are FIXED colours in both themes (ghee/chili are not re-tinted
   // for dark mode), so their foreground must be fixed too — a flipping token
@@ -68,11 +70,14 @@ export const light = {
   onError:       palette.inverse,      // white text on chili (castIron is 3.62:1 — fails)
   onSuccess:     palette.inverse,      // white text on herb (6.06:1)
   ai:            palette.curryTeal,
+  aiPressed:     '#0B5E58',            // AI button pressed — teal darkened (spec §6.1)
   aiSoft:        palette.aiSoft,
   onAi:          palette.inverse,
   success:       palette.herb,
   warning:       palette.ghee,
+  warningText:   '#B45309',            // amber-700: ghee text is 3.4:1, icons/fills only
   error:         palette.chili,
+  errorPressed:  '#B91C1C',            // destructive button pressed — chili darkened (spec §6.1)
   info:          palette.steamBlue,
   scrim:         'rgba(0,0,0,0.70)',   // subtitle scrim — locked at 70% black
   overlay:       'rgba(28,25,23,0.45)',// sheet backdrop
@@ -85,13 +90,18 @@ export const dark = {
   border:        palette.darkBorder,
   text:          palette.darkText,
   textSecondary: palette.darkTextSub,
-  textInverse:   palette.castIron,
+  // Deliberately NOT inverted: its only use is text on the black scrim of the
+  // live-session subtitles, which is white-on-dark in both modes. The old
+  // castIron value made subtitles near-black on black (~1.2:1).
+  textInverse:   palette.inverse,
+  onScrim:       palette.inverse,      // text on the 70% black subtitle scrim — intentionally not inverted
   primary:       palette.darkPrimary,
   primaryPressed:palette.darkPrimaryPressed,
   primarySoft:   palette.darkPrimarySoft,
   onPrimary:     palette.castIron,     // dark text on bright ember (8.75:1 — safe at any size)
   primaryText:   palette.darkPrimary,
   secondary:     palette.turmeric,
+  secondaryText: '#F59E0B',            // amber-500: amber-700 is only 3.5:1 on dark surfaces
   onSecondary:   palette.castIron,
   // ghee/chili are not re-tinted for dark mode, so their foregrounds stay
   // fixed too — see the light block for the measured contrast.
@@ -99,11 +109,14 @@ export const dark = {
   onError:       palette.inverse,      // chili + white text (4.83:1)
   onSuccess:     palette.inverse,      // herb + white text (6.06:1)
   ai:            palette.darkAi,
+  aiPressed:     '#5EEAD4',            // AI button pressed — brightened teal on dark (spec §6.1)
   aiSoft:        palette.darkAiSoft,
   onAi:          palette.darkBg,       // dark text on bright teal (10.6:1)
   success:       palette.herb,
   warning:       palette.ghee,
+  warningText:   '#F59E0B',            // amber-500: amber-700 is only 3.5:1 on dark surfaces
   error:         palette.chili,
+  errorPressed:  '#B91C1C',            // destructive button pressed — chili darkened (spec §6.1)
   info:          palette.steamBlue,
   scrim:         'rgba(0,0,0,0.70)',
   overlay:       'rgba(0,0,0,0.60)',
@@ -117,6 +130,64 @@ export const gradients = {
 
 export const spacing = { 0:0, 1:4, 2:8, 3:12, 4:16, 5:20, 6:24, 8:32, 10:40, 12:48, 16:64 } as const;
 export const radius  = { sm:8, md:12, card:16, sheet:24, chip:999 } as const;
+
+/** Warm-tinted elevation (§4.3). Dark mode replaces most of these with a 1-pt border. */
+export const elevation = {
+  card: {
+    shadowColor: palette.castIron,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  raised: {
+    shadowColor: palette.castIron,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  sheet: {
+    shadowColor: palette.castIron,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  fab: {
+    shadowColor: palette.saffron,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+} as const;
+
+/** Dark-mode elevation: shadows disappear on OLED, so card/raised rely on the
+ *  1-pt dark border; sheets keep a deep shadow; the FAB warms to darkPrimary. */
+export const elevationDark = {
+  card: {},
+  raised: {},
+  sheet: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  fab: {
+    shadowColor: palette.darkPrimary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.30,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+} as const;
+
+/** Pick the elevation set for the resolved theme mode (docs/11 §4.3). */
+export function elevationFor(mode: 'light' | 'dark') {
+  return mode === 'dark' ? elevationDark : elevation;
+}
 
 /** Semantic token surface — same keys for light/dark, string values (literals vary per mode). */
 export type Theme = { readonly [K in keyof typeof light]: string };

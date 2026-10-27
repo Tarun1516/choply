@@ -2,7 +2,8 @@
 // /community/channels/[id]. The legacy /channels/[id] route is preserved as
 // a re-export shim for any deep links already in the wild.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
+import { View, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -15,6 +16,8 @@ import {
   unblockUser,
   type ReportTargetType,
 } from '@/lib/endpoints';
+import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
 
 interface Post {
   id: string;
@@ -198,51 +201,55 @@ export default function ChannelFeedScreen() {
     <View style={{ flex: 1 }}>
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={posts}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={
-        <View style={{ gap: 10 }}>
-          <Text style={{ fontSize: 22, fontWeight: '700', color: theme.text }}>{t('community.channel')}</Text>
+        <View style={{ gap: 12 }}>
+          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('community.channel')}</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={draft} onChangeText={setDraft} placeholder={t('community.sharePlaceholder')} placeholderTextColor={theme.textSecondary} style={[composer, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
-            <Pressable onPress={publish} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' }}>
-              <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('community.post')}</Text>
+            <Pressable onPress={publish} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('community.post')}</AppText>
             </Pressable>
           </View>
           {error ? (
             <Pressable onPress={() => void load()}>
-              <Text style={{ color: theme.error }}>{error} — tap to retry</Text>
+              <AppText style={{ color: theme.error }}>{error} — tap to retry</AppText>
             </Pressable>
           ) : null}
         </View>
       }
-      ListEmptyComponent={<Text style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 30 }}>{t('community.noPostsYet')}</Text>}
+      ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>{t('community.noPostsYet')}</AppText>}
       renderItem={({ item }) => (
-        <View style={{ padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontWeight: '700', color: theme.text }}>{item.author.displayName}</Text>
-            <Text style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+            <AppText style={{ fontWeight: '700', color: theme.text }}>{item.author.displayName}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleDateString()}</AppText>
           </View>
-          {item.text ? <Text style={{ color: theme.text }}>{item.text}</Text> : null}
+          {item.text ? <AppText style={{ color: theme.text }}>{item.text}</AppText> : null}
           {item.recipeId ? (
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Pressable onPress={() => addToLibrary(item)} style={{ alignSelf: 'flex-start', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-                <Text style={{ color: theme.primaryText, fontWeight: '600' }}>{t('community.addRecipeToLibrary')}</Text>
+              <Pressable onPress={() => addToLibrary(item)} style={{ alignSelf: 'flex-start', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>{t('community.addRecipeToLibrary')}</AppText>
               </Pressable>
-              <Pressable onPress={() => addToCart(item)} style={{ alignSelf: 'flex-start', backgroundColor: theme.aiSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: theme.ai }}>
-                <Text style={{ color: theme.ai, fontWeight: '600' }}>{t('community.addToCart')}</Text>
+              <Pressable onPress={() => addToCart(item)} style={{ alignSelf: 'flex-start', backgroundColor: theme.aiSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: theme.ai }}>
+                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('community.addToCart')}</AppText>
               </Pressable>
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            <Pressable onPress={() => void toggleLike(item)}>
-              <Text style={{ color: item.likedByMe ? theme.primary : theme.textSecondary, fontWeight: '600' }}>
-                {item.likedByMe ? '♥' : '♡'} {item.likeCount}
-              </Text>
+            <Pressable onPress={() => void toggleLike(item)} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="heart" size={16} color={item.likedByMe ? theme.primary : theme.textSecondary} filled={item.likedByMe} />
+              <AppText style={{ color: item.likedByMe ? theme.primary : theme.textSecondary, fontWeight: '600' }}>
+                {item.likeCount}
+              </AppText>
             </Pressable>
             <Pressable onPress={() => void openThread(item)}>
-              <Text style={{ color: openComments === item.id ? theme.ai : theme.textSecondary }}>💬 {item.commentCount}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Icon name="message-circle" size={16} color={openComments === item.id ? theme.ai : theme.textSecondary} />
+                <AppText style={{ color: openComments === item.id ? theme.ai : theme.textSecondary }}>{item.commentCount}</AppText>
+              </View>
             </Pressable>
             {/* FR-12.4 — report + block, per author. */}
             <Pressable
@@ -250,7 +257,7 @@ export default function ChannelFeedScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('community.report')}
             >
-              <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>{t('community.report')}</Text>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>{t('community.report')}</AppText>
             </Pressable>
             <Pressable
               onPress={() => void toggleBlock(item.author.id, item.author.displayName)}
@@ -258,21 +265,21 @@ export default function ChannelFeedScreen() {
               accessibilityState={{ selected: blockedIds.includes(item.author.id) }}
               accessibilityLabel={blockedIds.includes(item.author.id) ? t('community.unblockUser') : t('community.blockUser')}
             >
-              <Text style={{ color: blockedIds.includes(item.author.id) ? theme.error : theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
+              <AppText style={{ color: blockedIds.includes(item.author.id) ? theme.error : theme.textSecondary, ...typeScale.captionStrong,}}>
                 {blockedIds.includes(item.author.id) ? t('community.unblockUser') : t('community.blockUser')}
-              </Text>
+              </AppText>
             </Pressable>
           </View>
 
           {openComments === item.id ? (
             <View style={{ gap: 8, paddingTop: 4, borderTopWidth: 1, borderTopColor: theme.border }}>
               {(commentsByPost[item.id] ?? []).map((c) => (
-                <View key={c.id} style={{ gap: 2 }}>
-                  <Text style={{ color: theme.text, fontWeight: '600' }}>{c.body}</Text>
-                  <Text style={{ color: theme.textSecondary, fontSize: 11 }}>{new Date(c.createdAt).toLocaleString()}</Text>
+                <View key={c.id} style={{ gap: 4 }}>
+                  <AppText style={{ color: theme.text, fontWeight: '600' }}>{c.body}</AppText>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(c.createdAt).toLocaleString()}</AppText>
                 </View>
               ))}
-              {(commentsByPost[item.id] ?? []).length === 0 ? <Text style={{ color: theme.textSecondary }}>{t('community.noCommentsYet')}</Text> : null}
+              {(commentsByPost[item.id] ?? []).length === 0 ? <AppText style={{ color: theme.textSecondary }}>{t('community.noCommentsYet')}</AppText> : null}
               <TextInput
                 value={commentDraft}
                 onChangeText={setCommentDraft}

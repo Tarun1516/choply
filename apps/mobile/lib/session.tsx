@@ -34,7 +34,7 @@ import {
 } from '@clerk/expo';
 import type { UserResource } from '@clerk/expo/types';
 import * as SecureStore from 'expo-secure-store';
-import { api, setSessionToken, getSessionTokenSnapshot, setTokenProvider } from './client';
+import { api, setSessionToken, getSessionTokenSnapshot, setTokenProvider, setAuthInvalidHandler } from './client';
 import { flushOfflineShares, getPowerSync } from './powersync';
 
 export interface WorkspaceMembership {
@@ -64,6 +64,23 @@ interface SessionState {
 const SessionContext = createContext<SessionState | null>(null);
 
 const STORAGE_KEY = 'choply.session.v1';
+
+// Session-expired flag: set when the API answers 401-class to a signed-in
+// request (expiry/revocation server-side — distinct from a deliberate local
+// sign-out). welcome.tsx consumes it to explain WHY the cook is back on the
+// auth screen ("Your session expired. Please sign in again to continue.").
+// Module-level so it survives the Gate's redirect navigation.
+let sessionExpiredFlag = false;
+
+/** True when the last sign-out was caused by an API 401, not the user.
+ *  Consumed (once) by welcome.tsx to show the expiry explanation. */
+export function wasSessionExpired(): boolean {
+  return sessionExpiredFlag;
+}
+
+export function clearSessionExpiredFlag(): void {
+  sessionExpiredFlag = false;
+}
 
 // ── Clerk bridge ──
 // SessionProvider cannot call Clerk hooks itself (it must also mount when no
@@ -175,8 +192,9 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   const [loading, setLoading] = useState(true);
   const liveClerk = useSyncExternalStore(subscribeClerkApis, getClerkApisSnapshot, getClerkApisSnapshot);
 
-  const clerkAvailableRef = useRef(clerkAvailable);
-  clerkAvailableRef.current = clerkAvailable;
+  const clerkActive = clerkAvailable;
+  const clerkAvailableRef = useRef(clerkActive);
+  clerkAvailableRef.current = clerkActive;
   const liveRef = useRef(liveClerk);
   liveRef.current = liveClerk;
   const userRef = useRef(user);
@@ -184,6 +202,9 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   const didInitRef = useRef(false);
   const lastSessionRef = useRef<string | null>(null);
   const lastProfileRef = useRef<string | null>(null);
+  // De-dupes the expiry path: one 401 burst triggers ONE sign-out, and the
+  // gate re-arms on the next successful /me sync.
+  const authInvalidRef = useRef(false);
 
   const refreshMe = useCallback(async () => {
     const me = await loadMe();
@@ -197,6 +218,10 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     setSessionToken(token);
     try {
       await refreshMe();
+      // A real server-verified profile resets the expiry gate and clears any
+      // stale "session expired" explanation from a previous run.
+      authInvalidRef.current = false;
+      clearSessionExpiredFlag();
     } catch {
       // /v1/me unreachable or profile not provisioned yet — stay usable on
       // the verified Clerk identity; refreshMe() retries on next screen.
@@ -243,9 +268,41 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
 
   // Boot: without a Clerk key there is no auth client — stay signed out
   // offline (FR-1.8 degraded). With a key, wait for Clerk to load, then sync
-  // any restored session (tokenCache) into ApiClient + /v1/me.
+  // any restored session (tokenCache) into ApiClient + /v1/me. Without a key
+  // the app is signed out — EXCEPT for EXPO_PUBLIC_DEV_TOKEN, which exists
+  // solely for local-stack E2E (scripts/local-stack.ts + a mock JWKS issuer):
+  // it injects a pre-minted identity token and enters the app fully signed
+  // in. The env is never set in production builds; unset behaves identically
+  // to before.
   useEffect(() => {
     if (!clerkAvailableRef.current) {
+      const devToken = process.env.EXPO_PUBLIC_DEV_TOKEN ?? '';
+      if (devToken) {
+        let cancelled = false;
+        void (async () => {
+          setSessionToken(devToken);
+          try {
+            const me = await loadMe();
+            if (!cancelled) setUser(me);
+          } catch {
+            if (!cancelled) {
+              setUser({
+                id: 'dev-local',
+                email: 'dev@local.stack',
+                displayName: 'Dev Cook',
+                avatarUrl: null,
+                plan: 'free',
+                workspaceMemberships: [],
+              });
+            }
+          } finally {
+            if (!cancelled) setLoading(false);
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
+      }
       setLoading(false);
       return;
     }
@@ -308,6 +365,29 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     return () => setTokenProvider(null);
   }, [getToken]);
 
+  // Session-expiry sink: a 401-class API response means the Clerk session was
+  // revoked or expired server-side. Sign the cook out through Clerk (which
+  // mirrors through the session-change effect into clearLocal + the Gate
+  // redirect to welcome) and record WHY, so welcome can explain it instead of
+  // presenting an unexplained sign-out. De-duped — one burst, one sign-out.
+  useEffect(() => {
+    setAuthInvalidHandler(() => {
+      if (authInvalidRef.current) return;
+      authInvalidRef.current = true;
+      sessionExpiredFlag = true;
+      void (async () => {
+        const c = getClerkApisSnapshot();
+        try {
+          await c?.signOutClerk();
+        } catch {
+          /* no Clerk backend — clearLocal below still runs */
+        }
+        await clearLocal();
+      })();
+    });
+    return () => setAuthInvalidHandler(null);
+  }, [clearLocal]);
+
   const signOut = useCallback(async () => {
     const c = getClerkApisSnapshot();
     try {
@@ -332,7 +412,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   return (
     <SessionContext.Provider value={value}>
       {children}
-      {clerkAvailable ? <ClerkBridge /> : null}
+      {clerkActive ? <ClerkBridge /> : null}
     </SessionContext.Provider>
   );
 }

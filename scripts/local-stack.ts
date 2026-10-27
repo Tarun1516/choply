@@ -1,11 +1,24 @@
 #!/usr/bin/env tsx
 // Local development stack: embedded Postgres + seeded schema + real API server.
 // Runs the full Choply API against a local ephemeral database with RLS enforced,
-// dev-token auth (HS256), and fail-closed placeholders for external services.
+// REAL Clerk authentication, and fail-closed placeholders for external services.
 //
 // Usage: pnpm tsx scripts/local-stack.ts
 // Server: http://localhost:8787/v1/health
-// Auth: sign HS256 JWT with CLERK_TEST_HS_SECRET="test-secret-32-chars-minimum!!" and sub=<uuid>
+//
+// Configuration comes from the repo-root `.env` (create it from .env.example):
+//   DATABASE_URL  — OPTIONAL. Set it to your Neon pooled string to run against
+//                   Neon instead of the embedded local Postgres (run
+//                   `pnpm db:migrate` against it yourself; the stack then only
+//                   starts the API).
+//   CLERK_ISSUER  — REQUIRED for authenticated calls (e.g.
+//                   https://your-app.clerk.accounts.dev). The API verifies real
+//                   Clerk session JWTs against the issuer's published JWKS —
+//                   there is no dev backdoor. Missing → every authenticated
+//                   endpoint fails closed with CLERK_NOT_CONFIGURED.
+//
+// The mobile app signs in through @clerk/expo (EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+// in apps/mobile/.env) and its session tokens verify here unchanged.
 
 import { createServer } from 'node:http';
 import { readFileSync, rmSync } from 'node:fs';
@@ -17,12 +30,45 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 
-const PORT = 8787;
-const PG_PORT = 55435;
-const DATABASE_URL = `postgresql://app_user:local_dev_pass@localhost:${PG_PORT}/postgres`;
-const CLERK_TEST_SECRET = 'test-secret-32-chars-minimum!!';
-const CLERK_ISSUER = 'https://local-stack.clerk.test';
-const MEDIA_SIGNING_SECRET = 'local-media-signing-secret-32c!';
+/** Load the repo-root .env into process.env (shell-exported vars still win).
+ *  Deliberately dependency-free: KEY=VALUE lines, optional quotes, no export
+ *  prefix, # comments. Missing file is fine — env vars or defaults apply. */
+function loadRootEnv(): void {
+  let raw: string;
+  try {
+    raw = readFileSync(resolve(ROOT, '.env'), 'utf8');
+  } catch {
+    return;
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!m) continue;
+    const key = m[1]!;
+    let value = m[2]!.trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (value === '') continue;
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadRootEnv();
+
+// Overridable so two developers (or agent sessions) can run parallel local
+// stacks without fighting over the ports, e.g. LOCAL_STACK_PORT=8790
+// LOCAL_STACK_PG_PORT=55440.
+const PORT = Number(process.env.LOCAL_STACK_PORT) || 8787;
+const PG_PORT = Number(process.env.LOCAL_STACK_PG_PORT) || 55435;
+// An external DATABASE_URL (e.g. the Neon pooled string from .env) skips the
+// embedded Postgres entirely — the stack then only starts the API.
+const EXTERNAL_DATABASE_URL = process.env.DATABASE_URL?.trim() || '';
+const DATABASE_URL = EXTERNAL_DATABASE_URL || `postgresql://app_user:local_dev_pass@localhost:${PG_PORT}/postgres`;
+// Real Clerk issuer — session JWTs verify against its published JWKS.
+const CLERK_ISSUER = process.env.CLERK_ISSUER?.trim() || '';
+const MEDIA_SIGNING_SECRET = process.env.MEDIA_SIGNING_SECRET?.trim() || 'local-media-signing-secret-32c!';
 
 let pg: any = null;
 let pool: any = null;
@@ -47,7 +93,9 @@ async function bootPostgres() {
     const { default: EmbeddedPostgres } = await import('embedded-postgres');
     const { Pool } = await import('pg');
 
-    const dataDir = resolve(ROOT, '.local-stack/pgdata');
+    // Per-port data dir: parallel stacks (see LOCAL_STACK_PG_PORT above)
+    // must never share or re-initialize one another's cluster.
+    const dataDir = resolve(ROOT, `.local-stack/pgdata-${PG_PORT}`);
     // A previous run may have left a populated dir (initdb refuses those).
     rmSync(dataDir, { recursive: true, force: true });
     pg = new EmbeddedPostgres({
@@ -97,7 +145,7 @@ async function bootPostgres() {
     `);
     console.log('✅ Roles created');
 
-    // Apply migrations — the FULL journal (0000–0025), matching what a fresh
+    // Apply migrations — the FULL journal (0000–0028), matching what a fresh
     // `drizzle-kit migrate` runs. Previously this stopped at 0018, so 0019–0024
     // (FORCE RLS, definer role, recipes.tags, cart quotes, exception-slot) were
     // never applied locally — recipe inserts hit 42703 on recipes.tags. 0007 is
@@ -132,6 +180,14 @@ async function bootPostgres() {
       // 0025 carries the former sql/hardening.sql content (composite PKs,
       // gap-closure columns/tables, indexes, RLS) as a real numbered migration.
       'packages/db/drizzle/0025_hardening_objects.sql',
+      'packages/db/drizzle/0026_subscription_cancel_at_period_end.sql',
+      'packages/db/drizzle/0027_recipe_title_source_partner_burn.sql',
+      'packages/db/drizzle/0028_subscription_dunning_grace.sql',
+      'packages/db/drizzle/0029_profile_vault_enabled_at.sql',
+      'packages/db/drizzle/0030_daily_night_thrasher.sql',
+      'packages/db/drizzle/0031_share_viewer_definer.sql',
+      'packages/db/drizzle/0032_new_features.sql',
+      'packages/db/drizzle/0033_stormy_marrow.sql',
     ];
     for (const m of migrations) {
       try {
@@ -193,7 +249,7 @@ async function seedPlans() {
   const plans = [
     { tier: 'free', monthlyMinor: 0, yearlyMinor: 0 },
     { tier: 'pro', monthlyMinor: 34900, yearlyMinor: 299900 },
-    { tier: 'ai_pro_plus', monthlyMinor: 69900, yearlyMinor: 599900 },
+    { tier: 'ai_pro_plus', monthlyMinor: 89900, yearlyMinor: 799900 },
     { tier: 'team', monthlyMinor: 249900, yearlyMinor: 2299900 },
     { tier: 'enterprise', monthlyMinor: -1, yearlyMinor: -1 },
   ];
@@ -229,13 +285,18 @@ async function startApiServer() {
   const { default: app } = await import('../apps/api/src/index.js');
 
   // Env bindings (Workers-style object; the app reads c.env.*)
+  if (!CLERK_ISSUER) {
+    console.warn(
+      '\n⚠  CLERK_ISSUER is not set — every authenticated endpoint will fail closed\n' +
+      '   with CLERK_NOT_CONFIGURED. Add it to .env at the repo root (from your\n' +
+      '   Clerk dashboard) and restart the stack.\n',
+    );
+  }
   const env = {
     DATABASE_URL,
-    CLERK_PUBLISHABLE_KEY: 'pk_test_local',
-    // The HS256 dev path in middleware/auth.ts requires BOTH the test secret
-    // and an issuer (it verifies `iss`). Tokens must be minted with this issuer.
+    // The API verifies real Clerk session JWTs (RS256) against the issuer's
+    // JWKS. No HS256/dev gate exists any more — by design.
     CLERK_ISSUER: CLERK_ISSUER,
-    CLERK_TEST_HS_SECRET: CLERK_TEST_SECRET,
     MEDIA_SIGNING_SECRET,
     R2_PUBLIC_BASE: 'http://localhost:8787/media', // placeholder
     RATE_LIMIT_KV: createLocalKv(),
@@ -301,8 +362,8 @@ async function startApiServer() {
   httpServer.listen(PORT, () => {
     console.log(`✅ API server running on http://localhost:${PORT}`);
     console.log(`   Health: http://localhost:${PORT}/v1/health`);
-    console.log(`   Auth: HS256 JWT with secret "${CLERK_TEST_SECRET}" and sub=<uuid>`);
-    console.log(`   Database: ${DATABASE_URL}`);
+    console.log(`   Auth: real Clerk session JWTs (issuer ${CLERK_ISSUER || 'NOT SET — auth will fail closed'})`);
+    console.log(`   Database: ${EXTERNAL_DATABASE_URL ? 'external DATABASE_URL (Neon or custom)' : 'embedded local Postgres'}`);
     console.log('\n   Press Ctrl+C to stop\n');
   });
 }
@@ -332,7 +393,12 @@ process.on('SIGTERM', shutdown);
 // Main
 (async () => {
   try {
-    await bootPostgres();
+    if (EXTERNAL_DATABASE_URL) {
+      console.log('🌐 Using external DATABASE_URL (from .env) — skipping the embedded Postgres.');
+      console.log('   Make sure the schema is migrated against it: pnpm db:migrate');
+    } else {
+      await bootPostgres();
+    }
     await startApiServer();
     setTimeout(healthCheck, 1000);
   } catch (e) {

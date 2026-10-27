@@ -11,18 +11,22 @@ export type TaskId =
   | 'extract-recipe'
   | 'session-summary'
   | 'memory-embed'
-  | 'reminder-dispatch'
   | 'agent-run'
   | 'vision-diff'
   | 'grocery-price-refresh'
   | 'workspace-key-rotation'
   | 'community-moderation-sweep'
-  | 'moderate-target'
+  | 'community-moderation'
   | 'saml-assertion'
   | 'account-purge'
   | 'audit-retention-sweep'
   | 'sso-scim'
-  | 'admin-console-cron';
+  | 'admin-console-cron'
+  | 'heirloom-process'
+  // §9.8 (new_features.md): NF4 insight generation, NF3 monthly rollup
+  // (savings-sweep is also cron-scheduled in the worker).
+  | 'technique-insight'
+  | 'savings-sweep';
 
 export async function triggerTask(
   env: Env,

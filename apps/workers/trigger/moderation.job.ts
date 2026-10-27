@@ -6,7 +6,7 @@
 // to surface HIGH-risk content quickly, not to auto-remove. The human
 // moderator confirms every action; the job only escalates.
 
-import { schedules, task, logger } from '@trigger.dev/sdk/v3';
+import { schedules, logger } from '@trigger.dev/sdk/v3';
 import { sql, eq } from 'drizzle-orm';
 import { reports, posts, channels } from '@choply/db';
 import { db } from './_db';
@@ -65,24 +65,5 @@ export const moderationSweep = schedules.task({
     const finishedAt = new Date().toISOString();
     logger.info('moderation-sweep: done', { scanned: open.length, escalated, highRisk });
     return { scanned: open.length, escalated, highRisk, byReason, finishedAt };
-  },
-});
-
-/** On-demand run from the report route: classify a single target. */
-export const moderateTarget = task({
-  id: 'moderate-target',
-  retry: { maxAttempts: 2 },
-  run: async (input: { targetType: 'post' | 'comment' | 'channel' | 'user'; targetId: string; reason: string }) => {
-    const d = db();
-    // Insert a report row; the sweep aggregates. We don't auto-remove on
-    // a single report (conservative), but the dashboard surfaces it
-    // immediately via Realtime inbox.
-    await d.insert(reports).values({
-      reporterId: null,
-      targetType: input.targetType,
-      targetId: input.targetId,
-      reason: input.reason,
-    } as never);
-    return { queued: true };
   },
 });

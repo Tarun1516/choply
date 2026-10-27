@@ -12,11 +12,14 @@
 // screen, so an English gloss underneath only adds a second line to a tile that
 // already has to fit two columns on a small handset.
 import { useMemo, useState } from 'react';
-import { View, Text, Pressable, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Pressable, FlatList, StyleSheet, ActivityIndicator } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, useAppLanguage, t } from '@/lib/i18n';
 import { useTheme, type Theme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 /**
  * Display order (task C4): Tamil first, because it is the shipped default
@@ -64,8 +67,8 @@ export default function LanguageScreen() {
   return (
     <View style={[s.root, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
       <View style={s.header}>
-        <Text style={s.title}>{heading}</Text>
-        <Text style={s.subtitle}>{t('onboarding.languageSubtitle')}</Text>
+        <AppText style={s.title}>{heading}</AppText>
+        <AppText style={s.subtitle}>{t('onboarding.languageSubtitle')}</AppText>
       </View>
 
       <FlatList
@@ -92,12 +95,12 @@ export default function LanguageScreen() {
               ]}
             >
               {/* C3: native script only — no English gloss. */}
-              <Text style={[s.native, active && s.nativeActive]} numberOfLines={1}>
+              <AppText style={[s.native, active && s.nativeActive]} numberOfLines={1}>
                 {item.nativeLabel}
-              </Text>
+              </AppText>
               {active ? (
                 <View style={s.tick}>
-                  <Text style={s.tickText}>✓</Text>
+                  <Icon name="check" size={14} color={theme.onWarning} />
                 </View>
               ) : null}
             </Pressable>
@@ -112,9 +115,9 @@ export default function LanguageScreen() {
         style={[s.cta, saving && s.ctaDisabled]}
       >
         {saving ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={theme.onWarning} />
         ) : (
-          <Text style={s.ctaText}>{t('common.continue')}</Text>
+          <AppText style={s.ctaText}>{t('common.continue')}</AppText>
         )}
       </Pressable>
     </View>
@@ -123,40 +126,40 @@ export default function LanguageScreen() {
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F6EFE4', paddingHorizontal: 20, gap: 12 },
-  header: { alignItems: 'center', gap: 6 },
-  title: { fontSize: 22, fontWeight: '700', color: '#1F1B16', textAlign: 'center' },
-  subtitle: { fontSize: 14, color: '#6B635A', textAlign: 'center' },
-  list: { paddingVertical: 10, paddingBottom: 16 },
-  row: { gap: 10, marginBottom: 10 },
+  root: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: 16, gap: 12 },
+  header: { alignItems: 'center', gap: 8 },
+  title: { ...typeScale.titleL, color: theme.text, textAlign: 'center' },
+  subtitle: { ...typeScale.body,color: theme.textSecondary, textAlign: 'center' },
+  list: { paddingVertical: 12, paddingBottom: 16 },
+  row: { gap: 12, marginBottom: 12 },
   tile: {
     flex: 1,
     minHeight: 72,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#C4AF91',
+    borderColor: theme.border,
     backgroundColor: theme.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     justifyContent: 'center',
-    gap: 3,
-    shadowColor: '#000',
+    gap: 4,
+    shadowColor: theme.text,
     shadowOpacity: 0.04,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  tileActive: { borderColor: theme.warning, backgroundColor: '#FFF7E8', borderWidth: 2 },
+  tileActive: { borderColor: theme.warning, backgroundColor: theme.primarySoft, borderWidth: 2 },
   tilePressed: { opacity: 0.7 },
   tileRtl: { alignItems: 'flex-end' },
-  native: { fontSize: 18, fontWeight: '600', color: '#1F1B16' },
-  nativeActive: { color: '#B45309' },
+  native: { ...typeScale.liveSubtitle, color: theme.text },
+  nativeActive: { color: theme.primaryText },
   tick: {
     position: 'absolute',
     top: 8,
     // Trailing edge, so the check mark mirrors with the layout direction.
     // I18nManager.forceRTL flips `end` but not a physical `right`.
-    end: 10,
+    end: 8,
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -164,8 +167,7 @@ const makeStyles = (theme: Theme) =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tickText: { color: theme.onWarning, fontSize: 12, fontWeight: '700', lineHeight: 14 },
   cta: { backgroundColor: theme.warning, borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
   ctaDisabled: { opacity: 0.7 },
-  ctaText: { color: theme.onWarning, fontWeight: '700', fontSize: 16 },
+  ctaText: { color: theme.onWarning, ...typeScale.bodyStrong },
 });

@@ -1,8 +1,10 @@
 // SegmentedControl: tabbed control with N options. The selected option uses
 // theme.surface; unselected options are transparent. Used for term (monthly/
 // yearly) and other binary/multi choices.
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import AppText from '@/components/AppText';
 
 export interface SegmentedControlOption<T extends string> {
   value: T;
@@ -32,7 +34,7 @@ export default function SegmentedControl<T extends string>({
           flexDirection: 'row',
           backgroundColor: theme.surfaceMuted,
           borderRadius: 12,
-          padding: 3,
+          padding: 4,
         },
         style,
       ]}
@@ -56,15 +58,15 @@ export default function SegmentedControl<T extends string>({
             accessibilityState={{ selected }}
             accessibilityLabel={opt.label}
           >
-            <Text
+            <AppText
               style={{
+                ...typeScale.body,
                 fontWeight: '600',
                 color: selected ? theme.text : theme.textSecondary,
-                fontSize: 13,
               }}
             >
               {opt.label}
-            </Text>
+            </AppText>
           </Pressable>
         );
       })}

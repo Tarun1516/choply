@@ -9,7 +9,8 @@
 // post-onboarding auto-migration hook can fire POST /me/vault/migrate without
 // prompting the user again.
 import { useState, useCallback } from 'react';
-import { View, Text, Pressable, ScrollView, Alert, TextInput, ActivityIndicator, Image } from 'react-native';
+import { View, Pressable, ScrollView, Alert, TextInput, ActivityIndicator, Image } from 'react-native';
+import { typeScale } from '@choply/config';
 import { router } from 'expo-router';
 import * as Crypto from '@/lib/crypto';
 import { api } from '@/lib/client';
@@ -17,22 +18,24 @@ import { buildMigrationPayload, vaultUmkStorageKey } from '@/lib/vaultMigration'
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { Illustrations } from '@/lib/illustrations';
-
-const CONFIRM_IDX = [2, 5, 7]; // ask 3 of the 8 groups back
+import { pickConfirmIndices } from '@/lib/recoveryPhrase';
+import AppText from '@/components/AppText';
 
 export default function VaultSetupScreen() {
   const theme = useTheme();
   const [phrase, setPhrase] = useState<string[] | null>(null);
+  const [confirmIdx, setConfirmIdx] = useState<number[]>(pickConfirmIndices);
   const [answers, setAnswers] = useState<string[]>(['', '', '']);
   const [busy, setBusy] = useState(false);
 
   const start = useCallback(() => {
     setPhrase(Crypto.generateRecoveryPhrase());
+    setConfirmIdx(pickConfirmIndices());
   }, []);
 
   const confirm = useCallback(async () => {
     if (!phrase) return;
-    const ok = CONFIRM_IDX.every((idx, i) => answers[i]?.trim() === phrase[idx]);
+    const ok = confirmIdx.every((idx, i) => answers[i]?.trim() === phrase[idx]);
     if (!ok) {
       Alert.alert(t('vault.tryAgainTitle'), t('vault.tryAgainBody'));
       return;
@@ -67,44 +70,44 @@ export default function VaultSetupScreen() {
     } finally {
       setBusy(false);
     }
-  }, [phrase, answers]);
+  }, [phrase, answers, confirmIdx]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Image
         source={Illustrations.vaultSetup}
         style={{ width: '100%', height: 170, borderRadius: 14 }}
         resizeMode="cover"
         accessibilityIgnoresInvertColors
       />
-      <Text style={{ fontSize: 18, fontWeight: '700', color: theme.text }}>{t('vault.title')}</Text>
+      <AppText style={{ ...typeScale.liveSubtitle, color: theme.text }}>{t('vault.title')}</AppText>
       {!phrase ? (
         <>
-          <Text style={{ color: theme.text }}>
+          <AppText style={{ color: theme.text }}>
             {t('vault.recoveryPhraseWarning')}
-          </Text>
-          <Pressable onPress={start} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}>
-            <Text style={{ color: theme.onAi, fontWeight: '700' }}>{t('vault.generatePhrase')}</Text>
+          </AppText>
+          <Pressable onPress={start} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}>
+            <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('vault.generatePhrase')}</AppText>
           </Pressable>
-          <Pressable onPress={() => router.back()} style={{ alignItems: 'center', padding: 10 }}>
-            <Text style={{ color: theme.textSecondary }}>{t('vault.skipRemindLater')}</Text>
+          <Pressable onPress={() => router.back()} style={{ alignItems: 'center', padding: 12 }}>
+            <AppText style={{ color: theme.textSecondary }}>{t('vault.skipRemindLater')}</AppText>
           </Pressable>
         </>
       ) : (
         <>
-          <Text style={{ color: theme.error, fontWeight: '600' }}>{t('vault.dontScreenshot')}</Text>
+          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('vault.dontScreenshot')}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {phrase.map((g, i) => (
-              <View key={i} style={{ width: '48%', padding: 10, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{i + 1}</Text>
-                <Text style={{ fontWeight: '700', letterSpacing: 2, color: theme.text }}>{g}</Text>
+              <View key={i} style={{ width: '48%', padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{i + 1}</AppText>
+                <AppText style={{ fontWeight: '700', letterSpacing: 2, color: theme.text }}>{g}</AppText>
               </View>
             ))}
           </View>
-          <Text style={{ fontWeight: '600', marginTop: 8, color: theme.text }}>{t('vault.confirmThreeGroups')}</Text>
-          {CONFIRM_IDX.map((idx, i) => (
+          <AppText style={{ fontWeight: '600', marginTop: 8, color: theme.text }}>{t('vault.confirmThreeGroups')}</AppText>
+          {confirmIdx.map((idx, i) => (
             <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ width: 80, color: theme.textSecondary }}>{t('vault.groupN', { n: idx + 1 })}</Text>
+              <AppText style={{ width: 80, color: theme.textSecondary }}>{t('vault.groupN', { n: idx + 1 })}</AppText>
               <TextInput
                 value={answers[i]}
                 onChangeText={(v) => setAnswers((a) => a.map((x, j) => (j === i ? v : x)))}
@@ -115,9 +118,12 @@ export default function VaultSetupScreen() {
               />
             </View>
           ))}
-          <Pressable onPress={() => void confirm()} disabled={busy} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}>
-            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.confirmAndEnable')}</Text>}
+          <Pressable onPress={() => void confirm()} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}>
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.confirmAndEnable')}</AppText>}
           </Pressable>
+          <AppText style={{ color: theme.error, ...typeScale.caption, textAlign: 'center', marginTop: 8 }}>
+            {t('vault.noSkipNote')}
+          </AppText>
         </>
       )}
     </ScrollView>

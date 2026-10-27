@@ -1,7 +1,10 @@
 // IngredientLine: a recipe ingredient row with a checkbox for "got it",
 // quantity, unit, and notes.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 export interface IngredientLineProps {
   name: string;
@@ -31,7 +34,7 @@ export default function IngredientLine({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
+        gap: 12,
         paddingVertical: 8,
       }}
       accessibilityLabel={`${formatQty(quantity)} ${unit} ${name}${note ? `, ${note}` : ''}`}
@@ -55,31 +58,29 @@ export default function IngredientLine({
           }}
         >
           {isChecked ? (
-            <Text style={{ color: theme.onPrimary, fontSize: 14, fontWeight: '700' }}>✓</Text>
+            <Icon name="check" size={16} color={theme.onSuccess} />
           ) : null}
         </Pressable>
       ) : null}
-      <Text
+      <AppText
         style={{
           color: theme.text,
-          fontSize: 14,
-          fontWeight: '600',
+          ...typeScale.bodyStrong,
           minWidth: 60,
         }}
       >
         {formatQty(quantity)} {unit}
-      </Text>
-      <Text
+      </AppText>
+      <AppText
         style={{
           color: theme.text,
-          fontSize: 14,
-          flex: 1,
+          ...typeScale.body,flex: 1,
           textDecorationLine: isChecked ? 'line-through' : 'none',
         }}
       >
         {name}
-        {note ? <Text style={{ color: theme.textSecondary }}> ({note})</Text> : null}
-      </Text>
+        {note ? <AppText style={{ color: theme.textSecondary }}> ({note})</AppText> : null}
+      </AppText>
     </View>
   );
 }

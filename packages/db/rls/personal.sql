@@ -461,3 +461,59 @@ drop policy if exists user_blocks_self_insert on user_blocks;
 create policy user_blocks_self_insert on user_blocks for insert with check (blocker_id = app_current_user_id());
 drop policy if exists user_blocks_self_delete on user_blocks;
 create policy user_blocks_self_delete on user_blocks for delete using (blocker_id = app_current_user_id());
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- §9.8 — new_features.md (NF2/NF3/NF4/NF5-votes/NF6 personal scope)
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- NF3 savings receipt: owner-scoped monthly rollups (the sweep computes via
+-- the service role; POST /savings/refresh inserts as the caller).
+alter table savings_snapshots enable row level security;
+create policy savings_snapshots_select on savings_snapshots for select using (user_id = app_current_user_id());
+create policy savings_snapshots_insert on savings_snapshots for insert with check (user_id = app_current_user_id());
+create policy savings_snapshots_update on savings_snapshots for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+create policy savings_snapshots_delete on savings_snapshots for delete using (user_id = app_current_user_id());
+
+-- NF4 technique stats: owner-scoped aggregates; AI insights ride memories.
+alter table technique_stats enable row level security;
+create policy technique_stats_select on technique_stats for select using (user_id = app_current_user_id());
+create policy technique_stats_insert on technique_stats for insert with check (user_id = app_current_user_id());
+create policy technique_stats_update on technique_stats for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+create policy technique_stats_delete on technique_stats for delete using (user_id = app_current_user_id());
+
+-- NF7 dietary profiles: household enforcement context, owner CRUD.
+alter table dietary_profiles enable row level security;
+create policy dietary_profiles_select on dietary_profiles for select using (user_id = app_current_user_id());
+create policy dietary_profiles_insert on dietary_profiles for insert with check (user_id = app_current_user_id());
+create policy dietary_profiles_update on dietary_profiles for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+create policy dietary_profiles_delete on dietary_profiles for delete using (user_id = app_current_user_id());
+
+-- NF2 heirloom recordings: owner-only (audio key + transcript are personal).
+alter table heirloom_recordings enable row level security;
+create policy heirloom_recordings_select on heirloom_recordings for select using (user_id = app_current_user_id());
+create policy heirloom_recordings_insert on heirloom_recordings for insert with check (user_id = app_current_user_id());
+create policy heirloom_recordings_update on heirloom_recordings for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+create policy heirloom_recordings_delete on heirloom_recordings for delete using (user_id = app_current_user_id());
+
+-- NF6 creator: self application + own purchase ledger + own earnings.
+alter table creator_profiles enable row level security;
+create policy creator_profiles_select_self on creator_profiles for select using (user_id = app_current_user_id());
+create policy creator_profiles_insert_self on creator_profiles for insert with check (user_id = app_current_user_id());
+create policy creator_profiles_update_self on creator_profiles for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+
+alter table creator_purchases enable row level security;
+create policy creator_purchases_select_self on creator_purchases for select using (buyer_id = app_current_user_id());
+create policy creator_purchases_insert_self on creator_purchases for insert with check (buyer_id = app_current_user_id());
+create policy creator_purchases_update_self on creator_purchases for update using (buyer_id = app_current_user_id()) with check (buyer_id = app_current_user_id());
+
+alter table creator_earnings enable row level security;
+create policy creator_earnings_select_self on creator_earnings for select using (
+  exists (select 1 from creator_profiles cp where cp.id = creator_earnings.creator_id and cp.user_id = app_current_user_id())
+);
+
+-- NF5 votes: one per user; the graph rows themselves are community-scoped
+-- (see public.sql).
+alter table substitution_votes enable row level security;
+create policy substitution_votes_select on substitution_votes for select using (user_id = app_current_user_id());
+create policy substitution_votes_insert_self on substitution_votes for insert with check (user_id = app_current_user_id());
+create policy substitution_votes_delete_self on substitution_votes for delete using (user_id = app_current_user_id());

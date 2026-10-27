@@ -297,6 +297,11 @@ sharingRoutes.post('/recipes/:id/finalize-archive', validate(finalizeArchiveSche
         body: null,
         bodyCiphertext: payload.archiveCiphertextB64 as never,
         titleCiphertext: (payload.titleCiphertextB64 ?? null) as never,
+        // changes.md §8 — the title is sealed inside the archive (and in
+        // title_ciphertext when the client sent one), so the plaintext column
+        // must go too. Leaving it would make "encrypted titles stay encrypted"
+        // false: the vault read path decrypts the title from the archive.
+        title: null,
       })
       .where(and(eq(s.recipes.id, recipe.id), eq(s.recipes.vaultEncrypted, false)))
       .returning({ id: s.recipes.id });
@@ -520,44 +525,47 @@ publicRoutes.get('/r/:token', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const link = await db.query.shareLinks.findFirst({
-    where: (l, { eq }) => eq(l.tokenHash, hashToken(c.req.param('token'))),
-  });
+  // The definer (0031) is the only read path that works under RLS: the
+  // share_links SELECT policy is creator-scoped and this caller is anonymous.
+  // Direct table queries here silently returned zero rows (every public
+  // link 404'd — found by E2E on the local stack).
+  const tokenHash = hashToken(c.req.param('token'));
+  const result = await db.execute(sql`select * from public.get_shared_recipe(${tokenHash}::bytea)`);
+  const rows = Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? []);
+  const link = rows[0] as
+    | { link_id: string; recipe_id: string; title: string | null; thumbnail_url: string | null; cuisine: string | null; permission: string; vault_encrypted: boolean; body: unknown; wrapped_rck: Buffer | string | null; preview_blob: string | null; preview_key_salt: Buffer | string | null; state: string }
+    | undefined;
   if (!link) throw err.notFound('Share link not found');
-  const state = LINK_STATE(link);
-  if (state === 'revoked') throw new ApiError('LINK_REVOKED', 'This link has been revoked');
-  if (state === 'expired') throw new ApiError('LINK_EXPIRED', 'This link has expired');
+  if (link.state === 'revoked') throw new ApiError('LINK_REVOKED', 'This link has been revoked');
+  if (link.state === 'expired') throw new ApiError('LINK_EXPIRED', 'This link has expired');
 
-  const recipe = await db.query.recipes.findFirst({ where: (r, { eq }) => eq(r.id, link.recipeId) });
-  if (!recipe) throw err.notFound('Recipe not found');
+  await db.execute(sql`select public.record_share_view(${link.link_id}::uuid)`);
 
-  await db.update(s.shareLinks).set({ viewCount: link.viewCount + 1 }).where(eq(s.shareLinks.id, link.id));
-
-  if (recipe.vaultEncrypted) {
-    const envelope = await db.query.recipeKeyEnvelopes.findFirst({
-      where: (e, { and, eq }) => and(eq(e.recipeId, recipe.id), eq(e.principalType, 'link')),
-    });
+  if (link.vault_encrypted) {
+    const b64 = (v: Buffer | string | null) => (v instanceof Buffer ? v.toString('base64') : (v ?? null));
     // preview_blob (CONTEXT §Share Link): client-encrypted card — the key
     // lives in the URL fragment, never sent to server. Accountless viewers
     // decrypt locally; "Sign up to cook this" is the CTA (no Choply account
     // needed to VIEW when permitted).
     return c.json({
       encrypted: true,
-      envelope: envelope ?? null,
-      previewBlob: link.previewBlob ?? null,
+      envelope: { wrappedRck: b64(link.wrapped_rck) },
+      previewBlob: link.preview_blob,
+      previewKeySalt: b64(link.preview_key_salt),
       permission: link.permission,
       cookTogetherAvailable: link.permission === 'cook_together',
       signUpCta: true,
     });
   }
 
+  const body = (link.body ?? {}) as { servings?: number | string; description?: string };
   return c.json({
     recipe: {
-      id: recipe.id,
-      title: recipe.title,
-      servings: recipe.servings ? Number(recipe.servings) : null,
-      cuisine: recipe.cuisine,
-      coverUrl: recipe.thumbnailUrl,
+      id: link.recipe_id,
+      title: link.title,
+      servings: body.servings != null ? Number(body.servings) : null,
+      cuisine: link.cuisine,
+      coverUrl: link.thumbnail_url,
     },
     permission: link.permission,
     cookTogetherAvailable: link.permission === 'cook_together',
@@ -571,25 +579,28 @@ publicRoutes.get('/r/:token/view', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const link = await db.query.shareLinks.findFirst({
-    where: (l, { eq }) => eq(l.tokenHash, hashToken(c.req.param('token'))),
-  });
-  if (!link || LINK_STATE(link) !== 'active') {
+  // Same definer read path as /r/:token — direct queries were RLS-blocked.
+  const tokenHash = hashToken(c.req.param('token'));
+  const result = await db.execute(sql`select * from public.get_shared_recipe(${tokenHash}::bytea)`);
+  const rows = Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? []);
+  const link = rows[0] as
+    | { title: string | null; permission: string; vault_encrypted: boolean; body: { servings?: number | string; ingredients?: Array<{ name?: string; qty?: number; unit?: string }>; steps?: Array<{ text?: string }> } | null; state: string }
+    | undefined;
+  if (!link || link.state !== 'active') {
     return c.html('<!doctype html><meta charset="utf-8"><title>Choply</title><p>This link is not available.</p>', 404);
   }
-  const recipe = await db.query.recipes.findFirst({ where: (r, { eq }) => eq(r.id, link.recipeId) });
-  if (!recipe) return c.html('<!doctype html><p>Recipe not available.</p>', 404);
 
   const esc = (s: unknown) =>
     String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const bodyHtml = recipe.vaultEncrypted
+  const body = link.body ?? {};
+  const bodyHtml = link.vault_encrypted
     ? '<p>This recipe is end-to-end encrypted. Open the Choply app to decrypt and view it.</p>'
     : `
-      ${recipe.servings ? `<p><strong>Servings:</strong> ${esc(recipe.servings)}</p>` : ''}
+      ${body.servings ? `<p><strong>Servings:</strong> ${esc(body.servings)}</p>` : ''}
       <h2>Ingredients</h2>
-      <ul>${(recipe.body as { ingredients?: Array<{ name?: string; qty?: number; unit?: string }> } | null)?.ingredients?.map((i) => `<li>${esc([i.qty, i.unit].filter(Boolean).join(' ') + ' ' + (i.name ?? ''))}</li>`).join('') ?? '<li>(none listed)</li>'}</ul>
+      <ul>${body.ingredients?.map((i) => `<li>${esc([i.qty, i.unit].filter(Boolean).join(' ') + ' ' + (i.name ?? ''))}</li>`).join('') ?? '<li>(none listed)</li>'}</ul>
       <h2>Steps</h2>
-      <ol>${(recipe.body as { steps?: Array<{ text?: string }> } | null)?.steps?.map((st) => `<li>${esc(st.text)}</li>`).join('') ?? '<li>(none listed)</li>'}</ol>`;
+      <ol>${body.steps?.map((st) => `<li>${esc(st.text)}</li>`).join('') ?? '<li>(none listed)</li>'}</ol>`;
 
   // Hardened CSP per docs/10 §6.7 — no inline scripts, no framing.
   c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; frame-ancestors 'none'");
@@ -598,11 +609,11 @@ publicRoutes.get('/r/:token/view', async (c) => {
   return c.html(`<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(recipe.title ?? 'Shared recipe')} · Choply</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;color:#1C1917}h1{color:#E85D04}a{color:#0F766E}</style>
+<title>${esc(link.title ?? 'Shared recipe')} · Choply</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;background:#FFFBF7;color:#1C1917}h1{color:#E85D04}a{color:#0F766E}</style>
 </head>
 <body>
-<h1>${esc(recipe.title ?? 'Shared recipe')}</h1>
+<h1>${esc(link.title ?? 'Shared recipe')}</h1>
 ${bodyHtml}
 <p>Made with <strong>Choply — Cooking Partner</strong></p>
 </body></html>`);
@@ -672,6 +683,7 @@ sharingRoutes.post('/cook-together/:id/join', validate(joinCookTogetherSchema), 
   });
   const active = tasks.find((t) => t.status === 'active');
 
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.cookTogetherJoined, { role: ct.hostUserId === user.id ? 'host' : 'participant' });
   return c.json({
     realtimeChannel: `cook:${ct.id}`,
     // Subscribe with your existing Supabase access token (Realtime RLS).

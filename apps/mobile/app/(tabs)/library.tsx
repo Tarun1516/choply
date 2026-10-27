@@ -2,7 +2,7 @@
 // (recent / A–Z / most-cooked), queued→processing→ready/failed/not_a_recipe
 // states with retry.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, RefreshControl, Alert, ScrollView, Image } from 'react-native';
+import { View, TextInput, Pressable, FlatList, RefreshControl, Alert, ScrollView, Image } from 'react-native';
 import { router } from 'expo-router';
 import {
   listRecipes,
@@ -18,9 +18,14 @@ import {
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import Icon, { type IconName } from '@/components/Icon';
 import { cacheRecipes, getCachedRecipes } from '@/lib/powersync';
 import { Illustrations } from '@/lib/illustrations';
 import type { Theme } from '@choply/config';
+import { typeScale } from '@choply/config';
+import AppText from '@/components/AppText';
+import ErrorState from '@/components/ErrorState';
+import { SkeletonList } from '@/components/Skeleton';
 
 type Tab = 'recipes' | 'imports';
 type SortKey = 'recent' | 'az' | 'cooked' | 'last_cooked';
@@ -36,6 +41,18 @@ function statusColor(status: string, t: Theme): string {
     case 'not_a_recipe': return t.warning;
     case 'processing': return t.ai;
     default: return t.textSecondary; // queued
+  }
+}
+
+/** Glyph paired with the status colour so the import row never relies on
+ *  colour alone (docs/11 §2.4: status = icon + label). */
+function statusGlyph(status: string): IconName {
+  switch (status) {
+    case 'ready': return 'check';
+    case 'failed': return 'x';
+    case 'not_a_recipe': return 'octagon-alert';
+    case 'processing': return 'loader-2';
+    default: return 'minus'; // queued
   }
 }
 
@@ -66,6 +83,9 @@ export default function LibraryScreen() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Checklist #1 — skeleton screen: true until the first load resolves, so the
+  // list shows pulsing placeholders instead of a blank screen.
+  const [loading, setLoading] = useState(true);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   // FR-1.7 bulk actions: selection mode (tap to toggle, long-press to start).
   const [selecting, setSelecting] = useState(false);
@@ -104,6 +124,8 @@ export default function LibraryScreen() {
         return;
       }
       setError(e instanceof Error ? e.message : t('library.failedToLoad'));
+    } finally {
+      setLoading(false);
     }
   }, [query, sort, source, tagFilter, collectionFilter]);
 
@@ -228,43 +250,55 @@ export default function LibraryScreen() {
       onPress={() => item.recipeId && router.push(`/recipe/${item.recipeId}`)}
       accessibilityRole="button"
       accessibilityLabel={item.rawPayload ?? `${item.kind} import — ${item.status}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
     >
-      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: statusColor(item.status, theme) }} />
+      <View
+        style={{
+          width: 18,
+          height: 18,
+          borderRadius: 9,
+          borderWidth: 1.5,
+          borderColor: statusColor(item.status, theme),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon name={statusGlyph(item.status)} size={10} color={statusColor(item.status, theme)} />
+      </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: theme.text, fontWeight: '600' }} numberOfLines={1}>
+        <AppText style={{ color: theme.text, fontWeight: '600' }} numberOfLines={1}>
           {item.rawPayload ?? `${item.kind} ${t('library.imports')}`}
-        </Text>
-        <Text style={{ color: theme.textSecondary }}>
+        </AppText>
+        <AppText style={{ color: theme.textSecondary }}>
           {new Date(item.createdAt).toLocaleString()}
           {item.failureReason ? ` · ${item.failureReason}` : ''}
-        </Text>
+        </AppText>
       </View>
-      <Text style={{ color: statusColor(item.status, theme), textTransform: 'capitalize' }}>{item.status.replace('_', ' ')}</Text>
+      <AppText style={{ color: statusColor(item.status, theme), textTransform: 'capitalize' }}>{item.status.replace('_', ' ')}</AppText>
       {item.needsReview ? (
-        <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.primarySoft }}>
-          <Text style={{ color: theme.warning, fontWeight: '600', fontSize: 12 }}>{t('library.needsReview')}</Text>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: theme.primarySoft }}>
+          <AppText style={{ color: theme.warningText, ...typeScale.captionStrong }}>{t('library.needsReview')}</AppText>
         </View>
       ) : null}
       {(item.status === 'failed' || item.status === 'not_a_recipe') && (
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
           <Pressable
             onPress={() => void onRetry(item)}
             disabled={retryingId === item.id}
             accessibilityRole="button"
             accessibilityLabel={t('common.retry')}
-            style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.primarySoft }}
+            style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: theme.primarySoft }}
           >
-            <Text style={{ color: theme.primaryText, fontWeight: '600' }}>{t('common.retry')}</Text>
+            <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>{t('common.retry')}</AppText>
           </Pressable>
           <Pressable
             onPress={() => void onBookmark(item)}
             disabled={retryingId === item.id}
             accessibilityRole="button"
             accessibilityLabel={t('library.saveBookmark')}
-            style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+            style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
           >
-            <Text style={{ color: theme.text, fontWeight: '600' }}>{t('library.saveBookmark')}</Text>
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('library.saveBookmark')}</AppText>
           </Pressable>
         </View>
       )}
@@ -274,13 +308,13 @@ export default function LibraryScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 20, gap: 12 }}
+      contentContainerStyle={{ padding: 16, gap: 12 }}
       data={(tab === 'recipes' ? shownRecipes : shownImports) as Array<RecipeSummary | ImportJobView>}
       keyExtractor={(r) => r.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           {/* Segmented: Recipes | Imports */}
-          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 3 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
             {(['recipes', 'imports'] as const).map((k) => (
               <Pressable
                 key={k}
@@ -290,7 +324,7 @@ export default function LibraryScreen() {
                 accessibilityState={{ selected: tab === k }}
                 style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: tab === k ? theme.surface : 'transparent' }}
               >
-                <Text style={{ fontWeight: '600', color: tab === k ? theme.text : theme.textSecondary, textTransform: 'capitalize' }}>{k === 'recipes' ? t('library.recipesTab') : t('library.importsTab')}</Text>
+                <AppText style={{ fontWeight: '600', color: tab === k ? theme.text : theme.textSecondary, textTransform: 'capitalize' }}>{k === 'recipes' ? t('library.recipesTab') : t('library.importsTab')}</AppText>
               </Pressable>
             ))}
           </View>
@@ -312,15 +346,15 @@ export default function LibraryScreen() {
                   accessibilityLabel={`${t('common.sort')}: ${sortLabel}`}
                   style={{ paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
                 >
-                  <Text style={{ color: theme.primaryText, fontWeight: '600' }}>{`${t('common.sort')} · ${sortLabel}`}</Text>
+                  <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>{`${t('common.sort')} · ${sortLabel}`}</AppText>
                 </Pressable>
                 <Pressable
                   onPress={() => router.push('/recipe/edit')}
                   accessibilityRole="button"
                   accessibilityLabel={t('library.newRecipe')}
-                  style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' }}
+                  style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}
                 >
-                  <Text style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('library.newRecipe')}</Text>
+                  <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('library.newRecipe')}</AppText>
                 </Pressable>
                 {/* FR-1.7 bulk select toggle */}
                 <Pressable
@@ -329,19 +363,19 @@ export default function LibraryScreen() {
                   accessibilityLabel={t('library.select')}
                   style={{ paddingHorizontal: 12, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: selecting ? theme.primarySoft : theme.surface }}
                 >
-                  <Text style={{ color: selecting ? theme.primaryText : theme.textSecondary, fontWeight: '600' }}>
+                  <AppText style={{ color: selecting ? theme.primaryText : theme.textSecondary, fontWeight: '600' }}>
                     {selecting ? t('library.done') : t('library.select')}
-                  </Text>
+                  </AppText>
                 </Pressable>
               </View>
               {/* B1.3 — quick filter chips: cuisine, source, vault. The server
                   only narrows by text (title/cuisine via ?q=); source/vault
                   have no server param so the chips filter the loaded list
                   locally — the same path the offline cache takes. */}
-              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {(['all', 'manual', 'community', 'import', 'ai_discovery'] as const).map((src) => (
-                  <Pressable key={src} onPress={() => setSource(src)} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: source === src ? theme.ai : theme.surface, borderColor: source === src ? theme.ai : theme.border }}>
-                    <Text style={{ color: source === src ? theme.onAi : theme.textSecondary, fontSize: 12 }}>{sourceLabel(src)}</Text>
+                  <Pressable key={src} onPress={() => setSource(src)} style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: source === src ? theme.ai : theme.surface, borderColor: source === src ? theme.ai : theme.border }}>
+                    <AppText style={{ color: source === src ? theme.onAi : theme.textSecondary, ...typeScale.caption }}>{sourceLabel(src)}</AppText>
                   </Pressable>
                 ))}
               </View>
@@ -349,22 +383,22 @@ export default function LibraryScreen() {
                   so empty folders short-circuit the query. Tapping a chip again
                   clears it (null). Hidden when the user has no collections. */}
               {collections.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 8 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
                   <Pressable
                     onPress={() => setCollectionFilter(null)}
-                    style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: collectionFilter === null ? theme.ai : theme.surface, borderColor: collectionFilter === null ? theme.ai : theme.border }}
+                    style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: collectionFilter === null ? theme.ai : theme.surface, borderColor: collectionFilter === null ? theme.ai : theme.border }}
                   >
-                    <Text style={{ color: collectionFilter === null ? theme.onAi : theme.textSecondary, fontSize: 12 }}>{t('library.all')}</Text>
+                    <AppText style={{ color: collectionFilter === null ? theme.onAi : theme.textSecondary, ...typeScale.caption }}>{t('library.all')}</AppText>
                   </Pressable>
                   {collections.map((c) => (
                     <Pressable
                       key={c.id}
                       onPress={() => setCollectionFilter(collectionFilter === c.id ? null : c.id)}
-                      style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: collectionFilter === c.id ? theme.ai : theme.surface, borderColor: collectionFilter === c.id ? theme.ai : theme.border }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: collectionFilter === c.id ? theme.ai : theme.surface, borderColor: collectionFilter === c.id ? theme.ai : theme.border }}
                     >
-                      <Text style={{ color: collectionFilter === c.id ? theme.onAi : theme.textSecondary, fontSize: 12 }}>
+                      <AppText style={{ color: collectionFilter === c.id ? theme.onAi : theme.textSecondary, ...typeScale.caption }}>
                         {c.name}{' · '}{c.recipeCount}
-                      </Text>
+                      </AppText>
                     </Pressable>
                   ))}
                 </ScrollView>
@@ -373,54 +407,59 @@ export default function LibraryScreen() {
                   loaded recipe list so the chip set adapts to the user's actual
                   library; server-side via ?tag= as the authoritative filter. */}
               {availableTags.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingRight: 8 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
                   <Pressable
                     onPress={() => setTagFilter(null)}
-                    style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: tagFilter === null ? theme.primarySoft : theme.surface, borderColor: tagFilter === null ? theme.primary : theme.border }}
+                    style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: tagFilter === null ? theme.primarySoft : theme.surface, borderColor: tagFilter === null ? theme.primary : theme.border }}
                   >
-                    <Text style={{ color: tagFilter === null ? theme.primaryText : theme.textSecondary, fontSize: 12 }}>{t('library.all')}</Text>
+                    <AppText style={{ color: tagFilter === null ? theme.primaryText : theme.textSecondary, ...typeScale.caption }}>{t('library.all')}</AppText>
                   </Pressable>
                   {availableTags.map((tg) => (
                     <Pressable
                       key={tg}
                       onPress={() => setTagFilter(tagFilter === tg ? null : tg)}
-                      style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: tagFilter === tg ? theme.primarySoft : theme.surface, borderColor: tagFilter === tg ? theme.primary : theme.border }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, backgroundColor: tagFilter === tg ? theme.primarySoft : theme.surface, borderColor: tagFilter === tg ? theme.primary : theme.border }}
                     >
-                      <Text style={{ color: tagFilter === tg ? theme.primaryText : theme.textSecondary, fontSize: 12 }}>{tg}</Text>
+                      <AppText style={{ color: tagFilter === tg ? theme.primaryText : theme.textSecondary, ...typeScale.caption }}>{tg}</AppText>
                     </Pressable>
                   ))}
                 </ScrollView>
               ) : null}
             </>
           ) : (
-            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {IMPORT_FILTERS.map((f) => (
                 <Pressable
                   key={f}
                   onPress={() => setImportFilter(f)}
                   style={{
-                    paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1,
+                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
                     backgroundColor: importFilter === f ? theme.primarySoft : theme.surface,
                     borderColor: importFilter === f ? theme.primary : theme.border,
                   }}
                 >
-                  <Text style={{ color: importFilter === f ? theme.primaryText : theme.textSecondary, fontSize: 12, textTransform: 'capitalize' }}>
+                  <AppText style={{ color: importFilter === f ? theme.primaryText : theme.textSecondary, ...typeScale.caption,textTransform: 'capitalize' }}>
                     {f.replace('_', ' ')}{f !== 'all' && counts[f] ? ` (${counts[f]})` : ''}
-                  </Text>
+                  </AppText>
                 </Pressable>
               ))}
             </View>
           )}
 
           {error ? (
-            <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <Text style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</Text>
-            </Pressable>
+            <ErrorState
+              message={error}
+              onRetry={() => void load()}
+              retryLabel={t('common.retry')}
+              style={{ paddingVertical: 24 }}
+            />
+          ) : loading ? (
+            <SkeletonList rows={6} style={{ paddingVertical: 8 }} />
           ) : null}
           {/* FR-1.7 bulk action bar */}
           {selecting && tab === 'recipes' ? (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <Text style={{ color: theme.textSecondary }}>{t('library.selectedCount', { n: selected.size })}</Text>
+              <AppText style={{ color: theme.textSecondary }}>{t('library.selectedCount', { n: selected.size })}</AppText>
               <Pressable
                 onPress={() => void runBulk('delete')}
                 disabled={bulkBusy || selected.size === 0}
@@ -428,7 +467,7 @@ export default function LibraryScreen() {
                 accessibilityLabel={t('library.delete')}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.error, opacity: bulkBusy || selected.size === 0 ? 0.5 : 1 }}
               >
-                <Text style={{ color: theme.onError, fontWeight: '700' }}>{t('library.delete')}</Text>
+                <AppText style={{ color: theme.onError, fontWeight: '700' }}>{t('library.delete')}</AppText>
               </Pressable>
               <Pressable
                 onPress={onBulkMove}
@@ -437,7 +476,7 @@ export default function LibraryScreen() {
                 accessibilityLabel={t('library.move')}
                 style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.ai, opacity: bulkBusy || selected.size === 0 ? 0.5 : 1 }}
               >
-                <Text style={{ color: theme.onAi, fontWeight: '700' }}>{t('library.move')}</Text>
+                <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('library.move')}</AppText>
               </Pressable>
             </View>
           ) : null}
@@ -448,7 +487,7 @@ export default function LibraryScreen() {
           // A1: empty-state card — teaches the user how to share a Reel/post
           // into Choply. Mirrors the copy in app/share-intent.tsx.
           <View style={{ gap: 12, marginTop: 24 }}>
-            <View style={{ padding: 20, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+            <View style={{ padding: 16, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
               <Image
                 source={Illustrations.libraryEmpty}
                 style={{ width: '100%', height: 180, borderRadius: 12 }}
@@ -456,28 +495,28 @@ export default function LibraryScreen() {
                 accessibilityIgnoresInvertColors
                 accessibilityLabel={t('library.emptyRecipes')}
               />
-              <Text style={{ fontSize: 18, fontWeight: '700', color: theme.text, textAlign: 'center' }}>{t('library.emptyRecipes')}</Text>
-              <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>
+              <AppText style={{ ...typeScale.liveSubtitle, color: theme.text, textAlign: 'center' }}>{t('library.emptyRecipes')}</AppText>
+              <AppText style={{ color: theme.textSecondary, textAlign: 'center' }}>
                 {t('library.empty')}
-              </Text>
+              </AppText>
             </View>
             <Pressable
               onPress={() => router.push('/recipe/edit')}
               accessibilityRole="button"
               accessibilityLabel={t('library.newRecipe')}
-              style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
+              style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
             >
-              <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('library.newRecipe')}</Text>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('library.newRecipe')}</AppText>
             </Pressable>
           </View>
         ) : (
-          <Text style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 40 }}>
+          <AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 40 }}>
             {user
               ? tab === 'recipes'
                 ? t('library.emptyRecipes')
                 : t('library.emptyImports')
               : t('library.signInToSee')}
-          </Text>
+          </AppText>
         )
       }
       renderItem={({ item }) =>
@@ -504,22 +543,22 @@ export default function LibraryScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={(item as RecipeSummary).title}
-              style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: selected.has((item as RecipeSummary).id) ? theme.primary : theme.border }}
+              style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: selected.has((item as RecipeSummary).id) ? theme.primary : theme.border }}
             >
               {selecting ? (
                 <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: theme.primary, backgroundColor: selected.has((item as RecipeSummary).id) ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
-                  {selected.has((item as RecipeSummary).id) ? <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>✓</Text> : null}
+                  {selected.has((item as RecipeSummary).id) ? <Icon name="check" size={14} color={theme.onPrimary} /> : null}
                 </View>
               ) : null}
               <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                {(item as RecipeSummary).coverUrl ? null : <Text style={{ fontSize: 22 }}>🍲</Text>}
+                {(item as RecipeSummary).coverUrl ? null : <Icon name="utensils-crossed" size={22} color={theme.textSecondary} />}
               </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: theme.text }} numberOfLines={1}>{(item as RecipeSummary).title}</Text>
-                <Text style={{ color: theme.textSecondary }} numberOfLines={1}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText style={{ ...typeScale.titleM, color: theme.text }} numberOfLines={1}>{(item as RecipeSummary).title}</AppText>
+                <AppText style={{ color: theme.textSecondary }} numberOfLines={1}>
                   {[(item as RecipeSummary).cuisine, (item as RecipeSummary).totalMinutes ? t('library.minShort', { count: (item as RecipeSummary).totalMinutes! }) : null, (item as RecipeSummary).servings ? t('library.servingsShort', { count: (item as RecipeSummary).servings! }) : null].filter(Boolean).join(' · ')}
-                </Text>
-                <Text style={{ color: theme.textSecondary }}>{(item as RecipeSummary).updatedAt ? t('library.updated', { date: new Date((item as RecipeSummary).updatedAt!).toLocaleDateString() }) : ' '}</Text>
+                </AppText>
+                <AppText style={{ color: theme.textSecondary }}>{(item as RecipeSummary).updatedAt ? t('library.updated', { date: new Date((item as RecipeSummary).updatedAt!).toLocaleDateString() }) : ' '}</AppText>
               </View>
             </Pressable>
           )

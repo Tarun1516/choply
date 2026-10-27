@@ -3,9 +3,11 @@
 // selecting one calls `onSelect` and clears the input. Keeps the implementation
 // fully self-contained (no virtualization) — suited to lists of a few hundred.
 import { useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import AppText from '@/components/AppText';
 
 export interface Ingredient {
   id: string;
@@ -39,7 +41,7 @@ export default function IngredientPicker({
   }, [ingredients, query, excludeIds]);
 
   return (
-    <View style={{ gap: 6 }} accessibilityRole="combobox">
+    <View style={{ gap: 8 }} accessibilityRole="combobox">
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -49,12 +51,11 @@ export default function IngredientPicker({
           borderWidth: 1,
           borderColor: theme.border,
           borderRadius: 12,
-          paddingHorizontal: 14,
-          paddingVertical: 10,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
           color: theme.text,
-          fontSize: 15,
-        }}
+          ...typeScale.bodyL,}}
         accessibilityLabel={t('common.search')}
         autoCapitalize="none"
         autoCorrect={false}
@@ -79,15 +80,15 @@ export default function IngredientPicker({
               accessibilityRole="button"
               accessibilityLabel={`${t('community.add')} ${item.name}`}
               style={{
-                paddingHorizontal: 14,
-                paddingVertical: 10,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
                 borderTopWidth: idx === 0 ? 0 : 1,
                 borderTopColor: theme.border,
               }}
             >
-              <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>{item.name}</Text>
+              <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{item.name}</AppText>
               {item.category ? (
-                <Text style={{ color: theme.textSecondary, fontSize: 12 }}>{item.category}</Text>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{item.category}</AppText>
               ) : null}
             </Pressable>
           ))}

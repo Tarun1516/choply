@@ -87,8 +87,11 @@ beforeAll(async () => {
       'drizzle/0004_user_blocks.sql',
       'drizzle/0005_minutes_budget.sql',
       'drizzle/0008_profiles_clerk_id.sql',
+      'drizzle/0012_schema_drift_columns.sql',
       'drizzle/0014_vault_archives.sql',
       'sql/hardening.sql',
+      // See rls.penetration.test.ts — 0032 needs hardening.sql's community tables.
+      'drizzle/0032_new_features.sql',
     ]) {
       await pool.query(patchSql(sqlFile(f)));
     }

@@ -2,9 +2,12 @@
 // a fallback instead of crashing the app. Uses componentDidCatch for legacy
 // class-component support; the modern React API is not yet available on RN.
 import { Component, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { typeScale } from '@choply/config';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import Icon from '@/components/Icon';
+import AppText from '@/components/AppText';
 
 interface Props {
   children: ReactNode;
@@ -55,22 +58,22 @@ function DefaultFallback({ err, onReset }: { err: Error; onReset: () => void }) 
       }}
       accessibilityRole="alert"
     >
-      <Text style={{ fontSize: 40 }}>💥</Text>
-      <Text style={{ color: theme.text, fontSize: 18, fontWeight: '700', textAlign: 'center' }}>
+      <Icon name="alert-triangle" size={40} color={theme.error} />
+      <AppText style={{ color: theme.text, ...typeScale.liveSubtitle, textAlign: 'center' }}>
         {t('common.error')}
-      </Text>
-      <Text
-        style={{ color: theme.textSecondary, fontSize: 13, textAlign: 'center' }}
+      </AppText>
+      <AppText
+        style={{ color: theme.textSecondary, ...typeScale.body,textAlign: 'center' }}
         numberOfLines={3}
       >
         {err.message}
-      </Text>
+      </AppText>
       <Pressable
         onPress={onReset}
         accessibilityRole="button"
-        style={{ marginTop: 8, backgroundColor: theme.primary, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12 }}
+        style={{ marginTop: 8, backgroundColor: theme.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 }}
       >
-        <Text style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('errors.tryAgain')}</Text>
+        <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('errors.tryAgain')}</AppText>
       </Pressable>
     </View>
   );
