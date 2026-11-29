@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "दर आठवड्याला पुन्हा",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "मागील",
     "next": "पुढील",
-    "longPressHint": "हे जेवण दुसऱ्या दिवशी हलवण्यासाठी जास्त वेळ दाबा"
+    "longPressHint": "हे जेवण दुसऱ्या दिवशी हलवण्यासाठी जास्त वेळ दाबा",
+    "repeatTimes": "किती वेळा",
+    "dow": {
+      "MO": "सोम",
+      "TU": "मंगळ",
+      "WE": "बुध",
+      "TH": "गुरु",
+      "FR": "शुक्र",
+      "SA": "शनि",
+      "SU": "रवि"
+    }
   },
   "sharing": {
     "createLink": "शेअर लिंक तयार करा",

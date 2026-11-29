@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "Ulangi mingguan",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "Sebelumnya",
     "next": "Berikutnya",
-    "longPressHint": "Tekan lama untuk memindahkan hidangan ini ke hari lain"
+    "longPressHint": "Tekan lama untuk memindahkan hidangan ini ke hari lain",
+    "repeatTimes": "Berapa kali",
+    "dow": {
+      "MO": "Sen",
+      "TU": "Sel",
+      "WE": "Rab",
+      "TH": "Kam",
+      "FR": "Jum",
+      "SA": "Sab",
+      "SU": "Min"
+    }
   },
   "sharing": {
     "createLink": "Buat tautan berbagi",

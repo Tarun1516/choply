@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "সাপ্তাহিক পুনৰাবৃত্তি",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "পূৰ্বৱৰ্তী",
     "next": "পৰৱৰ্তী",
-    "longPressHint": "এই আহাৰ আন দিনলৈ নিবলৈ দীঘলকৈ টিপক"
+    "longPressHint": "এই আহাৰ আন দিনলৈ নিবলৈ দীঘলকৈ টিপক",
+    "repeatTimes": "কেইবাবাৰ",
+    "dow": {
+      "MO": "সোম",
+      "TU": "মঙ্গল",
+      "WE": "বুধ",
+      "TH": "বৃহ",
+      "FR": "শুক্ৰ",
+      "SA": "শনি",
+      "SU": "দেও"
+    }
   },
   "sharing": {
     "createLink": "শ্বেয়াৰ লিংক তৈয়াৰ কৰক",

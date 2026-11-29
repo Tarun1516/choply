@@ -120,6 +120,23 @@ async function main() {
   const delEntry = await call(`/v1/calendar/entries/${eid}`, t1, 'DELETE');
   check('delete entry 204', delEntry.status === 204, delEntry.status);
 
+  // FR-5.1 recurrence: booking with an RRULE materialises further occurrences.
+  const rec = await call('/v1/calendar/entries', t1, 'POST', {
+    recipeId: rid, date: today, slot: 'breakfast', servings: 2,
+    recurrence: { rule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4' },
+  });
+  check('recurring booking 2xx', rec.status >= 200 && rec.status < 300, rec.json);
+  const recId = rec.json?.id;
+  if (recId) {
+    // skip one occurrence via the exception contract the client now sends
+    const skip = await call(`/v1/calendar/entries/${recId}/exceptions`, t1, 'POST', {
+      occurrenceDate: today, kind: 'skipped',
+    });
+    check('skip occurrence 2xx (exception contract)', skip.status >= 200 && skip.status < 300, skip.json);
+    const badKind = await call(`/v1/calendar/entries/${recId}/exceptions`, t1, 'POST', { date: today, action: 'skip' });
+    check('legacy {date,action} payload rejected (documents the old bug)', badKind.status === 400, badKind.status);
+  }
+
   console.log('\n🧪 FR-8.4 pantry add → consume → delete');
   const pantryAdd = await call('/v1/pantry/items', t1, 'POST', {
     name: 'E2E Rice', quantity: { value: 1000, unit: 'g' }, quality: 'good', location: 'pantry',

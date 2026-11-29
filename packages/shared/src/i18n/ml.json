@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ആഴ്ചതോറും ആവർത്തിക്കുക",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "മുമ്പത്തെ",
     "next": "അടുത്തത്",
-    "longPressHint": "ഈ ഭക്ഷണം മറ്റൊരു ദിവസത്തേക്ക് നീക്കാൻ ദീർഘനേരം അമർത്തുക"
+    "longPressHint": "ഈ ഭക്ഷണം മറ്റൊരു ദിവസത്തേക്ക് നീക്കാൻ ദീർഘനേരം അമർത്തുക",
+    "repeatTimes": "എത്ര തവണ",
+    "dow": {
+      "MO": "തിങ്കൾ",
+      "TU": "ചൊവ്വ",
+      "WE": "ബുധൻ",
+      "TH": "വ്യാഴം",
+      "FR": "വെള്ളി",
+      "SA": "ശനി",
+      "SU": "ഞായർ"
+    }
   },
   "sharing": {
     "createLink": "പങ്കിടാനുള്ള ലിങ്ക് ഉണ്ടാക്കൂ",

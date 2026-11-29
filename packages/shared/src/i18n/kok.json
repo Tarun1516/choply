@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "सप्तकाक पुनरावृत्ती",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "फाटलें",
     "next": "फुडलें",
-    "longPressHint": "हें जेवण दुसऱ्या दिसा हालोवपाक चड दाबा"
+    "longPressHint": "हें जेवण दुसऱ्या दिसा हालोवपाक चड दाबा",
+    "repeatTimes": "कितलो खेप",
+    "dow": {
+      "MO": "सोम",
+      "TU": "मंगळ",
+      "WE": "बुध",
+      "TH": "गुरु",
+      "FR": "शुक्र",
+      "SA": "शेन",
+      "SU": "आयतार"
+    }
   },
   "sharing": {
     "createLink": "तयार करात वांटून घेयात लिंक",

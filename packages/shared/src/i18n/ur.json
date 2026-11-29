@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ہفتہ وار دہرائیں",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "پچھلا",
     "next": "اگلا",
-    "longPressHint": "یہ کھانا دوسرے دن لے جانے کے لیے دیر تک دبائیں"
+    "longPressHint": "یہ کھانا دوسرے دن لے جانے کے لیے دیر تک دبائیں",
+    "repeatTimes": "کتنی بار",
+    "dow": {
+      "MO": "پیر",
+      "TU": "منگل",
+      "WE": "بدھ",
+      "TH": "جمعرات",
+      "FR": "جمعہ",
+      "SA": "ہفتہ",
+      "SU": "اتوار"
+    }
   },
   "sharing": {
     "createLink": "شیئر لنک بنائیں",

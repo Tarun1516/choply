@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "每周重复",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "上一个",
     "next": "下一个",
-    "longPressHint": "长按将此餐次移到另一天"
+    "longPressHint": "长按将此餐次移到另一天",
+    "repeatTimes": "次数",
+    "dow": {
+      "MO": "周一",
+      "TU": "周二",
+      "WE": "周三",
+      "TH": "周四",
+      "FR": "周五",
+      "SA": "周六",
+      "SU": "周日"
+    }
   },
   "sharing": {
     "createLink": "创建分享链接",

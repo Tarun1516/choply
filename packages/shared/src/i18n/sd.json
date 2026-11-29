@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "هفتيوار ورجاءُ",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "پويون",
     "next": "اڳيون",
-    "longPressHint": "هي کاڌو ٻئي ڏينهن تي کڻڻ لاءِ دير تائين دٻايو"
+    "longPressHint": "هي کاڌو ٻئي ڏينهن تي کڻڻ لاءِ دير تائين دٻايو",
+    "repeatTimes": "ڪيتري ڀيرو",
+    "dow": {
+      "MO": "سومر",
+      "TU": "منگل",
+      "WE": "اربع",
+      "TH": "خميس",
+      "FR": "جمع",
+      "SA": "ڇنڇر",
+      "SU": "آچر"
+    }
   },
   "sharing": {
     "createLink": "شيئر لنڪ ٺاهيو",

@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "毎週繰り返す",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "前へ",
     "next": "次へ",
-    "longPressHint": "長押しでこの食事を別の日に移動"
+    "longPressHint": "長押しでこの食事を別の日に移動",
+    "repeatTimes": "回数",
+    "dow": {
+      "MO": "月",
+      "TU": "火",
+      "WE": "水",
+      "TH": "木",
+      "FR": "金",
+      "SA": "土",
+      "SU": "日"
+    }
   },
   "sharing": {
     "createLink": "共有リンクを作成",

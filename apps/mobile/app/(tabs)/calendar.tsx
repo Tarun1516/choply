@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Modal } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Modal, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -8,7 +8,7 @@ import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import { Screen, SectionHeader, Meta, StatusPill } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
-import { listCalendar, listRecipes, bookMeal, moveCalendarEntry, type CalendarEntry, type RecipeSummary } from '@/lib/endpoints';
+import { listCalendar, listRecipes, bookMeal, buildRrule, moveCalendarEntry, type CalendarEntry, type RecipeSummary } from '@/lib/endpoints';
 import {
   addDays, groupByDay, isoDay, monthGrid, parseDay, stepAnchor, viewRange, viewTitle, weekDays,
   type CalendarViewMode, type DayCell,
@@ -299,16 +299,24 @@ function BookingSheet({ slot, date, onClose, onBooked, onError }: {
   const { data, loading, error, retry } = useEndpoint(load);
   const recipes = (data?.data ?? []) as RecipeSummary[];
   const [saving, setSaving] = useState<string | null>(null);
+  // FR-5.1 recurrence: a compact RRULE (weekly on selected days, N times).
+  const [repeatOn, setRepeatOn] = useState(false);
+  const [repeatDays, setRepeatDays] = useState<Array<'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU'>>([]);
+  const [repeatCount, setRepeatCount] = useState('4');
 
   const choose = async (recipe: RecipeSummary) => {
     if (!slot) return;
     setSaving(recipe.id);
     try {
+      const recurrence = repeatOn && repeatDays.length > 0
+        ? { rule: buildRrule({ freq: 'WEEKLY', byDay: repeatDays, count: Number(repeatCount) || 4 }) }
+        : undefined;
       const entry = await bookMeal({
         recipeId: recipe.id,
         date,
         slot,
         servings: recipe.servings ?? 2,
+        ...(recurrence ? { recurrence } : {}),
       });
       // FR-5.2: schedule the default local reminders (morning-of 08:00 +
       // 60 min before) on-device so they fire even when the app is killed.
@@ -335,6 +343,44 @@ function BookingSheet({ slot, date, onClose, onBooked, onError }: {
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
           <AppText variant="title">Plan {slot}</AppText>
           <Meta>{date}</Meta>
+          {/* FR-5.1 recurrence editor: repeat weekly on chosen days, N times. */}
+          <Pressable onPress={() => setRepeatOn((v) => !v)} accessibilityRole="switch" accessibilityState={{ checked: repeatOn }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: repeatOn ? theme.primary : theme.border, backgroundColor: repeatOn ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              {repeatOn ? <Icon name="circle-check" size={12} color={theme.onPrimary} /> : null}
+            </View>
+            <AppText style={{ color: theme.text }}>{t('calendar.repeatWeekly')}</AppText>
+          </Pressable>
+          {repeatOn ? (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const).map((d) => {
+                  const on = repeatDays.includes(d);
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => setRepeatDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]))}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={t(`calendar.dow.${d}` as Parameters<typeof t>[0])}
+                      style={[styles.sortChip, { borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primarySoft : theme.surface }]}
+                    >
+                      <AppText variant="caption" style={{ color: on ? theme.primary : theme.textSecondary }}>{t(`calendar.dow.${d}` as Parameters<typeof t>[0])}</AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <AppText style={{ color: theme.textSecondary }}>{t('calendar.repeatTimes')}</AppText>
+                <TextInput
+                  value={repeatCount}
+                  onChangeText={setRepeatCount}
+                  keyboardType="number-pad"
+                  accessibilityLabel={t('calendar.repeatTimes')}
+                  style={{ width: 64, borderWidth: 1, borderColor: theme.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, color: theme.text, backgroundColor: theme.bg }}
+                />
+              </View>
+            </View>
+          ) : null}
           {error ? <LoadError message={error} onRetry={retry} /> : null}
           {loading ? <LoadingLine label="Loading recipes…" /> : null}
           <ScrollView style={styles.recipeList}>
@@ -372,6 +418,7 @@ const styles = StyleSheet.create({
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pagerTitle: { flex: 1, textAlign: 'center' },
   dragHint: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md, borderWidth: 1 },
+  sortChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   monthCell: { width: '13.4%', minHeight: 62, borderRadius: 10, borderWidth: 1, padding: 4, gap: 3, alignItems: 'center' },
   monthDate: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

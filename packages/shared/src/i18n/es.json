@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "Repetir semanalmente",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "Anterior",
     "next": "Siguiente",
-    "longPressHint": "Mantén pulsado para mover esta comida a otro día"
+    "longPressHint": "Mantén pulsado para mover esta comida a otro día",
+    "repeatTimes": "Número de veces",
+    "dow": {
+      "MO": "Lun",
+      "TU": "Mar",
+      "WE": "Mié",
+      "TH": "Jue",
+      "FR": "Vie",
+      "SA": "Sáb",
+      "SU": "Dom"
+    }
   },
   "sharing": {
     "createLink": "Crear enlace para compartir",

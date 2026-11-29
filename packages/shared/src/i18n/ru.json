@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "Повторять каждую неделю",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "Назад",
     "next": "Вперёд",
-    "longPressHint": "Удерживайте, чтобы перенести этот приём пищи на другой день"
+    "longPressHint": "Удерживайте, чтобы перенести этот приём пищи на другой день",
+    "repeatTimes": "Сколько раз",
+    "dow": {
+      "MO": "Пн",
+      "TU": "Вт",
+      "WE": "Ср",
+      "TH": "Чт",
+      "FR": "Пт",
+      "SA": "Сб",
+      "SU": "Вс"
+    }
   },
   "sharing": {
     "createLink": "Создать ссылку",

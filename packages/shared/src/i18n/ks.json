@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ہفتہٕ وار دُہراوِو",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "گٔژھتھ",
     "next": "بیٚیہِ",
-    "longPressHint": "اَمِ کھؠن بیٚیہِ دۄہ وُٹھاونہٕ خٲطرٕ واریاہ دباوِو"
+    "longPressHint": "اَمِ کھؠن بیٚیہِ دۄہ وُٹھاونہٕ خٲطرٕ واریاہ دباوِو",
+    "repeatTimes": "کانہہ واری",
+    "dow": {
+      "MO": "ژٔندٕروار",
+      "TU": "بۆموار",
+      "WE": "بودوار",
+      "TH": "برٛٮ۪سوار",
+      "FR": "جُمہ",
+      "SA": "بٹوار",
+      "SU": "آتھوار"
+    }
   },
   "sharing": {
     "createLink": "بنٲیو شیئر کٔریو لنک",

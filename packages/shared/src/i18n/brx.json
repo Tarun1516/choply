@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "सबथा बार फुन",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "सिगां",
     "next": "उनाव",
-    "longPressHint": "बे मुंखानि गुबुन दिनआव नानो गोरोब थुबुर"
+    "longPressHint": "बे मुंखानि गुबुन दिनआव नानो गोरोब थुबुर",
+    "repeatTimes": "मासे बार",
+    "dow": {
+      "MO": "सम",
+      "TU": "मंगल",
+      "WE": "बुद",
+      "TH": "बिसथि",
+      "FR": "सुखुर",
+      "SA": "सुनि",
+      "SU": "रबि"
+    }
   },
   "sharing": {
     "createLink": "शेयार लिं बानाय",

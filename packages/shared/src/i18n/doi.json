@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "हफ्तेवार दोहराओ",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "पिछला",
     "next": "अगला",
-    "longPressHint": "इस खाने नूं होर दिन च लेई जाने लेई लंबा दबाओ"
+    "longPressHint": "इस खाने नूं होर दिन च लेई जाने लेई लंबा दबाओ",
+    "repeatTimes": "किन्नी बार",
+    "dow": {
+      "MO": "सोम",
+      "TU": "मंगल",
+      "WE": "बुध",
+      "TH": "बीर",
+      "FR": "शुक्र",
+      "SA": "शनी",
+      "SU": "ऐत"
+    }
   },
   "sharing": {
     "createLink": "साझा लिंक बनाओ",

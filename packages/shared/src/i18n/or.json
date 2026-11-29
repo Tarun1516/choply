@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ସାପ୍ତାହିକ ପୁନରାବୃତ୍ତି",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "ପୂର୍ବବର୍ତ୍ତୀ",
     "next": "ପରବର୍ତ୍ତୀ",
-    "longPressHint": "ଏହି ଖାଦ୍ୟ ଅନ୍ୟ ଦିନକୁ ନେବାକୁ ଦୀର୍ଘ ସମୟ ଦବାନ୍ତୁ"
+    "longPressHint": "ଏହି ଖାଦ୍ୟ ଅନ୍ୟ ଦିନକୁ ନେବାକୁ ଦୀର୍ଘ ସମୟ ଦବାନ୍ତୁ",
+    "repeatTimes": "କେତେଥର",
+    "dow": {
+      "MO": "ସୋମ",
+      "TU": "ମଙ୍ଗଳ",
+      "WE": "ବୁଧ",
+      "TH": "ଗୁରୁ",
+      "FR": "ଶୁକ୍ର",
+      "SA": "ଶନି",
+      "SU": "ରବି"
+    }
   },
   "sharing": {
     "createLink": "ସେୟାର ଲିଙ୍କ୍ ସୃଷ୍ଟି କରନ୍ତୁ",

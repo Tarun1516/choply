@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ਹਫ਼ਤਾਵਾਰ ਦੁਹਰਾਓ",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "ਪਿਛਲਾ",
     "next": "ਅਗਲਾ",
-    "longPressHint": "ਇਹ ਭੋਜਨ ਹੋਰ ਦਿਨ ਲੈ ਜਾਣ ਲਈ ਦੇਰ ਤੱਕ ਦਬਾਓ"
+    "longPressHint": "ਇਹ ਭੋਜਨ ਹੋਰ ਦਿਨ ਲੈ ਜਾਣ ਲਈ ਦੇਰ ਤੱਕ ਦਬਾਓ",
+    "repeatTimes": "ਕਿੰਨੀ ਵਾਰ",
+    "dow": {
+      "MO": "ਸੋਮ",
+      "TU": "ਮੰਗਲ",
+      "WE": "ਬੁੱਧ",
+      "TH": "ਵੀਰ",
+      "FR": "ਸ਼ੁੱਕਰ",
+      "SA": "ਸ਼ਨਿੱਚਰ",
+      "SU": "ਐਤ"
+    }
   },
   "sharing": {
     "createLink": "ਸਾਂਝਾ ਲਿੰਕ ਬਣਾਓ",

@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "সাপ্তাহিক পুনরাবৃত্তি",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "আগের",
     "next": "পরের",
-    "longPressHint": "এই খাবার অন্য দিনে নিতে দীর্ঘক্ষণ চাপুন"
+    "longPressHint": "এই খাবার অন্য দিনে নিতে দীর্ঘক্ষণ চাপুন",
+    "repeatTimes": "কতবার",
+    "dow": {
+      "MO": "সোম",
+      "TU": "মঙ্গল",
+      "WE": "বুধ",
+      "TH": "বৃহঃ",
+      "FR": "শুক্র",
+      "SA": "শনি",
+      "SU": "রবি"
+    }
   },
   "sharing": {
     "createLink": "শেয়ার লিংক তৈরি করুন",

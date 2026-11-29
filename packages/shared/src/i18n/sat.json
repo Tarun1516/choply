@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ᱦᱟᱛᱟᱝ ᱦᱟᱹᱴᱤᱧ ᱫᱚᱦᱲᱟ",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "ᱞᱟᱦᱟ",
     "next": "ᱛᱟᱭᱚᱢ",
-    "longPressHint": "ᱱᱚᱶᱟ ᱡᱚᱢᱟᱜ ᱮᱴᱟᱜ ᱢᱟᱹᱦᱤᱛ ᱛᱮ ᱤᱫᱤ ᱞᱟᱹᱜᱤᱫ ᱟᱹᱰᱤ ᱫᱤᱱ ᱞᱟᱹᱜᱩ ᱢᱮ"
+    "longPressHint": "ᱱᱚᱶᱟ ᱡᱚᱢᱟᱜ ᱮᱴᱟᱜ ᱢᱟᱹᱦᱤᱛ ᱛᱮ ᱤᱫᱤ ᱞᱟᱹᱜᱤᱫ ᱟᱹᱰᱤ ᱫᱤᱱ ᱞᱟᱹᱜᱩ ᱢᱮ",
+    "repeatTimes": "ᱛᱤᱱᱟᱹᱜ ᱫᱷᱟᱣ",
+    "dow": {
+      "MO": "ᱥᱚᱢ",
+      "TU": "ᱢᱚᱝᱜᱚᱞ",
+      "WE": "ᱵᱩᱫᱷ",
+      "TH": "ᱵᱽᱨᱤᱦᱚᱥᱯᱚᱛᱤ",
+      "FR": "ᱥᱩᱠᱨᱚ",
+      "SA": "ᱥᱚᱱᱤ",
+      "SU": "ᱨᱚᱵᱤ"
+    }
   },
   "sharing": {
     "createLink": "सेयर लिंक बेनाओ",

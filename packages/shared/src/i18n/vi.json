@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "Lặp lại hằng tuần",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "Trước",
     "next": "Tiếp",
-    "longPressHint": "Nhấn giữ để chuyển bữa ăn này sang ngày khác"
+    "longPressHint": "Nhấn giữ để chuyển bữa ăn này sang ngày khác",
+    "repeatTimes": "Số lần",
+    "dow": {
+      "MO": "T2",
+      "TU": "T3",
+      "WE": "T4",
+      "TH": "T5",
+      "FR": "T6",
+      "SA": "T7",
+      "SU": "CN"
+    }
   },
   "sharing": {
     "createLink": "Tạo liên kết chia sẻ",

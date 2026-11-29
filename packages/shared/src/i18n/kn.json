@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "ವಾರಕ್ಕೊಮ್ಮೆ ಪುನರಾವರ್ತಿಸಿ",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "ಹಿಂದಿನ",
     "next": "ಮುಂದಿನ",
-    "longPressHint": "ಈ ಊಟವನ್ನು ಇನ್ನೊಂದು ದಿನಕ್ಕೆ ಸರಿಸಲು ದೀರ್ಘವಾಗಿ ಒತ್ತಿ"
+    "longPressHint": "ಈ ಊಟವನ್ನು ಇನ್ನೊಂದು ದಿನಕ್ಕೆ ಸರಿಸಲು ದೀರ್ಘವಾಗಿ ಒತ್ತಿ",
+    "repeatTimes": "ಎಷ್ಟು ಬಾರಿ",
+    "dow": {
+      "MO": "ಸೋಮ",
+      "TU": "ಮಂಗಳ",
+      "WE": "ಬುಧ",
+      "TH": "ಗುರು",
+      "FR": "ಶುಕ್ರ",
+      "SA": "ಶನಿ",
+      "SU": "ಭಾನು"
+    }
   },
   "sharing": {
     "createLink": "ಹಂಚಿಕೆ ಲಿಂಕ್ ರಚಿಸಿ",

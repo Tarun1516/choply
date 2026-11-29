@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "வாரந்தோறும் மீண்டும்",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "காலண்டர் திற",
@@ -800,7 +800,17 @@
     },
     "previous": "முந்தைய",
     "next": "அடுத்து",
-    "longPressHint": "இந்த உணவை வேறு நாளுக்கு நகர்த்த நீண்ட நேரம் அழுத்தவும்"
+    "longPressHint": "இந்த உணவை வேறு நாளுக்கு நகர்த்த நீண்ட நேரம் அழுத்தவும்",
+    "repeatTimes": "எத்தனை முறை",
+    "dow": {
+      "MO": "திங்",
+      "TU": "செவ்",
+      "WE": "புத",
+      "TH": "வியா",
+      "FR": "வெள்",
+      "SA": "சனி",
+      "SU": "ஞாயி"
+    }
   },
   "sharing": {
     "createLink": "பங்கிடும் இணைப்பை உருவாக்கு",

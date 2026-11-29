@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "साप्ताहिक दोहोर्याउनुहोस्",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "अघिल्लो",
     "next": "अर्को",
-    "longPressHint": "यो खाना अर्को दिनमा सार्न लामो समय थिच्नुहोस्"
+    "longPressHint": "यो खाना अर्को दिनमा सार्न लामो समय थिच्नुहोस्",
+    "repeatTimes": "कति पटक",
+    "dow": {
+      "MO": "सोम",
+      "TU": "मंगल",
+      "WE": "बुध",
+      "TH": "बिहि",
+      "FR": "शुक्र",
+      "SA": "शनि",
+      "SU": "आइत"
+    }
   },
   "sharing": {
     "createLink": "सेयर लिङ्क बनाउनुहोस्",

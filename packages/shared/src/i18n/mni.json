@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "চপ্তাহকী অপুনবা",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "মমাংগৈ",
     "next": "মতুংইন্না",
-    "longPressHint": "মসি চাকখা অমগা নুমিৎতা থিংবা লৈ চেকপা লৈ তম"
+    "longPressHint": "মসি চাকখা অমগা নুমিৎতা থিংবা লৈ চেকপা লৈ তম",
+    "repeatTimes": "কয়বা ৱাহৈ",
+    "dow": {
+      "MO": "নিংথৌকাবা",
+      "TU": "লৈবাক্কাবা",
+      "WE": "য়ুমশকৈশা",
+      "TH": "শগোলশেন",
+      "FR": "ইরাই",
+      "SA": "থাংজা",
+      "SU": "নোংমাইজিং"
+    }
   },
   "sharing": {
     "createLink": "শেয়র লিংক শেমউ",

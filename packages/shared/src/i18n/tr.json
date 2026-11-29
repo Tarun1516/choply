@@ -813,7 +813,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "Haftalık tekrarla",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -840,7 +840,17 @@
     },
     "previous": "Önceki",
     "next": "Sonraki",
-    "longPressHint": "Bu öğünü başka bir güne taşımak için uzun basın"
+    "longPressHint": "Bu öğünü başka bir güne taşımak için uzun basın",
+    "repeatTimes": "Kaç kez",
+    "dow": {
+      "MO": "Pzt",
+      "TU": "Sal",
+      "WE": "Çar",
+      "TH": "Per",
+      "FR": "Cum",
+      "SA": "Cmt",
+      "SU": "Paz"
+    }
   },
   "sharing": {
     "createLink": "Paylaşım bağlantısı oluştur",

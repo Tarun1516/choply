@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "వారానికోసారి పునరావృతం",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "మునుపటి",
     "next": "తదుపరి",
-    "longPressHint": "ఈ భోజనాన్ని మరో రోజుకు తరలించడానికి ఎక్కువసేపు నొక్కండి"
+    "longPressHint": "ఈ భోజనాన్ని మరో రోజుకు తరలించడానికి ఎక్కువసేపు నొక్కండి",
+    "repeatTimes": "ఎన్ని సార్లు",
+    "dow": {
+      "MO": "సోమ",
+      "TU": "మంగళ",
+      "WE": "బుధ",
+      "TH": "గురు",
+      "FR": "శుక్ర",
+      "SA": "శని",
+      "SU": "ఆది"
+    }
   },
   "sharing": {
     "createLink": "షేర్ లింక్ సృష్టించండి",

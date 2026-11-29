@@ -773,7 +773,7 @@
     "repeatNone": "Does not repeat",
     "repeatDaily": "Every day",
     "repeatWeekdays": "Weekdays",
-    "repeatWeekly": "Same day each week",
+    "repeatWeekly": "التكرار أسبوعيًا",
     "repeatHint": "Applies to this meal slot going forward.",
     "repeatWeeklyHint": "Repeats on this weekday each week.",
     "open": "Open calendar",
@@ -800,7 +800,17 @@
     },
     "previous": "السابق",
     "next": "التالي",
-    "longPressHint": "اضغط طويلاً لنقل هذه الوجبة إلى يوم آخر"
+    "longPressHint": "اضغط طويلاً لنقل هذه الوجبة إلى يوم آخر",
+    "repeatTimes": "عدد المرات",
+    "dow": {
+      "MO": "إث",
+      "TU": "ثل",
+      "WE": "أر",
+      "TH": "خم",
+      "FR": "جم",
+      "SA": "سب",
+      "SU": "أح"
+    }
   },
   "sharing": {
     "createLink": "أنشئ رابط مشاركة",
