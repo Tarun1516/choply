@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "删除",
+    "deleteHeirloomTitle": "删除此录音？",
+    "deleteHeirloomBody": "原始音频及其食谱将被永久删除。"
+  },
+  "usage": {
+    "title": "本期用量",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "无限制",
+    "resets": "{{date}} 重置",
+    "noLimits": "您的套餐没有计量上限。"
   }
 }

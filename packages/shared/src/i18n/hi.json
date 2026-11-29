@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "योजना बजट में है",
     "optimizeBudgetMiss": "बजट नहीं बैठा — सबसे सस्ती योजना दिखाई है",
     "optimizeApply": "कैलेंडर में जोड़ें",
-    "toolsRow": "रसोई औज़ार"
+    "toolsRow": "रसोई औज़ार",
+    "deleteHeirloom": "हटाएँ",
+    "deleteHeirloomTitle": "यह रिकॉर्डिंग हटाएँ?",
+    "deleteHeirloomBody": "मूल ऑडियो और इसकी रेसिपी स्थायी रूप से हटा दी जाएगी।"
+  },
+  "usage": {
+    "title": "इस अवधि का उपयोग",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "असीमित",
+    "resets": "{{date}} को रीसेट",
+    "noLimits": "आपकी योजना पर कोई मीटर सीमा नहीं।"
   }
 }

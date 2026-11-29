@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "काढा",
+    "deleteHeirloomTitle": "ही रेकॉर्डिंग काढायची?",
+    "deleteHeirloomBody": "मूळ ऑडिओ आणि त्याची रेसिपी कायमची काढली जाईल."
+  },
+  "usage": {
+    "title": "या कालावधीतील वापर",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "अमर्यादित",
+    "resets": "{{date}} रोजी रीसेट",
+    "noLimits": "तुमच्या योजनेवर मोजलेल्या मर्यादा नाहीत."
   }
 }

@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "Excluir",
+    "deleteHeirloomTitle": "Excluir esta gravação?",
+    "deleteHeirloomBody": "O áudio original e sua receita serão removidos permanentemente."
+  },
+  "usage": {
+    "title": "Uso neste período",
+    "used": "{{used}} de {{limit}}",
+    "unlimited": "Ilimitado",
+    "resets": "Reinicia em {{date}}",
+    "noLimits": "Sem limites medidos no seu plano."
   }
 }

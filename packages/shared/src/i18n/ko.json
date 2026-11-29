@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "삭제",
+    "deleteHeirloomTitle": "이 녹음을 삭제할까요?",
+    "deleteHeirloomBody": "원본 오디오와 레시피가 영구히 삭제됩니다."
+  },
+  "usage": {
+    "title": "이번 기간 사용량",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "무제한",
+    "resets": "{{date}}에 초기화",
+    "noLimits": "요금제에 측정 한도가 없습니다."
   }
 }

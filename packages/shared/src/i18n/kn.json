@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "ಅಳಿಸಿ",
+    "deleteHeirloomTitle": "ಈ ರೆಕಾರ್ಡಿಂಗ್ ಅಳಿಸುವುದೇ?",
+    "deleteHeirloomBody": "ಮೂಲ ಆಡಿಯೊ ಮತ್ತು ಅದರ ರೆಸಿಪಿ ಶಾಶ್ವತವಾಗಿ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ."
+  },
+  "usage": {
+    "title": "ಈ ಅವಧಿಯ ಬಳಕೆ",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "ಅಪರಿಮಿತ",
+    "resets": "{{date}} ರಂದು ಮರುಹೊಂದಿಸುತ್ತದೆ",
+    "noLimits": "ನಿಮ್ಮ ಪ್ಲಾನ್ನಲ್ಲಿ ಅಳೆಯಲಾದ ಮಿತಿಗಳಿಲ್ಲ."
   }
 }

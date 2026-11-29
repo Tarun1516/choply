@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "अपनय",
+    "deleteHeirloomTitle": "इमां रेकॉर्डिंगं अपनयामि?",
+    "deleteHeirloomBody": "मूलश्रवणं तस्य पाकविधिश्च स्थायिरूपेण अपनीयेते।"
+  },
+  "usage": {
+    "title": "अस्याः अवधेः उपयोगः",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "असीमितम्",
+    "resets": "{{date}} दिने पुनःस्थाप्यते",
+    "noLimits": "भवतः योजनायां मापिता सीमा नास्ति।"
   }
 }

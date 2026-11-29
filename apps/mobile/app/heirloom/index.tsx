@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { Audio } from 'expo-av';
 import {
   listHeirlooms, createHeirloom, uploadHeirloomAudio, fetchHeirloom, confirmHeirloom,
-  reprocessHeirloom, type HeirloomRecording,
+  reprocessHeirloom, deleteHeirloom, type HeirloomRecording,
 } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -156,8 +156,34 @@ export default function HeirloomScreen() {
             {r.status === 'ready' ? t('nf.heirloomReady') : r.status === 'failed' ? t('nf.heirloomFailed') : t('nf.heirloomProcessing')}
           </AppText>
           {r.status === 'failed' ? (
-            <Pressable onPress={() => void reprocessHeirloom(r.id).then(load)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
-              <AppText style={{ color: theme.ai }}>{t('nf.heirloomRetry')}</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Pressable onPress={() => void reprocessHeirloom(r.id).then(load)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <AppText style={{ color: theme.ai }}>{t('nf.heirloomRetry')}</AppText>
+              </Pressable>
+              <Pressable
+                onPress={() => Alert.alert(t('nf.deleteHeirloomTitle'), t('nf.deleteHeirloomBody'), [
+                  { text: t('common.cancel'), style: 'cancel' },
+                  { text: t('common.delete'), style: 'destructive', onPress: () => void deleteHeirloom(r.id).then(load).catch((e) => Alert.alert(t('nf.deleteHeirloomTitle'), e instanceof Error ? e.message : 'Unknown')) },
+                ])}
+                accessibilityRole="button"
+                accessibilityLabel={t('nf.deleteHeirloom')}
+                style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' }}
+              >
+                <Icon name="x" size={16} color={theme.error} />
+              </Pressable>
+            </View>
+          ) : null}
+          {r.status === 'ready' ? (
+            <Pressable
+              onPress={() => Alert.alert(t('nf.deleteHeirloomTitle'), t('nf.deleteHeirloomBody'), [
+                { text: t('common.cancel'), style: 'cancel' },
+                { text: t('common.delete'), style: 'destructive', onPress: () => void deleteHeirloom(r.id).then(load).catch((e) => Alert.alert(t('nf.deleteHeirloomTitle'), e instanceof Error ? e.message : 'Unknown')) },
+              ])}
+              accessibilityRole="button"
+              accessibilityLabel={t('nf.deleteHeirloom')}
+              style={{ alignSelf: 'flex-start', paddingVertical: 8 }}
+            >
+              <AppText style={{ color: theme.error, ...typeScale.caption }}>{t('nf.deleteHeirloom')}</AppText>
             </Pressable>
           ) : null}
           {r.status === 'ready' && r.draft ? (

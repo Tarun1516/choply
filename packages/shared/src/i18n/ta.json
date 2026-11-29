@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "நீக்கு",
+    "deleteHeirloomTitle": "இந்தப் பதிவை நீக்கவா?",
+    "deleteHeirloomBody": "அசல் ஒலி மற்றும் அதன் குறிப்பு நிரந்தரமாக நீக்கப்படும்."
+  },
+  "usage": {
+    "title": "இந்தக் காலகட்ட பயன்பாடு",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "வரம்பற்றது",
+    "resets": "{{date}} அன்று மீட்டமைக்கும்",
+    "noLimits": "உங்கள் திட்டத்தில் அளவிடப்பட்ட வரம்புகள் இல்லை."
   }
 }

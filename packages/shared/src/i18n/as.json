@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "মচক",
+    "deleteHeirloomTitle": "এই ৰেকৰ্ডিং মচক?",
+    "deleteHeirloomBody": "মূল অডিঅ' আৰু ইয়াৰ ৰেচিপি স্থায়ীভাৱে আঁতৰোৱা হ'ব।"
+  },
+  "usage": {
+    "title": "এই সময়ৰ ব্যৱহাৰ",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "সীমাহীন",
+    "resets": "{{date}}ত ৰিছেট হ'ব",
+    "noLimits": "আপোনাৰ আঁচনিত কোনো জোখা সীমা নাই।"
   }
 }

@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "削除",
+    "deleteHeirloomTitle": "この録音を削除しますか？",
+    "deleteHeirloomBody": "元の音声とそのレシピは完全に削除されます。"
+  },
+  "usage": {
+    "title": "今期間の使用量",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "無制限",
+    "resets": "{{date}} にリセット",
+    "noLimits": "このプランに計測上限はありません。"
   }
 }

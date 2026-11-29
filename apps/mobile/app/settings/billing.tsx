@@ -10,8 +10,7 @@ import {
   fetchSubscription,
   cancelSubscription,
   type PlanView,
-  type SubscriptionView,
-} from '@/lib/endpoints';
+  type SubscriptionView, fetchUsage } from '@/lib/endpoints';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -57,6 +56,8 @@ export default function BillingScreen() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  // FR-4.9 / PRD §11 — metered usage for this period (minutes, agent runs…).
+  const [usage, setUsage] = useState<{ periodStart: string | null; counters: Array<{ key: string; used: number; limit: number; resetsAt: string | null }> } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -65,6 +66,7 @@ export default function BillingScreen() {
       setExpiresAt(ent.expiresAt ?? null);
       setPlans(planRes.plans);
       setError(null);
+      void fetchUsage().then(setUsage).catch(() => undefined);
     } catch (e) {
       setPlans([]);
       setError(e instanceof Error ? e.message : t('common.loadFailed'));
@@ -219,6 +221,38 @@ export default function BillingScreen() {
           ) : null}
         </View>
       </View>
+
+      {/* FR-4.9 — metered usage. Shows each counter as used/limit with a bar. */}
+      {usage ? (
+        <View style={{ padding: 16, borderRadius: 16, gap: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('usage.title')}</AppText>
+          {usage.counters.length === 0 ? (
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('usage.noLimits')}</AppText>
+          ) : (
+            usage.counters.map((c) => {
+              const unlimited = c.limit <= 0;
+              const pct = unlimited ? 0 : Math.min(100, Math.round((c.used / c.limit) * 100));
+              const warn = !unlimited && pct >= 90;
+              return (
+                <View key={c.key} style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <AppText style={{ color: theme.text, fontWeight: '600' }}>{c.key.replace(/_/g, ' ')}</AppText>
+                    <AppText style={{ color: warn ? theme.error : theme.textSecondary, ...typeScale.caption, fontVariant: ['tabular-nums'] }}>
+                      {unlimited ? t('usage.unlimited') : t('usage.used', { used: c.used, limit: c.limit })}
+                    </AppText>
+                  </View>
+                  {!unlimited ? (
+                    <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}>
+                      <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: warn ? theme.error : theme.primary }} />
+                    </View>
+                  ) : null}
+                  {c.resetsAt ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('usage.resets', { date: new Date(c.resetsAt).toLocaleDateString() })}</AppText> : null}
+                </View>
+              );
+            })
+          )}
+        </View>
+      ) : null}
 
       {subscription ? (
         <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>

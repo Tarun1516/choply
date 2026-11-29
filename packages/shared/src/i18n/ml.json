@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "ഇല്ലാതാക്കുക",
+    "deleteHeirloomTitle": "ഈ റെക്കോർഡിംഗ് ഇല്ലാതാക്കണോ?",
+    "deleteHeirloomBody": "യഥാർത്ഥ ഓഡിയോയും അതിന്റെ റെസിപ്പിയും സ്ഥിരമായി നീക്കും."
+  },
+  "usage": {
+    "title": "ഈ കാലയളവിലെ ഉപയോഗം",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "പരിധിയില്ല",
+    "resets": "{{date}}-ന് പുനഃസജ്ജമാക്കും",
+    "noLimits": "നിങ്ങളുടെ പ്ലാനിൽ അളന്ന പരിധികളില്ല."
   }
 }

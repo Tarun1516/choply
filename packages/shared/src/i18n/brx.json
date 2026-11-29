@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "मुखा",
+    "deleteHeirloomTitle": "बे रेकर्डिंग मुखा?",
+    "deleteHeirloomBody": "गुदि अडियो आरो बेबो रेसिपि गुबुन लाबो हाया।"
+  },
+  "usage": {
+    "title": "बे समानि बाहायनाय",
+    "used": "{{used}} / {{limit}}",
+    "unlimited": "सीमा नाथाय",
+    "resets": "{{date}} आव रिसेट जागोन",
+    "noLimits": "नोंनि प्लानआव जोबोनाय सीमा गैया।"
   }
 }

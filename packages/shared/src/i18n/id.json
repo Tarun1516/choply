@@ -1515,6 +1515,16 @@
     "optimizeBudgetMet": "Plan fits your budget",
     "optimizeBudgetMiss": "Couldn't fit the budget — cheapest plan shown",
     "optimizeApply": "Add to calendar",
-    "toolsRow": "Kitchen tools"
+    "toolsRow": "Kitchen tools",
+    "deleteHeirloom": "Hapus",
+    "deleteHeirloomTitle": "Hapus rekaman ini?",
+    "deleteHeirloomBody": "Audio asli dan resepnya akan dihapus permanen."
+  },
+  "usage": {
+    "title": "Pemakaian periode ini",
+    "used": "{{used}} dari {{limit}}",
+    "unlimited": "Tak terbatas",
+    "resets": "Direset {{date}}",
+    "noLimits": "Tidak ada batas terukur di paket Anda."
   }
 }
