@@ -216,7 +216,8 @@
     "noMatchBody": "ਹੋਰ ਖੋਜ ਜਾਂ ਫਿਲਟਰ ਅਜ਼ਮਾਓ।",
     "emptyTitle": "ਹਾਲੇ ਕੋਈ ਰੈਸਿਪੀ ਨਹੀਂ",
     "emptyBody": "ਲਿੰਕ ਇੰਪੋਰਟ ਕਰੋ, ਵਾਇਸ ਨੋਟ ਰਿਕਾਰਡ ਕਰੋ, ਜਾਂ ਆਪ ਲਿਖੋ।",
-    "addRecipe": "ਰੈਸਿਪੀ ਸ਼ਾਮਲ ਕਰੋ"
+    "addRecipe": "ਰੈਸਿਪੀ ਸ਼ਾਮਲ ਕਰੋ",
+    "offlineBanner": "ਔਫਲਾਈਨ — {{when}} ਦੀ ਸੰਭਾਲੀ ਕਾਪੀ ਦਿਖਾ ਰਹੇ ਹਾਂ।"
   },
   "recipe": {
     "servings": "{{count}} ਲਈ",
@@ -705,7 +706,9 @@
     "consumedTitle": "ਸਟਾਕ ਅੱਪਡੇਟ ਹੋਇਆ",
     "consumedBody": "ਇਸ ਆਈਟਮ ਵਿੱਚੋਂ {{amount}} {{unit}} ਵਰਤੇ ਗਏ।",
     "removeFromStock": "ਸਟਾਕ ਵਿੱਚੋਂ ਹਟਾਓ",
-    "removeFromStockBody": "ਇਹ ਆਈਟਮ ਤੁਹਾਡੀ ਪੈਂਟਰੀ ਵਿੱਚੋਂ ਹਟਾ ਦਿੱਤੀ ਜਾਵੇਗੀ।"
+    "removeFromStockBody": "ਇਹ ਆਈਟਮ ਤੁਹਾਡੀ ਪੈਂਟਰੀ ਵਿੱਚੋਂ ਹਟਾ ਦਿੱਤੀ ਜਾਵੇਗੀ।",
+    "savedOfflineTitle": "ਔਫਲਾਈਨ ਸੰਭਾਲਿਆ",
+    "savedOfflineBody": "ਤੁਹਾਡੀ ਤਬਦੀਲੀ ਕਤਾਰ ਵਿੱਚ ਹੈ, ਦੁਬਾਰਾ ਔਨਲਾਈਨ ਹੋਣ 'ਤੇ ਸਿੰਕ ਹੋਵੇਗੀ।"
   },
   "calendar": {
     "title": "ਕੈਲੰਡਰ",

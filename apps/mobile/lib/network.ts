@@ -10,6 +10,22 @@ function isOffline(state: NetInfoState): boolean {
   return !(state.isConnected && state.isInternetReachable !== false);
 }
 
+/**
+ * Register a one-shot callback for "connectivity came back". Used to replay the
+ * offline queues (FR-1.8) without waiting for the next app launch. NetInfo
+ * fires the listener on every change; we only invoke when we transition from
+ * offline → online.
+ */
+export function onReconnect(cb: () => void): () => void {
+  let wasOffline: boolean | null = null;
+  const sub = NetInfo.addEventListener((state) => {
+    const nowOffline = isOffline(state);
+    if (wasOffline === true && !nowOffline) cb();
+    wasOffline = nowOffline;
+  });
+  return sub;
+}
+
 export function useIsOffline(): boolean {
   const [offline, setOffline] = useState(false);
 

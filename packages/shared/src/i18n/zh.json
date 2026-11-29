@@ -216,7 +216,8 @@
     "noMatchBody": "请尝试其他搜索或筛选。",
     "emptyTitle": "还没有食谱",
     "emptyBody": "导入链接、录制语音笔记或自己编写。",
-    "addRecipe": "添加食谱"
+    "addRecipe": "添加食谱",
+    "offlineBanner": "离线——显示 {{when}} 保存的副本。"
   },
   "channel": {
     "title": "频道",
@@ -745,7 +746,9 @@
     "consumedTitle": "库存已更新",
     "consumedBody": "已从此项使用 {{amount}} {{unit}}。",
     "removeFromStock": "从库存移除",
-    "removeFromStockBody": "此项将从您的食品柜中移除。"
+    "removeFromStockBody": "此项将从您的食品柜中移除。",
+    "savedOfflineTitle": "已离线保存",
+    "savedOfflineBody": "您的更改已排队，恢复在线后将同步。"
   },
   "calendar": {
     "title": "日历",

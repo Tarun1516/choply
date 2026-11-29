@@ -216,7 +216,8 @@
     "noMatchBody": "다른 검색어나 필터를 사용해 보세요.",
     "emptyTitle": "아직 레시피가 없습니다",
     "emptyBody": "링크를 가져오거나 음성 메모를 녹음하거나 직접 작성하세요.",
-    "addRecipe": "레시피 추가"
+    "addRecipe": "레시피 추가",
+    "offlineBanner": "오프라인 — {{when}}에 저장한 사본 표시 중."
   },
   "channel": {
     "title": "채널",
@@ -745,7 +746,9 @@
     "consumedTitle": "재고가 업데이트됨",
     "consumedBody": "이 항목에서 {{amount}} {{unit}}을(를) 사용했습니다.",
     "removeFromStock": "재고에서 삭제",
-    "removeFromStockBody": "이 항목이 팬트리에서 삭제됩니다."
+    "removeFromStockBody": "이 항목이 팬트리에서 삭제됩니다.",
+    "savedOfflineTitle": "오프라인 저장됨",
+    "savedOfflineBody": "변경 사항이 대기열에 있으며 다시 온라인이 되면 동기화됩니다."
   },
   "calendar": {
     "title": "캘린더",

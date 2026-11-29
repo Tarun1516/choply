@@ -216,7 +216,8 @@
     "noMatchBody": "Coba pencarian atau filter lain.",
     "emptyTitle": "Belum ada resep",
     "emptyBody": "Impor tautan, rekam catatan suara, atau tulis sendiri.",
-    "addRecipe": "Tambah resep"
+    "addRecipe": "Tambah resep",
+    "offlineBanner": "Offline — menampilkan salinan tersimpan dari {{when}}."
   },
   "channel": {
     "title": "Kanal",
@@ -745,7 +746,9 @@
     "consumedTitle": "Stok diperbarui",
     "consumedBody": "{{amount}} {{unit}} dipakai dari item ini.",
     "removeFromStock": "Hapus dari stok",
-    "removeFromStockBody": "Item ini akan dihapus dari dapur Anda."
+    "removeFromStockBody": "Item ini akan dihapus dari dapur Anda.",
+    "savedOfflineTitle": "Disimpan offline",
+    "savedOfflineBody": "Perubahan Anda dalam antrean dan akan disinkronkan saat kembali online."
   },
   "calendar": {
     "title": "Kalender",

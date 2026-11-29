@@ -216,7 +216,8 @@
     "noMatchBody": "Try a different search or filter.",
     "emptyTitle": "No recipes yet",
     "emptyBody": "Import a recipe link, record a voice note, or write one yourself.",
-    "addRecipe": "Add a recipe"
+    "addRecipe": "Add a recipe",
+    "offlineBanner": "Offline — showing your saved copy from {{when}}."
   },
   "channel": {
     "title": "Channel",
@@ -745,7 +746,9 @@
     "consumedTitle": "Stock updated",
     "consumedBody": "Used {{amount}} {{unit}} from this item.",
     "removeFromStock": "Remove from stock",
-    "removeFromStockBody": "This item will be removed from your pantry. Past cooking history is kept."
+    "removeFromStockBody": "This item will be removed from your pantry. Past cooking history is kept.",
+    "savedOfflineTitle": "Saved offline",
+    "savedOfflineBody": "Your change is queued and will sync when you are back online."
   },
   "calendar": {
     "title": "Calendar",

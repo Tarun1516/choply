@@ -216,7 +216,8 @@
     "noMatchBody": "جرّب بحثًا أو مرشحًا آخر.",
     "emptyTitle": "لا وصفات بعد",
     "emptyBody": "استورد رابطًا، سجّل ملاحظة صوتية، أو اكتب واحدة.",
-    "addRecipe": "أضف وصفة"
+    "addRecipe": "أضف وصفة",
+    "offlineBanner": "غير متصل — يتم عرض نسختك المحفوظة من {{when}}."
   },
   "recipe": {
     "servings": "يكفي {{count}} شخصًا",
@@ -705,7 +706,9 @@
     "consumedTitle": "تم تحديث المخزون",
     "consumedBody": "تم استخدام {{amount}} {{unit}} من هذا العنصر.",
     "removeFromStock": "إزالة من المخزون",
-    "removeFromStockBody": "سيُزال هذا العنصر من مخزنك. يُحتفظ بسجل الطهي السابق."
+    "removeFromStockBody": "سيُزال هذا العنصر من مخزنك. يُحتفظ بسجل الطهي السابق.",
+    "savedOfflineTitle": "تم الحفظ دون اتصال",
+    "savedOfflineBody": "تغييرك في قائمة الانتظار وسيتزامن عند عودتك للاتصال."
   },
   "calendar": {
     "title": "التقويم",

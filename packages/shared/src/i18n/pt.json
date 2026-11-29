@@ -216,7 +216,8 @@
     "noMatchBody": "Tente outra pesquisa ou filtro.",
     "emptyTitle": "Nenhuma receita ainda",
     "emptyBody": "Importe um link, grave uma nota de voz ou escreva uma.",
-    "addRecipe": "Adicionar uma receita"
+    "addRecipe": "Adicionar uma receita",
+    "offlineBanner": "Offline — mostrando sua cópia salva de {{when}}."
   },
   "recipe": {
     "servings": "Serve {{count}} pessoas",
@@ -705,7 +706,9 @@
     "consumedTitle": "Estoque atualizado",
     "consumedBody": "{{amount}} {{unit}} usados deste item.",
     "removeFromStock": "Remover do estoque",
-    "removeFromStockBody": "Este item será removido da sua despensa."
+    "removeFromStockBody": "Este item será removido da sua despensa.",
+    "savedOfflineTitle": "Salvo offline",
+    "savedOfflineBody": "Sua alteração está na fila e será sincronizada quando você voltar a ficar on-line."
   },
   "calendar": {
     "title": "Calendário",

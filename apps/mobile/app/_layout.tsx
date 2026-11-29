@@ -18,7 +18,7 @@ import { initAnalytics } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
 import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
 import { tagRequestId } from '@/lib/sentry';
-import { useIsOffline } from '@/lib/network';
+import { useIsOffline, onReconnect } from '@/lib/network';
 import AppText from '@/components/AppText';
 import { FloatingDock } from './(tabs)/_layout';
 
@@ -48,6 +48,27 @@ function Shell() {
   const pathname = usePathname() ?? '/';
   const focusedSession = pathname.startsWith('/partner/session');
   const isDark = theme.mode === 'dark';
+
+  // FR-1.8: replay offline edits the moment connectivity returns, not just on
+  // next launch. The queues are idempotent, so a redundant replay is harmless.
+  useEffect(() => {
+    const off = onReconnect(() => {
+      void (async () => {
+        try {
+          const { flushLwwWrites } = await import('@/lib/offline');
+          const { api } = await import('@/lib/client');
+          await flushLwwWrites((path, fields) => api.patch(path, fields));
+        } catch { /* stays queued */ }
+        try {
+          const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787/v1';
+          const { flushOfflineShares } = await import('@/lib/powersync');
+          const { getSessionTokenSnapshot } = await import('@/lib/client');
+          await flushOfflineShares(baseUrl, () => Promise.resolve(getSessionTokenSnapshot()));
+        } catch { /* stays queued */ }
+      })();
+    });
+    return off;
+  }, []);
   const bg = isDark ? '#16110C' : '#FBF8F4';
 
   return (

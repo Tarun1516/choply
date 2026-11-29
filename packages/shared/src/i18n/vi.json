@@ -216,7 +216,8 @@
     "noMatchBody": "Thử tìm kiếm hoặc bộ lọc khác.",
     "emptyTitle": "Chưa có công thức",
     "emptyBody": "Nhập liên kết, ghi chú thoại hoặc tự viết.",
-    "addRecipe": "Thêm công thức"
+    "addRecipe": "Thêm công thức",
+    "offlineBanner": "Ngoại tuyến — đang hiển thị bản sao đã lưu từ {{when}}."
   },
   "channel": {
     "title": "Kênh",
@@ -745,7 +746,9 @@
     "consumedTitle": "Đã cập nhật kho",
     "consumedBody": "Đã dùng {{amount}} {{unit}} từ mục này.",
     "removeFromStock": "Xóa khỏi kho",
-    "removeFromStockBody": "Mục này sẽ bị xóa khỏi tủ thực phẩm của bạn."
+    "removeFromStockBody": "Mục này sẽ bị xóa khỏi tủ thực phẩm của bạn.",
+    "savedOfflineTitle": "Đã lưu ngoại tuyến",
+    "savedOfflineBody": "Thay đổi của bạn đang chờ và sẽ đồng bộ khi bạn trực tuyến lại."
   },
   "calendar": {
     "title": "Lịch",

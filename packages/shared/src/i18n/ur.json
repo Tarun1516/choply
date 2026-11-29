@@ -216,7 +216,8 @@
     "noMatchBody": "دوسری تلاش یا فلٹر آزمائیں۔",
     "emptyTitle": "ابھی کوئی ریسیپ نہیں",
     "emptyBody": "لنک درآمد کریں، وائس نوٹ ریکارڈ کریں، یا خود لکھیں۔",
-    "addRecipe": "ریسیپ شامل کریں"
+    "addRecipe": "ریسیپ شامل کریں",
+    "offlineBanner": "آف لائن — {{when}} کی محفوظ کاپی دکھائی جا رہی ہے۔"
   },
   "channel": {
     "title": "چینل",
@@ -745,7 +746,9 @@
     "consumedTitle": "اسٹاک اپ ڈیٹ ہوا",
     "consumedBody": "اس آئٹم سے {{amount}} {{unit}} استعمال ہوئے۔",
     "removeFromStock": "اسٹاک سے ہٹائیں",
-    "removeFromStockBody": "یہ آئٹم آپ کی پینٹری سے ہٹا دیا جائے گا۔"
+    "removeFromStockBody": "یہ آئٹم آپ کی پینٹری سے ہٹا دیا جائے گا۔",
+    "savedOfflineTitle": "آف لائن محفوظ",
+    "savedOfflineBody": "آپ کی تبدیلی قطار میں ہے، دوبارہ آن لائن ہونے پر ہم آہنگ ہوگی۔"
   },
   "calendar": {
     "title": "کیلنڈر",

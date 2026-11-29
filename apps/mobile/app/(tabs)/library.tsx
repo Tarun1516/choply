@@ -20,7 +20,7 @@ import {
   listRecipes, listCollections, createCollection, deleteCollection, bulkRecipes,
   type RecipeSummary, type CollectionSummary,
 } from '@/lib/endpoints';
-import { useEndpoint } from '@/lib/useEndpoint';
+import { useEndpoint, useOfflineEndpoint } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
@@ -57,7 +57,12 @@ export default function LibraryScreen() {
     });
     return (res.data || []) as RecipeSummary[];
   }, [query, diet, collectionId, sort]);
-  const { data: recipes, loading, error, retry } = useEndpoint(load);
+  // FR-1.8: offline-first — serve the last snapshot when the network is down.
+  const { data: recipes, loading, error, retry, stale, cachedAt } = useOfflineEndpoint(
+    `library:${diet ?? 'any'}:${collectionId ?? 'all'}:${sort}:${query}`,
+    load,
+    [diet, collectionId, sort, query],
+  );
 
   const loadCollections = useCallback(async () => {
     try { const r = await listCollections(); return r.data; } catch { return [] as CollectionSummary[]; }
@@ -122,6 +127,15 @@ export default function LibraryScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); retry(); setTimeout(() => setRefreshing(false), 200); }} tintColor={theme.primary} />}
     >
       <ChoplyTopBar />
+      {stale ? (
+        <View style={[styles.offlineBanner, { borderColor: theme.warning, backgroundColor: theme.warningSoft }]}>
+          <Icon name="info" size={14} color={theme.warningText} />
+          <AppText variant="caption" style={{ color: theme.warningText, flex: 1 }}>
+            {t('library.offlineBanner', { when: cachedAt ? new Date(cachedAt).toLocaleString() : '' })}
+          </AppText>
+          <Pressable onPress={retry} hitSlop={8}><AppText variant="captionStrong" style={{ color: theme.warningText }}>{t('common.retry')}</AppText></Pressable>
+        </View>
+      ) : null}
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {loading ? <LoadingLine label={t('common.loading')} /> : null}
       <View style={styles.titleRow}>
@@ -313,5 +327,6 @@ const styles = StyleSheet.create({
   checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,15,10,0.48)' },
   sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, borderBottomWidth: 0, padding: 16, gap: 12, maxHeight: '70%' },
+  offlineBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10, borderWidth: 1 },
   folderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: 1, marginBottom: 8 },
 });

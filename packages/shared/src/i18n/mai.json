@@ -216,7 +216,8 @@
     "noMatchBody": "दोसर खोज वा फ़िल्टर आज़माउ।",
     "emptyTitle": "अखन धरि कोनो रेसिपी नहि",
     "emptyBody": "लिंक आयात करू, वॉइस नोट रिकॉर्ड करू, वा अपने लिखू।",
-    "addRecipe": "रेसिपी जोड़ू"
+    "addRecipe": "रेसिपी जोड़ू",
+    "offlineBanner": "ऑफलाइन — {{when}} क सहेजल प्रति देखा रहल अछि।"
   },
   "channel": {
     "title": "चैनल",
@@ -745,7 +746,9 @@
     "consumedTitle": "स्टॉक अपडेट भेल",
     "consumedBody": "ई आइटम सँ {{amount}} {{unit}} उपयोग भेल।",
     "removeFromStock": "स्टॉक सँ हटाउ",
-    "removeFromStockBody": "ई आइटम अहाँक पैंट्री सँ हटा देल जायत।"
+    "removeFromStockBody": "ई आइटम अहाँक पैंट्री सँ हटा देल जायत।",
+    "savedOfflineTitle": "ऑफलाइन सहेजल",
+    "savedOfflineBody": "अहाँक परिवर्तन कतार में अछि, फेर अनलाइन भेला पर सिंक होयत।"
   },
   "calendar": {
     "title": "कैलेंडर",

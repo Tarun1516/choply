@@ -243,6 +243,13 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       } catch {
         /* queue persists for the next flush */
       }
+      // FR-1.8: replay field-level LWW edits queued by screens.
+      try {
+        const { flushLwwWrites } = await import('./offline');
+        await flushLwwWrites((path, fields) => api.patch(path, fields));
+      } catch {
+        /* stays queued */
+      }
     })();
   }, [refreshMe]);
 

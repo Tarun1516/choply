@@ -216,7 +216,8 @@
     "noMatchBody": "Prueba otra búsqueda o filtro.",
     "emptyTitle": "Aún no hay recetas",
     "emptyBody": "Importa un enlace, graba una nota de voz o escribe una.",
-    "addRecipe": "Añadir una receta"
+    "addRecipe": "Añadir una receta",
+    "offlineBanner": "Sin conexión: mostrando tu copia guardada de {{when}}."
   },
   "recipe": {
     "servings": "Rinde {{count}} porciones",
@@ -705,7 +706,9 @@
     "consumedTitle": "Stock actualizado",
     "consumedBody": "Se usaron {{amount}} {{unit}} de este artículo.",
     "removeFromStock": "Quitar del inventario",
-    "removeFromStockBody": "Este artículo se quitará de tu despensa."
+    "removeFromStockBody": "Este artículo se quitará de tu despensa.",
+    "savedOfflineTitle": "Guardado sin conexión",
+    "savedOfflineBody": "Tu cambio está en cola y se sincronizará cuando vuelvas a estar en línea."
   },
   "calendar": {
     "title": "Calendario",

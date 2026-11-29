@@ -216,7 +216,8 @@
     "noMatchBody": "ٻيو ڳولا يا فلٽر آزمائيو.",
     "emptyTitle": "اڃا ڪا ريپ ناهي",
     "emptyBody": "لنڪ درآمد ڪريو، وائس نوٽ رڪارڊ ڪريو، يا پاڻ لکو.",
-    "addRecipe": "ريپ شامل ڪريو"
+    "addRecipe": "ريپ شامل ڪريو",
+    "offlineBanner": "آف لائن — {{when}} جي محفوظ ڪاپي ڏيکاري رهيا آهيون."
   },
   "channel": {
     "title": "چينل",
@@ -745,7 +746,9 @@
     "consumedTitle": "اسٽاڪ اپڊيٽ ٿيو",
     "consumedBody": "هن شيءِ مان {{amount}} {{unit}} استعمال ٿيا.",
     "removeFromStock": "اسٽاڪ مان هٽايو",
-    "removeFromStockBody": "هي شيءِ توهان جي پينٽري مان هٽائي ويندي."
+    "removeFromStockBody": "هي شيءِ توهان جي پينٽري مان هٽائي ويندي.",
+    "savedOfflineTitle": "آف لائن محفوظ ٿيو",
+    "savedOfflineBody": "توهان جي تبديلي قطار ۾ آهي، ٻيهر آن لائن ٿيڻ تي هم آهنگ ٿيندي."
   },
   "calendar": {
     "title": "ڪئلينڊر",

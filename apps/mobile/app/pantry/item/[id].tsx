@@ -8,6 +8,7 @@ import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from
 import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
 import { listPantry, updatePantryItem, consumePantry, deletePantryItem, type PantryInput } from '@/lib/endpoints';
+import { enqueueLwwWrite, isOfflineError } from '@/lib/offline';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -71,9 +72,20 @@ export default function PantryItemScreen() {
   }, [id]);
 
   const save = useCallback(async () => {
+    if (!id) return;
+    const patch: Record<string, unknown> = {
+      quantity: { value: Number(quantity) || 1, unit: unit.trim() || 'g' },
+      quality,
+      location,
+      mfgDate: mfgDate.trim() || null,
+      brand: brand.trim() || null,
+      purchasePriceInr: purchasePrice ? Number(purchasePrice) : null,
+      expiryDate: expiry.trim() || null,
+      lowStockThreshold: lowThreshold ? Number(lowThreshold) : null,
+    };
     setBusy(true);
     try {
-      await updatePantryItem(id!, {
+      await updatePantryItem(id, {
         quantity: Number(quantity) || 1,
         currentUnit: unit.trim() || 'g',
         quality,
@@ -86,7 +98,20 @@ export default function PantryItemScreen() {
       });
       router.back();
     } catch (e) {
-      Alert.alert(t('pantry.couldNotSave'), e instanceof Error ? e.message : 'Unknown error');
+      // FR-1.8: queue the field-level edit and leave cheerfully; it replays on
+      // reconnect. Only genuine offline failures queue — a 400/403 surfaces.
+      if (isOfflineError(e)) {
+        await enqueueLwwWrite({
+          entity: `pantry_items:${id}`,
+          fields: patch,
+          updatedAt: Date.now(),
+          path: `/pantry/items/${id}`,
+        });
+        Alert.alert(t('pantry.savedOfflineTitle'), t('pantry.savedOfflineBody'));
+        router.back();
+      } else {
+        Alert.alert(t('pantry.couldNotSave'), e instanceof Error ? e.message : 'Unknown error');
+      }
     } finally {
       setBusy(false);
     }

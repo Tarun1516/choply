@@ -216,7 +216,8 @@
     "noMatchBody": "दूआ तोपो जां फिल्टर आजमाओ।",
     "emptyTitle": "अजें तगर कोई रेसिपी नेईं",
     "emptyBody": "लिंक आयात करो, वॉइस नोट रिकॉर्ड करो, जां अप्पै लिखो।",
-    "addRecipe": "रेसिपी जोड़ो"
+    "addRecipe": "रेसिपी जोड़ो",
+    "offlineBanner": "ऑफलाइन — {{when}} दी सहेजी गेदी कॉपी दसदे आं।"
   },
   "channel": {
     "title": "चैनल",
@@ -745,7 +746,9 @@
     "consumedTitle": "स्टॉक अपडेट होई गेआ",
     "consumedBody": "इस आइटम चों {{amount}} {{unit}} इस्तेमाल कीता गेआ।",
     "removeFromStock": "स्टॉक चों हटाओ",
-    "removeFromStockBody": "इह् आइटम तुंद पैंट्री चों हटाई जाग।"
+    "removeFromStockBody": "इह् आइटम तुंद पैंट्री चों हटाई जाग।",
+    "savedOfflineTitle": "ऑफलाइन सहेजी गेआ",
+    "savedOfflineBody": "तुंदा बदल कतार च ऐ, फिर से ऑनलाइन होने पर सिंक होग।"
   },
   "calendar": {
     "title": "कैलेंडर",

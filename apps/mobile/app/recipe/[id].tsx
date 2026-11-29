@@ -10,8 +10,9 @@ import Icon from '@/components/Icon';
 import { Screen, SectionHeader, StatusPill, Meta, IconButton } from '@/components/ui';
 import { useAudioPlayer } from 'expo-audio';
 import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, type RecipeDetail } from '@/lib/endpoints';
-import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
+import { useEndpoint, useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
+import OfflineBanner from '@/components/OfflineBanner';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useUnits } from '@/lib/useUnits';
 import { useLocalizedIngredientName } from '@/lib/ingredientNames';
@@ -28,7 +29,8 @@ export default function RecipeDetailScreen() {
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<string | null>(null);
   const load = useCallback(() => fetchRecipe(id), [id]);
-  const { data: recipe, loading, error, retry } = useEndpoint<RecipeDetail>(load);
+  // FR-1.8: a saved recipe stays readable in the kitchen with no signal.
+  const { data: recipe, loading, error, retry, stale, cachedAt } = useOfflineEndpoint<RecipeDetail>(`recipe:${id}`, load, [id]);
   const { system, display } = useUnits();
 
   if (loading) return <Screen><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
@@ -88,6 +90,7 @@ export default function RecipeDetailScreen() {
   return (
     <Screen>
       <ChoplyTopBar />
+      {stale ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><OfflineBanner cachedAt={cachedAt} onRetry={retry} /></View> : null}
 
       <View style={styles.heading}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>

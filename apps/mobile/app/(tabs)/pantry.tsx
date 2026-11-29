@@ -10,8 +10,9 @@ import Button from '@/components/Button';
 import Input from '@/components/Input';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
+import OfflineBanner from '@/components/OfflineBanner';
 import { listPantry, addPantryItem, type PantryItem, type PantryView } from '@/lib/endpoints';
-import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
+import { useEndpoint, useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 
@@ -34,7 +35,8 @@ export default function PantryScreen() {
   const [sheet, setSheet] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const load = useCallback(() => listPantry(filter), [filter]);
-  const { data, loading, error, retry } = useEndpoint(load);
+  // FR-1.8: a cook checking stock in a dead-zone gets their last snapshot.
+  const { data, loading, error, retry, stale, cachedAt } = useOfflineEndpoint(`pantry:${filter}`, load, [filter]);
   const items = (data?.data ?? []) as PantryItem[];
   const expiring = items.filter((i) => { const d = daysLeft(i.expiryDate); return d != null && d >= 0 && d <= 3; }).length;
 
@@ -54,6 +56,7 @@ export default function PantryScreen() {
         <Meta>Stock, quality and expiry in one place</Meta>
       </View>
 
+      {stale ? <OfflineBanner cachedAt={cachedAt} onRetry={retry} /> : null}
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {loading ? <LoadingLine label="Loading pantry…" /> : null}
       {actionError ? <LoadError message={actionError} onRetry={() => setActionError(null)} /> : null}

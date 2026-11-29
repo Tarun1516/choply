@@ -216,7 +216,8 @@
     "noMatchBody": "別の検索語かフィルターをお試しください。",
     "emptyTitle": "レシピがまだありません",
     "emptyBody": "リンクをインポート、音声メモを録音、または自分で書いてください。",
-    "addRecipe": "レシピを追加"
+    "addRecipe": "レシピを追加",
+    "offlineBanner": "オフライン — {{when}} に保存したコピーを表示中。"
   },
   "recipe": {
     "servings": "{{count}}人分",
@@ -705,7 +706,9 @@
     "consumedTitle": "在庫を更新しました",
     "consumedBody": "この商品から{{amount}} {{unit}}使用しました。",
     "removeFromStock": "在庫から削除",
-    "removeFromStockBody": "この商品はパントリーから削除されます。"
+    "removeFromStockBody": "この商品はパントリーから削除されます。",
+    "savedOfflineTitle": "オフラインで保存しました",
+    "savedOfflineBody": "変更はキューに入り、オンラインに戻ると同期されます。"
   },
   "calendar": {
     "title": "カレンダー",

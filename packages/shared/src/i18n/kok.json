@@ -216,7 +216,8 @@
     "noMatchBody": "दुसरो सोद वा फिल्टर वापरा.",
     "emptyTitle": "आयज पर्यांत रेसिपी ना",
     "emptyBody": "लिंक आयात करा, व्हॉइस नोट रेकॉर्ड करा, वा तुमीच बरयात.",
-    "addRecipe": "रेसिपी घाला"
+    "addRecipe": "रेसिपी घाला",
+    "offlineBanner": "ऑफलाइन — {{when}} ची सांबाळिल्ली प्रत दाखयता।"
   },
   "channel": {
     "title": "चॅनल",
@@ -745,7 +746,9 @@
     "consumedTitle": "स्टॉक अपडेट जालो",
     "consumedBody": "ह्या आयटमांतल्यान {{amount}} {{unit}} वापरले.",
     "removeFromStock": "स्टॉकांतल्यान काड",
-    "removeFromStockBody": "हो आयटम तुमच्या पँट्रींतल्यान काडटलो."
+    "removeFromStockBody": "हो आयटम तुमच्या पँट्रींतल्यान काडटलो.",
+    "savedOfflineTitle": "ऑफलाइन सांबाळ्ळें",
+    "savedOfflineBody": "तुमचो बदल रांगेंत आसा, परतून ऑनलाइन जातकच सिंक जातलो।"
   },
   "calendar": {
     "title": "कॅलेंडर",

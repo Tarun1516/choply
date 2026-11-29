@@ -216,7 +216,8 @@
     "noMatchBody": "दुसरा शोध किंवा फिल्टर वापरून पहा.",
     "emptyTitle": "अजून रेसिपी नाहीत",
     "emptyBody": "लिंक इम्पोर्ट करा, व्हॉइस नोट रेकॉर्ड करा किंवा स्वतः लिहा.",
-    "addRecipe": "रेसिपी जोडा"
+    "addRecipe": "रेसिपी जोडा",
+    "offlineBanner": "ऑफलाइन — {{when}} ची जतन केलेली प्रत दाखवत आहे."
   },
   "recipe": {
     "servings": "{{count}} जणांसाठी",
@@ -705,7 +706,9 @@
     "consumedTitle": "स्टॉक अद्ययावत झाला",
     "consumedBody": "या वस्तूतून {{amount}} {{unit}} वापरले.",
     "removeFromStock": "स्टॉकमधून काढा",
-    "removeFromStockBody": "ही वस्तू तुमच्या पेंट्रीमधून काढली जाईल."
+    "removeFromStockBody": "ही वस्तू तुमच्या पेंट्रीमधून काढली जाईल.",
+    "savedOfflineTitle": "ऑफलाइन जतन केले",
+    "savedOfflineBody": "तुमचा बदल रांगेत आहे, पुन्हा ऑनलाइन झाल्यावर सिंक होईल."
   },
   "calendar": {
     "title": "कॅलेंडर",

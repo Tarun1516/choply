@@ -216,7 +216,8 @@
     "noMatchBody": "Farklı bir arama veya filtre dene.",
     "emptyTitle": "Henüz tarif yok",
     "emptyBody": "Bağlantı içe aktar, sesli not kaydet veya kendin yaz.",
-    "addRecipe": "Tarif ekle"
+    "addRecipe": "Tarif ekle",
+    "offlineBanner": "Çevrimdışı — {{when}} tarihli kayıtlı kopya gösteriliyor."
   },
   "channel": {
     "title": "Kanal",
@@ -745,7 +746,9 @@
     "consumedTitle": "Stok güncellendi",
     "consumedBody": "Bu üründen {{amount}} {{unit}} kullanıldı.",
     "removeFromStock": "Stoktan çıkar",
-    "removeFromStockBody": "Bu ürün kilerinizden çıkarılacak."
+    "removeFromStockBody": "Bu ürün kilerinizden çıkarılacak.",
+    "savedOfflineTitle": "Çevrimdışı kaydedildi",
+    "savedOfflineBody": "Değişikliğin kuyruğa alındı; tekrar çevrimiçi olunca eşitlenecek."
   },
   "calendar": {
     "title": "Takvim",

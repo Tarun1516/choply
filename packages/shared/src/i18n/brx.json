@@ -216,7 +216,8 @@
     "noMatchBody": "गुबुन नागिर एबा फिल्टार नाजा।",
     "emptyTitle": "दा रेसिपि गैया",
     "emptyBody": "लिंक आमदानि, भइस नोट रेकर्ड, एबा नोंथांनो लिर।",
-    "addRecipe": "रेसिपि दाजो"
+    "addRecipe": "रेसिपि दाजो",
+    "offlineBanner": "अफलाइन — {{when}} नि थुनाय कपि नायगासिनो।"
   },
   "channel": {
     "title": "चैनेल",
@@ -745,7 +746,9 @@
     "consumedTitle": "स्टक आपडेट जादों",
     "consumedBody": "बे {{amount}} {{unit}} बाहायनाय जादों।",
     "removeFromStock": "स्टकनिफ्राय लाव",
-    "removeFromStockBody": "बे आखान्थिखौ नोंनि प्यान्ट्रीनिफ्राय लावगोन।"
+    "removeFromStockBody": "बे आखान्थिखौ नोंनि प्यान्ट्रीनिफ्राय लावगोन।",
+    "savedOfflineTitle": "अफलाइन थुनाय",
+    "savedOfflineBody": "नोंनि सोलायनाय थाखोआव दं, फुन अनलाइन जाब्ला सिंक जागोन।"
   },
   "calendar": {
     "title": "क्यालेन्डार",

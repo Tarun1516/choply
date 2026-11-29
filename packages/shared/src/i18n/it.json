@@ -216,7 +216,8 @@
     "noMatchBody": "Prova un'altra ricerca o filtro.",
     "emptyTitle": "Nessuna ricetta",
     "emptyBody": "Importa un link, registra una nota vocale o scrivine una.",
-    "addRecipe": "Aggiungi una ricetta"
+    "addRecipe": "Aggiungi una ricetta",
+    "offlineBanner": "Offline — visualizzazione della copia salvata del {{when}}."
   },
   "channel": {
     "title": "Canale",
@@ -745,7 +746,9 @@
     "consumedTitle": "Scorte aggiornate",
     "consumedBody": "Usati {{amount}} {{unit}} di questo articolo.",
     "removeFromStock": "Rimuovi dalle scorte",
-    "removeFromStockBody": "Questo articolo sarà rimosso dalla tua dispensa."
+    "removeFromStockBody": "Questo articolo sarà rimosso dalla tua dispensa.",
+    "savedOfflineTitle": "Salvato offline",
+    "savedOfflineBody": "La modifica è in coda e verrà sincronizzata quando torni online."
   },
   "calendar": {
     "title": "Calendario",
