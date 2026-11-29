@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "removePost": "Remove",
+    "removePostTitle": "Remove this post?",
+    "removePostBody": "It will be hidden from the channel for everyone.",
+    "couldNotModerate": "Could not update the post"
   },
   "settings": {
     "title": "Settings",

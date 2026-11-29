@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Sabitle",
+    "unpin": "Sabitlemeyi kaldır",
+    "removePost": "Kaldır",
+    "removePostTitle": "Bu gönderi kaldırılsın mı?",
+    "removePostBody": "Kanaldan herkesten gizlenecek.",
+    "couldNotModerate": "Gönderi güncellenemedi"
   },
   "settings": {
     "title": "Ayarlar",

@@ -284,7 +284,15 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
       };
     }),
   );
-  return c.json(pageEnvelope(data, null));
+  // The viewer's own channel role, so the client can show moderator controls
+  // (pin/unpin/remove). The server re-checks on every mutation — this is a UI
+  // hint, never the authorization decision.
+  const viewer = await db.query.channelMembers.findFirst({
+    where: (m, { and, eq }) => and(eq(m.channelId, channelId), eq(m.userId, user.id)),
+    columns: { role: true },
+  });
+  const canModerate = Boolean(viewer && ['owner', 'moderator'].includes(viewer.role));
+  return c.json({ ...pageEnvelope(data, null), canModerate, viewerRole: viewer?.role ?? null });
 });
 
 /** POST /channels/:id/posts — auto-screened at creation (FR-12.4): a cheap

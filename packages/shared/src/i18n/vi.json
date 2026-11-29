@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Ghim",
+    "unpin": "Bỏ ghim",
+    "removePost": "Xóa",
+    "removePostTitle": "Xóa bài đăng này?",
+    "removePostBody": "Bài sẽ bị ẩn khỏi kênh với mọi người.",
+    "couldNotModerate": "Không thể cập nhật bài đăng"
   },
   "settings": {
     "title": "Cài đặt",

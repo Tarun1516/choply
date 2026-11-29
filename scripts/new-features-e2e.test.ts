@@ -154,6 +154,24 @@ async function main() {
   const ws = await call('/v1/workspaces', t1, 'POST', { name: 'E2E Kitchen', type: 'home' });
   check('workspace create (free entitlement) 402', ws.status === 402, ws.status);
 
+  console.log('\n🧪 FR-12.4 community channel + moderator controls');
+  const chan = await call('/v1/channels', t1, 'POST', { name: 'E2E Kitchen', visibility: 'public' });
+  check('create channel 2xx', chan.status >= 200 && chan.status < 300, chan.json);
+  const chanId = chan.json?.id;
+  if (chanId) {
+    const post = await call(`/v1/channels/${chanId}/posts`, t1, 'POST', { kind: 'text', text: 'First post' });
+    check('create post 2xx', post.status >= 200 && post.status < 300, post.json);
+    const postId = post.json?.id;
+    const feed = await call(`/v1/channels/${chanId}/posts`, t1);
+    check('feed returns canModerate for the channel owner', feed.json?.canModerate === true, feed.json?.canModerate);
+    if (postId) {
+      const pin = await call(`/v1/posts/${postId}/pin`, t1, 'POST', {});
+      check('owner can pin 2xx', pin.status >= 200 && pin.status < 300, pin.json);
+      const nonMod = await call(`/v1/channels/${chanId}/posts`, t2);
+      check('non-member feed is 404 or canModerate false', nonMod.status === 404 || nonMod.json?.canModerate !== true, nonMod.status);
+    }
+  }
+
   console.log('\n🧪 FR-2.6 AI chat creation (seed target)');
   const chat = await call('/v1/ai/chats', t1, 'POST', {});
   check('create chat 2xx', chat.status >= 200 && chat.status < 300, chat.json);

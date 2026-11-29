@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "பின்",
+    "unpin": "அன்பின்",
+    "removePost": "நீக்கு",
+    "removePostTitle": "இந்த இடுகையை நீக்கவா?",
+    "removePostBody": "சேனலில் அனைவருக்கும் மறைக்கப்படும்.",
+    "couldNotModerate": "இடுகையைப் புதுப்பிக்க முடியவில்லை"
   },
   "settings": {
     "title": "அமைப்புகள்",

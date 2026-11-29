@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Fijar",
+    "unpin": "Quitar fijado",
+    "removePost": "Eliminar",
+    "removePostTitle": "¿Eliminar esta publicación?",
+    "removePostBody": "Se ocultará del canal para todos.",
+    "couldNotModerate": "No se pudo actualizar la publicación"
   },
   "settings": {
     "title": "Ajustes",

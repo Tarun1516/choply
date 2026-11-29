@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "পিন কৰক",
+    "unpin": "আনপিন",
+    "removePost": "আঁতৰাওক",
+    "removePostTitle": "এই পোষ্টটো আঁতৰাব?",
+    "removePostBody": "চেনেলত সকলোৰে পৰা লুকুৱা হ'ব।",
+    "couldNotModerate": "পোষ্ট আপডেট কৰিব পৰা নগ'ল"
   },
   "settings": {
     "title": "ছেটিংছ",

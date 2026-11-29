@@ -46,6 +46,9 @@ export default function ChannelFeedScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState('');
   const [openComments, setOpenComments] = useState<string | null>(null);
+  // FR-12.4 moderator controls: the API returns the viewer's channel role so a
+  // moderator sees pin/remove on each post. The server re-checks every call.
+  const [canModerate, setCanModerate] = useState(false);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({});
   const [commentDraft, setCommentDraft] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -59,8 +62,9 @@ export default function ChannelFeedScreen() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const res = await api.get<{ data: Post[] }>(`/channels/${id}/posts`);
+      const res = await api.get<{ data: Post[]; canModerate?: boolean }>(`/channels/${id}/posts`);
       setPosts(res.data);
+      setCanModerate(Boolean(res.canModerate));
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load');
@@ -132,6 +136,30 @@ export default function ChannelFeedScreen() {
     },
     [commentDraft, openThread],
   );
+
+  // FR-12.4 — pin/unpin (the server toggles) and remove/restore a post.
+  const togglePin = useCallback(async (post: Post) => {
+    try {
+      const r = await api.post<{ pinned: boolean }>(`/posts/${post.id}/pin`, {});
+      setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, pinned: r.pinned } : p)));
+    } catch (e) { Alert.alert(t('community.couldNotModerate'), e instanceof Error ? e.message : t('errors.unknown')); }
+  }, []);
+
+  const removePost = useCallback((post: Post) => {
+    Alert.alert(t('community.removePostTitle'), t('community.removePostBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.remove'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.request(`/posts/${post.id}/moderate`, { method: 'DELETE', body: JSON.stringify({ action: 'remove' }) });
+            setPosts((prev) => prev.filter((p) => p.id !== post.id));
+          } catch (e) { Alert.alert(t('community.couldNotModerate'), e instanceof Error ? e.message : t('errors.unknown')); }
+        },
+      },
+    ]);
+  }, []);
 
   const addToLibrary = useCallback((post: Post) => {
     Alert.alert(t('community.addToLibraryTitle'), t('community.addToLibraryBody', { name: post.author.displayName }), [
@@ -269,6 +297,17 @@ export default function ChannelFeedScreen() {
                 {blockedIds.includes(item.author.id) ? t('community.unblockUser') : t('community.blockUser')}
               </AppText>
             </Pressable>
+            {/* Moderator-only controls (server re-checks on every call). */}
+            {canModerate ? (
+              <Pressable onPress={() => void togglePin(item)} accessibilityRole="button" accessibilityLabel={item.pinned ? t('community.unpin') : t('community.pin')}>
+                <AppText style={{ color: item.pinned ? theme.primary : theme.textSecondary, ...typeScale.captionStrong }}>{item.pinned ? t('community.unpin') : t('community.pin')}</AppText>
+              </Pressable>
+            ) : null}
+            {canModerate ? (
+              <Pressable onPress={() => removePost(item)} accessibilityRole="button" accessibilityLabel={t('community.removePost')}>
+                <AppText style={{ color: theme.error, ...typeScale.captionStrong }}>{t('community.removePost')}</AppText>
+              </Pressable>
+            ) : null}
           </View>
 
           {openComments === item.id ? (

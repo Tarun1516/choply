@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "পিন করুন",
+    "unpin": "আনপিন",
+    "removePost": "সরান",
+    "removePostTitle": "এই পোস্ট সরাবেন?",
+    "removePostBody": "চ্যানেলে সবার কাছ থেকে লুকানো হবে।",
+    "couldNotModerate": "পোস্ট আপডেট করা যায়নি"
   },
   "settings": {
     "title": "সেটিংস",

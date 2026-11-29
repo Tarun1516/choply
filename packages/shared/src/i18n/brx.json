@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "फिन खालाम",
+    "unpin": "फिन लाव",
+    "removePost": "लाव",
+    "removePostTitle": "बे पोस्ट लाव?",
+    "removePostBody": "च्यानेलआव गासैनिफ्राय गोमोन जागोन।",
+    "couldNotModerate": "पोस्ट सोलाय हाया"
   },
   "settings": {
     "title": "सेटिं",

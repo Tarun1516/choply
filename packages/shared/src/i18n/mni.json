@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "পিন তৌ",
+    "unpin": "অনপিন",
+    "removePost": "লৌথোকপা",
+    "removePostTitle": "মসি পোস্ট লৌথোকপা?",
+    "removePostBody": "চেনেলদা পুম্নমক্কী লোৎতুনা থম্লি।",
+    "couldNotModerate": "পোস্ট অপদেৎ তৌদে"
   },
   "settings": {
     "title": "সেতিংশিং",

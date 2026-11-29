@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "ಪಿನ್",
+    "unpin": "ಅನ್‌ಪಿನ್",
+    "removePost": "ತೆಗೆದುಹಾಕಿ",
+    "removePostTitle": "ಈ ಪೋಸ್ಟ್ ತೆಗೆದುಹಾಕುವುದೇ?",
+    "removePostBody": "ಚಾನೆಲ್‌ನಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಮರೆಮಾಡಲಾಗುತ್ತದೆ.",
+    "couldNotModerate": "ಪೋಸ್ಟ್ ನವೀಕರಿಸಲಾಗಲಿಲ್ಲ"
   },
   "settings": {
     "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",

@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "ピン留め",
+    "unpin": "ピン解除",
+    "removePost": "削除",
+    "removePostTitle": "この投稿を削除しますか？",
+    "removePostBody": "チャンネルから全員に非表示になります。",
+    "couldNotModerate": "投稿を更新できませんでした"
   },
   "settings": {
     "title": "設定",

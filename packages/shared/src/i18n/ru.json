@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Закрепить",
+    "unpin": "Открепить",
+    "removePost": "Удалить",
+    "removePostTitle": "Удалить этот пост?",
+    "removePostBody": "Он будет скрыт из канала для всех.",
+    "couldNotModerate": "Не удалось обновить пост"
   },
   "settings": {
     "title": "Настройки",

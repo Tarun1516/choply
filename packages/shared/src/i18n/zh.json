@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "removePost": "移除",
+    "removePostTitle": "移除此帖子？",
+    "removePostBody": "它将对频道内所有人隐藏。",
+    "couldNotModerate": "无法更新帖子"
   },
   "settings": {
     "title": "设置",

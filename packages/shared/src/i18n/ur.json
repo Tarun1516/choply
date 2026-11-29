@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "پن کریں",
+    "unpin": "ان پن",
+    "removePost": "ہٹائیں",
+    "removePostTitle": "یہ پوسٹ ہٹائیں؟",
+    "removePostBody": "چینل میں سب سے چھپا دی جائے گی۔",
+    "couldNotModerate": "پوسٹ اپ ڈیٹ نہیں ہو سکی"
   },
   "settings": {
     "title": "ترتیبات",

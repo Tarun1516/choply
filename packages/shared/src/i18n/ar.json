@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "تثبيت",
+    "unpin": "إلغاء التثبيت",
+    "removePost": "إزالة",
+    "removePostTitle": "إزالة هذا المنشور؟",
+    "removePostBody": "سيُخفى عن القناة للجميع.",
+    "couldNotModerate": "تعذّر تحديث المنشور"
   },
   "settings": {
     "title": "الإعدادات",

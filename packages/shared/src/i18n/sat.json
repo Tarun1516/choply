@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "ᱯᱤᱱ ᱢᱮ",
+    "unpin": "ᱟᱱᱯᱤᱱ",
+    "removePost": "ᱚᱪᱚᱜᱽ ᱢᱮ",
+    "removePostTitle": "ᱱᱚᱶᱟ ᱯᱳᱥᱴ ᱚᱪᱚᱜᱽ ᱢᱮ?",
+    "removePostBody": "ᱪᱮᱱᱮᱞ ᱨᱮ ᱡᱚᱛᱚᱣᱟᱜ ᱠᱷᱚᱱ ᱩᱠᱩᱜᱼᱟ᱾",
+    "couldNotModerate": "ᱯᱳᱥᱴ ᱦᱟᱹᱞᱤᱭᱟᱹᱠ ᱵᱟᱝ ᱦᱩᱭ ᱞᱮᱱᱟ"
   },
   "settings": {
     "title": "सेटिंग को",

@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "ପିନ୍ କରନ୍ତୁ",
+    "unpin": "ଅନପିନ୍",
+    "removePost": "ହଟାନ୍ତୁ",
+    "removePostTitle": "ଏହି ପୋଷ୍ଟ ହଟାଇବେ?",
+    "removePostBody": "ଚ୍ୟାନେଲରେ ସମସ୍ତଙ୍କ ଠାରୁ ଲୁଚାଯିବ।",
+    "couldNotModerate": "ପୋଷ୍ଟ ଅପଡେଟ୍ ହୋଇପାରିଲା ନାହିଁ"
   },
   "settings": {
     "title": "ସେଟିଂସମୂହ",

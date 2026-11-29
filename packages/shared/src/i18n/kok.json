@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "पिन कर",
+    "unpin": "अनपिन",
+    "removePost": "काड",
+    "removePostTitle": "ही पोस्ट काडची?",
+    "removePostBody": "चॅनेलांत सगळ्यां कडल्यान लिपयली जातली।",
+    "couldNotModerate": "पोस्ट अपडेट जावंक ना"
   },
   "settings": {
     "title": "सेटिंग्ज",

@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "పిన్",
+    "unpin": "అన్‌పిన్",
+    "removePost": "తొలగించు",
+    "removePostTitle": "ఈ పోస్ట్ తొలగించాలా?",
+    "removePostBody": "ఛానెల్‌లో అందరికీ దాచబడుతుంది.",
+    "couldNotModerate": "పోస్ట్ నవీకరించలేము"
   },
   "settings": {
     "title": "సెట్టింగ్‌లు",

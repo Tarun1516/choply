@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "പിൻ",
+    "unpin": "അൺപിൻ",
+    "removePost": "നീക്കുക",
+    "removePostTitle": "ഈ പോസ്റ്റ് നീക്കണോ?",
+    "removePostBody": "ചാനലിൽ എല്ലാവർക്കും മറയ്ക്കും.",
+    "couldNotModerate": "പോസ്റ്റ് അപ്‌ഡേറ്റ് ചെയ്യാനായില്ല"
   },
   "settings": {
     "title": "സെറ്റിംഗ്സ്",

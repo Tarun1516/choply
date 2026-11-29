@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "ਪਿੰਨ ਕਰੋ",
+    "unpin": "ਅਨਪਿੰਨ",
+    "removePost": "ਹਟਾਓ",
+    "removePostTitle": "ਇਹ ਪੋਸਟ ਹਟਾਉਣੀ ਹੈ?",
+    "removePostBody": "ਚੈਨਲ ਵਿੱਚ ਸਭ ਲਈ ਲੁਕਾਈ ਜਾਵੇਗੀ।",
+    "couldNotModerate": "ਪੋਸਟ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੀ"
   },
   "settings": {
     "title": "ਸੈਟਿੰਗਾਂ",

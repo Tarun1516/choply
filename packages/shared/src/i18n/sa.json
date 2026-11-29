@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "स्थिरीकुरु",
+    "unpin": "अस्थिरीकुरु",
+    "removePost": "अपनय",
+    "removePostTitle": "इमं लेखं अपनयामि?",
+    "removePostBody": "वाहिन्यां सर्वेभ्यः गोप्यते।",
+    "couldNotModerate": "लेखः अद्यतनं न शक्यते"
   },
   "settings": {
     "title": "सेटिंग्स्",

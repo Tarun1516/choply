@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "पिन करें",
+    "unpin": "अनपिन",
+    "removePost": "हटाएँ",
+    "removePostTitle": "यह पोस्ट हटाएँ?",
+    "removePostBody": "यह चैनल से सभी के लिए छिपा दी जाएगी।",
+    "couldNotModerate": "पोस्ट अपडेट नहीं हो सकी"
   },
   "settings": {
     "title": "सेटिंग्स",

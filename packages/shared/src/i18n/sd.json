@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "پن ڪريو",
+    "unpin": "ان پن",
+    "removePost": "هٽايو",
+    "removePostTitle": "هي پوسٽ هٽايو؟",
+    "removePostBody": "چينل ۾ سڀني کان لڪايو ويندو.",
+    "couldNotModerate": "پوسٽ اپڊيٽ نه ٿي سگهي"
   },
   "settings": {
     "title": "سيٽنگون",

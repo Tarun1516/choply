@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "پِن کٔرِو",
+    "unpin": "اَن پِن",
+    "removePost": "کٔڈِو",
+    "removePostTitle": "یہِ پوسٹ کٔڈِو؟",
+    "removePostBody": "چینلَس مَنٛز سٲریٚن نِش لۄکِنہٕ یِی۔",
+    "couldNotModerate": "پوسٹ اپڈیٹ نہٕ گٔیہِ"
   },
   "settings": {
     "title": "سیٹنگز",

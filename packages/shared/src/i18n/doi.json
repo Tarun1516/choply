@@ -1153,7 +1153,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "पिन करो",
+    "unpin": "अनपिन",
+    "removePost": "हटाओ",
+    "removePostTitle": "एह् पोस्ट हटाओ?",
+    "removePostBody": "चैनल च सारेयां कन्नै लुकाई जाग।",
+    "couldNotModerate": "पोस्ट अपडेट नेईं होई"
   },
   "settings": {
     "title": "सेटिंग्ज़",

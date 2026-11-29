@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "Épingler",
+    "unpin": "Désépingler",
+    "removePost": "Retirer",
+    "removePostTitle": "Retirer cette publication ?",
+    "removePostBody": "Elle sera masquée du canal pour tout le monde.",
+    "couldNotModerate": "Mise à jour impossible"
   },
   "settings": {
     "title": "Réglages",

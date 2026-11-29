@@ -707,8 +707,20 @@ export function listAgents() {
 export function startAgentRun(type: string, input: Record<string, unknown>) {
   return api.post<{ runId: string; status: string }>(`/agents/${type}/runs`, { input }, `agent-${type}-${Date.now()}`);
 }
+export interface AgentRunDetail {
+  id: string;
+  type: string;
+  status: string;
+  output: Record<string, unknown> | null;
+  toolCalls: Array<{ tool: string; detail: string; at: string }>;
+  awaitingConfirm?: boolean;
+}
 export function fetchAgentRun(runId: string) {
-  return api.get<{ id: string; type: string; status: string; output: Record<string, unknown> | null; toolCalls: Array<{ tool: string; detail: string; at: string }> }>(`/agents/runs/${runId}`);
+  return api.get<AgentRunDetail>(`/agents/runs/${runId}`);
+}
+/** FR-4.1 — approve/deny a run paused at `awaiting_confirm` (e.g. cart checkout). */
+export function confirmAgentRun(runId: string, approve: boolean) {
+  return api.post<{ ok: boolean; status: string }>(`/agents/runs/${runId}/confirm`, { approve });
 }
 
 // ── community ──
@@ -775,8 +787,10 @@ export function moderatePost(postId: string, action: 'remove' | 'restore') {
   });
 }
 
-export function pinPost(postId: string, pinned: boolean) {
-  return api.post<{ pinned: boolean }>(`/posts/${postId}/pin`, { pinned });
+/** FR-12.4 — pin/unpin a post. The endpoint TOGGLES server-side and takes no
+ *  body, so `pinned` is advisory only (kept for call-site readability). */
+export function pinPost(postId: string) {
+  return api.post<{ id: string; pinned: boolean }>(`/posts/${postId}/pin`, {});
 }
 
 // ── partner ──

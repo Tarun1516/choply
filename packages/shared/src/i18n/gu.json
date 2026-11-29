@@ -1113,7 +1113,13 @@
     "postRemoved": "Post removed",
     "pinPost": "Pin post",
     "unpinPost": "Unpin",
-    "moderate": "Moderate"
+    "moderate": "Moderate",
+    "pin": "પિન કરો",
+    "unpin": "અનપિન",
+    "removePost": "દૂર કરો",
+    "removePostTitle": "આ પોસ્ટ દૂર કરવી?",
+    "removePostBody": "ચેનલમાં દરેક માટે છુપાવવામાં આવશે.",
+    "couldNotModerate": "પોસ્ટ અપડેટ કરી શકાઈ નહીં"
   },
   "settings": {
     "title": "સેટિંગ્સ",
