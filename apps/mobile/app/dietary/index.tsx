@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ScrollView, TextInput, Alert } from 'react-native';
 import { router } from 'expo-router';
 import {
-  listDietaryProfiles, createDietaryProfile, deleteDietaryProfile, evaluateDietary,
+  listDietaryProfiles, createDietaryProfile, deleteDietaryProfile, updateDietaryProfile, evaluateDietary,
   type DietaryProfile,
 } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -30,6 +30,10 @@ export default function DietaryScreen() {
   const [checkText, setCheckText] = useState('');
   const [conflicts, setConflicts] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Inline edit of an existing profile (triggers + severity + active).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTriggers, setEditTriggers] = useState('');
+  const [editSeverity, setEditSeverity] = useState<'fatal' | 'moderate' | 'mild'>('moderate');
 
   const load = useCallback(async () => {
     try {
@@ -111,6 +115,65 @@ export default function DietaryScreen() {
             {p.severity ? ` · ${SEVERITIES.find((s) => s.key === p.severity)?.labelKey ? t(SEVERITIES.find((s) => s.key === p.severity)!.labelKey as never) : p.severity}` : ''}
           </AppText>
           <AppText style={{ ...typeScale.body, color: theme.text }}>{[...p.allergens, ...p.conditions].join(', ')}</AppText>
+
+          {editingId === p.id ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <TextInput
+                value={editTriggers}
+                onChangeText={setEditTriggers}
+                placeholder={t('nf.dietaryTriggers')}
+                placeholderTextColor={theme.textSecondary}
+                accessibilityLabel={t('nf.dietaryTriggers')}
+                style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surfaceMuted, color: theme.text }}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {SEVERITIES.map((sv) => (
+                  <Pressable
+                    key={sv.key}
+                    onPress={() => setEditSeverity(sv.key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: editSeverity === sv.key }}
+                    style={{ flex: 1, paddingVertical: 8, borderRadius: 999, alignItems: 'center', borderWidth: 1, borderColor: editSeverity === sv.key ? theme.primary : theme.border, backgroundColor: editSeverity === sv.key ? theme.primarySoft : theme.bg }}
+                  >
+                    <AppText style={{ color: editSeverity === sv.key ? theme.primary : theme.textSecondary }}>{t(sv.labelKey as never)}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  onPress={async () => {
+                    const list = editTriggers.split(',').map((x) => x.trim()).filter(Boolean);
+                    try {
+                      await updateDietaryProfile(p.id, {
+                        severity: editSeverity,
+                        allergens: p.kind === 'preference' ? p.allergens : list,
+                        conditions: p.kind === 'preference' ? list : p.conditions,
+                      });
+                      setEditingId(null);
+                      await load();
+                    } catch (e) { Alert.alert(t('common.error'), e instanceof Error ? e.message : 'Could not save'); }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.save')}
+                  style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
+                >
+                  <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.save')}</AppText>
+                </Pressable>
+                <Pressable onPress={() => setEditingId(null)} accessibilityRole="button" accessibilityLabel={t('common.cancel')} style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}>
+                  <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => { setEditingId(p.id); setEditTriggers([...p.allergens, ...p.conditions].join(', ')); setEditSeverity(p.severity ?? 'moderate'); }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('common.edit')} ${p.memberName}`}
+              style={{ alignSelf: 'flex-start', paddingVertical: 8 }}
+            >
+              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.edit')}</AppText>
+            </Pressable>
+          )}
         </View>
       ))}
 
