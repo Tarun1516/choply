@@ -1,268 +1,265 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { View, Pressable, StyleSheet, Modal, Dimensions } from 'react-native';
 import { Tabs, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BookOpen, CalendarDays, ChefHat, House, Users } from 'lucide-react-native';
-import { elevationFor, gradients, radius, spacing, typeScale } from '@choply/config';
-import { useTheme } from '@/lib/theme/ThemeProvider';
-import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
-import { t } from '@/lib/i18n';
+import { BlurView } from 'expo-blur';
+import {
+  SvgHomeTab,
+  SvgSavedTab,
+  SvgAddTab,
+  SvgShoppingBagTab,
+  SvgCommunityTab,
+} from '@/components/SvgIcons';
 import { haptics } from '@/lib/haptics';
-import { useReducedMotion } from '@/lib/theme/useAccessibilityPrefs';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+import { palette, radius, spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
 
-type TabRoute = '/home' | '/library' | '/calendar' | '/community';
-type TabLabelKey = 'tabs.home' | 'tabs.library' | 'tabs.calendar' | 'tabs.community';
-type TabConfig = { route: TabRoute; labelKey: TabLabelKey; icon: typeof House };
-
-const HOME_TAB: TabConfig = { route: '/home', labelKey: 'tabs.home', icon: House };
-const LIBRARY_TAB: TabConfig = { route: '/library', labelKey: 'tabs.library', icon: BookOpen };
-const CALENDAR_TAB: TabConfig = { route: '/calendar', labelKey: 'tabs.calendar', icon: CalendarDays };
-const COMMUNITY_TAB: TabConfig = { route: '/community', labelKey: 'tabs.community', icon: Users };
-
-function TabItem({ route, label, icon: Icon }: { route: TabRoute; label: string; icon: typeof House }) {
-  const theme = useTheme();
+export function FloatingDock() {
   const pathname = usePathname();
-  const active = pathname === route || pathname.startsWith(`${route}/`);
-  const color = active ? theme.primary : theme.textSecondary;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: active }}
-      onPress={() => router.navigate(route)}
-      style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 4 }}
-    >
-      {/* tab-bars.md › Platform considerations: prefer filled symbols for the
-          selected tab — the lucide glyphs accept fill, so the active tab reads
-          like a filled SF Symbol. */}
-      <Icon size={22} color={color} fill={active ? color : 'none'} strokeWidth={active ? 2 : 2} />
-      <AppText numberOfLines={1} style={{ ...typeScale.overline, color }}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
-function ChoplyTabBar({ onCook }: { onCook: () => void }) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
+  const theme = useTheme();
+  const isDark = theme.mode === 'dark';
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  const isHome = pathname === '/home' || pathname === '/(tabs)/home' || pathname === '/';
+  const isLibrary = pathname === '/library' || pathname === '/(tabs)/library';
+  const isPantry = pathname === '/pantry' || pathname === '/(tabs)/pantry';
+  const isCommunity = pathname === '/community' || pathname === '/(tabs)/community';
+
+  const activeColor = palette.ink;
+  const inactiveColor = isDark ? 'rgba(243,235,225,0.42)' : 'rgba(23, 2, 73, 0.36)';
 
   return (
-    <View style={{ backgroundColor: theme.surface }}>
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.dockWrapper,
+        { bottom: Math.max(insets.bottom, 12) + 6 },
+      ]}
+    >
+      {/* 340 x 60 floating glass pill (rx 30) from iPhone 17.svg */}
       <View
-        style={{
-          height: 64 + insets.bottom,
-          paddingBottom: insets.bottom,
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.surface,
-          borderTopWidth: 1,
-          borderTopColor: theme.border,
-          paddingHorizontal: spacing[2],
-          shadowColor: theme.text,
-          shadowOpacity: 0.1,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: -4 },
-          elevation: 8,
-        }}
+        style={[
+          styles.dockPill,
+          {
+            backgroundColor: theme.glassFill,
+            borderColor: theme.glassBorder,
+            shadowColor: theme.shadow,
+          },
+        ]}
       >
-        <TabItem {...HOME_TAB} label={t(HOME_TAB.labelKey)} />
-        <TabItem {...LIBRARY_TAB} label={t(LIBRARY_TAB.labelKey)} />
-        <View style={{ width: 72 }} />
-        <TabItem {...CALENDAR_TAB} label={t(CALENDAR_TAB.labelKey)} />
-        <TabItem {...COMMUNITY_TAB} label={t(COMMUNITY_TAB.labelKey)} />
+        <BlurView intensity={isDark ? 40 : 24} tint={isDark ? 'dark' : 'light'} style={styles.dockBlur}>
+          <View style={styles.dockInner}>
+            {/* 1. Home Tab */}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                router.navigate('/(tabs)/home');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Home"
+              accessibilityState={{ selected: isHome }}
+              style={({ pressed }) => [styles.tabButton, pressed && styles.tabPressed]}
+            >
+              <SvgHomeTab
+                size={24}
+                color={isHome ? activeColor : inactiveColor}
+              />
+            </Pressable>
+
+            {/* 2. Saved / Library Tab */}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                router.navigate('/(tabs)/library');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Saved Recipes"
+              accessibilityState={{ selected: isLibrary }}
+              style={({ pressed }) => [styles.tabButton, pressed && styles.tabPressed]}
+            >
+              <SvgSavedTab
+                size={24}
+                color={isLibrary ? activeColor : inactiveColor}
+              />
+            </Pressable>
+
+            {/* 3. Center Add Action (+) Tab */}
+            <Pressable
+              onPress={() => { haptics.impact(); setSheetOpen(true); }}
+              accessibilityRole="button"
+              accessibilityLabel="Add recipe or start a session"
+              style={({ pressed }) => [styles.tabButton, styles.addButton, pressed && styles.tabPressed]}
+            >
+              <SvgAddTab size={32} color={activeColor} />
+            </Pressable>
+
+            {/* 4. Pantry / Shopping Tab */}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                router.navigate('/(tabs)/pantry');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Pantry and Shopping"
+              accessibilityState={{ selected: isPantry }}
+              style={({ pressed }) => [styles.tabButton, pressed && styles.tabPressed]}
+            >
+              <SvgShoppingBagTab
+                size={24}
+                color={isPantry ? activeColor : inactiveColor}
+              />
+            </Pressable>
+
+            {/* 5. Community Tab */}
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                router.navigate('/(tabs)/community');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Community"
+              accessibilityState={{ selected: isCommunity }}
+              style={({ pressed }) => [styles.tabButton, pressed && styles.tabPressed]}
+            >
+              <SvgCommunityTab
+                size={24}
+                color={isCommunity ? activeColor : inactiveColor}
+              />
+            </Pressable>
+          </View>
+        </BlurView>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('tabs.cook')}
-        onPress={() => {
-          haptics.medium();
-          onCook();
-        }}
-        onLongPress={() => router.push('/recipe/voice')}
-        delayLongPress={400}
-        style={({ pressed }) => ({
-          position: 'absolute',
-          top: -16,
-          left: '50%',
-          marginLeft: -28,
-          width: 56,
-          height: 56,
-          borderRadius: radius.chip,
-          ...elevationFor(theme.mode).fab,
-          ...(pressed && !reduceMotion ? { transform: [{ scale: 0.92 }] } : null),
-        })}
+      <Modal
+        visible={sheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSheetOpen(false)}
       >
-        <LinearGradient
-          colors={gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <ChefHat size={26} color={theme.textInverse} strokeWidth={2} />
-        </LinearGradient>
-      </Pressable>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setSheetOpen(false)} accessibilityLabel="Close action sheet">
+          <Pressable
+            style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border, height: Math.round(Dimensions.get('window').height * 0.5) }]}
+            onPress={(e) => e.stopPropagation()}
+            accessibilityViewIsModal
+          >
+            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+            <AppText variant="title">What would you like to do?</AppText>
+            <AppText tone="secondary">Add something new, or start cooking with a partner.</AppText>
+
+            <Pressable
+              onPress={() => { haptics.selection(); setSheetOpen(false); router.push('/recipe/edit'); }}
+              accessibilityRole="button"
+              accessibilityLabel="Add recipe"
+              style={[styles.sheetOption, { borderColor: theme.border }]}
+            >
+              <View style={[styles.sheetIcon, { backgroundColor: theme.inkSoft }]}>
+                <Icon name="book-open" size={20} color={theme.primary} />
+              </View>
+              <View style={styles.sheetOptionCopy}>
+                <AppText variant="titleMedium">Add recipe</AppText>
+                <AppText tone="secondary" variant="caption">Import a link, use a voice note, or write your own</AppText>
+              </View>
+              <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => { haptics.selection(); setSheetOpen(false); router.push('/partner/setup'); }}
+              accessibilityRole="button"
+              accessibilityLabel="Start session"
+              style={[styles.sheetOption, { borderColor: theme.border }]}
+            >
+              <View style={[styles.sheetIcon, { backgroundColor: theme.secondarySoft }]}>
+                <Icon name="chef-hat" size={20} color={theme.secondaryText} />
+              </View>
+              <View style={styles.sheetOptionCopy}>
+                <AppText variant="titleMedium">Start session</AppText>
+                <AppText tone="secondary" variant="caption">Cook hands-free with voice and step guidance</AppText>
+              </View>
+              <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setSheetOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              style={styles.sheetCancel}
+            >
+              <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>Cancel</AppText>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
 
-function RecipePickerSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const [recipes, setRecipes] = useState<RecipeSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    void listRecipes()
-      .then((result) => {
-        if (!cancelled) setRecipes(result.data);
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : t('errors.unknown'));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible, attempt]);
-
-  const pick = (recipe: RecipeSummary) => {
-    setLoading(false);
-    setError(null);
-    onClose();
-    router.push({ pathname: '/partner/setup', params: { recipeId: recipe.id } });
-  };
-
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable
-          accessibilityLabel={t('common.close')}
-          onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }]}
-        />
-        <View
-          style={{
-            backgroundColor: theme.surface,
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
-            paddingBottom: insets.bottom + spacing[4],
-            maxHeight: '70%',
-          }}
-        >
-          <View style={{ alignItems: 'center', paddingTop: spacing[2] }}>
-            <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingHorizontal: spacing[4],
-              paddingTop: spacing[3],
-              paddingBottom: spacing[2],
-            }}
-          >
-            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('home.cookTonight')}</AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('common.close')}
-              onPress={onClose}
-              hitSlop={8}
-              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing[2] }}
-            >
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.textSecondary }}>{t('common.close')}</AppText>
-            </Pressable>
-          </View>
-
-          {loading ? (
-            <ActivityIndicator color={theme.primary} style={{ paddingVertical: spacing[6] }} />
-          ) : error ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAttempt((value) => value + 1)}
-              style={{ padding: spacing[4], gap: spacing[1] }}
-            >
-              <AppText style={{ ...typeScale.body, color: theme.error }}>{error}</AppText>
-              <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('common.retry')}</AppText>
-            </Pressable>
-          ) : (
-            <FlatList
-              data={recipes}
-              keyExtractor={(recipe) => recipe.id}
-              style={{ flexShrink: 1 }}
-              contentContainerStyle={{ paddingHorizontal: spacing[4], paddingBottom: spacing[2] }}
-              ListEmptyComponent={
-                <AppText
-                  style={{
-                    ...typeScale.body,
-                    color: theme.textSecondary,
-                    textAlign: 'center',
-                    paddingVertical: spacing[6],
-                  }}
-                >
-                  {t('library.empty')}
-                </AppText>
-              }
-              renderItem={({ item }) => {
-                const meta = [
-                  item.totalMinutes != null ? t('recipe.cookTime', { min: item.totalMinutes }) : null,
-                  item.servings != null ? t('recipe.servings', { count: item.servings }) : null,
-                ]
-                  .filter((part): part is string => part != null)
-                  .join(' · ');
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => pick(item)}
-                    style={{
-                      minHeight: 44,
-                      justifyContent: 'center',
-                      paddingVertical: spacing[3],
-                      borderBottomWidth: 1,
-                      borderBottomColor: theme.border,
-                    }}
-                  >
-                    <AppText numberOfLines={1} style={{ ...typeScale.titleM, color: theme.text }}>
-                      {item.title}
-                    </AppText>
-                    {meta ? <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{meta}</AppText> : null}
-                  </Pressable>
-                );
-              }}
-            />
-          )}
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 export default function TabsLayout() {
-  const [pickerOpen, setPickerOpen] = useState(false);
-
   return (
-    <>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={() => <ChoplyTabBar onCook={() => setPickerOpen(true)} />}>
-        <Tabs.Screen name="home" options={{ title: t('tabs.home') }} />
-        <Tabs.Screen name="library" options={{ title: t('tabs.library') }} />
-        <Tabs.Screen name="calendar" options={{ title: t('tabs.calendar') }} />
-        <Tabs.Screen name="community" options={{ title: t('tabs.community') }} />
-      </Tabs>
-      <RecipePickerSheet visible={pickerOpen} onClose={() => setPickerOpen(false)} />
-    </>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: { display: 'none' }, // Using persistent floating dock
+      }}
+      tabBar={() => null}
+    >
+      <Tabs.Screen name="home" options={{ title: 'Home' }} />
+      <Tabs.Screen name="library" options={{ title: 'Library' }} />
+      <Tabs.Screen name="pantry" options={{ title: 'Pantry' }} />
+      <Tabs.Screen name="community" options={{ title: 'Community' }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Calendar' }} />
+      <Tabs.Screen name="ai" options={{ title: 'AI' }} />
+    </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  dockWrapper: {
+    position: 'absolute', left: 0, right: 0,
+    alignItems: 'center', justifyContent: 'center', zIndex: 999,
+  },
+  dockPill: {
+    width: 340,
+    height: 60,
+    borderRadius: 30,
+    overflow: 'hidden',
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  dockBlur: { width: '100%', height: '100%', justifyContent: 'center' },
+  dockInner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
+    paddingHorizontal: 8, height: '100%',
+  },
+  tabButton: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  addButton: { alignItems: 'center', justifyContent: 'center' },
+  tabPressed: { opacity: 0.6, transform: [{ scale: 0.94 }] },
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,15,10,0.48)' },
+  sheet: {
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[6],
+    gap: spacing[3],
+  },
+  sheetHandle: {
+    alignSelf: 'center', width: 36, height: 4, borderRadius: 2,
+    marginBottom: spacing[2],
+  },
+  sheetOption: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 76, padding: spacing[3], borderRadius: radius.card, borderWidth: 1,
+  },
+  sheetIcon: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  sheetOptionCopy: { flex: 1, gap: 4 },
+  sheetCancel: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+});
+

@@ -2,7 +2,7 @@
 // community profile fields live here too).
 import { useEffect, useState } from 'react';
 import { View, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { updateMe, uploadAvatar } from '@/lib/endpoints';
@@ -73,7 +73,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: theme.bg }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.profile')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.profile')}</AppText>
       <AppText style={{ color: theme.textSecondary }}>{user?.email}</AppText>
       <TextInput value={displayName} onChangeText={setDisplayName} placeholder={t('settings.displayNamePlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
       <TextInput value={bio} onChangeText={setBio} placeholder={t('settings.bioPlaceholder')} placeholderTextColor={theme.textSecondary} multiline maxLength={280} style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, minHeight: 80 }]} />

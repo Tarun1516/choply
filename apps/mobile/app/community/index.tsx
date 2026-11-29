@@ -3,7 +3,7 @@
 // links.
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, RefreshControl } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listChannels, joinChannel, type ChannelBrief } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -37,7 +37,7 @@ export default function CommunityHomeScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('community.title')}</AppText>
+        <AppText style={{ ...typeScale.title, color: theme.text }}>{t('community.title')}</AppText>
         <Pressable
           onPress={() => router.push('/community/channels/create')}
           accessibilityRole="button"

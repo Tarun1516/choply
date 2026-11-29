@@ -2,7 +2,7 @@
 // Contract: POST /ai/chats/:id/messages → text/event-stream {token,sources,proposal,done}
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
@@ -195,7 +195,7 @@ export default function ChatScreen() {
       />
       {proposal ? (
         <View style={{ margin: 12, padding: 12, borderRadius: 16, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border, gap: 8 }}>
-          <AppText style={{ ...typeScale.bodyL, fontWeight: '700' }}>{proposal.recipe.title}</AppText>
+          <AppText style={{ ...typeScale.bodyLarge, fontWeight: '700' }}>{proposal.recipe.title}</AppText>
           {proposal.aiCreated ? <AppText style={{ color:theme.warningText, ...typeScale.caption }}>{t('ai.proposal.aiCreated')}</AppText> : null}
           {proposal.personalized ? <AppText style={{ color:theme.ai, ...typeScale.caption }}>{t('ai.proposal.whySuggested')}</AppText> : null}
           {proposal.citations.slice(0,3).map(c => <CitationChip key={c.url} citation={c} />)}

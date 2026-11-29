@@ -11,6 +11,15 @@ export interface ApiClientOptions {
   getToken: () => Promise<string | null>;
   getWorkspaceId: () => string | null;
   getRequestId: () => string | null;
+  /** Per-request timeout in milliseconds. A request that does not settle
+   *  within this window aborts and rejects with `ApiClientError` code
+   *  `NETWORK_TIMEOUT`, so screens never hang on "still fetching" forever.
+   *  @default 15000
+   */
+  timeoutMs?: number;
+  /** Headers attached to every request (e.g. the X-Cert-Pin SPKI pin the
+   *  API's cert-pin middleware expects on production hosts). */
+  staticHeaders?: Record<string, string>;
   onRequestId?: (id: string) => void;
   /** Fired on an auth-invalid response (HTTP 401 or an AUTH_* error code).
    *  The session layer registers a handler that signs the cook out with a
@@ -18,6 +27,10 @@ export interface ApiClientOptions {
    *  to the UI. Network-down failures never fire this (no response exists). */
   onAuthInvalid?: (code: string) => void;
 }
+
+/** Default per-request timeout. Matches a slow-but-alive backend while still
+ *  resolving hung requests quickly enough that loading states never persist. */
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 /** Error codes the API maps to HTTP 401 (packages/shared errorCodes §1.9). */
 const AUTH_INVALID_CODES = new Set(['AUTH_REQUIRED', 'AUTH_TOKEN_EXPIRED', 'AUTH_INVALID_TOKEN']);
@@ -29,6 +42,17 @@ function isAuthInvalidStatus(status: number, code: string): boolean {
 export class ApiClient {
   constructor(private readonly opts: ApiClientOptions) {}
 
+  /** Fetch with a hard timeout. A hung request aborts rather than leaving the
+   *  caller awaiting forever, so UI loading states always resolve. */
+  private fetchWithTimeout(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(`${this.opts.baseUrl}${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+    }).finally(() => clearTimeout(timer));
+  }
+
   async request<T>(path: string, init: RequestInit & { idempotencyKey?: string } = {}): Promise<T> {
     const token = await this.opts.getToken();
     const headers = new Headers(init.headers);
@@ -39,8 +63,19 @@ export class ApiClient {
     const clientId = this.opts.getRequestId();
     if (clientId) headers.set('X-Client-Request-Id', clientId);
     if (init.idempotencyKey) headers.set('Idempotency-Key', init.idempotencyKey);
+    if (this.opts.staticHeaders) {
+      for (const [k, v] of Object.entries(this.opts.staticHeaders)) headers.set(k, v);
+    }
 
-    const res = await fetch(`${this.opts.baseUrl}${path}`, { ...init, headers });
+    const res = await this.fetchWithTimeout(path, { ...init, headers }, this.opts.timeoutMs ?? DEFAULT_TIMEOUT_MS)
+      .catch((e: unknown) => {
+        // AbortController fires DOMException 'AbortError' on timeout. Surface
+        // it as a typed, catchable failure instead of a raw abort.
+        if (e instanceof Error && e.name === 'AbortError') {
+          throw new ApiClientError('NETWORK_TIMEOUT', 'Request timed out. Please check your connection and try again.');
+        }
+        throw e;
+      });
     const requestId = res.headers.get('X-Request-Id');
     if (requestId) this.opts.onRequestId?.(requestId);
 
@@ -85,6 +120,9 @@ export class ApiClient {
     if (token) headers.set('Authorization', `Bearer ${token}`);
     const wsId = this.opts.getWorkspaceId();
     if (wsId) headers.set('X-Workspace-Id', wsId);
+    if (this.opts.staticHeaders) {
+      for (const [k, v] of Object.entries(this.opts.staticHeaders)) headers.set(k, v);
+    }
     return fetch(`${this.opts.baseUrl}${path}`, { ...init, headers });
   }
 }

@@ -11,10 +11,11 @@ import * as s from '@choply/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
+import { trackEvent } from '../lib/metrics';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
-import { PLANS, createImportSchema, pageEnvelope, type ImportStatus } from '@choply/shared';
+import { PLANS, ANALYTICS_EVENTS, createImportSchema, pageEnvelope, type ImportStatus } from '@choply/shared';
 
 /**
  * FR-1.4 canonical URL normalization (B1.4).
@@ -112,6 +113,13 @@ importRoutes.get('/', async (c) => {
   await consumeQuota(db, user.id, 'importsCount', PLANS[tier].socialImportsPerMonth, 'monthly', 'pro');
 
   const body = c.get('validated') as { kind: 'url' | 'text' | 'media'; url?: string; text?: string; mediaUploadId?: string; mediaDataUrl?: string };
+
+  // PRD §11 ingestion-health tile: a share reached the API (dedupe outcome is
+  // recorded separately by import_completed below/extractRecipe.job).
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.shareReceived, {
+    kind: body.kind,
+    platform: body.url ? (body.url.match(/instagram|youtube|youtu\.be|tiktok|x\.com|twitter|pinterest|reddit/i)?.[0] ?? 'web') : 'unknown',
+  });
 
   // Dedupe by canonical URL per user → already imported (FR-1.4).
   // Two-stage:

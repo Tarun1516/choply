@@ -8,6 +8,7 @@ import { task, tasks } from '@trigger.dev/sdk/v3';
 import { and, desc, eq } from 'drizzle-orm';
 import { techniqueStats, memories, recipes, partnerSessions } from '@choply/db';
 import { db } from './_db';
+import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 import { generateJson, usageCostUsd, type TokenUsage } from '../src/lib/gemini';
 
 const MIN_COOKS_FOR_INSIGHT = 3;
@@ -72,6 +73,8 @@ export const techniqueInsight = task({
       }
     }
 
+    // PRD §11: an insight actually reached the memory surface.
+    trackEvent(process.env, payload.userId, ANALYTICS_EVENTS.techniqueInsightShown, { recipeId: payload.recipeId });
     const [memory] = await d
       .insert(memories)
       .values({

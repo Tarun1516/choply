@@ -2,7 +2,7 @@
 // blocks (heading, paragraph, bullet, image) and renders them with theme
 // styles. Sufficient for blog-style posts without pulling in a markdown lib.
 import { View, type ViewStyle, type StyleProp } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 
@@ -38,7 +38,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
           }
           case 'paragraph':
             return (
-              <AppText key={i} style={{ color: theme.text, ...typeScale.bodyL,lineHeight: 22 }}>
+              <AppText key={i} style={{ color: theme.text, ...typeScale.bodyLarge,lineHeight: 22 }}>
                 {b.text}
               </AppText>
             );
@@ -48,7 +48,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
                 {b.items.map((item, j) => (
                   <View key={j} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                     <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.primary }} />
-                    <AppText style={{ color: theme.text, ...typeScale.bodyL,flex: 1 }}>{item}</AppText>
+                    <AppText style={{ color: theme.text, ...typeScale.bodyLarge,flex: 1 }}>{item}</AppText>
                   </View>
                 ))}
               </View>

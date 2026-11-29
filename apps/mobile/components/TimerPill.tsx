@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { haptics } from '@/lib/haptics';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
@@ -53,7 +53,7 @@ export default function TimerPill({ label, endsAt, status, onCancel }: Props) {
       <AppText style={{ ...typeScale.caption, color: theme.text, maxWidth: 140 }} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={{ ...typeScale.timerNumeral, color: fired ? theme.success : theme.ai }}>
+      <AppText style={{ ...typeScale.timer, color: fired ? theme.success : theme.ai }}>
         {status === 'cancelled'
           ? t('common.cancel')
           : status === 'paused'

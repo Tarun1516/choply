@@ -53,7 +53,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useSession } from '@/lib/session';
 import { setLastFrameMode } from '@/lib/partnerMode';
 import Icon from '@/components/Icon';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import type { RoomHandle } from '@/lib/livekit';
 import AppText from '@/components/AppText';
 
@@ -104,7 +104,7 @@ async function captureCurrentFrameB64(
 }
 
 export default function PartnerSessionScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, micOn } = useLocalSearchParams<{ id: string; micOn?: string }>();
   const theme = useTheme();
   const { user } = useSession();
 
@@ -149,7 +149,9 @@ export default function PartnerSessionScreen() {
   const [voiceOn, setVoiceOn] = useState(true);
   // FR-3.2 mic mute: the cook keeps hearing the AI + subtitles, but their voice
   // stops reaching Gemini. Needed for "let me look at this" moments mid-cook.
-  const [micMuted, setMicMuted] = useState(false);
+  // FR-3.1: the pre-session mic switch carries through — a cook who turned the
+  // mic off in setup joins muted (one tap unmutes; FR-3.2 barge-in flow).
+  const [micMuted, setMicMuted] = useState(micOn === 'false');
   // changes.md §4/§6: capture mode + burn projection shown in the HUD; the
   // server owns the values and the PATCH response reconciles them.
   const [frameMode, setFrameMode] = useState<FrameMode>('phase_auto');
@@ -939,7 +941,7 @@ export default function PartnerSessionScreen() {
         keyExtractor={(t) => `${t.taskOrder}`}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('partner.cookingPartner')}</AppText>
+            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('partner.cookingPartner')}</AppText>
             <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>
               {session.state} · {session.servings ?? 4} {t('partner.servingsUnit')} · {session.language}
               {' · '}
@@ -1041,21 +1043,21 @@ export default function PartnerSessionScreen() {
             ) : null}
 
             {showLowWarning ? (
-              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warning }}>
-                <AppText style={{ color: theme.onWarning, fontWeight: '600' }}>
+              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning }}>
+                <AppText style={{ color: theme.text, fontWeight: '600' }}>
                   {t('partner.onlyNMinutesLeft', { n: minutesRemaining })}
                 </AppText>
               </View>
             ) : null}
             {allDone ? (
-              <Pressable onPress={endSession} disabled={ending} style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.success }}>
-                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('partner.allDoneFinish')}</AppText>
+              <Pressable onPress={endSession} disabled={ending} style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.successSoft, borderWidth: 1, borderColor: theme.success }}>
+                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('partner.allDoneFinish')}</AppText>
               </Pressable>
             ) : null}
             {/* FR-3.10 reconnect pill — task list + timers below keep running locally */}
             {reconnecting ? (
-              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warning }}>
-                <AppText style={{ color: theme.onWarning, fontWeight: '600', textAlign: 'center' }}>{t('partner.reconnecting')}</AppText>
+              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning }}>
+                <AppText style={{ color: theme.text, fontWeight: '600', textAlign: 'center' }}>{t('partner.reconnecting')}</AppText>
               </View>
             ) : null}
             {/* FR-3.10 resume banner — "Resume from step N?" after an app kill */}
@@ -1190,7 +1192,7 @@ export default function PartnerSessionScreen() {
               ]}
             >
               <Icon name={micMuted ? 'mic-off' : 'mic'} size={16} color={micMuted ? theme.onPrimary : theme.text} />
-              <AppText style={{ color: micMuted ? theme.onPrimary : theme.text, ...typeScale.bodyStrong }}>
+              <AppText style={{ color: micMuted ? theme.onPrimary : theme.text, ...typeScale.body }}>
                 {micMuted ? t('partner.unmuteMic') : t('partner.muteMic')}
               </AppText>
             </Pressable>
@@ -1251,7 +1253,7 @@ export default function PartnerSessionScreen() {
       <Modal visible={replanVisible} transparent animationType="slide" onRequestClose={() => setReplanVisible(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
           <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>{t('partner.swapTitle')}</AppText>
+            <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>{t('partner.swapTitle')}</AppText>
             <AppText style={{ color: theme.textSecondary }}>{t('partner.swapBody')}</AppText>
             <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
             <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
@@ -1271,10 +1273,10 @@ export default function PartnerSessionScreen() {
       <Modal visible={summaryCard !== null} transparent animationType="slide" onRequestClose={() => setSummaryCard(null)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
           <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>{t('partner.summary')}</AppText>
+            <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>{t('partner.summary')}</AppText>
             {summaryCard ? (
               <>
-                <AppText style={{ color: theme.text, ...typeScale.titleM,}}>
+                <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>
                   {summaryCard.cookedTitle ?? t('memory.cookedDish')}
                 </AppText>
                 <AppText style={{ color: theme.textSecondary }}>
@@ -1335,7 +1337,7 @@ export default function PartnerSessionScreen() {
       <Modal visible={timerModalVisible} transparent animationType="slide" onRequestClose={() => setTimerModalVisible(false)}>
         <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
           <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('partner.timerSheetTitle')}</AppText>
+            <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('partner.timerSheetTitle')}</AppText>
             <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
             <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
             <Pressable onPress={() => void addTimer()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 16, alignItems: 'center' }}>

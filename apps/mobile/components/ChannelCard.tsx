@@ -1,7 +1,7 @@
 // ChannelCard: a community/recipe-sharing channel. Avatar, name, member count,
 // and a CTA to enter the channel.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/Icon';
@@ -61,7 +61,7 @@ export default function ChannelCard({
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <AppText style={{ color: theme.text, ...typeScale.titleS,}} numberOfLines={1}>
+          <AppText style={{ color: theme.text, ...typeScale.titleMedium,}} numberOfLines={1}>
             {name}
           </AppText>
           {isPrivate ? (

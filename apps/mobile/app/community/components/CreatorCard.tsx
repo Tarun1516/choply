@@ -4,7 +4,7 @@
 // the parent owns the optimistic follow state and passes it in via
 // `creator.isFollowing`. Tap → profile (parent's onPress).
 import { Pressable, View, Image } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { creatorBadgeLabel, type CreatorBadge, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -78,14 +78,14 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
             backgroundColor: tint === 'primary' ? theme.primarySoft : theme.aiSoft,
           }}
         >
-          <AppText style={{ color: tint === 'primary' ? theme.primaryText : theme.ai, ...typeScale.liveSubtitle,}}>
+          <AppText style={{ color: tint === 'primary' ? theme.primaryText : theme.ai, ...typeScale.subtitle,}}>
             {creator.displayName.slice(0, 1).toUpperCase() || '?'}
           </AppText>
         </View>
       )}
 
       <View style={{ flex: 1, gap: 4 }}>
-        <AppText style={{ color: theme.text, ...typeScale.titleM }} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleMedium }} numberOfLines={1}>
           {creator.displayName}
         </AppText>
         <CreatorBadges badges={creator.badges} />
@@ -107,7 +107,7 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
           opacity: followBusy ? 0.5 : 1,
         }}
       >
-        <AppText style={{ ...typeScale.bodyStrong,color: creator.isFollowing ? theme.textSecondary : theme.onPrimary }}>
+        <AppText style={{ ...typeScale.body,color: creator.isFollowing ? theme.textSecondary : theme.onPrimary }}>
           {creator.isFollowing ? t('community.following') : t('community.follow')}
         </AppText>
       </Pressable>

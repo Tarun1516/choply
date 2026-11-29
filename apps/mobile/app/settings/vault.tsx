@@ -4,7 +4,7 @@
 // session list and a "Disabled for free tier" card for the upsell.
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { runVaultMigration, loadMigrationPayload } from '@/lib/vaultMigration';
@@ -127,14 +127,14 @@ export default function VaultSettingsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
 
       {/* changes.md §9.2 — day 1/3/7 recovery-phrase nag. Dismissible; gone forever
          after day 7 so the cook isn't harassed long-term. */}
       {showNag && (
         <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.warning, opacity: 0.95 }}>
-          <AppText style={{ fontWeight: '700', color: theme.onWarning }}>{t('vault.nagTitle')}</AppText>
-          <AppText style={{ color: theme.onWarning, ...typeScale.caption }}>{t('vault.nagBody')}</AppText>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('vault.nagTitle')}</AppText>
+          <AppText style={{ color: theme.text, ...typeScale.caption }}>{t('vault.nagBody')}</AppText>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             <Pressable
               onPress={() => {
@@ -221,8 +221,8 @@ export default function VaultSettingsScreen() {
       {/* Section 3 — Disabled for free tier (upsell) */}
       {plan === 'free' ? (
         <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.warning, opacity: 0.95 }}>
-          <AppText style={{ fontWeight: '700', color: theme.onWarning }}>{t('onboarding.vaultRequiredTitle')}</AppText>
-          <AppText style={{ color: theme.onWarning, ...typeScale.caption }}>
+          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('onboarding.vaultRequiredTitle')}</AppText>
+          <AppText style={{ color: theme.text, ...typeScale.caption }}>
             {t('paywall.upgradeTo', { plan: t('billing.pro') })}
           </AppText>
         </View>

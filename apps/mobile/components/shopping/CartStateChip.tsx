@@ -1,7 +1,7 @@
 // Cart state pill shared by the shopping list + detail screens. Labels reuse
 // the strict shopping.cartState_* i18n keys (no free-text states on screen).
 import { View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import type { CartState } from '@/lib/shoppingApi';

@@ -12,7 +12,7 @@
 // Burn rate never renders 0 or negative: `quotaBurn` is clamped to a floor of
 // 0.1 before display.
 import { View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import type { FrameMode, PartnerPhase } from '@/lib/endpoints';
@@ -76,11 +76,11 @@ export default function SessionCostHud({
       }}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText style={{ color: theme.text, ...typeScale.bodyStrong }}>{t(MODE_LABEL[frameMode])}</AppText>
+        <AppText style={{ color: theme.text, ...typeScale.body }}>{t(MODE_LABEL[frameMode])}</AppText>
         <AppText
           style={{
             color: warn ? theme.warningText : theme.textSecondary,
-            ...typeScale.bodyStrong,fontVariant: ['tabular-nums'],
+            ...typeScale.body,fontVariant: ['tabular-nums'],
           }}
         >
           {unlimited ? t('partner.unlimitedPartnerTime') : t('partner.hudMinLeft', { n: Math.max(0, Math.floor(minutesRemaining ?? 0)) })}

@@ -2,7 +2,7 @@
 // wraps a portal). Use for in-screen confirmations ("Saved", "Removed").
 import { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
@@ -72,7 +72,7 @@ export default function NotificationToast({
           size={20}
           color={fg}
         />
-        <AppText style={{ color: fg, ...typeScale.bodyStrong, flex: 1 }}>{message}</AppText>
+        <AppText style={{ color: fg, ...typeScale.body, flex: 1 }}>{message}</AppText>
       </View>
     </Animated.View>
   );

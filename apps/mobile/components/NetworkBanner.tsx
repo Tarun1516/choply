@@ -2,7 +2,7 @@
 // the app detects the device is offline. Uses theme.warning for high-contrast
 // visibility.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -34,7 +34,7 @@ export default function NetworkBanner({
       accessibilityRole="alert"
       accessibilityLabel={resolvedMessage}
     >
-      <AppText style={{ color: theme.onSecondary, ...typeScale.bodyStrong, flex: 1 }}>
+      <AppText style={{ color: theme.onSecondary, ...typeScale.body, flex: 1 }}>
         {resolvedMessage}
       </AppText>
       {onDismiss ? (
@@ -44,7 +44,7 @@ export default function NetworkBanner({
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
         >
-          <AppText style={{ color: theme.onSecondary, ...typeScale.bodyStrong,}}>{t('common.close')}</AppText>
+          <AppText style={{ color: theme.onSecondary, ...typeScale.body,}}>{t('common.close')}</AppText>
         </Pressable>
       ) : null}
     </View>

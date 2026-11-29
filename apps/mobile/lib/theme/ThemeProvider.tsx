@@ -24,9 +24,9 @@ import {
   type ReactNode,
 } from 'react';
 import { useColorScheme } from 'react-native';
-import { light, dark, type Theme } from '@choply/config';
+import { light, dark, type Theme } from './tokens';
 import { storageGet, storageSet } from '../storage';
-import { useSession } from '../session';
+import { useOptionalSession } from '../session';
 import { useAccessibilityPrefs } from './useAccessibilityPrefs';
 
 export type { Theme };
@@ -67,12 +67,10 @@ const isPreference = (v: unknown): v is ThemePreference =>
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const systemScheme = useColorScheme();
   const { highTextContrast } = useAccessibilityPrefs();
-  // Signed in? Until then the theme is pinned to light (C6). Reading the
-  // session here is safe: ThemeProvider is mounted inside SessionProvider in
-  // app/_layout.tsx. While the session is still loading we treat the cook as
-  // signed out, so the first frame is light instead of flashing the OS scheme.
-  const { user, loading: sessionLoading } = useSession();
-  const signedIn = !sessionLoading && Boolean(user);
+  // ThemeProvider is mounted inside SessionProvider in app/_layout.tsx,
+  // but handles standalone / test mounts gracefully.
+  const session = useOptionalSession();
+  const signedIn = Boolean(session && !session.loading && session.user);
   const [preference, setPreference] = useState<ThemePreference>('light');
   const [transient, setTransient] = useState<'light' | 'dark' | null>(null);
   const [hydrated, setHydrated] = useState(false);
@@ -111,7 +109,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     preference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : preference;
   // C6: pre-auth lock. Signed out -> always light, regardless of the stored
   // preference or the OS scheme. Once signed in, the user's own choice applies.
-  const mode: 'light' | 'dark' = signedIn ? (transient ?? resolved) : 'light';
+  // A transient screen override (the live cooking session) always wins,
+  // including in demo/pre-auth sessions — the session is dark by contract.
+  const mode: 'light' | 'dark' = transient ?? (signedIn ? resolved : 'light');
 
   const setTransientMode = useCallback((m: 'light' | 'dark' | null) => setTransient(m), []);
 
@@ -129,6 +129,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export function useTheme(): ThemeContextValue {
   const t = useContext(ThemeContext);
-  if (!t) throw new Error('useTheme must be used within ThemeProvider');
+  if (!t) {
+    return {
+      ...light,
+      mode: 'light',
+      preference: 'light',
+      setMode: () => {},
+      setTransientMode: () => {},
+      hydrated: true,
+      themeLocked: false,
+    };
+  }
   return t;
 }

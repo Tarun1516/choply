@@ -1,7 +1,7 @@
 // Audit log viewer (Team+ 30d, Enterprise 1-7yr FR-7.7)
 import { useCallback, useEffect, useState } from 'react';
 import { View, FlatList } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -21,7 +21,7 @@ export default function AuditScreen() {
   useEffect(()=>{ void load(); }, [load]);
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.auditLog')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('workspaces.auditLog')}</AppText>
       <AppText style={{ color:theme.textSecondary }}>{t('workspaces.auditSubtitle')}</AppText>
       <FlatList data={rows} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>

@@ -15,7 +15,7 @@
 // Dismissing without choosing defaults to `phase_auto`, never `continuous`.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, Modal, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { fetchMinutesBalance } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -80,7 +80,7 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
             gap: 12,
           }}
         >
-          <AppText style={{ color: theme.text, ...typeScale.titleL,}}>{t('partner.modeSheetTitle')}</AppText>
+          <AppText style={{ color: theme.text, ...typeScale.title,}}>{t('partner.modeSheetTitle')}</AppText>
           <AppText style={{ color: theme.textSecondary }}>{t('partner.modeSheetBody')}</AppText>
 
           {OPTIONS.map((opt) => (
@@ -99,7 +99,7 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
               }}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText style={{ color: theme.text, ...typeScale.titleM,}}>{t(opt.titleKey)}</AppText>
+                <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>{t(opt.titleKey)}</AppText>
                 <AppText
                   style={{
                     color: opt.id === 'continuous' ? theme.secondaryText : opt.id === 'phase_auto' ? theme.primaryText : theme.ai,

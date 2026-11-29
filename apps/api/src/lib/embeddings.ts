@@ -4,6 +4,7 @@
 // keep that file focused on chat/proposals.
 import type { DbClient } from '@choply/db';
 import { sql } from 'drizzle-orm';
+import { RECALL_WEIGHTS } from '@choply/ai';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const MODEL = 'gemini-embedding-001';
@@ -78,7 +79,7 @@ export async function recallMemories(
       const frequency = title ? Math.min(1, (freqCount.get(title) ?? 0) / 5) : 0;
       return {
         m,
-        score: 0.55 * semantic + 0.25 * recencyBoost + 0.15 * frequency + 0.05 * overlap,
+        score: RECALL_WEIGHTS.semantic * semantic + RECALL_WEIGHTS.recency * recencyBoost + RECALL_WEIGHTS.frequency * frequency + RECALL_WEIGHTS.exact * overlap,
       };
     })
     .sort((a, b) => b.score - a.score)

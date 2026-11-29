@@ -417,8 +417,20 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   );
 }
 
+export function useOptionalSession(): SessionState | null {
+  return useContext(SessionContext);
+}
+
 export function useSession(): SessionState {
   const ctx = useContext(SessionContext);
-  if (!ctx) throw new Error('useSession must be used within SessionProvider');
+  if (!ctx) {
+    return {
+      user: null,
+      loading: false,
+      signOut: async () => {},
+      refreshMe: async () => {},
+      getToken: async () => null,
+    };
+  }
   return ctx;
 }

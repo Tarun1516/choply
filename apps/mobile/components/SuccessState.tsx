@@ -3,7 +3,7 @@
 // ("Recipe saved — it's in your library"); NotificationToast covers transient
 // ones. Mirrors EmptyState/ErrorState's shape: icon, title, body, CTA.
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Button from './Button';
 import Icon from '@/components/Icon';
@@ -26,7 +26,7 @@ export default function SuccessState({ title, body, ctaLabel, onCtaPress, style 
       accessibilityLabel={`${title}. ${body ?? ''}`.trim()}
     >
       <Icon name="party-popper" size={44} color={theme.ai} />
-      <AppText style={{ color: theme.text, ...typeScale.liveSubtitle, textAlign: 'center' }}>
+      <AppText style={{ color: theme.text, ...typeScale.subtitle, textAlign: 'center' }}>
         {title}
       </AppText>
       {body ? (
@@ -35,7 +35,7 @@ export default function SuccessState({ title, body, ctaLabel, onCtaPress, style 
         </AppText>
       ) : null}
       {ctaLabel && onCtaPress ? (
-        <Button label={ctaLabel} onPress={onCtaPress} variant="primary" style={{ marginTop: 8 }} />
+        <Button label={ctaLabel} onPress={onCtaPress} variant="action" style={{ marginTop: 8 }} />
       ) : null}
     </View>
   );

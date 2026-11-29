@@ -26,7 +26,9 @@ export type TaskId =
   // §9.8 (new_features.md): NF4 insight generation, NF3 monthly rollup
   // (savings-sweep is also cron-scheduled in the worker).
   | 'technique-insight'
-  | 'savings-sweep';
+  | 'savings-sweep'
+  // M6 D11 phase 2: real Beckn buyer-side init (fail-closed without creds).
+  | 'ondc-buyer';
 
 export async function triggerTask(
   env: Env,

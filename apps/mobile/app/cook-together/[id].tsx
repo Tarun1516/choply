@@ -16,7 +16,7 @@
 // later link into here via router.push(`/cook-together/${cookSessionId}`).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSession } from '@/lib/session';

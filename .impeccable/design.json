@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-30T15:35:00Z",
+  "title": "Design System: Choply — Cooking Partner",
+  "extensions": {
+    "colorMeta": {
+      "saffron": { "role": "primary", "displayName": "Ember Saffron", "canonical": "#E85D04", "tonalRamp": ["#2A1202", "#5A2705", "#8A3C08", "#B34E0A", "#E85D04", "#F58F3E", "#F9B877", "#FBE7D8"] },
+      "saffron-pressed": { "role": "primary", "displayName": "Tandoor Clay", "canonical": "#A8410F", "tonalRamp": ["#1F0C03", "#442009", "#693109", "#A8410F", "#C75E24", "#E08A5A", "#EFB396", "#FBE7D8"] },
+      "saffron-soft": { "role": "primary", "displayName": "Paprika Mist", "canonical": "#FBE7D8", "tonalRamp": ["#3A1603", "#6E2B08", "#A8440C", "#D86A2E", "#F2A67C", "#FBE7D8", "#FDF0E7", "#FFF8F2"] },
+      "turmeric": { "role": "secondary", "displayName": "Turmeric", "canonical": "#EFAD52", "tonalRamp": ["#3A2605", "#6D4A0B", "#A87414", "#D99A2E", "#EFAD52", "#F5C584", "#FADCB5", "#FDF1E0"] },
+      "teal": { "role": "tertiary", "displayName": "Curry Leaf Teal", "canonical": "#0F766E", "tonalRamp": ["#021815", "#06332F", "#0A514A", "#0F766E", "#1EA99E", "#38D4BE", "#7FE8D9", "#E0F0ED"] },
+      "teal-soft": { "role": "tertiary", "displayName": "Teal Mist", "canonical": "#E0F0ED", "tonalRamp": ["#06211E", "#0B3934", "#11554E", "#1A7B6F", "#51B3A4", "#9AD4CB", "#C8E6E0", "#E0F0ED"] },
+      "flour": { "role": "neutral", "displayName": "Flour", "canonical": "#F5F0E9", "tonalRamp": ["#2A2116", "#4C3F2E", "#6E6150", "#9C8D78", "#C6B9A5", "#E3DACD", "#F5F0E9", "#FBF8F3"] },
+      "cream": { "role": "neutral", "displayName": "Cream", "canonical": "#FFFCF8", "tonalRamp": ["#2E2417", "#554634", "#7E6C52", "#AB9A7F", "#D3C6B2", "#EDE4D6", "#FFFCF8", "#FFFFFF"] },
+      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#EDE6DC", "tonalRamp": ["#2B2218", "#4E4130", "#71634E", "#9A8B74", "#C2B5A1", "#DED5C7", "#EDE6DC", "#F6F1E9"] },
+      "espresso": { "role": "neutral", "displayName": "Espresso Ink", "canonical": "#241B12", "tonalRamp": ["#100C07", "#241B12", "#3A2E20", "#574633", "#7D6A52", "#A6957D", "#D0C3B0", "#F3EBE1"] },
+      "sepia": { "role": "neutral", "displayName": "Warm Sepia", "canonical": "#6E6150", "tonalRamp": ["#1E1912", "#2F281F", "#433A2D", "#5C5142", "#6E6150", "#948878", "#BCB2A3", "#E3DCD2"] },
+      "hairline": { "role": "neutral", "displayName": "Warm Hairline", "canonical": "#E1D7CA", "tonalRamp": ["#2E261C", "#4C4032", "#6E6050", "#948574", "#BEB0A0", "#D6CBC0", "#E1D7CA", "#EFE8DF"] },
+      "herb": { "role": "status", "displayName": "Herb", "canonical": "#177A43", "tonalRamp": ["#04170C", "#082E18", "#0D4B27", "#177A43", "#2BA561", "#55C483", "#8FDCB0", "#E0F2E8"] },
+      "ghee": { "role": "status", "displayName": "Ghee", "canonical": "#D18A2C", "tonalRamp": ["#2B1A05", "#553408", "#7F4F10", "#A86C1D", "#D18A2C", "#E3A85A", "#F0CB94", "#F9EBD5"] },
+      "chili": { "role": "status", "displayName": "Chili", "canonical": "#C9382B", "tonalRamp": ["#2A0805", "#511008", "#7C180D", "#A62618", "#C9382B", "#DF6357", "#EE9A92", "#F9DDD9"] },
+      "steam": { "role": "status", "displayName": "Steam Blue", "canonical": "#146C96", "tonalRamp": ["#04131D", "#082B3D", "#0C4763", "#146C96", "#2494C9", "#5AB6DE", "#97D6EC", "#E0F1F8"] },
+      "stage": { "role": "neutral", "displayName": "Espresso Stage", "canonical": "#16110C", "tonalRamp": ["#0A0705", "#16110C", "#241C14", "#352A1E", "#4C3E2F", "#6E5D49", "#988875", "#C4B6A5"] },
+      "stage-surface": { "role": "neutral", "displayName": "Stage Surface", "canonical": "#1F1812", "tonalRamp": ["#0D0A07", "#1F1812", "#30261B", "#463A2A", "#635341", "#85735E", "#ADA08B", "#D7CCC0"] },
+      "stage-raised": { "role": "neutral", "displayName": "Stage Raised", "canonical": "#29211A", "tonalRamp": ["#120E0A", "#29211A", "#3C3125", "#554636", "#766350", "#9B8875", "#C3B5A5", "#E6DDD3"] },
+      "ember-bright": { "role": "primary", "displayName": "Ember Bright", "canonical": "#F58F3E", "tonalRamp": ["#2F1703", "#5C2D08", "#8F480F", "#BE6720", "#F58F3E", "#F8AB66", "#FBCB99", "#FDEBD8"] },
+      "teal-bright": { "role": "tertiary", "displayName": "Teal Bright", "canonical": "#38D4BE", "tonalRamp": ["#03231F", "#07463E", "#0B6E62", "#139E8D", "#38D4BE", "#68E4D3", "#9DF0E5", "#D6FAF5"] },
+      "stage-text": { "role": "neutral", "displayName": "Stage Text", "canonical": "#F3EBE1", "tonalRamp": ["#3A2E22", "#5A4B3B", "#7E6E5B", "#A89A88", "#CCBFB0", "#E5DCD0", "#F3EBE1", "#FBF7F2"] },
+      "stage-text-sub": { "role": "neutral", "displayName": "Stage Text Sub", "canonical": "#A99B89", "tonalRamp": ["#201B15", "#383025", "#564B3D", "#756755", "#A99B89", "#C5B9A9", "#DFD7CB", "#F0EBE4"] },
+      "stage-hairline": { "role": "neutral", "displayName": "Stage Hairline", "canonical": "#372D22", "tonalRamp": ["#14110C", "#231C14", "#372D22", "#4C4032", "#6A5B49", "#8F7E6B", "#B9AC9B", "#E0D7CB"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Home greeting and hero moments only. Tight tracking, weight 700." },
+      "headline": { "displayName": "Headline", "purpose": "Section-level statements." },
+      "title": { "displayName": "Title", "purpose": "Screen and module titles." },
+      "title-medium": { "displayName": "Title Medium", "purpose": "Card titles, list items." },
+      "title-small": { "displayName": "Title Small", "purpose": "Compact titles." },
+      "body-large": { "displayName": "Body Large", "purpose": "Lead copy." },
+      "body": { "displayName": "Body", "purpose": "Default reading text." },
+      "body-strong": { "displayName": "Body Strong", "purpose": "Emphasis within body copy." },
+      "caption": { "displayName": "Caption", "purpose": "Meta, timestamps, chips." },
+      "caption-strong": { "displayName": "Caption Strong", "purpose": "Emphasized meta labels." },
+      "overline": { "displayName": "Overline", "purpose": "Tab labels, eyebrow text — the only tracked text (+0.6px)." },
+      "timer": { "displayName": "Timer Numeral", "purpose": "Live counts and timers — tabular-nums so digits stay still." },
+      "live-subtitle": { "displayName": "Live Subtitle", "purpose": "Cooking-session subtitles — kitchen-readable at arm's length." }
+    },
+    "shadows": [
+      { "name": "sheet", "value": "0 -6px 28px rgba(26,20,14,0.18)", "purpose": "Bottom sheet separation; deepened on the dark stage." },
+      { "name": "fab", "value": "0 3px 10px rgba(36,27,18,0.18)", "purpose": "Minimal lift on the floating center cook action." }
+    ],
+    "motion": [
+      { "name": "pressed", "value": "scale(0.97)", "purpose": "Button press state; opacity-only under reduce-motion." },
+      { "name": "card-pressed", "value": "scale(0.985)", "purpose": "Recipe-card press state." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "0px" },
+      { "name": "tablet", "value": "600px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single user-action plate — solid saffron, rounded rect, white bold label.",
+      "html": "<button class=\"ds-btn-primary\">Start Cooking Partner</button>",
+      "css": ".ds-btn-primary { background: #E85D04; color: #FFFFFF; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; font-weight: 600; line-height: 21px; padding: 12px 20px; height: 44px; border: none; border-radius: 12px; transition: background 0.15s ease, transform 0.1s ease; } .ds-btn-primary:hover { background: #C75E24; } .ds-btn-primary:active { background: #A8410F; transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #F9B877; outline-offset: 2px; }"
+    },
+    {
+      "name": "AI Button",
+      "kind": "button",
+      "refersTo": "button-ai",
+      "description": "Teal presence plate for AI surfaces.",
+      "html": "<button class=\"ds-btn-ai\">Ask Choply</button>",
+      "css": ".ds-btn-ai { background: #0F766E; color: #FFFFFF; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; font-weight: 600; line-height: 21px; padding: 12px 20px; height: 44px; border: none; border-radius: 12px; transition: background 0.15s ease, transform 0.1s ease; } .ds-btn-ai:hover { background: #0B5E58; } .ds-btn-ai:active { transform: scale(0.97); } .ds-btn-ai:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action plate.",
+      "html": "<button class=\"ds-btn-danger\">Remove</button>",
+      "css": ".ds-btn-danger { background: #C9382B; color: #FFFFFF; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; font-weight: 600; line-height: 21px; padding: 12px 20px; height: 44px; border: none; border-radius: 12px; transition: background 0.15s ease, transform 0.1s ease; } .ds-btn-danger:hover { background: #A62618; } .ds-btn-danger:active { transform: scale(0.97); } .ds-btn-danger:focus-visible { outline: 2px solid #EE9A92; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outline plate — turmeric border, saffron-family text.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { background: transparent; color: #A8410F; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; font-weight: 600; line-height: 21px; padding: 12px 20px; height: 44px; border: 1.5px solid #EFAD52; border-radius: 12px; transition: background 0.15s ease, transform 0.1s ease; } .ds-btn-secondary:hover { background: #FBE7D8; } .ds-btn-secondary:active { transform: scale(0.97); } .ds-btn-secondary:focus-visible { outline: 2px solid #E3A85A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Surface fill, hairline border, rounded rect.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search recipes\" />",
+      "css": ".ds-input { background: #FFFCF8; color: #241B12; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; line-height: 21px; padding: 12px 16px; border: 1px solid #E1D7CA; border-radius: 12px; transition: border-color 0.15s ease; } .ds-input::placeholder { color: #6E6150; } .ds-input:focus { outline: none; border-color: #E85D04; } .ds-input:focus-visible { outline: 2px solid #F9B877; outline-offset: 1px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat porcelain surface, hairline rule, rounded corners — no shadow.",
+      "html": "<div class=\"ds-card\">Card content</div>",
+      "css": ".ds-card { background: #FFFCF8; border: 1px solid #E1D7CA; border-radius: 14px; padding: 16px; }"
+    },
+    {
+      "name": "Recipe Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Full-bleed 16:9 photo, hairline frame, copy on a bottom scrim.",
+      "html": "<div class=\"ds-recipe\"><img src=\"https://placehold.co/640x360\" alt=\"Dish\" /><div class=\"ds-recipe-text\"><strong>Recipe title</strong><span>25m · 4 servings</span></div></div>",
+      "css": ".ds-recipe { position: relative; background: #FFFCF8; border: 1px solid #E1D7CA; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9; } .ds-recipe img { width: 100%; height: 100%; object-fit: cover; display: block; } .ds-recipe-text { position: absolute; left: 12px; right: 12px; bottom: 10px; color: #FFFFFF; font-family: -apple-system, 'Inter', sans-serif; display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 8px rgba(0,0,0,0.4); } .ds-recipe-text strong { font-size: 17px; font-weight: 600; } .ds-recipe-text span { font-size: 12px; font-weight: 600; opacity: 0.9; }"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Neutral pill; selected state fills with the role accent.",
+      "html": "<button class=\"ds-chip ds-chip-selected\">Vegetarian</button>",
+      "css": ".ds-chip { background: #FFFCF8; color: #6E6150; font-family: -apple-system, 'Inter', sans-serif; font-size: 12px; font-weight: 600; line-height: 17px; padding: 4px 12px; border: 1px solid #E1D7CA; border-radius: 999px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; } .ds-chip-selected { background: #0F766E; border-color: #0F766E; color: #FFFFFF; } .ds-chip:hover { border-color: #BEB0A0; } .ds-chip:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ask-Choply Bar",
+      "kind": "custom",
+      "refersTo": "button-ai",
+      "description": "The AI entry affordance — teal presence in a hairline-ruled surface shell.",
+      "html": "<button class=\"ds-ask\"><span class=\"ds-ask-icon\">✦</span><span class=\"ds-ask-label\">Ask Choply</span><span class=\"ds-ask-mic\">🎙</span></button>",
+      "css": ".ds-ask { display: flex; align-items: center; gap: 12px; width: 100%; background: #FFFCF8; border: 1px solid #E1D7CA; border-radius: 14px; padding: 16px; font-family: -apple-system, 'Inter', sans-serif; } .ds-ask-icon { width: 32px; height: 32px; border-radius: 10px; background: #E0F0ED; color: #0F766E; display: flex; align-items: center; justify-content: center; font-size: 16px; } .ds-ask-label { flex: 1; text-align: left; color: #6E6150; font-size: 14px; } .ds-ask-mic { color: #6E6150; font-size: 18px; } .ds-ask:hover { border-color: #38D4BE; } .ds-ask:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Gallery Shelf",
+    "overview": "The kitchen is a gallery. Full-bleed food photography is the only color on a warm espresso-charcoal stage, and every saved dish is a tile that expands on focus to reveal what you need to cook it. The system refuses the category default of a cream dashboard with stacked cards and one gradient CTA.\n\nThe world is borrowed from the streaming title-card wall: food photography leads, copy rides over it on a legibility scrim, and the chrome recedes to hairline rules on a porcelain/exposed-charcoal ground. This is an Operate surface — a working kitchen tool, not a poster — so the ambition is expressed as precision and restraint: dense ruled module grids, tabular figures, state-as-marks, and one accent per screen.",
+    "keyCharacteristics": [
+      "Warm espresso-charcoal stage (dark) and porcelain light surfaces — never neutral black or sterile white",
+      "Saffron carries every user action; teal carries every AI presence; status colors never travel alone",
+      "Hairline rules (1px) separate regions — no floating drop-shadow card stacks, no gradient CTA chrome",
+      "Full-bleed photography is the only color on the stage; title/meta sit on a photo scrim",
+      "System face only — San Francisco on iOS, Inter on Android — elegance from weight scale and spacing, not a display face",
+      "State renders as marks and tabular figures (struck, filled, bracketed, count), never color alone",
+      "Light and dark are both first-class; the live cooking session is always dark"
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "One accent per screen: saffron for user actions, teal for AI presence. Never both fighting on the same surface; status colors carry meaning but never alone.", "section": "colors" },
+      { "name": "The No-White-Wall Rule", "body": "Card and input surfaces are porcelain cream (light) or stage-surface (dark) — never literal #FFFFFF. No surface is pure white, no text is hardcoded white.", "section": "colors" },
+      { "name": "The System-Face Rule", "body": "No embedded display font. iOS renders San Francisco; Android renders Inter. A style that sets fontFamily overrides the central default — don't, except for the shared font plumbing.", "section": "typography" },
+      { "name": "The Tabular-Figure Rule", "body": "Any live count or timer renders in timerNumeral (tabular-nums) so digits stay still.", "section": "typography" },
+      { "name": "The Hairline Rule", "body": "Surfaces are flat at rest; regions separate with 1px rules, not shadows. A card's border is its elevation.", "section": "elevation" },
+      { "name": "The No-Gradient-CTA Rule", "body": "There are no gradient buttons anywhere. Primary, AI, danger, and secondary actions are solid plates; the legacy gradient variant renders a solid saffron plate.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do let food photography carry the color — full-bleed imagery is the wall; the UI recedes.",
+      "Do separate regions with 1px hairline rules and keep surfaces flat.",
+      "Do use saffron for user actions and teal for AI presence — one accent per screen.",
+      "Do pair every status color with an icon + label and render counts in tabular figures.",
+      "Do keep the live cooking session dark, large-type, and high-contrast.",
+      "Do honor Dynamic Type (display/title clamped to 130%, body to 160%) and ≥44pt targets.",
+      "Do pull every color from the theme tokens — no hardcoded hexes or whites."
+    ],
+    "donts": [
+      "Don't use gradient CTAs, gradient chrome, or decorative gradients — solid plates only.",
+      "Don't stack floating drop-shadow cards; hairline rules are the elevation.",
+      "Don't rely on color alone for state — always add an icon or label.",
+      "Don't render small text in saffron or turmeric; use primaryText / secondaryText (AA-safe).",
+      "Don't put pure white #FFFFFF surfaces in the UI, or hardcoded white text.",
+      "Don't introduce a display face beyond the system (San Francisco / Inter).",
+      "Don't let AI surfaces shout — teal presence is quiet, one accent, no chrome."
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 // Run History (FR-4.9): filter by agent + status
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -21,7 +21,7 @@ export default function AgentHistoryScreen() {
   useEffect(()=>{ void load(); }, [load]);
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('agents.runHistoryTitle')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('agents.runHistoryTitle')}</AppText>
       <View style={{ flexDirection:'row', gap:8, flexWrap:'wrap' }}>
         {([null,'shopping','nutrition','budget','learning'] as const).map(f=>(
           <Pressable key={String(f)} onPress={()=>setFilter(f as string | null)} style={{ paddingHorizontal:12, paddingVertical:8, borderRadius:999, backgroundColor: filter===f?theme.ai:theme.surface, borderWidth:1, borderColor: filter===f?theme.ai:theme.border }}>

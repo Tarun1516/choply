@@ -1,7 +1,7 @@
 // Custom role bundles (Team, FR-7.2)
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -31,7 +31,7 @@ export default function RolesScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.rolesTitle')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('workspaces.rolesTitle')}</AppText>
       <FlatList data={roles} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
           <AppText style={{ fontWeight:'600' }}>{item.name} · {item.key}</AppText>

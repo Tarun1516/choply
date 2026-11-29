@@ -2,7 +2,7 @@
 // for invite + join-request kinds.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { listInbox, markInboxRead, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -72,7 +72,7 @@ export default function InboxScreen() {
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
-          <AppText style={{ ...typeScale.titleL,}}>{t('inbox.title')}</AppText>
+          <AppText style={{ ...typeScale.title,}}>{t('inbox.title')}</AppText>
           {error ? (
             <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
               <AppText style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</AppText>
@@ -93,7 +93,7 @@ export default function InboxScreen() {
                 accessibilityLabel={t('inbox.accept')}
                 style={{ backgroundColor: theme.success, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
               >
-                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('inbox.accept')}</AppText>
+                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('inbox.accept')}</AppText>
               </Pressable>
               <Pressable
                 onPress={() => void respond(item, 'decline')}

@@ -7,7 +7,7 @@
 // screen reloads to pick up the re-quoted prices the server just refreshed.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Pressable, ScrollView, ActivityIndicator, RefreshControl, Alert, Linking } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import {
   fetchCart,
@@ -186,7 +186,7 @@ export default function CartDetailScreen() {
       </Pressable>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.viewList')}</AppText>
+        <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.viewList')}</AppText>
         <CartStateChip state={cart.state} />
       </View>
       <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
@@ -200,7 +200,7 @@ export default function CartDetailScreen() {
 
       {/* Items: qty+unit, name, line price; OOS lines strike through (FR-4.2) */}
       <View style={{ gap: 8 }}>
-        <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('shopping.items')}</AppText>
+        <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('shopping.items')}</AppText>
         {cart.items.map((item) => {
           const line = lineTotalMinor(item);
           return (
@@ -234,7 +234,7 @@ export default function CartDetailScreen() {
       {/* Estimated total vs the unchecked-prices notice (quote is time-boxed) */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }}>
         <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('shopping.estimatedTotal')}</AppText>
-        <AppText style={{ color: theme.primaryText, ...typeScale.titleM,fontVariant: ['tabular-nums'] }}>
+        <AppText style={{ color: theme.primaryText, ...typeScale.titleMedium,fontVariant: ['tabular-nums'] }}>
           {estimatedInr == null ? t('shopping.pricesUnchecked') : formatInr(estimatedInr)}
         </AppText>
       </View>

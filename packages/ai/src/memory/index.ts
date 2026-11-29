@@ -5,6 +5,7 @@
 export {
   recallMemories,
   rankRecallCandidates,
+  RECALL_WEIGHTS,
   type RecallCandidate,
   type RecallInput,
   type RecallOptions,

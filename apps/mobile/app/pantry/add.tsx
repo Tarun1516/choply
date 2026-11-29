@@ -5,7 +5,7 @@
 // posts /pantry/from-receipt and reuses the same review-and-confirm list.
 import { useState } from 'react';
 import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { addPantryItem, pantryFromVoice, type PantryInput } from '@/lib/endpoints';
@@ -185,7 +185,7 @@ export default function PantryAddScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('pantry.addItemsTitle')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('pantry.addItemsTitle')}</AppText>
       <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
         {(['manual', 'voice'] as const).map((k) => (
           <Pressable
@@ -210,7 +210,7 @@ export default function PantryAddScreen() {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
           <Icon name="receipt-text" size={16} color={theme.primaryText} />
-          <AppText style={{ ...typeScale.bodyStrong, color: theme.primaryText }}>{t('pantry.scanReceipt')}</AppText>
+          <AppText style={{ ...typeScale.body, color: theme.primaryText }}>{t('pantry.scanReceipt')}</AppText>
         </View>
       </Pressable>
 
@@ -263,7 +263,7 @@ export default function PantryAddScreen() {
                     backgroundColor: selected ? theme.surfaceMuted : theme.surface,
                   }}
                 >
-                  <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.bodyStrong }}>
+                  <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.body }}>
                     {t(opt.labelKey)}
                   </AppText>
                 </Pressable>
@@ -288,7 +288,7 @@ export default function PantryAddScreen() {
                     backgroundColor: selected ? theme.aiSoft : theme.surface,
                   }}
                 >
-                  <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.bodyStrong }}>
+                  <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.body }}>
                     {t(opt.labelKey)}
                   </AppText>
                 </Pressable>
@@ -324,7 +324,7 @@ export default function PantryAddScreen() {
             {listening ? <ActivityIndicator color={theme.onAi} /> : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="mic" size={16} color={theme.onAi} />
-                <AppText style={{ ...typeScale.bodyStrong, color: theme.onAi }}>{t('pantry.startDictating')}</AppText>
+                <AppText style={{ ...typeScale.body, color: theme.onAi }}>{t('pantry.startDictating')}</AppText>
               </View>
             )}
           </Pressable>

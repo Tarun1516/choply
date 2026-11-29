@@ -1,7 +1,7 @@
 // PostCard: a single post in a channel feed. Includes author, body, and a
 // small footer with reactions + comment count.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -67,11 +67,11 @@ export default function PostCard({
             justifyContent: 'center',
           }}
         >
-          <AppText style={{ color: theme.primaryText, ...typeScale.bodyStrong,}}>
+          <AppText style={{ color: theme.primaryText, ...typeScale.body,}}>
             {authorName.slice(0, 1).toUpperCase()}
           </AppText>
         </View>
-        <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{authorName}</AppText>
+        <AppText style={{ color: theme.text, ...typeScale.body,}}>{authorName}</AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>· {timeAgo(createdAt)}</AppText>
       </View>
       <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 20 }}>{body}</AppText>
@@ -85,7 +85,7 @@ export default function PostCard({
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
           >
             <Icon name="heart" size={16} color={isLiked ? theme.error : theme.textSecondary} filled={isLiked} />
-            <AppText style={{ color: isLiked ? theme.error : theme.textSecondary, ...typeScale.bodyStrong,}}>
+            <AppText style={{ color: isLiked ? theme.error : theme.textSecondary, ...typeScale.body,}}>
               {likeCount}
             </AppText>
           </Pressable>
@@ -99,7 +99,7 @@ export default function PostCard({
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name="message-circle" size={16} color={theme.textSecondary} />
-              <AppText style={{ color: theme.textSecondary, ...typeScale.bodyStrong,}}>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.body,}}>
                 {commentCount}
               </AppText>
             </View>

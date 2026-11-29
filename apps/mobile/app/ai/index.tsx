@@ -1,7 +1,7 @@
 // AI Discovery tab (F2): chat history list; chat streams land in ai/chat/[id].
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { listChats, type ChatBrief } from '@/lib/endpoints';
@@ -49,7 +49,7 @@ export default function AiTabScreen() {
       ListHeaderComponent={
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('ai.discovery')}</AppText>
+            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('ai.discovery')}</AppText>
             <Pressable onPress={() => router.push('/ai/history')} accessibilityLabel={t('ai.chatHistory')} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
               <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('ai.allHistory')}</AppText>
             </Pressable>

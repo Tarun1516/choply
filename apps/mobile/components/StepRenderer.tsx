@@ -1,7 +1,7 @@
 // StepRenderer: a single recipe step. Shows the step number, instruction
 // text, optional duration, and an optional start-timer affordance.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
@@ -56,7 +56,7 @@ export default function StepRenderer({
         }}
       >
         {isCompleted ? (
-          <Icon name="check" size={16} color={theme.onSuccess} />
+          <Icon name="check" size={16} color={theme.text} />
         ) : (
           <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{index + 1}</AppText>
         )}

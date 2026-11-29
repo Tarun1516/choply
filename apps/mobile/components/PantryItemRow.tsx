@@ -1,7 +1,7 @@
 // PantryItemRow: a single pantry item. Displays name, quantity, expiry, and a
 // quick "+" button to add to a meal plan / recipe.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -64,7 +64,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
         <Icon name="cooking-pot" size={18} color={theme.textSecondary} />
       </View>
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.text, ...typeScale.titleS,}}>{item.name}</AppText>
+        <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>{item.name}</AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {item.quantity} {item.unit}
           {days !== null ? ` · expires in ${days}d` : ''}
@@ -79,7 +79,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
             backgroundColor: theme.warning,
           }}
         >
-          <AppText style={{ color: theme.onWarning, ...typeScale.overline,}}>{t('pantry.expiring')}</AppText>
+          <AppText style={{ color: theme.text, ...typeScale.overline,}}>{t('pantry.expiring')}</AppText>
         </View>
       ) : null}
       {onAddPress ? (

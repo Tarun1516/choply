@@ -2,7 +2,7 @@
 // tags are entered as comma- or space-separated strings.
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 

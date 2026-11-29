@@ -1,7 +1,7 @@
 // CommentItem: a single comment with author, body, time, and an optional
 // reply action.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon from '@/components/Icon';
 import { t } from '@/lib/i18n';

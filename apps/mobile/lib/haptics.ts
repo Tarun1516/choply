@@ -9,4 +9,6 @@ export const haptics = {
   warning: () => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(swallow),
   light: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(swallow),
   medium: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(swallow),
+  selection: () => void Haptics.selectionAsync().catch(swallow),
+  impact: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(swallow),
 };

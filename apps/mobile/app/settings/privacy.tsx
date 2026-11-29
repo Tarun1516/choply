@@ -3,7 +3,7 @@
 // "type your email to confirm" guard.
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Switch, Pressable, Alert, TextInput, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
@@ -159,7 +159,7 @@ export default function PrivacyScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
 
       <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
         <AppText style={{ fontWeight: '700', color: theme.text }}>{t('memory.title')}</AppText>

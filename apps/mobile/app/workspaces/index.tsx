@@ -1,7 +1,7 @@
 // Workspaces (FR-7.1/7.4): list + create. Scope switch sets X-Workspace-Id.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listWorkspaces, createWorkspace, searchWorkspaces, requestJoinWorkspace, fetchEntitlements, type WorkspaceBrief } from '@/lib/endpoints';
 import { setWorkspaceId, getWorkspaceIdSnapshot } from '@/lib/client';
@@ -115,7 +115,7 @@ export default function WorkspacesScreen() {
       keyExtractor={(w) => w.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.title')}</AppText>
+          <AppText style={{ ...typeScale.title,}}>{t('workspaces.title')}</AppText>
           <AppText style={{ color: theme.textSecondary }}>
             {t('workspaces.activeScope', { scope: getWorkspaceIdSnapshot() ?? t('workspaces.personal') })}
           </AppText>
@@ -151,7 +151,7 @@ export default function WorkspacesScreen() {
                     backgroundColor: selected ? theme.primarySoft : theme.surface,
                   }}
                 >
-                  <AppText style={{ color: selected ? theme.primary : theme.textSecondary, ...typeScale.bodyStrong }}>
+                  <AppText style={{ color: selected ? theme.primary : theme.textSecondary, ...typeScale.body }}>
                     {t(opt.labelKey)}
                   </AppText>
                 </Pressable>
@@ -161,7 +161,7 @@ export default function WorkspacesScreen() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.newNamePlaceholder')} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface }} />
             <Pressable onPress={create} disabled={creating} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}>
-              <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</AppText>
+              <AppText style={{ color: theme.onPrimary, ...typeScale.body }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</AppText>
             </Pressable>
           </View>
           {error ? (
@@ -184,7 +184,7 @@ export default function WorkspacesScreen() {
                 <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{r.type} · {r.memberCount} {t('workspaces.members')}</AppText>
               </View>
               <Pressable onPress={() => void doRequestJoin(r.id, r.name)} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
-                <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{t('workspaces.requestJoin')}</AppText>
+                <AppText style={{ color: theme.onPrimary, ...typeScale.body }}>{t('workspaces.requestJoin')}</AppText>
               </Pressable>
             </View>
           ))}

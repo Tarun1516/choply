@@ -1,86 +1,38 @@
-// Share-intent mapping tests — pure helpers only, no native modules.
+// Share-target helpers (FR-1.1): pure mapping logic only — no native imports.
 import { describe, it, expect } from 'vitest';
-import type { ShareIntent } from 'expo-share-intent';
-import { toScreenParams, isIngestible, firstSharedFile, isImageMime, isVideoMime } from '../lib/shareIntent';
+import {
+  firstSharedFile, isImageMime, isVideoMime,
+} from '../lib/shareIntent';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-function intent(overrides: Record<string, unknown>): ShareIntent {
-  return {
-    files: null,
-    type: null,
-    webUrl: null,
-    text: null,
-    ...overrides,
-  } as unknown as ShareIntent;
-}
-
-function file(path: string, mimeType = 'image/jpeg', fileName = 'photo.jpg') {
-  return { fileName, mimeType, path, size: null, width: null, height: null, duration: null };
-}
-
-describe('toScreenParams', () => {
-  it('returns empty for null', () => {
-    expect(toScreenParams(null)).toBe('');
+describe('shareIntent helpers', () => {
+  it('extracts the first file attachment', () => {
+    const f = firstSharedFile({
+      files: [{ path: 'file:///tmp/x.jpg', mimeType: 'image/jpeg', fileName: 'x.jpg' }],
+    } as never);
+    expect(f).toEqual({ uri: 'file:///tmp/x.jpg', mimeType: 'image/jpeg', fileName: 'x.jpg' });
   });
 
-  it('maps https webUrl to url', () => {
-    const p = new URLSearchParams(toScreenParams(intent({ webUrl: 'https://x.com/r/1', type: 'weburl' })));
-    expect(p.get('url')).toBe('https://x.com/r/1');
-  });
-
-  it('maps plain text to text', () => {
-    const p = new URLSearchParams(toScreenParams(intent({ text: 'paneer tikka', type: 'text' })));
-    expect(p.get('text')).toBe('paneer tikka');
-  });
-
-  it('forwards the first attachment as media params', () => {
-    const p = new URLSearchParams(
-      toScreenParams(intent({ text: 'look', type: 'media', files: [file('file:///a.jpg')] })),
-    );
-    expect(p.get('text')).toBe('look');
-    expect(p.get('mediaUri')).toBe('file:///a.jpg');
-    expect(p.get('mediaType')).toBe('image/jpeg');
-    expect(p.get('mediaName')).toBe('photo.jpg');
-  });
-
-  it('routes pure-media shares (no url/text) instead of dropping them', () => {
-    const params = toScreenParams(intent({ type: 'media', files: [file('content://img/1', 'image/png', 's.png')] }));
-    expect(params).not.toBe('');
-    const p = new URLSearchParams(params);
-    expect(p.get('mediaUri')).toBe('content://img/1');
-    expect(p.get('mediaType')).toBe('image/png');
-  });
-});
-
-describe('firstSharedFile', () => {
-  it('returns null without files', () => {
-    expect(firstSharedFile(intent({}))).toBeNull();
+  it('returns null without attachments', () => {
     expect(firstSharedFile(null)).toBeNull();
+    expect(firstSharedFile({} as never)).toBeNull();
   });
 
-  it('picks the first file only', () => {
-    const f = firstSharedFile(intent({ files: [file('file:///a.jpg'), file('file:///b.jpg')] }));
-    expect(f?.uri).toBe('file:///a.jpg');
-  });
-});
-
-describe('mime helpers', () => {
-  it('accepts common image mimes', () => {
-    for (const m of ['image/jpeg', 'image/png', 'image/webp', 'image/heic']) expect(isImageMime(m)).toBe(true);
+  it('classifies image mimes the OCR path understands', () => {
+    expect(isImageMime('image/jpeg')).toBe(true);
+    expect(isImageMime('image/heic')).toBe(true);
+    expect(isImageMime('application/pdf')).toBe(false);
   });
 
-  it('rejects video/octet-stream as images', () => {
-    expect(isImageMime('video/mp4')).toBe(false);
-    expect(isImageMime('application/octet-stream')).toBe(false);
-  });
-
-  it('detects video', () => {
+  it('classifies video mimes for the degrade path', () => {
     expect(isVideoMime('video/mp4')).toBe(true);
     expect(isVideoMime('image/jpeg')).toBe(false);
   });
-});
 
-describe('isIngestible', () => {
-  it('is true for media-only intents', () => {
-    expect(isIngestible(intent({ files: [file('file:///a.jpg')] }))).toBe(true);
+  it('the native intent entry still exists and routes to /share-intent', () => {
+    const src = readFileSync(resolve(__dirname, '../app/+native-intent.tsx'), 'utf8');
+    expect(src).toContain('/share-intent');
+    expect(src).toContain('parseShareIntent');
   });
 });

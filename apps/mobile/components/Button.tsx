@@ -1,180 +1,71 @@
-// Button: themed pressable supporting primary/gradient/secondary/ai/danger/ghost
-// variants with a built-in loading spinner state. Heights, radii and colours
-// come from the shared design tokens (docs/11 §6.1).
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { gradients, radius, typeScale } from '@choply/config';
+import React from 'react';
+import { Pressable, StyleSheet, ActivityIndicator, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import AppText from './AppText';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { useReducedMotion } from '@/lib/theme/useAccessibilityPrefs';
-import AppText from '@/components/AppText';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import { haptics } from '@/lib/haptics';
 
-export type ButtonVariant = 'primary' | 'gradient' | 'secondary' | 'ai' | 'danger' | 'ghost';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonVariant = 'action' | 'support' | 'ink' | 'outline' | 'quiet' | 'ai' | 'danger';
 
-export interface ButtonProps {
+export interface ButtonProps extends Omit<PressableProps, 'style'> {
   label: string;
-  onPress?: () => void;
   variant?: ButtonVariant;
-  size?: ButtonSize;
   loading?: boolean;
-  disabled?: boolean;
-  /** Optional leading icon (rendered as a node). */
-  leadingIcon?: ReactNode;
+  icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** a11y override; defaults to label. */
-  accessibilityLabel?: string;
-  testID?: string;
+  small?: boolean;
 }
 
+/** Solid plates only — no gradients, no colored glows. */
 export default function Button({
-  label,
-  onPress,
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
-  leadingIcon,
-  style,
-  accessibilityLabel,
-  testID,
+  label, variant = 'action', loading = false, icon, disabled, style, onPress, small, ...props
 }: ButtonProps) {
   const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-  const isInactive = disabled || loading;
-  const styles = makeStyles(theme, variant, size, isInactive);
+  const palette = {
+    // `action` is the lead ink plate — used for every ordinary action.
+    action: [theme.primary, theme.onPrimary, theme.primaryPressed],
+    // `support` is the single saffron moment allowed on a screen.
+    support: [theme.secondary, theme.onSecondary, theme.secondaryPressed],
+    ink: [theme.ink, theme.onInverseSurface, theme.ink],
+    ai: [theme.ai, theme.onAi, theme.aiPressed],
+    danger: [theme.error, '#FFFFFF', theme.error],
+    outline: [theme.surface, theme.text, theme.surfaceMuted],
+    quiet: [theme.surfaceMuted, theme.text, theme.border],
+  } as const;
+  const [bg, fg, pressedBg] = palette[variant];
+
   return (
     <Pressable
-      onPress={onPress}
-      disabled={isInactive}
-      hitSlop={size === 'sm' ? 8 : undefined}
-      android_ripple={{ color: theme.overlay }}
+      onPress={(e) => { if (disabled || loading) return; haptics.impact(); onPress?.(e); }}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.base,
-        pressed && (reduceMotion ? styles.pressedReduced : styles.pressed),
+        small && styles.small,
+        { backgroundColor: pressed ? pressedBg : bg, borderColor: variant === 'outline' ? theme.border : 'transparent', opacity: disabled ? 0.45 : 1 },
         style,
       ]}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isInactive, busy: loading }}
-      testID={testID}
+      {...props}
     >
-      {({ pressed }) => (
-        <>
-          {variant === 'gradient' ? (
-            <LinearGradient
-              colors={gradients.primary}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[StyleSheet.absoluteFill, pressed && styles.gradientPressed]}
-              pointerEvents="none"
-            />
-          ) : null}
-          <View style={styles.inner}>
-            {loading ? (
-              <ActivityIndicator color={styles.label.color} />
-            ) : (
-              <>
-                {leadingIcon ? <View style={styles.iconWrap}>{leadingIcon}</View> : null}
-                <AppText style={styles.label}>{label}</AppText>
-              </>
-            )}
-          </View>
-        </>
+      {loading ? <ActivityIndicator color={fg} size="small" /> : (
+        <View style={styles.content}>
+          {icon}
+          <AppText style={[typeScale.titleMedium, { color: fg }, styles.label]}>{label}</AppText>
+        </View>
       )}
     </Pressable>
   );
 }
 
-interface Styles {
-  base: ViewStyle;
-  pressed: ViewStyle;
-  pressedReduced: ViewStyle;
-  gradientPressed: ViewStyle;
-  inner: ViewStyle;
-  iconWrap: ViewStyle;
-  label: TextStyle;
-}
-
-function makeStyles(
-  theme: ReturnType<typeof useTheme>,
-  variant: ButtonVariant,
-  size: ButtonSize,
-  inactive: boolean,
-): Styles {
-  const sizing: Record<ButtonSize, { height: number; padH: number; label: TextStyle }> = {
-    sm: { height: 36, padH: 16, label: typeScale.captionStrong },
-    md: { height: 44, padH: 20, label: typeScale.bodyStrong },
-    lg: {
-      height: 52,
-      padH: 24,
-      label: { ...typeScale.bodyL, fontWeight: '600' },
-    },
-  };
-  const s = sizing[size];
-  const palette: Record<ButtonVariant, { bg: string; pressedBg: string; label: string; border: string; borderWidth: number }> = {
-    primary: {
-      bg: theme.primary,
-      pressedBg: theme.primaryPressed,
-      label: theme.onPrimary,
-      border: 'transparent',
-      borderWidth: 0,
-    },
-    gradient: {
-      bg: 'transparent',
-      pressedBg: 'transparent',
-      label: theme.textInverse,
-      border: 'transparent',
-      borderWidth: 0,
-    },
-    secondary: {
-      bg: 'transparent',
-      pressedBg: theme.primarySoft,
-      label: theme.primaryText,
-      border: theme.secondary,
-      borderWidth: 1.5,
-    },
-    ai: {
-      bg: theme.ai,
-      pressedBg: theme.aiPressed,
-      label: theme.onAi,
-      border: 'transparent',
-      borderWidth: 0,
-    },
-    danger: {
-      bg: theme.error,
-      pressedBg: theme.errorPressed,
-      label: theme.onError,
-      border: 'transparent',
-      borderWidth: 0,
-    },
-    ghost: {
-      bg: 'transparent',
-      pressedBg: theme.surfaceMuted,
-      label: theme.text,
-      border: 'transparent',
-      borderWidth: 0,
-    },
-  };
-  const v = palette[variant];
-  return {
-    base: {
-      backgroundColor: v.bg,
-      borderRadius: radius.chip,
-      borderWidth: v.borderWidth,
-      borderColor: v.border,
-      height: s.height,
-      paddingHorizontal: s.padH,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-      opacity: inactive ? 0.4 : 1,
-    },
-    pressed: { backgroundColor: v.pressedBg, transform: [{ scale: 0.97 }] },
-    pressedReduced: { backgroundColor: v.pressedBg, opacity: 0.85 },
-    gradientPressed: { opacity: 0.9 },
-    inner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    iconWrap: { marginEnd: 4 },
-    label: { ...s.label, color: v.label },
-  };
-}
+const styles = StyleSheet.create({
+  base: {
+    height: 48, paddingHorizontal: spacing[5], borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+    minWidth: 120,
+  },
+  small: { height: 40, paddingHorizontal: spacing[4], minWidth: 0 },
+  content: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  label: { fontSize: 15, fontWeight: '600' },
+});

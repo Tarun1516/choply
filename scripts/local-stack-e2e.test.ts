@@ -2,22 +2,51 @@
 // End-to-end journey test: local-stack boot → dev-token auth → real API calls.
 // Proves the entire application stack (Postgres+RLS, API routes, auth middleware,
 // error handling) in one 60s integration test. Run with: pnpm tsx scripts/local-stack-e2e.test.ts
-import { SignJWT } from 'jose';
-import { randomUUID } from 'crypto';
+import { SignJWT, importPKCS8 } from 'jose';
+import { randomUUID, generateKeyPairSync, createPublicKey } from 'crypto';
+import { createServer } from 'http';
 
-const API_URL = 'http://localhost:8787';
-const CLERK_TEST_SECRET = 'test-secret-32-chars-minimum!!';
+// Honours LOCAL_STACK_PORT so parallel stacks don't fight over 8787
+// (scripts/local-stack.ts documents the env).
+const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8787}`;
 const CLERK_ISSUER = 'https://local-stack.clerk.test';
 
-let localStackProcess: any = null;
+// The API accepts ONLY RS256 session JWTs verified against a JWKS (no HS256
+// dev gate exists — deliberate). The harness therefore mints a real RSA
+// keypair, serves the public half as a JWKS over HTTP, and points the stack
+// at it via CLERK_JWKS_URL. This exercises the exact production verify path.
+const { privateKeyPem, jwksJson } = (() => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pkcs8 = String(privateKey.export({ format: 'pem', type: 'pkcs8' }));
+  const jwk = publicKey.export({ format: 'jwk' }) as Record<string, string>;
+  jwk.use = 'sig';
+  jwk.kid = 'e2e-test-key';
+  jwk.alg = 'RS256';
+  return { privateKeyPem: pkcs8, jwksJson: JSON.stringify({ keys: [jwk] }) };
+})();
+
+let jwksServer: ReturnType<typeof createServer> | null = null;
+let CLERK_JWKS_URL = '';
+
+async function startJwksServer(): Promise<void> {
+  jwksServer = createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(jwksJson);
+  });
+  await new Promise<void>((resolve) => jwksServer!.listen(0, '127.0.0.1', resolve));
+  const addr = jwksServer.address() as { port: number };
+  CLERK_JWKS_URL = `http://127.0.0.1:${addr.port}/.well-known/jwks.json`;
+}
+
+let privateJwkKey: Awaited<ReturnType<typeof importPKCS8>> | null = null;
 
 async function mintToken(userId: string, email: string): Promise<string> {
-  const secret = new TextEncoder().encode(CLERK_TEST_SECRET);
+  if (!privateJwkKey) privateJwkKey = await importPKCS8(privateKeyPem, 'RS256');
   return new SignJWT({ sub: userId, email, iat: Math.floor(Date.now() / 1000) })
-    .setProtectedHeader({ alg: 'HS256' })
+    .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
     .setIssuer(CLERK_ISSUER)
     .setExpirationTime('1h')
-    .sign(secret);
+    .sign(privateJwkKey);
 }
 
 async function call(path: string, token: string, method = 'GET', body?: any, extraHeaders?: Record<string, string>): Promise<Response> {
@@ -34,11 +63,15 @@ async function call(path: string, token: string, method = 'GET', body?: any, ext
 
 async function main() {
   console.log('🚀 Booting local stack (Postgres + API)...');
+  await startJwksServer();
   const { spawn } = await import('child_process');
   localStackProcess = spawn('pnpm', ['tsx', 'scripts/local-stack.ts'], {
     cwd: process.cwd(),
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
+    // Hermetic: never let a repo-root .env DATABASE_URL (Neon) hijack the
+    // embedded Postgres this test provisions and asserts against.
+    env: { ...process.env, CLERK_ISSUER, CLERK_JWKS_URL, DATABASE_URL: '' },
   });
 
   let booted = false;

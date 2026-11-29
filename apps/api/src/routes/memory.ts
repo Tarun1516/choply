@@ -9,6 +9,7 @@ import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
+import { RECALL_WEIGHTS } from '@choply/ai';
 import {
   recallSchema, wipeMemorySchema, memoryRetentionCutoff, pageEnvelope, memoryPatchSchema, memoryCreateSchema, ANALYTICS_EVENTS,
 } from '@choply/shared';
@@ -202,7 +203,7 @@ memoryRoutes.post('/recall', validate(recallSchema), async (c) => {
       const semanticTerm = hasSemanticSignal ? semantic : overlap;
       return {
         m,
-        score: 0.55 * semanticTerm + 0.25 * recencyBoost + 0.15 * frequency + 0.05 * exactIngredient,
+        score: RECALL_WEIGHTS.semantic * semanticTerm + RECALL_WEIGHTS.recency * recencyBoost + RECALL_WEIGHTS.frequency * frequency + RECALL_WEIGHTS.exact * exactIngredient,
         // FR-11.3 "why I suggested this": per-signal breakdown surfaced to the
         // UI as chips instead of an opaque score.
         parts: {

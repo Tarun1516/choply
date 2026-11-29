@@ -1,6 +1,6 @@
 // Route domain: AI Discovery — chats, SSE messages, proposals (API spec §2.3, F2).
 import { Hono } from 'hono';
-import { eq, isNull } from 'drizzle-orm';
+import { eq, isNull, and, gt, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -20,8 +20,16 @@ discoveryRoutes.get('/chats', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
+  // PRD §9.2 chat retention gates the LIST too: 7 days Free, 1 year Pro,
+  // unlimited AI Pro+/Team+. Older chats are hidden, matching the sweeper's
+  // message purge so history never outlives the plan's retention window.
+  const tier = await resolveTier(db, user.id);
+  const retentionDays = PLANS[tier].chatRetentionDays;
   const chats = await db.query.aiChats.findMany({
-    where: (ch, { and, eq }) => and(eq(ch.ownerId, user.id), isNull(ch.deletedAt)),
+    where: (ch, { and, eq: eqCol, isNull: isNullCol, gt: gtCol }) =>
+      retentionDays > 0
+        ? and(eqCol(ch.ownerId, user.id), isNullCol(ch.deletedAt), gtCol(ch.updatedAt, sql`now() - ${`${retentionDays} days`}::interval`))
+        : and(eqCol(ch.ownerId, user.id), isNullCol(ch.deletedAt)),
     orderBy: (ch, { desc }) => [desc(ch.updatedAt)],
     limit: 25,
   });
@@ -222,6 +230,9 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
               .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: draft as never })
               .returning({ id: s.aiProposals.id });
             proposalId = row?.id;
+            // PRD §11 funnel tile (docs/12 §8 "Paywall funnel" + "AI retention"):
+            // a proposal reached the client.
+            trackEvent(c.env, user.id, ANALYTICS_EVENTS.proposalShown, { chatId: chat.id });
             push({
               type: 'proposal',
               proposal: {

@@ -254,7 +254,6 @@ creatorRoutes.post('/purchases/:id/confirm', idempotency(), validate(creatorPurc
     where: (p, { and, eq }) => and(eq(p.id, c.req.param('id')), eq(p.buyerId, user.id)),
   });
   if (!purchase) throw err.notFound('Purchase not found');
-  if (purchase.status === 'paid') return c.json({ purchaseId: purchase.id, status: 'paid' }, 200);
 
   const body = c.get('validated') as {
     razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string;
@@ -293,6 +292,8 @@ creatorRoutes.post('/purchases/:id/confirm', idempotency(), validate(creatorPurc
   }
 
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.creatorProductPurchased, { type: product?.type ?? 'collection' });
+    // PRD §11: a cook-along ticket (or paid collection) actually sold.
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.cookalongTicketed, { purchaseId: purchase.id, productId: purchase.productId });
   return c.json({ purchaseId: purchase.id, status: 'paid' }, 200);
 });
 

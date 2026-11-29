@@ -129,6 +129,9 @@ alter table imports enable row level security;
 create policy imports_select on imports for select using (owner_id = app_current_user_id());
 create policy imports_insert on imports for insert with check (owner_id = app_current_user_id());
 create policy imports_delete on imports for delete using (owner_id = app_current_user_id());
+-- UPDATE policies (0034): without one, FORCE RLS silently zeroes every
+-- user-scoped .update() — found by live E2E on share-link revoke.
+create policy imports_update on imports for update using (owner_id = app_current_user_id());
 
 alter table import_jobs enable row level security;
 create policy import_jobs_select on import_jobs for select using (
@@ -446,6 +449,7 @@ alter table share_links enable row level security;
 create policy share_links_select on share_links for select using (created_by = app_current_user_id());
 create policy share_links_insert on share_links for insert with check (created_by = app_current_user_id());
 create policy share_links_delete on share_links for delete using (created_by = app_current_user_id());
+create policy share_links_update on share_links for update using (created_by = app_current_user_id());
 
 alter table cook_together_sessions enable row level security;
 create policy cook_together_sessions_select on cook_together_sessions for select using (host_user_id = app_current_user_id());

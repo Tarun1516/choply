@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { View, FlatList, RefreshControl } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useSession } from '@/lib/session';
@@ -58,7 +58,7 @@ export default function AdminConsoleScreen() {
       keyExtractor={(r) => r.id}
       ListHeaderComponent={
         <View>
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('workspaces.adminTitle')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.adminTitle')}</AppText>
           <AppText style={{ color: theme.textSecondary, marginBottom: 12 }}>{t('workspaces.adminSubtitle', { email: user.email ?? 'org' })}</AppText>
         </View>
       }

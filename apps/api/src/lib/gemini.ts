@@ -7,7 +7,7 @@
 // keep them separate — different runtimes, different concerns.
 // Model ids resolve through the config-driven routing table (docs/09 §1) so a
 // deprecation or price change is a table edit / env override, not a release.
-import { routeModel } from '@choply/ai';
+import { routeModel, routeModelChain } from '@choply/ai';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 /** Resolved from the config-driven routing table (docs/09 §1) instead of a
@@ -190,12 +190,39 @@ export interface RecipeProposalDraft {
 }
 
 /** Constrained JSON call used to materialise a Proposal after a grounded answer. */
+
+/**
+ * Run a JSON-mode generation across the routed model chain (docs/09 §1):
+ * primary first, then the configured fallbacks on provider-level failures
+ * (429/5xx/network). Each entry is a full request — no mid-stream switching.
+ * Returns the first successful parsed body; throws the LAST error when the
+ * whole chain fails so callers keep their existing error handling.
+ */
+export async function generateJsonAcrossChain(
+  apiKey: string,
+  body: Record<string, unknown>,
+  task: Parameters<typeof routeModelChain>[0],
+): Promise<unknown> {
+  const chain = routeModelChain(task);
+  let lastError: unknown = new Error('empty model chain');
+  for (const model of chain) {
+    try {
+      const res = await fetch(`${BASE}/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`gemini ${model} ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
+
 export async function generateRecipeProposal(apiKey: string, userAsk: string): Promise<RecipeProposalDraft> {
-  const model = DISCOVERY_MODEL;
-  const res = await fetch(`${BASE}/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
+  const out = (await generateJsonAcrossChain(apiKey, {
       systemInstruction: {
         parts: [{
           text: 'Convert the conversation into ONE concrete, cookable recipe. Respond ONLY with JSON matching: {"title":string,"summary":string,"servings":number,"ingredients":[{"name":string,"quantity":number|null,"unit":string|null}],"steps":[{"position":number,"text":string}]}. Quantities numeric where possible.',
@@ -203,14 +230,12 @@ export async function generateRecipeProposal(apiKey: string, userAsk: string): P
       },
       contents: [{ role: 'user', parts: [{ text: userAsk.slice(0, 4000) }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.3 },
-    }),
-  });
-  if (!res.ok) throw new Error(`gemini proposal ${res.status}`);
-  const out = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  }, 'discovery_chat')) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
   const text = out.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('empty proposal response');
   return JSON.parse(text) as RecipeProposalDraft;
 }
+
 
 /** FR-1.6 — structure a voice-note transcript into an editable recipe DRAFT.
  *  Deliberately returns a draft rather than persisting: the PRD requires the

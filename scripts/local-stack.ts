@@ -68,6 +68,13 @@ const EXTERNAL_DATABASE_URL = process.env.DATABASE_URL?.trim() || '';
 const DATABASE_URL = EXTERNAL_DATABASE_URL || `postgresql://app_user:local_dev_pass@localhost:${PG_PORT}/postgres`;
 // Real Clerk issuer — session JWTs verify against its published JWKS.
 const CLERK_ISSUER = process.env.CLERK_ISSUER?.trim() || '';
+if (!CLERK_ISSUER) {
+  console.error(
+    '❌ CLERK_ISSUER is empty. Set it in the repo-root .env (copy from .env.example / apps/mobile/.env). ' +
+      'Without it every authenticated API call fails with CLERK_NOT_CONFIGURED ("set CLERK_ISSUER").',
+  );
+  process.exit(1);
+}
 const MEDIA_SIGNING_SECRET = process.env.MEDIA_SIGNING_SECRET?.trim() || 'local-media-signing-secret-32c!';
 
 let pg: any = null;
@@ -188,6 +195,8 @@ async function bootPostgres() {
       'packages/db/drizzle/0031_share_viewer_definer.sql',
       'packages/db/drizzle/0032_new_features.sql',
       'packages/db/drizzle/0033_stormy_marrow.sql',
+      // 0034 — RLS UPDATE-policy gaps (share-link revoke etc.) + resolve_report definer
+      'packages/db/drizzle/0034_rls_update_policies.sql',
     ];
     for (const m of migrations) {
       try {
@@ -297,6 +306,10 @@ async function startApiServer() {
     // The API verifies real Clerk session JWTs (RS256) against the issuer's
     // JWKS. No HS256/dev gate exists any more — by design.
     CLERK_ISSUER: CLERK_ISSUER,
+    // E2E harness: a test-controlled JWKS endpoint serving an RS256 keypair.
+    // Production never sets this; the default falls back to the issuer's
+    // /.well-known/jwks.json (real Clerk).
+    CLERK_JWKS_URL: process.env.CLERK_JWKS_URL?.trim() || '',
     MEDIA_SIGNING_SECRET,
     R2_PUBLIC_BASE: 'http://localhost:8787/media', // placeholder
     RATE_LIMIT_KV: createLocalKv(),

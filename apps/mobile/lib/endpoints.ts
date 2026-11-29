@@ -49,6 +49,21 @@ export function listCollections() {
   return api.get<{ data: CollectionSummary[] }>('/collections');
 }
 
+/** FR-1.7 — create a folder/collection. */
+export function createCollection(name: string, coverUrl?: string) {
+  return api.post<{ id: string; name: string }>('/collections', { name, ...(coverUrl ? { coverUrl } : {}) }, `coll-${Date.now()}`);
+}
+
+/** FR-1.7 — delete a collection (recipes themselves are untouched). */
+export function deleteCollection(id: string) {
+  return api.del<void>(`/collections/${id}`);
+}
+
+/** FR-1.7 — one recipe into a collection. */
+export function addRecipeToCollection(collectionId: string, recipeIds: string[]) {
+  return api.post<{ ok: true }>(`/collections/${collectionId}/recipes`, { recipeIds });
+}
+
 export function updateMe(profile: { displayName?: string; avatarUrl?: string; bio?: string }) {
   return api.patch<MeProfile & { bio?: string | null }>('/me', profile);
 }
@@ -101,7 +116,7 @@ export interface RecipeDetail extends Omit<RecipeInput, 'vaultEncrypted'> {
   wrappedRckB64?: string | null;
 }
 
-export function listRecipes(cursor?: string, search?: string, filters?: { cuisine?: string; source?: string; vault?: string; tag?: string; collectionId?: string; sort?: 'recent' | 'az' | 'cooked' | 'last_cooked' }) {
+export function listRecipes(cursor?: string, search?: string, filters?: { cuisine?: string; source?: string; vault?: string; tag?: string; collectionId?: string; diet?: string; sort?: 'recent' | 'az' | 'cooked' | 'last_cooked' }) {
   const q = new URLSearchParams();
   if (cursor) q.set('cursor', cursor);
   // B1.3 — server-side filters for FR-1.7: tag (matches diet_tags),
@@ -115,6 +130,7 @@ export function listRecipes(cursor?: string, search?: string, filters?: { cuisin
   if (filters?.vault) q.set('vault', filters.vault);
   if (filters?.tag) q.set('tag', filters.tag);
   if (filters?.collectionId) q.set('collectionId', filters.collectionId);
+  if (filters?.diet) q.set('diet', filters.diet);
   if (filters?.sort) q.set('sort', filters.sort);
   return api.get<{ data: RecipeSummary[]; page: { nextCursor: string | null; hasMore: boolean } }>(`/recipes?${q}`);
 }
@@ -210,6 +226,7 @@ export interface ImportJobView {
   recipeId?: string | null;
   createdAt: string;
   rawPayload?: string | null;
+  platform?: string | null;
   /** FR-1.3: ready but extraction confidence < 0.85 — show the review chip. */
   needsReview?: boolean;
 }
@@ -389,6 +406,11 @@ export function consumePantry(id: string, value: number, unit = 'g') {
   );
 }
 
+/** FR-8.1/8.4 — remove an item from stock entirely (soft delete). */
+export function deletePantryItem(id: string) {
+  return api.del<void>(`/pantry/items/${id}`);
+}
+
 // ── calendar ──
 export interface CalendarEntry {
   id: string;
@@ -399,7 +421,7 @@ export interface CalendarEntry {
   slot: string;
   servings: number;
   notes?: string;
-  inventoryFlags: unknown[];
+  inventoryFlags: Array<{ kind: string; ingredientName: string; have?: { value: number; unit: string }; need?: { value: number; unit: string }; expiryDate?: string }>;
   cookedAt: string | null;
   createdBy: string | null;
   /**
@@ -448,12 +470,32 @@ export function buildRrule(input: {
   return seg.join(';');
 }
 
-/** FR-5.1 — per-occurrence exception on a recurring series (skip/move). */
+/** FR-5.1 — per-occurrence exception on a recurring series (skip/move/modify).
+ *  Wire contract is `{ occurrenceDate, kind, movedToDate, movedToSlot,
+ *  servingsOverride }` (calendarExceptionSchema). The previous payload used
+ *  `{ date, action, moveToDate }`, which every request rejected at validation —
+ *  so skipping a single occurrence of a series never worked. */
 export function addCalendarException(
   entryId: string,
-  input: { date: string; action: 'skip' | 'move' | 'modify'; moveToDate?: string; moveToSlot?: string; servings?: number },
+  input: {
+    occurrenceDate: string;
+    kind: 'skipped' | 'moved' | 'modified';
+    movedToDate?: string;
+    movedToSlot?: 'breakfast' | 'lunch' | 'dinner' | 'snack';
+    servingsOverride?: number;
+  },
 ) {
   return api.post<{ ok: boolean }>(`/calendar/entries/${entryId}/exceptions`, input);
+}
+
+/** FR-5.1 — delete a planned entry (soft delete server-side). */
+export function deleteCalendarEntry(id: string) {
+  return api.del<void>(`/calendar/entries/${id}`);
+}
+
+/** FR-5.1 — per-slot notes on a planned entry (calendarEntryPatchSchema). */
+export function updateCalendarEntryNotes(id: string, notes: string) {
+  return api.patch<CalendarEntry>(`/calendar/entries/${id}`, { notes });
 }
 
 /** FR-5.4: mark a planned meal cooked → server decrements pantry + ledger.
@@ -632,6 +674,11 @@ export interface ProposalBrief {
 
 export function listProposals(status: 'proposed' | 'discarded' | 'accepted' = 'discarded') {
   return api.get<{ data: ProposalBrief[] }>(`/ai/proposals?status=${status}`);
+}
+
+/** FR-2.3: file an AI-proposed recipe into the library (import caps apply). */
+export function acceptProposal(id: string) {
+  return api.post<{ recipeId: string }>(`/ai/proposals/${id}/accept`, {}, `prop-accept-${id}`);
 }
 
 export function declineProposal(id: string) {
@@ -1090,6 +1137,21 @@ export function transferOwnership(workspaceId: string, userId: string, password:
   return api.post<{ ok: boolean; newOwnerId: string }>(`/workspaces/${workspaceId}/members/${userId}/transfer-owner`, { password });
 }
 
+/** FR-7.2 — change a member's role (Owner/Admin only, members.manage). */
+export function changeMemberRole(workspaceId: string, userId: string, role: string) {
+  return api.patch<{ ok: boolean }>(`/workspaces/${workspaceId}/members/${userId}/role`, { role });
+}
+
+/** FR-7.6 — remove a member, or leave the workspace yourself (userId === you). */
+export function removeMember(workspaceId: string, userId: string) {
+  return api.del<void>(`/workspaces/${workspaceId}/members/${userId}`);
+}
+
+/** FR-7.6 — explicit workspace vault-key rotation (Owner only). */
+export function rotateWorkspaceKey(workspaceId: string) {
+  return api.post<{ ok: boolean; vaultKeyEpoch: number }>(`/workspaces/${workspaceId}/rotate-key`, {});
+}
+
 // ── billing purchase rail (Razorpay order → payment page) ──
 
 export interface RazorpayOrder {
@@ -1497,4 +1559,112 @@ export function fetchOrgComparison(orgId: string) {
 // NF1 — video-sync telemetry.
 export function reportVideoSync(sessionId: string, recipeId: string, stepOrder?: number) {
   return api.post<{ ok: boolean }>(`/partner/sessions/${sessionId}/video-events`, { recipeId, ...(stepOrder != null ? { stepOrder } : {}) });
+}
+
+// ── Frontend integration wrappers (added to connect the redesigned screens) ──
+// Every function below calls a route that already exists in apps/api/src/routes.
+// No backend endpoints were invented for these.
+
+/** Create an AI discovery chat → POST /ai/chats (discovery.ts:39). */
+export function createChat(title?: string) {
+  return api.post<{ id: string }>('/ai/chats', title ? { title } : {});
+}
+
+export interface DiscoveryMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  sourceCards?: Array<{ title: string; site: string; url: string }>;
+  createdAt: string;
+}
+
+/** Chat history → GET /ai/chats/:id/messages (discovery.ts:52). */
+export function listChatMessages(chatId: string) {
+  return api.get<{ data: DiscoveryMessage[]; page: { nextCursor: string | null; hasMore: boolean } }>(
+    `/ai/chats/${chatId}/messages`,
+  );
+}
+
+/** Send a chat message. The route streams SSE; return the raw Response so the
+ *  UI can read it. POST /ai/chats/:id/messages (discovery.ts:80). */
+export function sendChatMessage(chatId: string, content: string, contextRecipeId?: string) {
+  return api.requestRaw(`/ai/chats/${chatId}/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, ...(contextRecipeId ? { contextRecipeId } : {}) }),
+  });
+}
+
+export interface CommunityPost {
+  id: string;
+  author: { id: string; displayName: string; avatarUrl: string | null; cookedCount: number };
+  kind: string;
+  recipeId: string | null;
+  text: string | null;
+  mediaUrls: string[];
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+  pinned: boolean;
+  createdAt: string;
+}
+
+/** Channel feed → GET /channels/:id/posts (community.ts:246). */
+export function listChannelPosts(channelId: string) {
+  return api.get<{ data: CommunityPost[]; page: { nextCursor: string | null; hasMore: boolean } }>(
+    `/channels/${channelId}/posts`,
+  );
+}
+
+/** Publish a text post → POST /channels/:id/posts (community.ts:293). */
+export function createChannelPost(channelId: string, text: string) {
+  return api.post<{ id: string }>(`/channels/${channelId}/posts`, { kind: 'text', text });
+}
+
+export interface PostComment {
+  id: string;
+  authorId: string;
+  authorName?: string | null;
+  body: string;
+  createdAt: string;
+}
+
+/** FR-12.1 comments: thread under a post (community.ts:487). */
+export function listPostComments(postId: string) {
+  return api.get<{ data: PostComment[] }>(`/posts/${postId}/comments`);
+}
+
+/** FR-12.1 comment on a post (community.ts). */
+export function addComment(postId: string, text: string) {
+  return api.post<{ id: string }>(`/posts/${postId}/comments`, { text }, `comment-${postId}-${Date.now()}`);
+}
+
+/** FR-12.1 like/unlike — idempotent per user (community.ts:533/546). */
+export function likePost(postId: string) {
+  return api.post<{ likeCount: number }>(`/posts/${postId}/like`, {}, `like-${postId}`);
+}
+
+export function unlikePost(postId: string) {
+  return api.del<{ likeCount: number }>(`/posts/${postId}/like`);
+}
+
+/**
+ * FR-1.6 voice-note → recipe. The route takes a RAW audio body (Content-Type
+ * audio/*), not multipart — see apps/api/src/routes/recipes.ts POST /recipes/from-voice.
+ * Returns the created/extraction job reference.
+ */
+export async function recipeFromVoice(uri: string, mimeType = 'audio/m4a') {
+  // §1.5: from-voice is job-enqueueing, so it requires an Idempotency-Key.
+  const idempotencyKey = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const res = await api.requestRaw('/recipes/from-voice', {
+    method: 'POST',
+    headers: { 'Content-Type': mimeType, 'Idempotency-Key': idempotencyKey },
+    body: { uri, name: 'voice-note.m4a', type: mimeType } as unknown as BodyInit,
+  });
+  if (!res.ok) {
+    let message = `Voice import failed (${res.status})`;
+    try { const b = await res.json(); if (b?.message) message = b.message; } catch { /* non-JSON */ }
+    throw new Error(message);
+  }
+  return (await res.json()) as { id?: string; recipeId?: string; importId?: string; status?: string };
 }

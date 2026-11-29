@@ -3,7 +3,7 @@
 // and via the universal "Agents" entry point.
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, RefreshControl } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listAgents, type AgentBrief } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -48,7 +48,7 @@ export default function AgentsHubScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('agents.title')}</AppText>
+        <AppText style={{ ...typeScale.title, color: theme.text }}>{t('agents.title')}</AppText>
         <Pressable
           onPress={() => router.push('/agents/history')}
           accessibilityRole="button"
@@ -73,7 +73,7 @@ export default function AgentsHubScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Icon name={ICONS[a.type] ?? 'bot'} size={24} color={theme.primaryText} />
             <View style={{ flex: 1 }}>
-              <AppText style={{ ...typeScale.titleM, color: theme.text }}>{a.name}</AppText>
+              <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{a.name}</AppText>
               <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{a.description}</AppText>
             </View>
             <AppText style={{ color: a.available ? theme.success : theme.textSecondary, fontWeight: '700' }}>{a.available ? t('agents.open') : t('agents.locked')}</AppText>

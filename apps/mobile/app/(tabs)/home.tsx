@@ -1,227 +1,191 @@
-// Home tab: resume/cook CTA, ask-Choply bar, pantry alerts, planned meals.
-// FR-3.10: an interrupted live session surfaces a "Resume session?" banner.
-// Strings ride the i18n runtime (F9) with English fallbacks inline.
-import { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, FlatList, RefreshControl } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { router } from 'expo-router';
-import { useSession } from '@/lib/session';
-import { listPantry, listCalendar, fetchPartnerSession, listInbox } from '@/lib/endpoints';
-import { getActiveSessionId, clearActiveSession } from '@/lib/powersync';
-import { t } from '@/lib/i18n';
-import { useTheme } from '@/lib/theme/ThemeProvider';
-import Icon from '@/components/Icon';
-import { typeScale } from '@choply/config';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import { Screen, SectionHeader, IconButton, StatusPill, Meta } from '@/components/ui';
+import { useTheme } from '@/lib/theme/ThemeProvider';
+import { typeScale } from '@/lib/theme/type';
+import { radius } from '@/lib/theme/tokens';
+import { listRecipes, listCalendar, type RecipeSummary, type CalendarEntry } from '@/lib/endpoints';
+import { useEndpoint } from '@/lib/useEndpoint';
+import { LoadError, LoadingLine } from '@/components/LoadError';
+
+const QUICK = [
+  { label: 'Voice note', icon: 'mic' as const, route: '/recipe/voice' },
+  { label: 'Import link', icon: 'link' as const, route: '/recipe/edit' },
+  { label: 'Plan a meal', icon: 'calendar-days' as const, route: '/(tabs)/calendar' },
+  { label: 'Ask Choply', icon: 'brain' as const, route: '/(tabs)/ai' },
+  { label: 'Agents', icon: 'bot' as const, route: '/agents' },
+  { label: 'Inbox', icon: 'bell' as const, route: '/inbox' },
+];
 
 export default function HomeScreen() {
-  const { user, signOut } = useSession();
   const theme = useTheme();
-  const [alerts, setAlerts] = useState<Array<{ id: string; name: string; expiryDate: string | null }>>([]);
-  const [meals, setMeals] = useState<Array<{ id: string; recipeId: string; date: string; slot: string; servings: number }>>([]);
-  const [resumable, setResumable] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [unreadInbox, setUnreadInbox] = useState(0);
-
-  const load = useCallback(async () => {
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      const week = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-      const [expiring, calendar, inbox] = await Promise.all([
-        listPantry('expiring'),
-        listCalendar(today, week),
-        listInbox({ unread: true, limit: 50 }).catch(() => ({ data: [] as Array<{ readAt: string | null }>, page: { nextCursor: null, hasMore: false } })),
-      ]);
-      setAlerts(expiring.data);
-      setMeals(calendar.data);
-      setUnreadInbox(inbox.data?.filter((m) => !m.readAt).length ?? 0);
-
-      // Resume detection (FR-3.10): a locally-tracked live session that the
-      // server still reports active → offer to continue where you left off.
-      try {
-        const sid = await getActiveSessionId();
-        if (sid) {
-          const s = await fetchPartnerSession(sid);
-          if (s.state === 'active' || s.state === 'connecting') setResumable(sid);
-          else {
-            await clearActiveSession();
-            setResumable(null);
-          }
-        }
-      } catch {
-        /* server unreachable — keep quiet, banner returns on next refresh */
-      }
-
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('library.failedToLoad'));
-    }
+  const loadData = useCallback(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const [rRes, mRes] = await Promise.all([listRecipes(), listCalendar(today, nextWeek)]);
+    return { recipes: (rRes.data || []) as RecipeSummary[], meals: (mRes.data || []) as CalendarEntry[] };
   }, []);
+  const { data, loading, error, retry } = useEndpoint(loadData);
+  const recipes = data?.recipes ?? [];
+  const meals = data?.meals ?? [];
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
-      data={[{ key: 'body' }]}
-      renderItem={() => (
-        <View style={{ gap: 16 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View>
-              <AppText style={{ ...typeScale.displayL, color: theme.text }}>
-                {t('home.greeting', { time: greetingTime(), name: user?.displayName?.split(' ')[0] ?? t('common.appName') })}
-              </AppText>
-              <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('common.tagline')}</AppText>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 4 }}>
-              <Pressable
-                onPress={() => router.push('/inbox')}
-                accessibilityRole="button"
-                accessibilityLabel={t('inbox.title')}
-                style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="mail" size={24} color={theme.textSecondary} />
-                {unreadInbox > 0 ? (
-                  <View style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: theme.error, alignItems: 'center', justifyContent: 'center' }}>
-                    <AppText style={{ ...typeScale.overline, color: theme.onError }}>{unreadInbox}</AppText>
-                  </View>
-                ) : null}
-              </Pressable>
-              <Pressable onPress={() => router.push('/workspaces')} accessibilityRole="button" accessibilityLabel={t('workspaces.title')} style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="users" size={24} color={theme.textSecondary} />
-              </Pressable>
-              {/* Settings entry point. Every settings screen (billing, vault,
-                  privacy, notifications, appearance, language, profile,
-                  autobuy, delete-account, linked-accounts) shipped but had no
-                  inbound navigation anywhere in the app, so all of them were
-                  unreachable except by hand-typed deep link. */}
-              <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel={t('settings.title')} style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="settings" size={24} color={theme.textSecondary} />
-              </Pressable>
-              <Pressable onPress={() => void signOut()} accessibilityRole="button" accessibilityLabel={t('settings.signOut')} style={{ padding: 8, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <AppText style={{ color: theme.textSecondary }}>{t('settings.signOut')}</AppText>
-              </Pressable>
-            </View>
+    <Screen
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); retry(); setRefreshing(false); }} tintColor={theme.primary} />}
+    >
+      <ChoplyTopBar showBack={false} />
+
+      {error ? <LoadError message={error} onRetry={retry} /> : null}
+      {loading ? <LoadingLine label="Loading your recipes…" /> : null}
+
+      <View style={styles.intro}>
+        <Meta>{date}</Meta>
+        <AppText variant="display" style={styles.headline}>Good to see you</AppText>
+        <AppText variant="body" tone="secondary" style={styles.introBody}>
+          Your recipes, your week, and a partner at the stove.
+        </AppText>
+      </View>
+
+      {/* The one warm moment: a solid saffron action plate, no gradient. */}
+      <Pressable
+        onPress={() => router.push('/partner/setup')}
+        accessibilityRole="button"
+        accessibilityLabel="Start Cooking Partner"
+        style={({ pressed }) => [styles.hero, { backgroundColor: pressed ? theme.secondaryPressed : theme.secondary }]}
+      >
+        <View style={styles.heroTop}>
+          <View style={[styles.heroGlyph, { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+            <Icon name="chef-hat" size={22} color={theme.onSecondary} />
           </View>
-
-          {resumable ? (
-            <Pressable onPress={() => router.push(`/partner/session/${resumable}`)} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.ai }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.onPrimary }}>{t('partner.resumeSession')}</AppText>
-              <AppText style={{ ...typeScale.body, color: theme.onPrimary, opacity: 0.85 }}>{t('partner.backWithYou')}</AppText>
-            </Pressable>
-          ) : null}
-
-          <Pressable onPress={() => router.push('/ai')} style={[askBar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('home.askChoply')}</AppText>
-          </Pressable>
-
-          {/* Quick actions: Agent Hub (FR-4 entry point) and grocery carts.
-              Both screens shipped but had no inbound navigation — the hub was
-              deep-link-only and carts were reachable only from calendar and
-              channel deep links. */}
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Pressable
-              onPress={() => router.push('/agents')}
-              accessibilityRole="button"
-              accessibilityLabel={t('agents.title')}
-              style={{ flex: 1, padding: 16, borderRadius: 16, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai, minHeight: 44 }}
-            >
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.ai }}>{t('agents.title')}</AppText>
-              <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('agents.subtitle')}</AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/shopping')}
-              accessibilityRole="button"
-              accessibilityLabel={t('shopping.title')}
-              style={{ flex: 1, padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, minHeight: 44 }}
-            >
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{t('shopping.title')}</AppText>
-            </Pressable>
+          <View style={styles.heroCopy}>
+            <AppText style={[typeScale.titleMedium, { color: theme.onSecondary }]}>Start Cooking Partner</AppText>
+            <AppText style={[typeScale.caption, { color: theme.onPrimary, opacity: 0.85 }]}>
+              Voice, vision, timers and step-by-step guidance
+            </AppText>
           </View>
+          <Icon name="chevron-right" size={20} color={theme.onSecondary} />
+        </View>
+      </Pressable>
 
-          {/* §9.8 new_features.md: savings card (the paywall's ROI number lives
-              here) + kitchen tools row for the new-feature surfaces. */}
+      <View style={styles.quickRow}>
+        {QUICK.map((q) => (
           <Pressable
-            onPress={() => router.push('/savings')}
+            key={q.label}
+            onPress={() => router.push(q.route as never)}
             accessibilityRole="button"
-            accessibilityLabel={t('nf.savingsTitle')}
-            style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.success, minHeight: 44 }}
+            accessibilityLabel={q.label}
+            style={({ pressed }) => [styles.quick, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
           >
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.success }}>{t('nf.savingsTitle')}</AppText>
-            <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('nf.savingsSubtitle')}</AppText>
+            <View style={[styles.quickGlyph, { backgroundColor: theme.inkSoft }]}>
+              <Icon name={q.icon} size={18} color={theme.primary} />
+            </View>
+            <AppText style={[typeScale.captionStrong, { color: theme.text }]}>{q.label}</AppText>
           </Pressable>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {([
-              ['/dietary', t('nf.dietaryTitle')],
-              ['/substitutions', t('nf.substitutionsTitle')],
-              ['/heirloom', t('nf.heirloomTitle')],
-              ['/cooking-iq', t('nf.cookingIqTitle')],
-              ['/creator', t('nf.creatorTitle')],
-              ['/ops', t('nf.opsTitle')],
-            ] as const).map(([route, label]) => (
+        ))}
+      </View>
+
+      <View style={styles.sectionBlock}>
+        <SectionHeader title="Cooking this week" action="Calendar" onAction={() => router.push('/(tabs)/calendar')} />
+        {meals.length === 0 ? (
+          <Card>
+            <View style={styles.emptyRow}>
+              <Icon name="calendar-days" size={22} color={theme.textSecondary} />
+              <View style={styles.emptyCopy}>
+                <AppText variant="titleMedium">Nothing planned yet</AppText>
+                <Meta>Pick a recipe and give it a day on the calendar.</Meta>
+              </View>
+            </View>
+          </Card>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mealRail}>
+            {meals.slice(0, 6).map((m) => (
               <Pressable
-                key={route}
-                onPress={() => router.push(route)}
+                key={m.id}
+                onPress={() => router.push('/(tabs)/calendar')}
                 accessibilityRole="button"
-                accessibilityLabel={label}
-                style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, minHeight: 44, justifyContent: 'center' }}
+                accessibilityLabel={`${m.title || 'Recipe'} on ${m.date}`}
+                style={[styles.mealCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
               >
-                <AppText style={{ ...typeScale.caption, color: theme.text }}>{label}</AppText>
+                <View style={styles.mealTop}>
+                  <StatusPill icon="clock" label={m.slot} tone="warn" />
+                  <Meta tabular>{m.date.slice(5)}</Meta>
+                </View>
+                <AppText numberOfLines={2} variant="titleMedium" style={styles.mealTitle}>
+                  {m.title || 'Planned recipe'}
+                </AppText>
+                <Meta tabular>{m.servings} servings</Meta>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+
+      <View style={styles.sectionBlock}>
+        <SectionHeader title="Recently saved" action="All recipes" onAction={() => router.push('/(tabs)/library')} />
+        {recipes.length === 0 ? (
+          <Card>
+            <View style={styles.emptyRow}>
+              <Icon name="book-open" size={22} color={theme.textSecondary} />
+              <View style={styles.emptyCopy}>
+                <AppText variant="titleMedium">Your library is empty</AppText>
+                <Meta>Import a social post, record a voice note, or write your own.</Meta>
+              </View>
+              <IconButton name="plus" label="Add recipe" onPress={() => router.push('/recipe/edit')} tone="ink" />
+            </View>
+          </Card>
+        ) : (
+          <View style={styles.recipeList}>
+            {recipes.slice(0, 5).map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={() => router.push(`/recipe/${r.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={r.title}
+                style={({ pressed }) => [styles.recipeRow, { borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <View style={styles.recipeMain}>
+                  <AppText numberOfLines={2} variant="titleMedium">{r.title}</AppText>
+                  <Meta tabular>
+                    {[r.cuisine, r.totalMinutes ? `${r.totalMinutes} min` : null, r.servings ? `${r.servings} servings` : null].filter(Boolean).join('  ·  ') || 'Recipe'}
+                  </Meta>
+                </View>
+                <Icon name="chevron-right" size={18} color={theme.textSecondary} />
               </Pressable>
             ))}
           </View>
-
-          <AppText style={[sectionTitle, { color: theme.text }]}>{t('pantry.expiringSoon')}</AppText>
-          {alerts.length === 0 ? <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('calendar.allIngredientsFresh')}</AppText> : alerts.slice(0, 3).map((a) => (
-            <Pressable key={a.id} onPress={() => router.push('/pantry')} style={[alertRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{a.name}</AppText>
-              <AppText style={{ ...typeScale.caption, color: theme.warningText }}>{t('pantry.expiryShort', { date: a.expiryDate ?? '' })}</AppText>
-            </Pressable>
-          ))}
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <AppText style={[sectionTitle, { color: theme.text, marginBottom: 0 }]}>{t('calendar.planned')}</AppText>
-            {/* The only link to /calendar used to live inside the meals.map()
-                branch, so a user with nothing planned had no way to reach the
-                calendar at all. Make the heading itself the entry point. */}
-            <Pressable
-              onPress={() => router.push('/calendar')}
-              accessibilityRole="button"
-              accessibilityLabel={t('calendar.open')}
-            >
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.ai }}>{t('calendar.open')}</AppText>
-            </Pressable>
-          </View>
-          {meals.length === 0 ? <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('calendar.empty')}</AppText> : meals.map((m) => (
-            <Pressable key={m.id} onPress={() => router.push(`/calendar`)} style={[alertRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{m.slot} · {m.date}</AppText>
-              <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('library.servingsShort', { count: m.servings })}</AppText>
-            </Pressable>
-          ))}
-
-          {error ? (
-            <Pressable onPress={() => void load()}>
-              <AppText style={{ ...typeScale.body, color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
-            </Pressable>
-          ) : null}
-        </View>
-      )}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
-    />
+        )}
+      </View>
+    </Screen>
   );
 }
 
-const askBar = { padding: 16, borderRadius: 16, borderWidth: 1 } as const;
-const sectionTitle = { ...typeScale.titleL, marginTop: 8 } as const;
-const alertRow = { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderRadius: 12, borderWidth: 1 } as const;
-
-/** Localized greeting half-day bucket for home.greeting's {{time}} var. */
-function greetingTime(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Morning';
-  if (h < 17) return 'Afternoon';
-  return 'Evening';
-}
+const styles = StyleSheet.create({
+  intro: { gap: 8 },
+  headline: { marginTop: 4 },
+  introBody: { marginTop: 4 },
+  hero: { borderRadius: radius.card, padding: 20, minHeight: 96, justifyContent: 'center' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroGlyph: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  heroCopy: { flex: 1, gap: 4 },
+  quickRow: { flexDirection: 'row', gap: 8 },
+  quick: { flex: 1, minHeight: 84, borderRadius: radius.card, borderWidth: 1, padding: 12, alignItems: 'flex-start', gap: 8 },
+  quickGlyph: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  sectionBlock: { gap: 12 },
+  emptyRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  emptyCopy: { flex: 1, gap: 4 },
+  mealRail: { gap: 12, paddingRight: 4 },
+  mealCard: { width: 176, minHeight: 116, borderRadius: radius.card, borderWidth: 1, padding: 14, gap: 8 },
+  mealTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  mealTitle: { flexGrow: 1 },
+  recipeList: { gap: 8 },
+  recipeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
+  recipeMain: { flex: 1, gap: 4 },
+});

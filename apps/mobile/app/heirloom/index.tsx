@@ -14,7 +14,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon from '@/components/Icon';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 export default function HeirloomScreen() {
@@ -116,7 +116,7 @@ export default function HeirloomScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.heirloomTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.heirloomTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.heirloomSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -139,7 +139,7 @@ export default function HeirloomScreen() {
           accessibilityLabel={recording ? t('nf.heirloomStop') : t('nf.heirloomRecord')}
           style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: recording ? theme.error : theme.primary, alignItems: 'center', justifyContent: 'center' }}
         >
-          <AppText style={{ color: theme.onPrimary, ...typeScale.bodyStrong }}>{recording ? '■' : '●'}</AppText>
+          <AppText style={{ color: theme.onPrimary, ...typeScale.body }}>{recording ? '■' : '●'}</AppText>
         </Pressable>
         <AppText style={{ ...typeScale.body, color: recording ? theme.error : theme.textSecondary }}>
           {recording ? t('nf.heirloomStop') : t('nf.heirloomRecord')}
@@ -149,7 +149,7 @@ export default function HeirloomScreen() {
       {rows.map((r) => (
         <View key={r.id} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{r.title ?? t('nf.heirloomTitle')}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{r.title ?? t('nf.heirloomTitle')}</AppText>
             <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{r.language.toUpperCase()}</AppText>
           </View>
           <AppText style={{ ...typeScale.caption, color: r.status === 'failed' ? theme.error : theme.ai }}>

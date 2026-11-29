@@ -1026,32 +1026,28 @@ communityRoutes.post('/moderation/reports/:id/resolve', validate(reportAppealSch
   if (!report) throw err.notFound('Report not found');
   // Appeals: an overturned removal lifts the tombstone and reopens
   // re-acquisition (CONTEXT §Community — deliberately supported).
-  if (body?.action === 'reinstate') {
-    if (report.state === 'open') throw err.conflict('Open reports are resolved, not reinstated');
-    if (report.targetType === 'post') {
-      await db.update(s.posts).set({ deletedAt: null }).where(eq(s.posts.id, report.targetId));
-      await db.update(s.recipes).set({ flaggedContent: false }).where(eq(s.recipes.communityPostId, report.targetId));
-    }
-    await db.update(s.reports).set({ state: 'dismissed' }).where(eq(s.reports.id, report.id));
-    return c.json({ ok: true, state: 'reinstated' });
+  // Reports are deny-all under RLS (svc-only surface), so the moderator path
+  // resolves through the resolve_report SECURITY DEFINER (0034). Calling it
+  // directly is the only way these writes can land — a plain .update() here
+  // silently updated ZERO rows under FORCE RLS (found by live E2E).
+  if (body?.action === 'reinstate' && report.state === 'open') {
+    throw err.conflict('Open reports are resolved, not reinstated');
   }
-  if (report.state !== 'open') throw err.conflict('Report already resolved');
-
-  // remove_content soft-deletes ONLY the reported post (community surface).
-  if (body?.action === 'remove_content' && report.targetType === 'post') {
-    await db.update(s.posts).set({ deletedAt: new Date() }).where(eq(s.posts.id, report.targetId));
-    // Dangerous-content doctrine (CONTEXT §Community): recipes copied from a
-    // tombstoned post get the flagged badge — it blocks community re-publish
-    // and rides into session/calendar surfaces, never blocks local use.
-    const post = await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, report.targetId), columns: { recipeId: true } });
-    if (post?.recipeId && ['unsafe', 'dangerous', 'nsfw'].includes(report.reason)) {
-      await db.update(s.recipes).set({ flaggedContent: true }).where(eq(s.recipes.communityPostId, report.targetId));
-    }
+  if (body?.action !== 'reinstate' && report.state !== 'open') {
+    throw err.conflict('Report already resolved');
   }
-
-  await db
-    .update(s.reports)
-    .set({ state: body?.action === 'remove_content' ? 'actioned' : 'dismissed' })
-    .where(eq(s.reports.id, report.id));
-  return c.json({ ok: true, state: body?.action === 'remove_content' ? 'actioned' : 'dismissed' });
+  const action = body?.action ?? 'dismiss';
+  const rows = await db.execute(
+    sql`select public.resolve_report(${report.id}::uuid, ${action}::text, null::uuid) as state`,
+  );
+  const resolvedRows = Array.isArray(rows) ? rows : ((rows as { rows?: unknown[] }).rows ?? []);
+  const definerState = (resolvedRows[0] as { state?: string } | undefined)?.state;
+  // Contract shape (§2.13): the resolved REPORT state — actioned when content
+  // was removed, dismissed when cleared, reinstated on appeal.
+  const state =
+    action === 'reinstate' ? 'reinstated'
+      : definerState === 'actioned' ? 'actioned'
+        : action === 'remove_content' ? 'actioned'
+          : 'dismissed';
+  return c.json({ ok: true, state });
 });

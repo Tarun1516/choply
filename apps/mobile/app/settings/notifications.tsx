@@ -3,7 +3,7 @@
 // quiet hours, and the device-only sync note per spec.
 import { useEffect, useState } from 'react';
 import { View, Switch, ScrollView, Alert, Pressable, TextInput } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -132,7 +132,7 @@ export default function NotificationsSettingsScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.notificationsTitle')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.notificationsTitle')}</AppText>
 
       <View style={{ gap: 4 }}>
         {TOGGLE_KEYS.map((key) => (

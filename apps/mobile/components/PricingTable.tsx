@@ -1,7 +1,7 @@
 // PricingTable: a compact tabular view of plan tiers. Used in pricing pages
 // and the admin panel. Highlight one column with `highlight` (e.g. AI Pro+).
 import { View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
@@ -125,8 +125,8 @@ export default function PricingTable({
                 <Button
                   label={cta}
                   onPress={() => onSelect(t.id)}
-                  size="sm"
-                  variant={isHi ? 'primary' : 'secondary'}
+                  small
+                  variant={isHi ? 'action' : 'quiet'}
                 />
               </View>
             );

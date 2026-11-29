@@ -2,7 +2,7 @@
 // 404'd). App identity + tagline. Token-styled to match the other settings
 // screens; uses only existing i18n keys (no new locale strings).
 import { View, ScrollView, Linking, Pressable } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -11,10 +11,10 @@ export default function AboutScreen() {
   const theme = useTheme();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.about')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.about')}</AppText>
 
       <View style={{ gap: 8, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
-        <AppText style={{ ...typeScale.liveSubtitle, color: theme.text }}>{t('common.appName')}</AppText>
+        <AppText style={{ ...typeScale.subtitle, color: theme.text }}>{t('common.appName')}</AppText>
         <AppText style={{ color: theme.textSecondary }}>{t('common.tagline')}</AppText>
       </View>
 

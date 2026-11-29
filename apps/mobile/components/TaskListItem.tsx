@@ -5,7 +5,7 @@
 // C8 — uses design tokens (`useTheme()`) so the partner-session forced-dark
 // surface picks up theme overrides without hardcoded hex literals.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { haptics } from '@/lib/haptics';
 import Icon from '@/components/Icon';
@@ -59,7 +59,7 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
           <Icon name={done ? 'check' : 'minus'} size={20} color={done ? theme.success : theme.warningText} />
         </View>
       ) : (
-        <AppText style={{ ...typeScale.bodyL, fontWeight: '700', width: 24, textAlign: 'center', color: theme.ai }}>
+        <AppText style={{ ...typeScale.bodyLarge, fontWeight: '700', width: 24, textAlign: 'center', color: theme.ai }}>
           {order}
         </AppText>
       )}

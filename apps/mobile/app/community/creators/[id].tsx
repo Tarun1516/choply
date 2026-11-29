@@ -5,7 +5,7 @@
 // community.you chip). Follow toggles optimistically and revert on error.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, View, Image } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
 import PaywallSheet from '@/components/PaywallSheet';
 import { CreatorBadges } from '@/app/community/components/CreatorCard';
@@ -68,7 +68,7 @@ export default function CreatorProfileScreen() {
           <Icon name="chevron-left" size={16} color={theme.ai} />
           <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
         </Pressable>
-        <AppText style={{ ...typeScale.titleM, color: theme.text, flex: 1 }} numberOfLines={1}>
+        <AppText style={{ ...typeScale.titleMedium, color: theme.text, flex: 1 }} numberOfLines={1}>
           {profile?.displayName ?? t('community.creatorProfile')}
         </AppText>
       </View>
@@ -111,13 +111,13 @@ export default function CreatorProfileScreen() {
                 <View
                   style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primarySoft }}
                 >
-                  <AppText style={{ color: theme.primaryText, ...typeScale.displayL,}}>
+                  <AppText style={{ color: theme.primaryText, ...typeScale.display,}}>
                     {profile.displayName.slice(0, 1).toUpperCase() || '?'}
                   </AppText>
                 </View>
               )}
               <View style={{ flex: 1, gap: 4 }}>
-                <AppText style={{ color: theme.text, ...typeScale.titleL,}}>{profile.displayName}</AppText>
+                <AppText style={{ color: theme.text, ...typeScale.title,}}>{profile.displayName}</AppText>
                 <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
                   {t('community.cookedTimes', { count: profile.cookedCountBadge })} · {t('community.members', { count: profile.followers })}
                 </AppText>
@@ -152,7 +152,7 @@ export default function CreatorProfileScreen() {
                 {busy ? (
                   <ActivityIndicator color={profile.isFollowing ? theme.textSecondary : theme.onPrimary} />
                 ) : (
-                  <AppText style={{ color: profile.isFollowing ? theme.textSecondary : theme.onPrimary, ...typeScale.titleM }}>
+                  <AppText style={{ color: profile.isFollowing ? theme.textSecondary : theme.onPrimary, ...typeScale.titleMedium }}>
                     {profile.isFollowing ? t('community.unfollow') : t('community.follow')}
                   </AppText>
                 )}
@@ -163,7 +163,7 @@ export default function CreatorProfileScreen() {
           {/* Channels this creator owns → channel feed */}
           {profile.channelsOwned.length > 0 ? (
             <View style={{ gap: 8 }}>
-              <AppText style={{ color: theme.textSecondary, ...typeScale.bodyStrong }}>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
                 {t('community.channelsOwned', { count: profile.channelsOwned.length })}
               </AppText>
               {profile.channelsOwned.map((ch) => (

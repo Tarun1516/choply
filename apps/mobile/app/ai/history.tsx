@@ -1,7 +1,7 @@
 // Chat history with search; re-add discarded proposals (FR-2.4)
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, TextInput, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
 import { listChats, listProposals, type ChatBrief, type ProposalBrief } from '@/lib/endpoints';
@@ -35,7 +35,7 @@ export default function ChatHistoryScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('ai.history')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('ai.history')}</AppText>
       <TextInput value={q} onChangeText={setQ} placeholder={t('ai.searchChats')} style={{ borderWidth:1, borderColor:theme.border, borderRadius:12, padding:12, backgroundColor: theme.surface }} />
       <FlatList data={filtered} keyExtractor={c=>c.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
         <Pressable onPress={()=>router.push(`/ai/chat/${item.id}`)} style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
@@ -45,7 +45,7 @@ export default function ChatHistoryScreen() {
       )} ListEmptyComponent={<AppText style={{ color:theme.textSecondary, textAlign:'center', marginTop:32 }}>{t('ai.noChatsYet')}</AppText>} />
       {discarded.length > 0 ? (
         <View style={{ gap:8 }}>
-          <AppText style={{ ...typeScale.titleM,}}>{t('ai.discardedProposals')}</AppText>
+          <AppText style={{ ...typeScale.titleMedium,}}>{t('ai.discardedProposals')}</AppText>
           {discarded.slice(0,5).map(p => (
             <View key={p.id} style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border, flexDirection:'row', alignItems:'center', gap:8 }}>
               <View style={{ flex:1 }}>

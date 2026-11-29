@@ -146,7 +146,7 @@ const CONTEXT_PRESSURE_CHARS = 24_000;
 export const TRANSCRIPT_WINDOW_TURNS = 60;
 /** FR-3.9 — grace period between the final task completing and the session
  *  auto-ending, long enough for the closing summary to be spoken and saved. */
-export const FR39_AUTO_END_DELAY_MS = 12_000;
+export const FR39_AUTO_END_DELAY_MS = 30_000;
 
 /**
  * FR-3.9 — did `markTaskComplete` just finish the recipe?

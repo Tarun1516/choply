@@ -3,7 +3,7 @@
 // the raw token is only ever shown once at creation (server stores hashes).
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Share } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { joinCookTogether } from '@/lib/endpoints';
@@ -113,7 +113,7 @@ export default function ShareScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{t('recipe.shareThisRecipe')}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{t('recipe.shareThisRecipe')}</AppText>
       <AppText style={{ color: theme.textSecondary }}>{t('recipe.shareBody')}</AppText>
       <Pressable onPress={createLink} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
         {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('sharing.createLink')}</AppText>}

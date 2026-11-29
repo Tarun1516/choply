@@ -3,6 +3,8 @@
 // "WorkspaceSwitcher component from docs/07 absent" remediation). The auth
 // session itself is persisted in lib/session.ts.
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import { ApiClient } from './api';
 import { tagRequestId } from './sentry';
 
@@ -63,11 +65,33 @@ export async function hydrateWorkspaceScope(): Promise<string | null> {
   return workspaceId;
 }
 
+// The API's cert-pin middleware (apps/api/src/middleware/certPin.ts) expects
+// the client to present the SPKI pin from app.json extra.certPins on
+// production hosts; without it the server 403s CERT_PIN_FAILED. Send the
+// configured api pin (if any) on every request.
+const certPinApi = Constants.expoConfig?.extra?.certPins?.api?.pins?.[0];
+const staticHeaders = certPinApi ? { 'X-Cert-Pin': certPinApi } : undefined;
+
+const DEFAULT_API_BASE = 'http://localhost:8787/v1';
+
+/** Resolve the API base URL. Falls back to the local worker. On the Android
+ *  emulator, `localhost` points at the emulator itself — rewrite it to
+ *  10.0.2.2 (the emulator's alias for the host machine) so local dev works
+ *  there too. Physical devices need your machine's LAN IP or a tunnel. */
+function resolveBaseUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || DEFAULT_API_BASE;
+  if (Platform.OS === 'android' && configured.includes('localhost')) {
+    return configured.replace('localhost', '10.0.2.2');
+  }
+  return configured;
+}
+
 export const api = new ApiClient({
-  baseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787/v1',
+  baseUrl: resolveBaseUrl(),
   getToken: () => (tokenProvider ? tokenProvider() : Promise.resolve(sessionToken)),
   getWorkspaceId: () => getWorkspaceIdSnapshot(),
   getRequestId: () => requestId,
+  staticHeaders,
   onRequestId: (id) => {
     requestId = id;
     tagRequestId(id); // crash ↔ server-log correlation (API spec §1.4)

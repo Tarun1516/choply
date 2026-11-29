@@ -4,7 +4,7 @@
 // screen; the header links to the monthly budget ledger (FR-4.4).
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { listCarts, isEntitlementError, formatInr, type CartSummary } from '@/lib/shoppingApi';
@@ -90,7 +90,7 @@ export default function ShoppingListScreen() {
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.title')}</AppText>
+            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.title')}</AppText>
             <Pressable onPress={() => router.push('/shopping/budget')} accessibilityRole="button">
               <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('shopping.budgetHeader')}</AppText>
             </Pressable>
@@ -132,7 +132,7 @@ export default function ShoppingListScreen() {
             </AppText>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <AppText style={{ color: theme.primaryText, ...typeScale.bodyStrong }}>{t('shopping.viewList')}</AppText>
+            <AppText style={{ color: theme.primaryText, ...typeScale.body }}>{t('shopping.viewList')}</AppText>
             <Icon name="chevron-right" size={16} color={theme.primaryText} />
           </View>
         </Pressable>

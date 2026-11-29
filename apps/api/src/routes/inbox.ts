@@ -6,6 +6,7 @@ import * as s from '@choply/db';
 import {
   pageEnvelope, registerDeviceSchema,
 } from '@choply/shared';
+import { getCopyForType } from '../services/notificationTemplates';
 import { err } from '../middleware/errors';
 import { validate } from '../middleware/validate';
 
@@ -30,15 +31,24 @@ inboxRoutes.get('/', async (c) => {
 
   return c.json(
     pageEnvelope(
-      rows.map((r) => ({
+      rows.map((r) => {
+        // docs/06 §2.11: title/body are human-readable — derive from the same
+        // notification templates push uses, so inbox and push never disagree.
+        const copy = getCopyForType(r.type);
+        const payload = (r.payload ?? {}) as { recipeTitle?: string; workspaceName?: string };
+        const fill = (text: string): string => text
+          .replace('{recipeTitle}', payload.recipeTitle ?? '')
+          .replace('{workspaceName}', payload.workspaceName ?? '');
+        return ({
         id: r.id,
         kind: r.type,
-        title: null,
-        body: null,
+        title: fill(copy.title),
+        body: fill(copy.body),
         payload: r.payload,
         readAt: r.readAt?.toISOString() ?? null,
         createdAt: r.createdAt,
-      })),
+        });
+      }),
       null,
     ),
   );

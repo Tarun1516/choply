@@ -34,7 +34,7 @@ export const notificationPace = schedules.task({
       if (!entry) continue;
       await d
         .update(calendarReminders)
-        .set({ state: 'fired' })
+        .set({ state: 'sent' })
         .where(eq(calendarReminders.id, r.id));
       await d.insert(inboxItems).values({
         userId: entry.ownerId!,

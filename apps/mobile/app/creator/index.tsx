@@ -12,7 +12,7 @@ import {
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 interface RazorpayCheckout {
@@ -144,7 +144,7 @@ export default function CreatorScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.creatorTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.creatorTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.creatorSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -154,7 +154,7 @@ export default function CreatorScreen() {
 
       {!profile ? (
         <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-          <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{t('nf.creatorApply')}</AppText>
+          <AppText style={{ ...typeScale.body, color: theme.text }}>{t('nf.creatorApply')}</AppText>
           <TextInput
             value={handle}
             onChangeText={setHandle}
@@ -169,7 +169,7 @@ export default function CreatorScreen() {
         </View>
       ) : (
         <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}>
-          <AppText style={{ ...typeScale.bodyStrong, color: theme.ai }}>
+          <AppText style={{ ...typeScale.body, color: theme.ai }}>
             {profile.status === 'approved' ? t('nf.creatorStatusApproved') : t('nf.creatorStatusApplied')}
           </AppText>
           {dueMinor > 0 ? (
@@ -182,7 +182,7 @@ export default function CreatorScreen() {
 
       {profile?.status === 'approved' ? (
         <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-          <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{t('nf.creatorNewProduct')}</AppText>
+          <AppText style={{ ...typeScale.body, color: theme.text }}>{t('nf.creatorNewProduct')}</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['collection', 'cookalong_ticket'] as const).map((k) => (
               <Pressable key={k} onPress={() => setType(k)} accessibilityRole="button" style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: type === k ? theme.primary : theme.surfaceMuted, minHeight: 44, justifyContent: 'center' }}>
@@ -205,14 +205,14 @@ export default function CreatorScreen() {
         <View style={{ gap: 8 }}>
           {products.map((p) => (
             <View key={p.id} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{p.title}</AppText>
+              <AppText style={{ ...typeScale.body, color: theme.text }}>{p.title}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>₹{(p.priceMinor / 100).toLocaleString('en-IN')}</AppText>
             </View>
           ))}
         </View>
       ) : null}
 
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('nf.creatorPurchases')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('nf.creatorPurchases')}</AppText>
       {purchases.map((p) => (
         <View key={p.id} style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
           <AppText style={{ ...typeScale.body, color: theme.text }}>{p.productTitle ?? p.id}</AppText>

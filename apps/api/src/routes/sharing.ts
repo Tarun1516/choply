@@ -1,7 +1,7 @@
 // Route domain: sharing, cook together & vault (API spec §2.9, F6).
 // share_links stores only a SHA-256 token hash — the raw token travels in the
 // link URL and is never persisted (05-Data-Model §13).
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { eq, and, gt, sql } from 'drizzle-orm';
 import type { Env } from '../env';
@@ -520,8 +520,33 @@ sharingRoutes.delete('/recipes/:id/share-links/:linkId', async (c) => {
   return c.body(null, 204);
 });
 
+/**
+ * Anonymous per-IP limiter for the public viewer (spec §5.3: 60/min/IP).
+ * Mounted outside the authed router, so it carries its own bucket; the KV
+ * path mirrors middleware/rateLimit.ts (fail-open on missing binding is the
+ * limiter's documented degradation).
+ */
+const PUBLIC_VIEWER_RPM = 60;
+const publicRateLimit: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
+  const kv = c.env.RATE_LIMIT_KV;
+  if (!kv) { await next(); return; }
+  const ip = c.req.header('CF-Connecting-IP') ?? 'anon';
+  const window = 60;
+  const now = Math.floor(Date.now() / 1000);
+  const slot = Math.floor(now / window);
+  const kvKey = `rl:public-viewer:pre:${ip}:${slot}`;
+  const count = Number((await kv.get(kvKey)) ?? 0);
+  if (count >= PUBLIC_VIEWER_RPM) {
+    const retryAfter = Math.max(1, (slot + 1) * window - now);
+    c.header('Retry-After', String(retryAfter));
+    throw err.rateLimited(retryAfter);
+  }
+  await kv.put(kvKey, String(count + 1), { expirationTtl: 120 });
+  await next();
+};
+
 /** GET /public/r/:token — Public (no auth) web view (FR-6.1). */
-publicRoutes.get('/r/:token', async (c) => {
+publicRoutes.get('/r/:token', publicRateLimit, async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 

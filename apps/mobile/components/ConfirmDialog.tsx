@@ -1,7 +1,7 @@
 // ConfirmDialog: generic yes/no confirmation sheet. Used for destructive
 // actions (delete, leave workspace, cancel subscription).
 import { Modal, Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
@@ -66,7 +66,7 @@ export default function ConfirmDialog({
             gap: 12,
           }}
         >
-          <AppText style={{ color: theme.text, ...typeScale.titleM,}}>{title}</AppText>
+          <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>{title}</AppText>
           {message ? (
             <AppText style={{ color: theme.textSecondary, ...typeScale.body,lineHeight: 20 }}>{message}</AppText>
           ) : null}
@@ -94,12 +94,12 @@ export default function ConfirmDialog({
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-            <Button label={resolvedCancelLabel} onPress={onCancel} variant="secondary" style={{ flex: 1 }} />
+            <Button label={resolvedCancelLabel} onPress={onCancel} variant="quiet" style={{ flex: 1 }} />
             <Button
               label={resolvedConfirmLabel}
               onPress={onConfirm}
               disabled={!canConfirm}
-              variant={tone === 'danger' ? 'danger' : 'primary'}
+              variant={tone === 'danger' ? 'danger' : 'action'}
               style={{ flex: 1 }}
             />
           </View>

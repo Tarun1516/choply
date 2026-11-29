@@ -1,7 +1,7 @@
 // LinkifiedText: renders text with auto-detected URLs turned into tappable
 // links. Stays in the React Native core (no link lib dep).
 import { type StyleProp, type TextStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 

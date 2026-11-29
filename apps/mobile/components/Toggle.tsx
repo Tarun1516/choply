@@ -2,7 +2,7 @@
 // RN Switch but applies the design system tokens and exposes a consistent
 // component API.
 import { Platform, Switch, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 
@@ -37,7 +37,7 @@ export default function Toggle({
       accessibilityLabel={accessibilityLabel ?? label}
     >
       {label ? (
-        <AppText style={{ color: theme.text, ...typeScale.bodyL, flex: 1, marginRight: 12 }}>
+        <AppText style={{ color: theme.text, ...typeScale.bodyLarge, flex: 1, marginRight: 12 }}>
           {label}
         </AppText>
       ) : null}

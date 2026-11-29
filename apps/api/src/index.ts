@@ -3,6 +3,7 @@
 // → validate → handler. Do not reorder.
 import { Hono } from 'hono';
 import { logger } from 'hono/logger';
+import { cors } from 'hono/cors';
 import type { Env } from './env';
 import { getDb } from './db';
 import { requestId } from './middleware/requestId';
@@ -47,6 +48,27 @@ import { opsRoutes } from './routes/ops';
 import { cookingIqRoutes } from './routes/cookingIq';
 
 const app = new Hono<{ Bindings: Env }>();
+
+// Global CORS (browser clients only). Native apps send no Origin and are
+// unaffected. Web (Expo web at http://localhost:PORT, and the packaged
+// choply.app site) needs allowlisted origins or the browser blocks every
+// request with "Failed to fetch". Anything else gets no CORS headers → the
+// browser blocks it.
+app.use('*', cors({
+  origin: (origin) => {
+    if (!origin) return origin; // non-browser caller — no Origin header
+    try {
+      const { hostname } = new URL(origin);
+      if (hostname === 'localhost' || hostname === '127.0.0.1') return origin;
+      if (hostname === 'choply.app' || hostname.endsWith('.choply.app')) return origin;
+    } catch {
+      /* fall through to block */
+    }
+    return null; // not an allowed origin — no CORS headers
+  },
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  maxAge: 86400,
+}));
 
 // Global: request-id + JSON body size guard (§1.1/§1.4)
 app.use('*', requestId, logger(), certPin());

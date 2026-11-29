@@ -9,7 +9,7 @@ import { fetchCompliance, fetchDishCosts, createOrg, listOrgs, fetchOrgCompariso
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 export default function OpsScreen() {
@@ -77,7 +77,7 @@ export default function OpsScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.opsTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.opsTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.opsSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -109,7 +109,7 @@ export default function OpsScreen() {
 
       {tab === 'compliance' && compliance ? (
         <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('nf.opsByCook')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('nf.opsByCook')}</AppText>
           {compliance.byCook.map((c) => (
             <View key={c.cookUserId} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
               <AppText style={{ ...typeScale.body, color: theme.text }}>{c.cookUserId.slice(0, 8)}</AppText>
@@ -118,7 +118,7 @@ export default function OpsScreen() {
               </AppText>
             </View>
           ))}
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('nf.opsByDish')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('nf.opsByDish')}</AppText>
           {compliance.byDish.map((d) => (
             <View key={d.recipeId} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
               <AppText style={{ ...typeScale.body, color: theme.text }}>{d.recipeId.slice(0, 8)}</AppText>
@@ -134,7 +134,7 @@ export default function OpsScreen() {
         <View style={{ gap: 12 }}>
           {costs.map((r) => (
             <View key={`${r.recipeId}:${r.periodStart}`} style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{r.recipeId.slice(0, 8)} · {r.periodStart}</AppText>
+              <AppText style={{ ...typeScale.body, color: theme.text }}>{r.recipeId.slice(0, 8)} · {r.periodStart}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>
                 ₹{(r.costMinor / 100).toLocaleString('en-IN')}{r.costPerServingMinor != null ? ` · ₹${(r.costPerServingMinor / 100).toFixed(2)}/serving` : ''} · {r.sessionCount} sessions{r.unpricedCount > 0 ? ` · ${r.unpricedCount} unpriced` : ''}
               </AppText>
@@ -151,7 +151,7 @@ export default function OpsScreen() {
         </View>
       ) : null}
 
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('nf.opsOrgs')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('nf.opsOrgs')}</AppText>
       {orgs.map((o) => (
         <Pressable key={o.id} onPress={() => void compareOrg(o.id)} accessibilityRole="button" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, minHeight: 44, alignItems: 'center' }}>
           <AppText style={{ color: theme.text }}>{o.name}</AppText>

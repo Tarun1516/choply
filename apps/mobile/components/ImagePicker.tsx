@@ -2,7 +2,7 @@
 // rendering is left to the caller (avoids a hard dep on a specific image lib).
 // Tapping triggers the onPress callback.
 import { Pressable } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/Icon';

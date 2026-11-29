@@ -2,7 +2,7 @@
 // same surface/border/text token surface so the hub reads as a single list
 // regardless of which section they belong to.
 import { View, Pressable } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';

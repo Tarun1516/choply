@@ -6,7 +6,7 @@
 // toggles. Confirming applies the diff (POST /confirm), rejecting discards.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, FlatList, ActivityIndicator, Alert, ScrollView } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -92,7 +92,7 @@ export default function AgentRunScreen() {
 
   return (
     <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
-      <AppText style={{ ...typeScale.titleL,}}>{run.type} · {run.status}</AppText>
+      <AppText style={{ ...typeScale.title,}}>{run.type} · {run.status}</AppText>
       <AppText style={{ color:theme.textSecondary }}>{new Date(run.createdAt).toLocaleString()} · ${run.costUsd.toFixed(3)}</AppText>
       {run.requiresConfirmation ? (
         <View style={{ padding:12, borderRadius:12, backgroundColor:theme.primarySoft, borderWidth:1, borderColor:theme.primary, gap:8 }}>
@@ -144,7 +144,7 @@ export default function AgentRunScreen() {
                     accessibilityLabel={accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}
                     style={{ paddingHorizontal:12, paddingVertical:4, borderRadius:999, backgroundColor: accepted[i] ? theme.success : theme.surfaceMuted }}
                   >
-                    <AppText style={{ ...typeScale.captionStrong, color: accepted[i] ? theme.onSuccess : theme.textSecondary }}>{accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}</AppText>
+                    <AppText style={{ ...typeScale.captionStrong, color: accepted[i] ? theme.text : theme.textSecondary }}>{accepted[i] ? t('agents.diffAccept') : t('agents.diffReject')}</AppText>
                   </Pressable>
                 </View>
                 <AppText style={{ color:theme.error, textDecorationLine:'line-through' }}>{c.before}</AppText>

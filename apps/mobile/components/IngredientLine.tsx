@@ -1,7 +1,7 @@
 // IngredientLine: a recipe ingredient row with a checkbox for "got it",
 // quantity, unit, and notes.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
@@ -58,14 +58,14 @@ export default function IngredientLine({
           }}
         >
           {isChecked ? (
-            <Icon name="check" size={16} color={theme.onSuccess} />
+            <Icon name="check" size={16} color={theme.text} />
           ) : null}
         </Pressable>
       ) : null}
       <AppText
         style={{
           color: theme.text,
-          ...typeScale.bodyStrong,
+          ...typeScale.body,
           minWidth: 60,
         }}
       >

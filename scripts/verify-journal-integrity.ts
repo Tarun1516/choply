@@ -33,6 +33,7 @@ const expected = [
   '0031_share_viewer_definer',
   '0032_new_features',
   '0033_stormy_marrow',
+  '0034_rls_update_policies',
 ];
 const tags = entries.map((e) => e.tag);
 const idxSeq = entries.map((e) => e.idx);

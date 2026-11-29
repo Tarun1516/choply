@@ -31,7 +31,9 @@ export type AuditAction =
   | 'billing.refund_issued'
   | 'admin.login'
   | 'admin.retention_changed'
-  | 'session.rate';
+  | 'session.rate'
+  | 'recipe.deleted'
+  | 'recipe.updated';
 
 export interface LogAuditInput {
   workspaceId: string | null;

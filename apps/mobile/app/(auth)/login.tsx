@@ -1,8 +1,5 @@
-// Login: Clerk's native sign-in UI (task C7). The hand-rolled email/password +
-// phone-OTP form was replaced with `AuthView`, which renders Clerk's native
-// SwiftUI (iOS) / Jetpack Compose (Android) flows for the strategies configured
-// in the Clerk dashboard. On success the session syncs with the JS SDK and
-// `onComplete` sends the cook into the app.
+// Sign-in: Clerk's native auth UI. On success the session syncs with the JS
+// SDK and `onComplete` sends the cook into the app.
 import { router } from 'expo-router';
 import ClerkAuthView from '@/components/ClerkAuthView';
 

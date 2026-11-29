@@ -3,7 +3,7 @@
 // strings. Locale is honored for month names.
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -74,7 +74,7 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
         >
           <Icon name="chevron-left" size={20} color={theme.primary} />
         </Pressable>
-        <AppText style={{ color: theme.text, ...typeScale.titleM }}>
+        <AppText style={{ color: theme.text, ...typeScale.titleMedium }}>
           {MONTH_NAMES[view.m]} {view.y}
         </AppText>
         <Pressable
@@ -128,7 +128,7 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
                 <AppText
                   style={{
                     color: selected ? theme.onPrimary : theme.text,
-                    ...typeScale.bodyStrong,
+                    ...typeScale.body,
                   }}
                 >
                   {cell.day}

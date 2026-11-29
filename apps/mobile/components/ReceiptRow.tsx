@@ -1,7 +1,7 @@
 // ReceiptRow: a single line item from a scanned receipt (line + price + qty).
 // Renders an optional "reviewed" check to mark items the user confirmed.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
@@ -43,7 +43,7 @@ export default function ReceiptRow({
     >
       <View style={{ flex: 1 }}>
         <AppText
-          style={{ color: theme.text, ...typeScale.bodyStrong,}}
+          style={{ color: theme.text, ...typeScale.body,}}
           numberOfLines={2}
         >
           {name}
@@ -55,7 +55,7 @@ export default function ReceiptRow({
           </AppText>
         ) : null}
       </View>
-      <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>
+      <AppText style={{ color: theme.text, ...typeScale.body,}}>
         {currency}
         {total.toFixed(2)}
       </AppText>
@@ -78,7 +78,7 @@ export default function ReceiptRow({
           }}
         >
           {reviewed ? (
-            <Icon name="check" size={16} color={theme.onSuccess} />
+            <Icon name="check" size={16} color={theme.text} />
           ) : null}
         </Pressable>
       ) : null}

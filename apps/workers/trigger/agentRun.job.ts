@@ -859,6 +859,9 @@ export const agentRun = task({
       `);
 
       // FR-4.9 / PRD §11: every agent run is a first-class telemetry event.
+      if (run.agentType === 'event_planning') {
+        trackEvent(process.env, run.ownerId, ANALYTICS_EVENTS.mealPlanOptimized, { runId: run.id });
+      }
       trackEvent(process.env, run.ownerId, ANALYTICS_EVENTS.agentRun, {
         agent: type,
         tools: calls.length,

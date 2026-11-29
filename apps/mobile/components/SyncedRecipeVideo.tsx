@@ -11,7 +11,7 @@ import { fetchRecipe, reportVideoSync } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 interface SyncedStep {

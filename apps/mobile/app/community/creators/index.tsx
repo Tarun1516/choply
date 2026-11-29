@@ -5,7 +5,7 @@
 // handle both). Tap a card → the creator profile screen.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import PaywallSheet from '@/components/PaywallSheet';
 import CreatorCard from '@/app/community/components/CreatorCard';
@@ -69,7 +69,7 @@ export default function CreatorsDirectoryScreen() {
           <Icon name="chevron-left" size={16} color={theme.ai} />
           <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
         </Pressable>
-        <AppText style={{ ...typeScale.titleL, color: theme.text, flex: 1 }}>{t('community.creatorsTitle')}</AppText>
+        <AppText style={{ ...typeScale.title, color: theme.text, flex: 1 }}>{t('community.creatorsTitle')}</AppText>
       </View>
 
       {loading ? (

@@ -1,7 +1,7 @@
 // FeatureHint: a small inline tooltip that points at a feature. Can be
 // rendered as a callout above a UI element.
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -42,7 +42,7 @@ export default function FeatureHint({
     >
       <Icon name="lightbulb" size={20} color={theme.ai} />
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{title}</AppText>
+        <AppText style={{ color: theme.text, ...typeScale.body,}}>{title}</AppText>
         {body ? (
           <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>{body}</AppText>
         ) : null}
@@ -54,7 +54,7 @@ export default function FeatureHint({
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
         >
-          <AppText style={{ color: theme.ai, ...typeScale.bodyStrong,}}>×</AppText>
+          <AppText style={{ color: theme.ai, ...typeScale.body,}}>×</AppText>
         </Pressable>
       ) : null}
     </View>

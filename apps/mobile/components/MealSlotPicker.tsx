@@ -15,7 +15,7 @@
 // the calendar screen show its scope sheet (this / following / all) before a
 // recurring series is altered.
 import { Pressable, View, PanResponder, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useMemo, useRef, useState } from 'react';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';

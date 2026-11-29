@@ -1,7 +1,7 @@
 // WorkspaceCard: a card showing a workspace the user can switch to. Shows the
 // workspace name, member count, and the user's role.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/Icon';
@@ -62,7 +62,7 @@ export default function WorkspaceCard({
         <Icon name={icon} size={22} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.text, ...typeScale.titleS,}} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleMedium,}} numberOfLines={1}>
           {name}
         </AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>

@@ -14,6 +14,8 @@ import { structureTranscript } from '../lib/gemini';
 import { trackEvent } from '../lib/metrics';
 import { err, ApiError } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
+import { idempotency } from '../middleware/idempotency';
+import { logAudit } from '../services/auditLogger';
 import { consumeQuota } from '../services/billingService';
 import { PLANS, createRecipeSchema, scaleRecipeSchema, pageEnvelope, scaleQuantity, batchingAdvice, predictServings, ANALYTICS_EVENTS } from '@choply/shared';
 import { requireProfile } from './me';
@@ -315,7 +317,14 @@ recipeRoutes.get('/', async (c) => {
     return true;
   });
 
-  return c.json(pageEnvelope(filtered.map(toSummary), null));
+  // §1.6 cursor pagination: opaque offset cursor (signed payloads aren't
+  // needed here because the offset never grants access beyond RLS scope).
+  const pageSize = Math.min(Math.max(Number(c.req.query('limit') ?? 25), 1), 100);
+  const offset = Number(c.req.query('cursor') ?? 0) || 0;
+  const window = filtered.slice(offset, offset + pageSize);
+  const nextOffset = offset + pageSize;
+  const nextCursor = nextOffset < filtered.length ? String(nextOffset) : null;
+  return c.json(pageEnvelope(window.map(toSummary), nextCursor));
 });
 
 recipeRoutes.post('/', validate(createRecipeSchema), async (c) => {
@@ -499,8 +508,20 @@ recipeRoutes.delete('/:id', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  await recipeRow(db, c.req.param('id'), user.id);
+  const row = await recipeRow(db, c.req.param('id'), user.id);
   await db.delete(s.recipes).where(and(eq(s.recipes.id, c.req.param('id')), eq(s.recipes.ownerId, user.id)));
+  // FR-7.7: workspace-scoped deletions land in the audit log (Team retention
+  // rules apply); personal deletions carry no workspace and are skipped.
+  const wsId = (row as { workspaceId?: string | null } | undefined)?.workspaceId ?? null;
+  if (wsId) {
+    await logAudit(db, {
+      workspaceId: wsId,
+      actorId: user.id,
+      action: 'recipe.deleted',
+      target: { recipeId: c.req.param('id') },
+      ip: c.req.header('CF-Connecting-IP'),
+    });
+  }
   return c.body(null, 204);
 });
 
@@ -880,7 +901,7 @@ recipeRoutes.get('/:id', async (c) => {
   return c.json(await materializeRecipe(db, c.req.param('id'), user.id));
 });
 
-recipeRoutes.post('/from-voice', async (c) => {
+recipeRoutes.post('/from-voice', idempotency(), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');

@@ -6,7 +6,7 @@
 // grant and renew the tier server-side).
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Pressable, ActivityIndicator, ScrollView, Linking, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { listPlans, createRazorpaySubscription, type PlanView } from '@/lib/endpoints';
 import { purchasePlan, purchasesConfigured } from '@/lib/purchases';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -113,7 +113,7 @@ export default function PaywallSheet({
             backgroundColor: theme.bg, padding: 20, gap: 16,
           }}
         >
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
           <AppText style={{ color: theme.textSecondary }}>{t('paywall.features')}</AppText>
 
           <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
@@ -133,8 +133,8 @@ export default function PaywallSheet({
               {(plans ?? []).map((p) => (
                 <View key={p.id} style={{ borderRadius: 16, borderWidth: 1, borderColor: p.id === 'ai_pro_plus' ? theme.primary : theme.border, backgroundColor: theme.surface, padding: 16 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <AppText style={{ ...typeScale.titleM, color: theme.text }}>{planTitle(p.id)}</AppText>
-                    <AppText style={{ ...typeScale.titleS, color: theme.primaryText }}>
+                    <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{planTitle(p.id)}</AppText>
+                    <AppText style={{ ...typeScale.titleMedium, color: theme.primaryText }}>
                       {p[term as 'monthlyInr' | 'yearlyInr'] === -1 ? t('common.unknown') : `₹${p[term as 'monthlyInr' | 'yearlyInr']}${term === 'monthly' ? t('billing.perMonth') : t('billing.perYear')}`}
                     </AppText>
                   </View>

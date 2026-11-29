@@ -24,10 +24,13 @@ id = "placeholder-idempotency"
 binding = "MEDIA_BUCKET"      # recipe covers, voice notes, receipts (signed URLs)
 bucket_name = "choply-media"
 
-# ── Local dev overrides (never committed with real values) ──
+# ── Env [vars] ──
+# CLERK_ISSUER is NOT a secret: it is the public frontend API domain encoded in
+# the app's publishable key (apps/mobile/.env), required so session JWTs verify
+# against the correct issuer's JWKS. Override per environment as needed.
 [vars]
-CLERK_ISSUER = "https://clerk.test.choply.app"
-CLERK_JWKS_URL = "https://clerk.test.choply.app/.well-known/jwks.json"
+CLERK_ISSUER = "https://artistic-coyote-454.clerk.accounts.dev"
+CLERK_JWKS_URL = "https://artistic-coyote-454.clerk.accounts.dev/.well-known/jwks.json"
 R2_PUBLIC_BASE = "https://media.choply.app"
 SENTRY_DSN = ""
 

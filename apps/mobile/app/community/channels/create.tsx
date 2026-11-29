@@ -2,7 +2,7 @@
 // public/private visibility toggle.
 import { useState } from 'react';
 import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { createChannel } from '@/lib/endpoints';
@@ -51,7 +51,7 @@ export default function CreateChannelScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('channel.createChannelTitle')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('channel.createChannelTitle')}</AppText>
       <TextInput
         value={name}
         onChangeText={setName}

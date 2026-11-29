@@ -3,7 +3,7 @@
 // (toggle + per-tx cap + Razorpay e-mandate state).
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, RefreshControl, Switch, Alert, ActivityIndicator, Linking } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import {
   listPlans,
   fetchEntitlements,
@@ -187,7 +187,7 @@ export default function BillingScreen() {
       contentContainerStyle={{ padding: 16, gap: 16 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     >
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.planUsage')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.planUsage')}</AppText>
 
       {/* Current plan badge */}
       <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.primary }}>

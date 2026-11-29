@@ -3,7 +3,7 @@
 // require a confirmed agent run server-side (missing.md A3) and are not
 // offered from this screen.
 import { Modal, View, Pressable } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import type { CheckoutPlatform } from '@/lib/shoppingApi';
@@ -54,7 +54,7 @@ export default function PlatformPicker({
             gap: 8,
           }}
         >
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.orderVia')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.orderVia')}</AppText>
           {PLATFORMS.map((p) => (
             <Pressable
               key={p}
@@ -70,7 +70,7 @@ export default function PlatformPicker({
               }}
               accessibilityRole="button"
             >
-              <AppText style={{ color: theme.text, ...typeScale.bodyStrong }}>{platformLabel(p)}</AppText>
+              <AppText style={{ color: theme.text, ...typeScale.body }}>{platformLabel(p)}</AppText>
             </Pressable>
           ))}
           <Pressable onPress={onClose} style={{ alignItems: 'center', paddingVertical: 12 }}>

@@ -4,7 +4,7 @@
 // routable from the hub.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
@@ -141,7 +141,7 @@ export default function AgentDetailScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t(meta.nameKey)}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t(meta.nameKey)}</AppText>
       <AppText style={{ color: theme.textSecondary }}>{t(meta.descKey)} — {t('agents.runsLoggedNote')}</AppText>
 
       <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
@@ -190,8 +190,8 @@ export default function AgentDetailScreen() {
               ? <ActivityIndicator color={theme.ai} />
               : (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Icon name="mic" size={16} color={recording ? theme.onError : theme.ai} />
-                    <AppText style={{ ...typeScale.bodyStrong, color: recording ? theme.onError : theme.ai }}>{recording ? t('agents.stopAndRun') : t('agents.voice')}</AppText>
+                    <Icon name="mic" size={16} color={recording ? theme.text : theme.ai} />
+                    <AppText style={{ ...typeScale.body, color: recording ? theme.text : theme.ai }}>{recording ? t('agents.stopAndRun') : t('agents.voice')}</AppText>
                   </View>
                 )}
           </Pressable>

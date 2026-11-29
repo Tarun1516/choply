@@ -2,7 +2,7 @@
 // delete (Owner + typed name confirmation, 7-day soft-delete).
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
@@ -112,7 +112,7 @@ export default function WorkspaceDetailScreen() {
       keyExtractor={(m) => m.userId}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
-          <AppText style={{ ...typeScale.titleL,}}>{t('workspaces.membersHeader')}</AppText>
+          <AppText style={{ ...typeScale.title,}}>{t('workspaces.membersHeader')}</AppText>
           {error ? (
             <Pressable onPress={() => void load()}>
               <AppText style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
@@ -158,7 +158,7 @@ export default function WorkspaceDetailScreen() {
                 disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
                 style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.success, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
               >
-                <AppText style={{ color: theme.onSuccess, fontWeight: '700' }}>{t('workspaces.saveName')}</AppText>
+                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('workspaces.saveName')}</AppText>
               </Pressable>
             </View>
           ) : null}
@@ -186,7 +186,7 @@ export default function WorkspaceDetailScreen() {
               style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}
             />
             <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
-              <AppText style={{ color: theme.onError, fontWeight: '700' }}>{t('workspaces.deleteAction')}</AppText>
+              <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('workspaces.deleteAction')}</AppText>
             </Pressable>
           </View>
         ) : null

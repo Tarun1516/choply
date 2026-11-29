@@ -1,6 +1,6 @@
 // AgentCard: a card showing an AI agent (name, description, run state).
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -65,7 +65,7 @@ export default function AgentCard({
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}} numberOfLines={1}>
+          <AppText style={{ color: theme.text, ...typeScale.body,}} numberOfLines={1}>
             {name}
           </AppText>
           <View

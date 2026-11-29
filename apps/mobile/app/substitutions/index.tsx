@@ -10,7 +10,7 @@ import {
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 export default function SubstitutionsScreen() {
@@ -77,7 +77,7 @@ export default function SubstitutionsScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.substitutionsTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.substitutionsTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.substitutionsSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -107,7 +107,7 @@ export default function SubstitutionsScreen() {
         {searched && !hit ? <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.substitutionsNoHit')}</AppText> : null}
         {hit ? (
           <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.aiSoft, gap: 4 }}>
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{hit.fromKey} → {hit.toKey}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{hit.fromKey} → {hit.toKey}</AppText>
             {hit.ratioText ? <AppText style={{ ...typeScale.body, color: theme.text }}>{t('nf.substitutionsRatio')}: {hit.ratioText}</AppText> : null}
             {hit.techniqueDelta ? <AppText style={{ ...typeScale.body, color: theme.text }}>{hit.techniqueDelta}</AppText> : null}
             {hit.flavorNote ? <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{hit.flavorNote}</AppText> : null}
@@ -120,11 +120,11 @@ export default function SubstitutionsScreen() {
         {pending ? <AppText style={{ ...typeScale.caption, color: theme.success }}>{t('nf.substitutionsPending')}</AppText> : null}
       </View>
 
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('nf.substitutionsBrowse')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('nf.substitutionsBrowse')}</AppText>
       {rows.map((r) => (
         <View key={r.id} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{r.fromKey} → {r.toKey}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{r.fromKey} → {r.toKey}</AppText>
             <Pressable
               onPress={() => void voteSubstitution(r.id).then(load)}
               accessibilityRole="button"

@@ -2,7 +2,7 @@
 // switcher — settings/appearance.tsx stays theme-only.
 import { useState } from 'react';
 import { View, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { updateMeSettings } from '@/lib/endpoints';
 import { SUPPORTED_LANGUAGES, setLanguage, getLanguage } from '@/lib/i18n';
@@ -41,7 +41,7 @@ export default function LanguageScreen() {
 
   return (
     <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: theme.bg }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.languageUnits')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.languageUnits')}</AppText>
       <AppText style={[label, { color: theme.text }]}>{t('settings.languageTitle')}</AppText>
       {SUPPORTED_LANGUAGES.map((l) => (
         <Pressable key={l.code} onPress={() => setLang(l.code)} style={[chip(theme), language === l.code && chipActive(theme)]}>
@@ -61,6 +61,6 @@ export default function LanguageScreen() {
   );
 }
 
-const label = { ...typeScale.titleS, marginTop: 8 } as const;
+const label = { ...typeScale.titleMedium, marginTop: 8 } as const;
 const chip = (theme: { border: string; surface: string }) => ({ alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 8 } as const);
 const chipActive = (theme: { ai: string }) => ({ backgroundColor: theme.ai, borderColor: theme.ai } as const);

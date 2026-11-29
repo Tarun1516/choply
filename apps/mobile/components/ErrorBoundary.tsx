@@ -3,7 +3,7 @@
 // class-component support; the modern React API is not yet available on RN.
 import { Component, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -59,7 +59,7 @@ function DefaultFallback({ err, onReset }: { err: Error; onReset: () => void }) 
       accessibilityRole="alert"
     >
       <Icon name="alert-triangle" size={40} color={theme.error} />
-      <AppText style={{ color: theme.text, ...typeScale.liveSubtitle, textAlign: 'center' }}>
+      <AppText style={{ color: theme.text, ...typeScale.subtitle, textAlign: 'center' }}>
         {t('common.error')}
       </AppText>
       <AppText

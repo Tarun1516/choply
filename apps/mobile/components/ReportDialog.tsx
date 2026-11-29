@@ -8,7 +8,7 @@
 // the human copy; `value` is the wire value the API expects.
 import { useState } from 'react';
 import { Modal, Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
@@ -59,7 +59,7 @@ export default function ReportDialog({
             gap: 16,
           }}
         >
-          <AppText style={{ color: theme.text, ...typeScale.liveSubtitle,}}>
+          <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>
             {targetLabel ? `${t('community.report')} · ${targetLabel}` : t('community.report')}
           </AppText>
           <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('community.reportReason')}</AppText>
@@ -113,7 +113,7 @@ export default function ReportDialog({
             accessibilityLabel={t('community.report')}
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button label={t('common.cancel')} onPress={onClose} variant="secondary" style={{ flex: 1 }} />
+            <Button label={t('common.cancel')} onPress={onClose} variant="quiet" style={{ flex: 1 }} />
             <Button
               label={t('community.report')}
               onPress={() => onSubmit(reason, details)}

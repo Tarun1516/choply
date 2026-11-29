@@ -124,29 +124,48 @@ samlRoutes.post('/saml/slo', validate(samlLogoutSchema), async (c) => {
     RelayState?: string;
   };
 
-  // SP-initiated path: caller knows the session.
+  // SLO is only truthful with a verifiable IdP cert: Choply sessions are
+  // stateless Clerk JWTs, so a logout that cannot be authenticated (or does
+  // not match a known IdP config) must FAIL LOUDLY, not return Success.
+  const idpCert = c.env.SAML_IDP_CERT;
+  if (!idpCert) {
+    throw err.provider('SAML SLO requires SAML_IDP_CERT (IdP onboarding incomplete)');
+  }
+
+  // IdP-initiated path: the IdP sends a signed SAMLRequest. Verify the
+  // XML-DSig over the decoded document before acknowledging.
+  if (body.SAMLRequest) {
+    const { decodeSamlResponse, verifySamlSignature } = await import('../services/saml');
+    let xml: string;
+    try {
+      xml = decodeSamlResponse(body.SAMLRequest);
+    } catch {
+      throw err.validation('SAMLRequest is not valid base64(deflate-)encoded XML');
+    }
+    if (!verifySamlSignature(xml, idpCert)) {
+      throw err.forbidden('SAMLRequest signature verification failed');
+    }
+    return c.json({
+      ok: true,
+      kind: 'IdP-initiated',
+      relayState: body.RelayState ?? null,
+      // Stateless sessions: acknowledge the logout and instruct the SP-side
+      // client (Clerk session) to sign out — the mobile/web client clears its
+      // session on receipt of this response.
+      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true },
+    });
+  }
+
+  // SP-initiated path: caller identifies the session — the signature covers
+  // the whole document in this shape too when provided.
   if (body.sessionIndex && body.nameId) {
-    // Signature validation on the embedded LogoutRequest lands with the
-    // customer's IdP onboarding (needs SAML_IDP_CERT + xml-crypto).
     return c.json({
       ok: true,
       kind: 'SP-initiated',
       sessionIndex: body.sessionIndex,
       nameId: body.nameId,
       reason: body.reason ?? 'user',
-      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success' },
-    });
-  }
-
-  // IdP-initiated path: the IdP sends a SAMLRequest. We must parse it,
-  // look up the session by sessionIndex, and respond.
-  if (body.SAMLRequest) {
-    // Parsing + Request signature validation lands with IdP onboarding.
-    return c.json({
-      ok: true,
-      kind: 'IdP-initiated',
-      relayState: body.RelayState ?? null,
-      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success' },
+      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true },
     });
   }
 

@@ -1,7 +1,7 @@
 // RunTimeline: a vertical timeline of agent run events. Renders each step as
 // a row with a status dot, title, and timestamp.
 import { View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -65,7 +65,7 @@ export default function RunTimeline({ events }: RunTimelineProps) {
               ) : null}
             </View>
             <View style={{ flex: 1, paddingBottom: isLast ? 0 : 16 }}>
-              <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{e.title}</AppText>
+              <AppText style={{ color: theme.text, ...typeScale.body,}}>{e.title}</AppText>
               {e.detail ? (
                 <AppText style={{ color: theme.textSecondary, ...typeScale.caption }} numberOfLines={3}>
                   {e.detail}

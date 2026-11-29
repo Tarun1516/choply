@@ -3,7 +3,7 @@
 // tokens-only via useTheme().
 import { useCallback } from 'react';
 import { View, Pressable, ScrollView } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -39,7 +39,7 @@ export default function AppearanceScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('settings.appearance')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.appearance')}</AppText>
 
       <Section title={t('settings.appearance')}>
         <View style={{ flexDirection: 'row', gap: 8 }}>

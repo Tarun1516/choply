@@ -1,7 +1,7 @@
 // CookHistoryCard: a row in the cook history feed. Shows recipe title, when
 // it was cooked, and a quick rating summary.
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
@@ -61,7 +61,7 @@ export default function CookHistoryCard({ entry, onPress }: CookHistoryCardProps
         <Icon name="chef-hat" size={18} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.body,}} numberOfLines={1}>
           {entry.recipeTitle}
         </AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
@@ -72,7 +72,7 @@ export default function CookHistoryCard({ entry, onPress }: CookHistoryCardProps
       {entry.rating !== undefined ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Icon name="star" size={16} color={theme.secondaryText} />
-          <AppText style={{ color: theme.secondaryText, ...typeScale.bodyStrong,}}>{entry.rating.toFixed(1)}</AppText>
+          <AppText style={{ color: theme.secondaryText, ...typeScale.body,}}>{entry.rating.toFixed(1)}</AppText>
         </View>
       ) : null}
     </Pressable>

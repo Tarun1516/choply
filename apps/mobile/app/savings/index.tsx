@@ -7,7 +7,7 @@ import { listSavings, refreshSavings, type SavingsSnapshot } from '@/lib/endpoin
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 function inr(minor: number): string {
@@ -63,7 +63,7 @@ export default function SavingsScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.savingsTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.savingsTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.savingsSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.done')} style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -84,23 +84,23 @@ export default function SavingsScreen() {
         <View key={r.periodStart} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
           {i === 0 ? (
             <>
-              <AppText style={{ ...typeScale.titleL, color: theme.success }}>{inr(r.vsOrderingSavedMinor)}</AppText>
+              <AppText style={{ ...typeScale.title, color: theme.success }}>{inr(r.vsOrderingSavedMinor)}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('nf.savingsVsOrdering')} · {r.periodStart.slice(0, 7)}</AppText>
             </>
           ) : (
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{r.periodStart.slice(0, 7)}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{r.periodStart.slice(0, 7)}</AppText>
           )}
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <View style={{ flex: 1 }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{inr(r.foodSavedMinor)}</AppText>
+              <AppText style={{ ...typeScale.body, color: theme.text }}>{inr(r.foodSavedMinor)}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('nf.savingsFoodSaved')}</AppText>
             </View>
             <View style={{ flex: 1 }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{inr(r.wasteLostMinor)}</AppText>
+              <AppText style={{ ...typeScale.body, color: theme.text }}>{inr(r.wasteLostMinor)}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('nf.savingsWasteLost')}</AppText>
             </View>
             <View style={{ flex: 1 }}>
-              <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{r.mealsCooked}</AppText>
+              <AppText style={{ ...typeScale.body, color: theme.text }}>{r.mealsCooked}</AppText>
               <AppText style={{ ...typeScale.caption, color: theme.textSecondary }}>{t('nf.savingsMealsCooked')}</AppText>
             </View>
           </View>
@@ -117,7 +117,7 @@ export default function SavingsScreen() {
           accessibilityRole="button"
           style={{ padding: 16, borderRadius: 16, backgroundColor: monthsUnlocked >= 24 ? theme.primary : theme.surfaceMuted, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
         >
-          <AppText style={{ ...typeScale.bodyStrong, color: monthsUnlocked >= 24 ? theme.onPrimary : theme.textSecondary }}>
+          <AppText style={{ ...typeScale.body, color: monthsUnlocked >= 24 ? theme.onPrimary : theme.textSecondary }}>
             {monthsUnlocked >= 24 ? t('nf.savingsExportPdf') : t('nf.savingsExportPdf') + ' · Pro'}
           </AppText>
         </Pressable>

@@ -3,7 +3,8 @@
 // onPress; tapping the heart toggles favorite.
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { elevationFor, radius, typeScale } from '@choply/config';
+import { radius } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useReducedMotion } from '@/lib/theme/useAccessibilityPrefs';
 import { t } from '@/lib/i18n';
@@ -57,7 +58,7 @@ export default function RecipeCard({
   const sourceLabel = source ? (SOURCE_LABELS[source] ?? source) : null;
   const isAiSource = source === 'ai';
   return (
-    <View style={{ borderRadius: radius.card, backgroundColor: theme.surface, ...elevationFor(theme.mode).card }}>
+    <View style={{ borderRadius: radius.card, backgroundColor: theme.surface,  }}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -159,7 +160,7 @@ export default function RecipeCard({
         ) : null}
       </View>
       <View style={{ padding: 12, gap: 4 }}>
-        <AppText numberOfLines={2} style={{ ...typeScale.titleM, color: theme.text }}>
+        <AppText numberOfLines={2} style={{ ...typeScale.titleMedium, color: theme.text }}>
           {title}
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>

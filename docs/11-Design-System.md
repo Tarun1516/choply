@@ -1,5 +1,8 @@
 # Choply — Design System
 
+> **Mobile authority (2026-11-28):** the mobile app ships on the "Cook's Ledger" world documented in `apps/mobile/DESIGN.md` — ink `#170249` leads every ordinary action, saffron `#E85D04` is the single warm moment per screen (start-cooking CTA, End Recipe), teal `#0F766E` marks AI presence. The token tables below remain the brand baseline and the fallback for any new surface; where the two disagree on mobile, DESIGN.md wins.
+
+
 | | |
 |---|---|
 | **Product** | Choply — Cooking Partner |

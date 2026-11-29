@@ -5,9 +5,9 @@
 // API but not editable anywhere in the app.
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
-import { listPantry, updatePantryItem, type PantryInput } from '@/lib/endpoints';
+import { listPantry, updatePantryItem, consumePantry, deletePantryItem, type PantryInput } from '@/lib/endpoints';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -45,6 +45,8 @@ export default function PantryItemScreen() {
   const [lowThreshold, setLowThreshold] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  // FR-8.4 — consume an arbitrary quantity, and FR-8.1 remove-from-stock.
+  const [consumeAmount, setConsumeAmount] = useState('1');
 
   useEffect(() => {
     void (async () => {
@@ -90,6 +92,46 @@ export default function PantryItemScreen() {
     }
   }, [id, quantity, unit, quality, location, mfgDate, brand, purchasePrice, expiry, lowThreshold]);
 
+  // FR-8.4: decrement by the amount actually used, then reload the row.
+  const consume = useCallback(async () => {
+    const amount = Number(consumeAmount);
+    if (!id || !Number.isFinite(amount) || amount <= 0) return;
+    setBusy(true);
+    try {
+      await consumePantry(id, amount, unit.trim() || 'g');
+      const res = await listPantry('all');
+      const item = res.data.find((i) => i.id === id);
+      if (item) setQuantity(String(item.quantity));
+      Alert.alert(t('pantry.consumedTitle'), t('pantry.consumedBody', { amount, unit: unit.trim() || 'g' }));
+    } catch (e) {
+      Alert.alert(t('pantry.couldNotSave'), e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setBusy(false);
+    }
+  }, [id, consumeAmount, unit]);
+
+  // FR-8.1: remove the item from stock entirely (soft delete server-side).
+  const remove = useCallback(() => {
+    if (!id) return;
+    Alert.alert(t('pantry.removeFromStock'), t('pantry.removeFromStockBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deletePantryItem(id);
+            router.back();
+          } catch (e) {
+            Alert.alert(t('pantry.couldNotSave'), e instanceof Error ? e.message : 'Unknown error');
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  }, [id]);
+
   if (!loaded) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -102,7 +144,7 @@ export default function PantryItemScreen() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('pantry.editItem')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('pantry.editItem')}</AppText>
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
@@ -133,7 +175,7 @@ export default function PantryItemScreen() {
               accessibilityLabel={t(opt.labelKey)}
               style={[chipBase, { borderColor: selected ? theme.warning : theme.border, backgroundColor: selected ? theme.surfaceMuted : theme.surface }]}
             >
-              <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.bodyStrong }}>{t(opt.labelKey)}</AppText>
+              <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.body }}>{t(opt.labelKey)}</AppText>
             </Pressable>
           );
         })}
@@ -151,7 +193,7 @@ export default function PantryItemScreen() {
               accessibilityLabel={t(opt.labelKey)}
               style={[chipBase, { borderColor: selected ? theme.ai : theme.border, backgroundColor: selected ? theme.aiSoft : theme.surface }]}
             >
-              <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.bodyStrong }}>{t(opt.labelKey)}</AppText>
+              <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.body }}>{t(opt.labelKey)}</AppText>
             </Pressable>
           );
         })}
@@ -190,6 +232,28 @@ export default function PantryItemScreen() {
         style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]}
       />
 
+      {/* FR-8.4 — consume any quantity (cooking use), not just one unit. */}
+      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('pantry.useSome')}</AppText>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TextInput
+          value={consumeAmount}
+          onChangeText={setConsumeAmount}
+          placeholder={t('pantry.quantity')}
+          keyboardType="decimal-pad"
+          accessibilityLabel={t('pantry.consumeAmount')}
+          style={[input, { flex: 1, backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]}
+        />
+        <Pressable
+          onPress={() => void consume()}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={t('pantry.consume')}
+          style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.ai }}
+        >
+          <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('pantry.consume')}</AppText>
+        </Pressable>
+      </View>
+
       <Pressable
         onPress={() => void save()}
         disabled={busy}
@@ -198,6 +262,17 @@ export default function PantryItemScreen() {
         style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
       >
         {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.saveChanges')}</AppText>}
+      </Pressable>
+
+      {/* FR-8.1 — remove from stock entirely (soft delete). */}
+      <Pressable
+        onPress={remove}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={t('pantry.removeFromStock')}
+        style={{ padding: 14, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
+      >
+        <AppText style={{ color: theme.error, fontWeight: '700' }}>{t('pantry.removeFromStock')}</AppText>
       </Pressable>
     </ScrollView>
   );

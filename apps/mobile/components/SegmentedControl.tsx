@@ -2,7 +2,7 @@
 // theme.surface; unselected options are transparent. Used for term (monthly/
 // yearly) and other binary/multi choices.
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 

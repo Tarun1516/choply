@@ -14,7 +14,7 @@
 // dark-mode and brand-palette changes propagate without a per-screen fork.
 import { useState } from 'react';
 import { Modal, View, Pressable, Image, ActivityIndicator, Alert, StyleSheet } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -192,8 +192,8 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: theme.bg, padding: 20, gap: 12 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    title: { ...typeScale.titleL, color: theme.text },
-    close: { ...typeScale.liveSubtitle,color: theme.textSecondary, paddingHorizontal: 4 },
+    title: { ...typeScale.title, color: theme.text },
+    close: { ...typeScale.subtitle,color: theme.textSecondary, paddingHorizontal: 4 },
     hint: { color: theme.textSecondary },
     preview: { flex: 1, borderRadius: 12, backgroundColor: theme.text },
     reviewTitle: { fontWeight: '600', color: theme.text },

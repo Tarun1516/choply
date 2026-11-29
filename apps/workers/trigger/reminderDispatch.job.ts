@@ -7,6 +7,7 @@ import { schedules } from '@trigger.dev/sdk/v3';
 import { eq, lte, and } from 'drizzle-orm';
 import { calendarReminders, calendarEntries, inboxItems } from '@choply/db';
 import { db } from './_db';
+import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 
 async function dispatchOne(d: ReturnType<typeof db>, reminderId: string): Promise<boolean> {
   // Claim exactly once: the targeted task and the 5-min cron can both see the
@@ -32,6 +33,11 @@ async function dispatchOne(d: ReturnType<typeof db>, reminderId: string): Promis
         type: 'meal_reminder',
         payload: { reminderId: claimed.id },
         actionState: 'pending',
+      });
+      // PRD §11 reminder_fired — the durable "the reminder actually fired" signal.
+      trackEvent(process.env, entry.ownerId, ANALYTICS_EVENTS.reminderFired, {
+        entryId: claimed.entryId,
+        kind: 'meal_reminder',
       });
     }
     return true;

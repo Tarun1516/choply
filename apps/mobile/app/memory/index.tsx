@@ -3,7 +3,7 @@
 // per-category memory toggles wired to PATCH /me/settings.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, TextInput, FlatList, RefreshControl, Alert, Switch, ActivityIndicator } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listMemories, deleteMemory, pinMemory, updateMemory, updateMeSettings, fetchMe, recallMemories, wipeMemories, type MemoryItem } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -191,7 +191,7 @@ const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, bac
       keyExtractor={(m) => m.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('memory.whatChoplyRemembers')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('memory.whatChoplyRemembers')}</AppText>
 
           {/* FR-11.2 recall bar — ask with partial clues */}
           <View style={{ flexDirection: 'row', gap: 8 }}>

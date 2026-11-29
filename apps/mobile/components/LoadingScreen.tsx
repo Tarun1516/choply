@@ -1,7 +1,7 @@
 // LoadingScreen: full-screen, centered spinner with optional label. Use for
 // top-level route loaders; pair with EmptyState/ErrorState for content state.
 import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -25,7 +25,7 @@ export default function LoadingScreen({ label, style }: LoadingScreenProps) {
     >
       <ActivityIndicator color={theme.primary} size="large" />
       {label ? (
-        <AppText style={{ color: theme.textSecondary, ...typeScale.bodyStrong,}}>{label}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.body,}}>{label}</AppText>
       ) : null}
     </View>
   );

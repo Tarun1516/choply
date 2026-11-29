@@ -939,6 +939,13 @@ partnerRoutes.patch('/sessions/:id/tasks/:taskId', validate(patchTaskSchema), as
 
   if (!task) throw err.notFound('Task not found');
 
+  // PRD §11 KPI event (docs/12 §8 "Session quality"): durable task ticks.
+  if (body.status === 'done') {
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerTaskCompleted, {
+      session_id: session.id, source: 'user',
+    });
+  }
+
   // FR-3.9 auto-end signal: when the last pending task resolves, the client
   // gets 30s to act before the sweep job ends the session server-side.
   const remaining = await db.query.sessionTasks.findMany({
@@ -1589,6 +1596,15 @@ partnerRoutes.post('/sessions/:id/events', validate(sessionEventSchema), async (
     .insert(s.sessionEvents)
     .values({ sessionId: session.id, kind: body.type, payload: body.payload as never })
     .returning({ id: s.sessionEvents.id });
+
+  // PRD §11 KPI events: barge-in measures "Session quality" (docs/12 §8) and
+  // substitutions feed the replan-quality tile. Emitted at the durable audit
+  // write so REST and LiveKit data-channel paths both land here.
+  if (body.type === 'barge_in') {
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerBargeIn, { session_id: session.id });
+  } else if (body.type === 'substitution') {
+    trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerSubstitution, { session_id: session.id });
+  }
   return c.json({ id: row!.id }, 201);
 });
 

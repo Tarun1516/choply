@@ -1,64 +1,43 @@
-// EmptyState: shown when a list has no content. Renders a hand-drawn
-// illustration (preferred) or a themed glyph, plus title, body copy, and an
-// optional call-to-action.
-import { Image, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import React from 'react';
+import { View, StyleSheet, Image } from 'react-native';
+import Icon from './Icon';
+import AppText from './AppText';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { typeScale } from '@/lib/theme/type';
 import Button from './Button';
-import Icon, { type IconName } from '@/components/Icon';
-import AppText from '@/components/AppText';
 
-export interface EmptyStateProps {
-  icon?: IconName;
-  image?: ImageSourcePropType;
+interface EmptyStateProps {
   title: string;
   body?: string;
-  ctaLabel?: string;
-  onCtaPress?: () => void;
-  style?: StyleProp<ViewStyle>;
+  icon?: React.ComponentProps<typeof import('./Icon').default>['name'];
+  /** Optional illustration above the title (legacy screens pass one). */
+  image?: React.ComponentProps<typeof Image>['source'];
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
-export default function EmptyState({
-  icon = 'cooking-pot',
-  image,
-  title,
-  body,
-  ctaLabel,
-  onCtaPress,
-  style,
-}: EmptyStateProps) {
+export default function EmptyState({ title, body, icon = 'chef-hat', image, actionLabel, onAction }: EmptyStateProps) {
   const theme = useTheme();
   return (
-    <View
-      style={[
-        { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 12 },
-        style,
-      ]}
-      accessible
-      accessibilityLabel={`${title}. ${body ?? ''}`.trim()}
-    >
+    <View style={styles.container}>
       {image ? (
-        <Image
-          source={image}
-          style={{ width: 200, height: 150, borderRadius: 16 }}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-          accessibilityLabel={title}
-        />
+        <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
-        <Icon name={icon} size={48} color={theme.textSecondary} />
+        <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
+          <Icon name={icon} size={26} color={theme.primary} />
+        </View>
       )}
-      <AppText style={{ color: theme.text, ...typeScale.liveSubtitle, textAlign: 'center' }}>
-        {title}
-      </AppText>
-      {body ? (
-        <AppText style={{ color: theme.textSecondary, ...typeScale.body,textAlign: 'center' }}>
-          {body}
-        </AppText>
-      ) : null}
-      {ctaLabel && onCtaPress ? (
-        <Button label={ctaLabel} onPress={onCtaPress} variant="primary" style={{ marginTop: 8 }} />
-      ) : null}
+      <AppText variant="title" style={[typeScale.title, styles.title]}>{title}</AppText>
+      {body ? <AppText variant="body" tone="secondary" style={styles.body}>{body}</AppText> : null}
+      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} small /> : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { paddingVertical: 32, alignItems: 'center', gap: 12 },
+  mark: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  image: { width: 220, height: 150, borderRadius: 14 },
+  title: { textAlign: 'center' },
+  body: { textAlign: 'center', maxWidth: 300 },
+});

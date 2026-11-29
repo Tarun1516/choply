@@ -3,7 +3,7 @@
 // chip affordance (site + title, opens the URL). Copy-free: labels come from
 // the server payload, so no new i18n keys are needed.
 import { Pressable, Linking } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 

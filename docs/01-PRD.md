@@ -170,7 +170,7 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 **Edge cases:** poor lighting (degrade vision gracefully, rely on confirmations), noisy kitchen (VAD tuning), multiple people talking, user skips steps deliberately.
 
-**Plan gating:** minutes per §9 (30/mo Free, 180/mo Pro, 1000/mo AI Pro+, 300/seat pooled Team); camera vision full on AI Pro+, limited/trial on lower tiers; minute-pack add-ons purchasable.
+**Plan gating:** minutes per §9 (5/mo Free, 60/mo Pro, 250/mo AI Pro+, 100/seat/mo pooled Team — normative §9.3 table); camera vision full on AI Pro+, limited/trial on lower tiers; minute-pack add-ons purchasable.
 
 ---
 

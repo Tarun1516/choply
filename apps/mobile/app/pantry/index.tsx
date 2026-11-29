@@ -1,7 +1,7 @@
 // Pantry (FR-8.2): status views — in stock / missing / run out / expired / expiring.
 import { useCallback, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listPantry, consumePantry, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -71,7 +71,7 @@ export default function PantryScreen() {
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('pantry.title')}</AppText>
+            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('pantry.title')}</AppText>
             <Pressable
               onPress={() => router.push('/pantry/add')}
               accessibilityRole="button"

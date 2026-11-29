@@ -8,7 +8,7 @@ import { listTechniqueStats, listMemories, type TechniqueStat } from '@/lib/endp
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 
@@ -50,7 +50,7 @@ export default function CookingIqScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.cookingIqTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.cookingIqTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.cookingIqSubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -81,7 +81,7 @@ export default function CookingIqScreen() {
       {stats.map((s) => (
         <View key={s.recipeId} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{s.recipeTitle ?? s.recipeId.slice(0, 8)}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{s.recipeTitle ?? s.recipeId.slice(0, 8)}</AppText>
             {s.insightsAvailable ? (
               <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.aiSoft }}>
                 <AppText style={{ ...typeScale.caption, color: theme.ai }}>{t('nf.cookingIqInsightBadge')}</AppText>

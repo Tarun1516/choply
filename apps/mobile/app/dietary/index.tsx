@@ -10,7 +10,7 @@ import {
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 
@@ -81,7 +81,7 @@ export default function DietaryScreen() {
     <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
-          <AppText style={{ ...typeScale.displayL, color: theme.text }}>{t('nf.dietaryTitle')}</AppText>
+          <AppText style={{ ...typeScale.display, color: theme.text }}>{t('nf.dietaryTitle')}</AppText>
           <AppText style={{ ...typeScale.body, color: theme.textSecondary }}>{t('nf.dietarySubtitle')}</AppText>
         </View>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ padding: 8, minHeight: 44, minWidth: 44 }}>
@@ -96,7 +96,7 @@ export default function DietaryScreen() {
       {profiles.map((p) => (
         <View key={p.id} style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{p.memberName}</AppText>
+            <AppText style={{ ...typeScale.body, color: theme.text }}>{p.memberName}</AppText>
             <Pressable
               onPress={() => void deleteDietaryProfile(p.id).then(load)}
               accessibilityRole="button"
@@ -115,7 +115,7 @@ export default function DietaryScreen() {
       ))}
 
       <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-        <AppText style={{ ...typeScale.bodyStrong, color: theme.text }}>{t('nf.dietaryAddMember')}</AppText>
+        <AppText style={{ ...typeScale.body, color: theme.text }}>{t('nf.dietaryAddMember')}</AppText>
         <TextInput
           value={memberName}
           onChangeText={setMemberName}
@@ -157,12 +157,12 @@ export default function DietaryScreen() {
           ))}
         </View>
         <Pressable onPress={() => void add()} accessibilityRole="button" style={{ padding: 12, borderRadius: 12, backgroundColor: theme.primary, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
-          <AppText style={{ ...typeScale.bodyStrong, color: theme.onPrimary }}>{t('nf.dietaryAddMember')}</AppText>
+          <AppText style={{ ...typeScale.body, color: theme.onPrimary }}>{t('nf.dietaryAddMember')}</AppText>
         </Pressable>
       </View>
 
       <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai, gap: 8 }}>
-        <AppText style={{ ...typeScale.bodyStrong, color: theme.ai }}>{t('nf.dietaryCheckRecipe')}</AppText>
+        <AppText style={{ ...typeScale.body, color: theme.ai }}>{t('nf.dietaryCheckRecipe')}</AppText>
         <TextInput
           value={checkText}
           onChangeText={setCheckText}

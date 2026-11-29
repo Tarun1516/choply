@@ -4,7 +4,7 @@
 // other screens can link to.
 import { useCallback, useEffect, useState } from 'react';
 import { View, FlatList, RefreshControl, Pressable, TextInput } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
@@ -43,7 +43,7 @@ export default function RecipeIndexScreen() {
       keyExtractor={(r) => r.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('library.recipesTab')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('library.recipesTab')}</AppText>
           <TextInput
             value={q}
             onChangeText={setQ}
@@ -67,7 +67,7 @@ export default function RecipeIndexScreen() {
             {item.coverUrl ? null : <Icon name="utensils-crossed" size={22} color={theme.textSecondary} />}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
-            <AppText style={{ ...typeScale.titleM, color: theme.text }} numberOfLines={1}>{item.title}</AppText>
+            <AppText style={{ ...typeScale.titleMedium, color: theme.text }} numberOfLines={1}>{item.title}</AppText>
             <AppText style={{ color: theme.textSecondary }} numberOfLines={1}>
               {[item.cuisine, item.totalMinutes ? t('library.minShort', { count: item.totalMinutes }) : null, item.servings ? t('library.servingsShort', { count: item.servings }) : null].filter(Boolean).join(' · ')}
             </AppText>

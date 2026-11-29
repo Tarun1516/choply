@@ -1,7 +1,7 @@
 // ChannelHeader: header strip for a channel screen. Shows channel name,
 // member count, and an action button (settings/join/leave).
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon, { type IconName } from '@/components/Icon';
@@ -54,7 +54,7 @@ export default function ChannelHeader({
         <Icon name={icon} size={24} color={theme.primaryText} />
       </View>
       <View style={{ flex: 1 }}>
-        <AppText style={{ color: theme.text, ...typeScale.titleM,}} numberOfLines={1}>
+        <AppText style={{ color: theme.text, ...typeScale.titleMedium,}} numberOfLines={1}>
           {name}
         </AppText>
         {description ? (

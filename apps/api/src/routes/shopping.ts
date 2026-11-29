@@ -353,13 +353,23 @@ shoppingRoutes.post('/carts/:id/checkout', idempotency(), validate(checkoutSchem
     cartId: cart.id,
   });
 
-  // v1 rails: construct the platform deep link client-side; ONDC init returns
-  // a transaction reference.
+  // v1 rails: construct the platform deep link client-side; ONDC init runs
+  // the REAL Beckn buyer flow (ondc-buyer task — search/select/init/confirm,
+  // fail-closed without creds) and returns the cart-scoped handle the client
+  // can poll. Never a synthetic transaction id.
+  if (body.mode === 'ondc_init') {
+    const runPayload = { cartId: cart.id } as const;
+    const enqueued = await triggerTask(c.env, 'ondc-buyer', runPayload);
+    if (!enqueued) {
+      // No Trigger.dev binding — honest degradation, no fake order id.
+      throw err.provider('ONDC checkout is unavailable right now (job runner not configured)');
+    }
+    return c.json({
+      handoff: { type: 'ondc_transaction', transactionId: cart.id, status: 'pending' },
+    });
+  }
   return c.json({
-    handoff:
-      body.mode === 'deep_link'
-        ? { type: 'deep_link', url: `https://${body.platform}.app/cart/${cart.id}` }
-        : { type: 'ondc_transaction', transactionId: crypto.randomUUID() },
+    handoff: { type: 'deep_link', url: `https://${body.platform}.app/cart/${cart.id}` },
   });
 });
 

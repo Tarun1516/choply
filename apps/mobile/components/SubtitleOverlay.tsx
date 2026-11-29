@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useAccessibilityPrefs } from '@/lib/theme/useAccessibilityPrefs';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 
 const OPAQUE_SCRIM = 'rgba(0,0,0,0.95)';
@@ -39,7 +39,7 @@ export default function SubtitleOverlay({ text, fromUser = false }: Props) {
       accessibilityLiveRegion="polite"
       accessibilityLabel={text}
     >
-      <AppText style={{ ...typeScale.liveSubtitle, color: theme.onScrim, textAlign: 'center' }}>
+      <AppText style={{ ...typeScale.subtitle, color: theme.onScrim, textAlign: 'center' }}>
         {!fromUser ? <AppText style={{ color: theme.ai, fontWeight: '700' }}>Choply </AppText> : null}
         {text}
       </AppText>

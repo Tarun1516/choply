@@ -4,7 +4,7 @@
 // fully self-contained (no virtualization) — suited to lists of a few hundred.
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -55,7 +55,7 @@ export default function IngredientPicker({
           paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
           color: theme.text,
-          ...typeScale.bodyL,}}
+          ...typeScale.bodyLarge,}}
         accessibilityLabel={t('common.search')}
         autoCapitalize="none"
         autoCorrect={false}
@@ -86,7 +86,7 @@ export default function IngredientPicker({
                 borderTopColor: theme.border,
               }}
             >
-              <AppText style={{ color: theme.text, ...typeScale.bodyStrong,}}>{item.name}</AppText>
+              <AppText style={{ color: theme.text, ...typeScale.body,}}>{item.name}</AppText>
               {item.category ? (
                 <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{item.category}</AppText>
               ) : null}

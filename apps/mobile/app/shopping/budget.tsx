@@ -7,7 +7,7 @@
 // one (shopping.budgetUnset).
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { router, Stack } from 'expo-router';
 import Icon from '@/components/Icon';
 import {
@@ -106,12 +106,12 @@ export default function BudgetScreen() {
         <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('shopping.backToShopping')}</AppText>
       </Pressable>
 
-      <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('shopping.budgetHeader')}</AppText>
+      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.budgetHeader')}</AppText>
       <AppText style={{ color: theme.textSecondary, marginTop: -8 }}>{summary.month}</AppText>
 
       {/* Spent / limit / remaining — overBudget turns the row error-red */}
       <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: summary.budget.alert ? theme.error : theme.border, gap: 12 }}>
-        <AppText style={{ ...typeScale.displayL, color: theme.text }}>
+        <AppText style={{ ...typeScale.display, color: theme.text }}>
           {t('shopping.spentThisMonth', { amount: formatMinor(summary.totalMinor) })}
         </AppText>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -145,7 +145,7 @@ export default function BudgetScreen() {
 
       {/* Per-label breakdown (route caps this at the 5 biggest merchants) */}
       <View style={{ gap: 8 }}>
-        <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('shopping.items')}</AppText>
+        <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('shopping.items')}</AppText>
         {summary.topLabels.length === 0 ? (
           <AppText style={{ color: theme.textSecondary }}>{t('common.empty')}</AppText>
         ) : (
@@ -168,7 +168,7 @@ export default function BudgetScreen() {
 
       {/* Connected store accounts (FR-4.2 rails) */}
       <View style={{ gap: 8 }}>
-        <AppText style={{ ...typeScale.titleM, color: theme.text }}>{t('shopping.linkAccounts')}</AppText>
+        <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('shopping.linkAccounts')}</AppText>
         {accounts.length === 0 ? (
           <AppText style={{ color: theme.textSecondary }}>{t('shopping.noLinkedAccounts')}</AppText>
         ) : (

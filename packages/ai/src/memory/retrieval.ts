@@ -31,7 +31,10 @@ export interface RecallOptions {
   weights?: { semantic: number; recency: number; frequency: number; exact: number };
 }
 
-const DEFAULT_WEIGHTS = { semantic: 0.55, recency: 0.25, frequency: 0.15, exact: 0.05 };
+/** docs/09 §8.2 recall blend — single source of truth (API recall routes
+ *  import this instead of re-declaring the constants). */
+export const RECALL_WEIGHTS = { semantic: 0.55, recency: 0.25, frequency: 0.15, exact: 0.05 } as const;
+const DEFAULT_WEIGHTS = RECALL_WEIGHTS;
 
 /** Pure scoring — no I/O. Apply on the result of pgvector HNSW or a JS cosine
  *  loop. Returns the top N candidates with their combined score. */

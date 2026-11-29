@@ -3,7 +3,7 @@
 // a re-export shim for any deep links already in the wild.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -206,7 +206,7 @@ export default function ChannelFeedScreen() {
       keyExtractor={(p) => p.id}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.titleL, color: theme.text }}>{t('community.channel')}</AppText>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('community.channel')}</AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput value={draft} onChangeText={setDraft} placeholder={t('community.sharePlaceholder')} placeholderTextColor={theme.textSecondary} style={[composer, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
             <Pressable onPress={publish} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' }}>

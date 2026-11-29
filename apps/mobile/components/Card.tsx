@@ -1,50 +1,40 @@
-// Card: surface container with rounded corners and themed border. Used as
-// the base surface for content blocks throughout the app (recipe cards,
-// settings rows, dialog bodies).
-import { type ReactNode } from 'react';
-import { View, type ViewStyle, type StyleProp } from 'react-native';
+import React from 'react';
+import { View, StyleSheet, type ViewProps } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius } from '@/lib/theme/tokens';
 
-export interface CardProps {
-  children: ReactNode;
-  /** Visual elevation. 'flat' = no border, 'outlined' = 1px border, 'raised' = border + soft bg. */
-  variant?: 'flat' | 'outlined' | 'raised';
-  /** Override outer padding. Default 16. */
-  padding?: number;
-  style?: StyleProp<ViewStyle>;
-  /** A11y: announces the card as a single unit. */
-  accessibilityLabel?: string;
+interface CardProps extends ViewProps {
+  elevated?: boolean;
+  padded?: boolean;
 }
 
-export default function Card({
-  children,
-  variant = 'outlined',
-  padding = 16,
-  style,
-  accessibilityLabel,
-}: CardProps) {
+/** Flat plate with a hairline rule — no stacked drop shadows. */
+export default function Card({ style, elevated = false, padded = true, children, ...props }: CardProps) {
   const theme = useTheme();
-  const styles = makeStyles(theme, variant, padding);
   return (
     <View
-      style={[styles.card, style]}
-      accessible
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="summary"
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+          // Elevated is a surface step, never a colored halo.
+          ...(elevated ? { backgroundColor: theme.surfaceMuted } : {}),
+        },
+        padded && styles.padded,
+        style,
+      ]}
+      {...props}
     >
       {children}
     </View>
   );
 }
 
-function makeStyles(theme: ReturnType<typeof useTheme>, variant: CardProps['variant'], padding: number) {
-  return {
-    card: {
-      backgroundColor: variant === 'flat' ? 'transparent' : theme.surface,
-      borderRadius: 16,
-      padding,
-      borderWidth: variant === 'outlined' || variant === 'raised' ? 1 : 0,
-      borderColor: theme.border,
-    },
-  };
-}
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: radius.card,
+    borderWidth: 1,
+  },
+  padded: { padding: 16 },
+});

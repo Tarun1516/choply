@@ -1,18 +1,29 @@
-// Icon: single icon entry point backed by lucide-react-native (design §5).
-// Stroke width is fixed at 2; sizes follow the 24 (rows) / 20 (body) /
-// 16 (caption) steps. Colour defaults to the current theme's text colour so
-// glyphs always inherit the surrounding semantic token.
+import React from 'react';
 import {
   Apple,
+  CreditCard,
+  Download,
+  Inbox,
+  LayoutGrid,
   ArrowRight,
   ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  Bell,
+  CircleMinus,
+  Hourglass,
+  Languages,
+  Moon,
+  Sun,
   BookOpen,
   Bot,
   Brain,
   CalendarDays,
   Camera,
   Check,
+  CheckSquare2,
   ChefHat,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -27,6 +38,7 @@ import {
   Image,
   Info,
   Lightbulb,
+  Link,
   Loader2,
   Lock,
   Mail,
@@ -34,6 +46,7 @@ import {
   Mic,
   MicOff,
   Minus,
+  MoreHorizontal,
   OctagonAlert,
   Pause,
   PartyPopper,
@@ -43,8 +56,11 @@ import {
   ReceiptText,
   Refrigerator,
   Salad,
+  Search,
   Settings,
+  Share2,
   ShoppingCart,
+  SlidersHorizontal,
   Soup,
   Sparkles,
   Square,
@@ -56,20 +72,34 @@ import {
   VolumeX,
   Wallet,
   X,
+  CircleCheck,
+  Video,
 } from 'lucide-react-native';
-import { useTheme } from '@/lib/theme/ThemeProvider';
 
 const ICONS = {
   'alert-triangle': TriangleAlert,
+  'triangle-alert': TriangleAlert,
+  'circle-check': CircleCheck,
+  video: Video,
   apple: Apple,
   'arrow-right': ArrowRight,
   'arrow-up': ArrowUp,
+  'arrow-up-down': ArrowUpDown,
+  'arrow-up-right': ArrowUpRight,
   'book-open': BookOpen,
   bot: Bot,
   brain: Brain,
   'calendar-days': CalendarDays,
   camera: Camera,
   check: Check,
+  'check-square': CheckSquare2,
+  'sun': Sun,
+  'moon': Moon,
+  'languages': Languages,
+  'hourglass': Hourglass,
+  'circle-minus': CircleMinus,
+  'bell': Bell,
+  'chevron-down': ChevronDown,
   'chef-hat': ChefHat,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
@@ -85,6 +115,7 @@ const ICONS = {
   image: Image,
   info: Info,
   lightbulb: Lightbulb,
+  link: Link,
   'loader-2': Loader2,
   lock: Lock,
   mail: Mail,
@@ -92,6 +123,7 @@ const ICONS = {
   mic: Mic,
   'mic-off': MicOff,
   minus: Minus,
+  'more-horizontal': MoreHorizontal,
   'octagon-alert': OctagonAlert,
   pause: Pause,
   'party-popper': PartyPopper,
@@ -101,8 +133,15 @@ const ICONS = {
   'receipt-text': ReceiptText,
   refrigerator: Refrigerator,
   salad: Salad,
+  search: Search,
   settings: Settings,
+  share: Share2,
   'shopping-cart': ShoppingCart,
+  'credit-card': CreditCard,
+  'layout-grid': LayoutGrid,
+  inbox: Inbox,
+  download: Download,
+  'sliders-horizontal': SlidersHorizontal,
   soup: Soup,
   sparkles: Sparkles,
   square: Square,
@@ -119,17 +158,15 @@ export type IconName = keyof typeof ICONS;
 
 interface Props {
   name: IconName;
-  /** 24 rows, 20 body, 16 caption; smaller values for badge/error glyphs. */
   size?: number;
   color?: string;
-  strokeWidth?: number;
-  /** Fill the glyph with `color` (heart/star active states). */
+  /** Legacy hint for filled glyphs (heart/check). Filled variants fall back
+   *  to the same lucide glyph — acceptable visual difference, kept so the
+   *  restored screens compile unchanged. */
   filled?: boolean;
 }
 
-export default function Icon({ name, size = 24, color, strokeWidth = 2, filled = false }: Props) {
-  const theme = useTheme();
-  const Glyph = ICONS[name];
-  const resolved = color ?? theme.text;
-  return <Glyph size={size} color={resolved} fill={filled ? resolved : 'none'} strokeWidth={strokeWidth} />;
+export default function Icon({ name, size = 20, color = '#170249', filled = false }: Props) {
+  const IconComponent = ICONS[name] ?? Sparkles;
+  return <IconComponent size={size} color={color} strokeWidth={filled ? 2.5 : 2} fill={filled ? color : 'none'} />;
 }

@@ -2,7 +2,7 @@
 // for grouping forms, settings, and feed clusters.
 import { type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 
@@ -32,7 +32,7 @@ export default function Section({ title, description, action, children, style, c
           }}
         >
           {title ? (
-            <AppText style={{ color: theme.text, ...typeScale.titleS,}}>{title}</AppText>
+            <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>{title}</AppText>
           ) : (
             <View />
           )}

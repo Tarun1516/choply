@@ -1,25 +1,24 @@
 // Vault recovery phrase onboarding (FR-6.5): CSPRNG 64-digit phrase, KEK→UMK
 // hierarchy created on-device, wrapped blobs published to /me/keys. The server
-// never sees the phrase or any plaintext key (docs/10 §2).
-// UX copy verbatim per docs/10-Security-RBAC-E2E.md:189 — key loss = data loss by design.
+// never sees the phrase or any plaintext key (docs/10 §2). UX copy per
+// docs/10-Security-RBAC-E2E.md §2.7 — key loss = data loss by design.
 //
-// A4 — vault-setup is the entry point for "every recipe end-to-end encrypted":
-// when the user finishes setup we generate a fresh collection DEK, wrap it
-// under the UMK, and stash both in SecureStore + globalThis so the
-// post-onboarding auto-migration hook can fire POST /me/vault/migrate without
-// prompting the user again.
-import { useState, useCallback } from 'react';
-import { View, Pressable, ScrollView, Alert, TextInput, ActivityIndicator, Image } from 'react-native';
-import { typeScale } from '@choply/config';
+// On success the UMK persists ONLY under this account's scoped SecureStore key
+// so the migration loop can resolve it (no globals).
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from '@/lib/crypto';
 import { api } from '@/lib/client';
 import { buildMigrationPayload, vaultUmkStorageKey } from '@/lib/vaultMigration';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { Illustrations } from '@/lib/illustrations';
+import { typeScale } from '@/lib/theme/type';
+import { radius, spacing } from '@/lib/theme/tokens';
 import { pickConfirmIndices } from '@/lib/recoveryPhrase';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Input from '@/components/Input';
 
 export default function VaultSetupScreen() {
   const theme = useTheme();
@@ -44,9 +43,6 @@ export default function VaultSetupScreen() {
     try {
       // Everything below happens on-device; only wrapped blobs leave it.
       const material = await Crypto.createVaultMaterial(phrase);
-      // The raw UMK persists ONLY under this account's scoped SecureStore key;
-      // the migration loop resolves it via loadMigrationPayload (no globals).
-      // The key upload below publishes wrapped blobs, never the UMK itself.
       await api.put('/me/keys', {
         boxPubkey: Crypto.toHex(Crypto.b64ToBytes(material.publicKeyB64)),
         salt: Crypto.toHex(Crypto.b64ToBytes(material.saltB64)),
@@ -60,68 +56,74 @@ export default function VaultSetupScreen() {
         const SecureStore = await import('expo-secure-store');
         await SecureStore.setItemAsync(vaultUmkStorageKey(me.id), material.umkB64);
       }
-      Alert.alert(
-        t('vault.enabledTitle'),
-        t('vault.enabledBody'),
-      );
-      router.replace('/(tabs)/home');
+      Alert.alert(t('vault.enabledTitle'), t('vault.enabledBody'));
+      router.replace('/(auth)/onboarding');
     } catch (e) {
-      Alert.alert(t('vault.couldNotSave'), e instanceof Error ? e.message : t('errors.unknown'));
+      Alert.alert(t('vault.couldNotSave'), e instanceof Error ? e.message : 'Unknown error');
     } finally {
       setBusy(false);
     }
   }, [phrase, answers, confirmIdx]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <Image
-        source={Illustrations.vaultSetup}
-        style={{ width: '100%', height: 170, borderRadius: 14 }}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-      />
-      <AppText style={{ ...typeScale.liveSubtitle, color: theme.text }}>{t('vault.title')}</AppText>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.bg }}
+      contentContainerStyle={{ paddingHorizontal: spacing[4], paddingTop: spacing[8], paddingBottom: spacing[8], gap: spacing[4] }}
+    >
+      <AppText style={[typeScale.title, { color: theme.text }]}>{t('vault.title')}</AppText>
       {!phrase ? (
         <>
-          <AppText style={{ color: theme.text }}>
+          <AppText style={[typeScale.body, { color: theme.textSecondary }]}>
             {t('vault.recoveryPhraseWarning')}
           </AppText>
-          <Pressable onPress={start} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}>
-            <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('vault.generatePhrase')}</AppText>
-          </Pressable>
-          <Pressable onPress={() => router.back()} style={{ alignItems: 'center', padding: 12 }}>
-            <AppText style={{ color: theme.textSecondary }}>{t('vault.skipRemindLater')}</AppText>
-          </Pressable>
+          <Button label={t('vault.generatePhrase')} variant="action" onPress={start} />
+          <Button label={t('vault.skipRemindLater')} variant="quiet" onPress={() => router.back()} />
         </>
       ) : (
         <>
-          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('vault.dontScreenshot')}</AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <AppText style={[typeScale.titleMedium, { color: theme.error }]}>{t('vault.dontScreenshot')}</AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
             {phrase.map((g, i) => (
-              <View key={i} style={{ width: '48%', padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{i + 1}</AppText>
-                <AppText style={{ fontWeight: '700', letterSpacing: 2, color: theme.text }}>{g}</AppText>
+              <View
+                key={i}
+                style={{
+                  width: '48%',
+                  padding: spacing[3],
+                  borderRadius: radius.card,
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+              >
+                <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{i + 1}</AppText>
+                <AppText style={[typeScale.titleMedium, { color: theme.text, letterSpacing: 2 }]} tabular>
+                  {g}
+                </AppText>
               </View>
             ))}
           </View>
-          <AppText style={{ fontWeight: '600', marginTop: 8, color: theme.text }}>{t('vault.confirmThreeGroups')}</AppText>
+          <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{t('vault.confirmThreeGroups')}</AppText>
           {confirmIdx.map((idx, i) => (
-            <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <AppText style={{ width: 80, color: theme.textSecondary }}>{t('vault.groupN', { n: idx + 1 })}</AppText>
-              <TextInput
+            <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+              <AppText style={[typeScale.body, { width: 80, color: theme.textSecondary }]}>
+                {t('vault.groupN', { n: idx + 1 })}
+              </AppText>
+              <Input
                 value={answers[i]}
                 onChangeText={(v) => setAnswers((a) => a.map((x, j) => (j === i ? v : x)))}
                 placeholder={t('vault.eightDigits')}
                 keyboardType="number-pad"
-                placeholderTextColor={theme.textSecondary}
-                style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
+                style={{ flex: 1 }}
               />
             </View>
           ))}
-          <Pressable onPress={() => void confirm()} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}>
-            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.confirmAndEnable')}</AppText>}
-          </Pressable>
-          <AppText style={{ color: theme.error, ...typeScale.caption, textAlign: 'center', marginTop: 8 }}>
+          <Button
+            label={busy ? 'Securing…' : t('vault.confirmAndEnable')}
+            variant="action"
+            loading={busy}
+            onPress={() => { void confirm(); }}
+          />
+          <AppText style={[typeScale.caption, { color: theme.error, textAlign: 'center' }]}>
             {t('vault.noSkipNote')}
           </AppText>
         </>

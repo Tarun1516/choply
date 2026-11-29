@@ -8,6 +8,7 @@ export default function AuthLayout() {
       <Stack.Screen name="signup" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="vault-setup" />
+      <Stack.Screen name="vault-recover" />
     </Stack>
   );
 }

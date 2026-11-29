@@ -1,7 +1,7 @@
 // AvatarUpload: a circular avatar with a tap-to-pick-image affordance. The
 // caller handles the actual picker flow (passed as onPress).
 import { Pressable, View } from 'react-native';
-import { typeScale } from '@choply/config';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
