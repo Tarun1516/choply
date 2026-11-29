@@ -46,22 +46,22 @@ export interface CollectionSummary {
 }
 
 export function listCollections() {
-  return api.get<{ data: CollectionSummary[] }>('/collections');
+  return api.get<{ data: CollectionSummary[] }>('/recipes/collections');
 }
 
 /** FR-1.7 — create a folder/collection. */
 export function createCollection(name: string, coverUrl?: string) {
-  return api.post<{ id: string; name: string }>('/collections', { name, ...(coverUrl ? { coverUrl } : {}) }, `coll-${Date.now()}`);
+  return api.post<{ id: string; name: string }>('/recipes/collections', { name, ...(coverUrl ? { coverUrl } : {}) }, `coll-${Date.now()}`);
 }
 
 /** FR-1.7 — delete a collection (recipes themselves are untouched). */
 export function deleteCollection(id: string) {
-  return api.del<void>(`/collections/${id}`);
+  return api.del<void>(`/recipes/collections/${id}`);
 }
 
 /** FR-1.7 — one recipe into a collection. */
 export function addRecipeToCollection(collectionId: string, recipeIds: string[]) {
-  return api.post<{ ok: true }>(`/collections/${collectionId}/recipes`, { recipeIds });
+  return api.post<{ ok: true }>(`/recipes/collections/${collectionId}/recipes`, { recipeIds });
 }
 
 export function updateMe(profile: { displayName?: string; avatarUrl?: string; bio?: string }) {
@@ -398,11 +398,13 @@ export function listRecipeIngredients(recipeId: string) {
 }
 
 /** Consume via POST /pantry/consume (audited pantry_transactions, FR-8.5). */
+/** FR-8.4 — consume stock. POST /pantry/consume requires an Idempotency-Key
+ *  (idempotency() middleware); without it the server rejects with 400. */
 export function consumePantry(id: string, value: number, unit = 'g') {
   return api.post<{ data: PantryItem[] }>(
     '/pantry/consume',
     { items: [{ pantryItemId: id, quantity: { value, unit } }] },
-    `consume-${id}-${Date.now()}`,
+    `consume-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   );
 }
 

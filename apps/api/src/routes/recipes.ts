@@ -5,7 +5,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { eq, and, asc, desc, inArray, sql } from 'drizzle-orm';
+import { eq, and, asc, desc, inArray, isNull, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -53,7 +53,9 @@ const toSummary = (r: {
 
 export async function recipeRow(db: DbClient, id: string, userId: string) {
   const recipe = await db.query.recipes.findFirst({
-    where: (r, { and, eq }) => and(eq(r.id, id), eq(r.ownerId, userId)),
+    // Soft-deleted recipes are gone to every reader, including this lookup —
+    // otherwise a deleted recipe stays fetchable and re-deletable.
+    where: (r, { and, eq, isNull }) => and(eq(r.id, id), eq(r.ownerId, userId), isNull(r.deletedAt)),
   });
   if (!recipe) throw err.notFound('Recipe not found');
   return recipe;
@@ -509,7 +511,15 @@ recipeRoutes.delete('/:id', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const row = await recipeRow(db, c.req.param('id'), user.id);
-  await db.delete(s.recipes).where(and(eq(s.recipes.id, c.req.param('id')), eq(s.recipes.ownerId, user.id)));
+  // Soft delete. A hard DELETE violates the many foreign keys that point at a
+  // recipe (calendar entries, partner sessions, share links, community posts…)
+  // and 400s with "Referenced resource does not exist" for any recipe that has
+  // ever been booked or shared. `deleted_at` is the tombstone every read path
+  // already filters on, and it preserves cook history + memory recall.
+  await db
+    .update(s.recipes)
+    .set({ deletedAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(s.recipes.id, c.req.param('id')), eq(s.recipes.ownerId, user.id)));
   // FR-7.7: workspace-scoped deletions land in the audit log (Team retention
   // rules apply); personal deletions carry no workspace and are skipped.
   const wsId = (row as { workspaceId?: string | null } | undefined)?.workspaceId ?? null;
@@ -558,7 +568,12 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
   const skipped = body.ids.filter((id) => !ownedIds.has(id));
 
   if (body.op === 'delete') {
-    await db.delete(s.recipes).where(and(eq(s.recipes.ownerId, user.id), inArray(s.recipes.id, [...ownedIds])));
+    // Soft delete (same reason as DELETE /:id): a hard delete trips the FKs
+    // that calendar entries / sessions / share links hold on the recipe.
+    await db
+      .update(s.recipes)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(s.recipes.ownerId, user.id), isNull(s.recipes.deletedAt), inArray(s.recipes.id, [...ownedIds])));
   } else if (body.op === 'addToCollection') {
     const existing = await db.query.collectionRecipes.findMany({
       where: (cr, { and, eq, inArray }) => and(eq(cr.collectionId, body.collectionId!), inArray(cr.recipeId, [...ownedIds])),
