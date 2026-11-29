@@ -284,7 +284,7 @@
     "scalingFailed": "बदलाव असफल",
     "deleteConfirmTitle": "रेसिपी मिटाओ?",
     "deleteConfirmBody": "एह वापस नेईं हो सकदा।",
-    "couldNotDelete": "मिटाई नेईं सकेआ",
+    "couldNotDelete": "हटाया नेईं जा सकेआ",
     "planAMeal": "खाने दी योजना बनाओ",
     "planned": "योजना बनेआ",
     "bookedFor": "{{slot}} लेई बुक — अपने कैलेंडर च दिखो।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "एह किन्ने लोकेंगी परोसेगा?",
     "shareCookTogether": "साझा करो / कठे पकाओ",
     "couldNotStartSearch": "खोज शुरू नेईं होई सकेआ",
-    "findSimilar": "मिलदा-जुलदा लभो",
-    "editRecipe": "रेसिपी बदलो",
+    "findSimilar": "समान खोजो",
+    "editRecipe": "संपादित करो",
     "newRecipe": "नवीं रेसिपी",
     "titlePlaceholder": "रेसिपी दा नां",
     "cuisine": "व्यंजन",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपी साझा करो",
+    "deleteRecipe": "रेसिपी हटाओ",
+    "deleteTitle": "एह् रेसिपी हटाओ?",
+    "deleteBody": "“{{title}}” तुंदी लायब्रेरी चों हटाई जाग।"
   },
   "partner": {
     "setup": "रसोई साथी सेटअप",

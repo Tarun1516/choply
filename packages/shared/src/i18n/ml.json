@@ -255,8 +255,8 @@
     "howManyWillThisServe": "ഇത് എത്ര പേർക്ക് തികയും?",
     "shareCookTogether": "പങ്കിടൂ / ഒന്നിച്ച് വെക്കൂ",
     "couldNotStartSearch": "തിരച്ചിൽ തുടങ്ങാനായില്ല",
-    "findSimilar": "സമാനമായത് കണ്ടെത്തൂ",
-    "editRecipe": "റെസിപ്പി തിരുത്തൂ",
+    "findSimilar": "സമാനമായത് കണ്ടെത്തുക",
+    "editRecipe": "തിരുത്തുക",
     "newRecipe": "പുതിയ റെസിപ്പി",
     "titlePlaceholder": "റെസിപ്പി തലക്കെട്ട്",
     "cuisine": "പാചകരീതി",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "റെസിപ്പി പങ്കിടുക",
+    "deleteRecipe": "റെസിപ്പി ഇല്ലാതാക്കുക",
+    "deleteTitle": "ഈ റെസിപ്പി ഇല്ലാതാക്കണോ?",
+    "deleteBody": "“{{title}}” ലൈബ്രറിയിൽ നിന്ന് നീക്കും."
   },
   "partner": {
     "setup": "പാചക സഹായി സജ്ജീകരണം",

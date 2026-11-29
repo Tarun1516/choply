@@ -284,7 +284,7 @@
     "scalingFailed": "परोसन मिलाओ बाय होब् लेना",
     "deleteConfirmTitle": "रेसिपि मेटाओ मे?",
     "deleteConfirmBody": "नोवा दोहड़ा बाय होब् आ।",
-    "couldNotDelete": "मेटाओ बाय होब् लेना",
+    "couldNotDelete": "ᱢᱮᱥᱟᱭ ᱵᱟᱝ ᱦᱩᱭ ᱞᱮᱱᱟ",
     "planAMeal": "जोम रेः योजना बेनाओ",
     "planned": "योजना बेनाओ एना",
     "bookedFor": "{{slot}} लगित् बुक एना — आमाः केलेण्डर रे ञेल मे।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "नोवा तिन होड़ लगित् सेने?",
     "shareCookTogether": "हाटिन / मिद् ते इसिन मे",
     "couldNotStartSearch": "पनजा एहोब बाय होब् लेना",
-    "findSimilar": "लेकान पनजा मे",
-    "editRecipe": "रेसिपि सुधार मे",
+    "findSimilar": "ᱢᱤᱫ ᱞᱮᱠᱟᱱ ᱥᱮᱸᱫᱽᱨᱟᱭ ᱢᱮ",
+    "editRecipe": "ᱥᱟᱯᱲᱟᱣ ᱢᱮ",
     "newRecipe": "नावा रेसिपि",
     "titlePlaceholder": "रेसिपि ञुतुम",
     "cuisine": "व्यंजन",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "ᱨᱮᱥᱤᱯᱤ ᱦᱟᱹᱴᱤᱧ ᱢᱮ",
+    "deleteRecipe": "ᱨᱮᱥᱤᱯᱤ ᱢᱮᱥᱟᱭ ᱢᱮ",
+    "deleteTitle": "ᱱᱚᱶᱟ ᱨᱮᱥᱤᱯᱤ ᱢᱮᱥᱟᱭ ᱢᱮ?",
+    "deleteBody": "“{{title}}” ᱟᱢᱟᱜ ᱞᱟᱭᱵᱽᱨᱮᱨᱤ ᱠᱷᱚᱱ ᱚᱪᱚᱜᱽ ᱦᱩᱭᱩᱜᱼᱟ᱾"
   },
   "partner": {
     "setup": "कुकिंग पार्टनर सेटअप",

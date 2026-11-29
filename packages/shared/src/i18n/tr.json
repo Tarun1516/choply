@@ -295,8 +295,8 @@
     "howManyWillThisServe": "Kaç kişilik olacak?",
     "shareCookTogether": "Paylaş / Birlikte pişir",
     "couldNotStartSearch": "Arama başlatılamadı",
-    "findSimilar": "Benzerini bul",
-    "editRecipe": "Tarifi düzenle",
+    "findSimilar": "Benzer bul",
+    "editRecipe": "Düzenle",
     "newRecipe": "Yeni tarif",
     "titlePlaceholder": "Tarif başlığı",
     "cuisine": "Mutfak",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Tarifi paylaş",
+    "deleteRecipe": "Tarifi sil",
+    "deleteTitle": "Bu tarif silinsin mi?",
+    "deleteBody": "“{{title}}” kitaplığından kaldırılacak."
   },
   "partner": {
     "setup": "Pişirme Partneri kurulumu",

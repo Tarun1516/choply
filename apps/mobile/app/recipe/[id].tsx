@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, Pressable } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -9,11 +9,12 @@ import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
 import { Screen, SectionHeader, StatusPill, Meta, IconButton } from '@/components/ui';
 import { useAudioPlayer } from 'expo-audio';
-import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, type RecipeDetail } from '@/lib/endpoints';
+import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, deleteRecipe, type RecipeDetail } from '@/lib/endpoints';
 import { useEndpoint, useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
 import OfflineBanner from '@/components/OfflineBanner';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { t } from '@/lib/i18n';
 import { useUnits } from '@/lib/useUnits';
 import { useLocalizedIngredientName } from '@/lib/ingredientNames';
 
@@ -87,6 +88,33 @@ export default function RecipeDetailScreen() {
   const scale = servings / (recipe.servings || 2);
   const total = (recipe.prepMinutes || 0) + (recipe.cookMinutes || 0);
 
+  // FR-2.6: hand the discovery chat a seeded prompt about this recipe.
+  // /ai/chat/[id] reads `seedAsk` + `contextRecipeId`; the AI tab creates the
+  // chat row and forwards them, so we route there with the seed attached.
+  const findSimilar = useCallback(() => {
+    router.push({
+      pathname: '/(tabs)/ai',
+      params: { seedAsk: `Find recipes similar to "${recipe.title}"`, contextRecipeId: recipe.id },
+    });
+  }, [recipe.title, recipe.id]);
+
+  // FR-1.5: delete the recipe (soft delete server-side) then leave the screen.
+  const doDelete = useCallback(() => {
+    Alert.alert(t('recipe.deleteTitle'), t('recipe.deleteBody', { title: recipe.title }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteRecipe(recipe.id);
+            router.replace('/(tabs)/library');
+          } catch (e) { Alert.alert(t('recipe.couldNotDelete'), errorMessage(e)); }
+        },
+      },
+    ]);
+  }, [recipe.id, recipe.title]);
+
   return (
     <Screen>
       <ChoplyTopBar />
@@ -97,7 +125,13 @@ export default function RecipeDetailScreen() {
           <View style={{ flex: 1, gap: 12 }}>
             <AppText variant="display">{recipe.title}</AppText>
           </View>
-          <IconButton name="share" label="Share recipe" onPress={() => router.push({ pathname: '/recipe/share', params: { id: recipe.id } })} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <IconButton name="share" label={t('recipe.shareRecipe')} onPress={() => router.push({ pathname: '/recipe/share', params: { id: recipe.id } })} />
+            {/* FR-1.5 — edit an existing recipe (the editor already handles updates). */}
+            <IconButton name="sliders-horizontal" label={t('recipe.editRecipe')} onPress={() => router.push({ pathname: '/recipe/edit', params: { id: recipe.id } })} />
+            {/* FR-2.6 — discovery: find recipes similar to this one. */}
+            <IconButton name="search" label={t('recipe.findSimilar')} onPress={findSimilar} />
+          </View>
         </View>
         <View style={styles.metaRow}>
           {recipe.cuisine ? <StatusPill icon="soup" label={recipe.cuisine} tone="neutral" /> : null}
@@ -198,6 +232,9 @@ export default function RecipeDetailScreen() {
 
       <View style={styles.actions}>
         <Button label="Schedule" variant="ink" onPress={() => router.push('/(tabs)/calendar')} style={styles.action} />
+        <Pressable onPress={doDelete} accessibilityRole="button" accessibilityLabel={t('recipe.deleteRecipe')} style={{ alignSelf: 'center', paddingVertical: 12 }}>
+          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('recipe.deleteRecipe')}</AppText>
+        </Pressable>
         <Button label="Add to pantry" variant="outline" onPress={addToPantry} style={styles.action} />
       </View>
     </Screen>

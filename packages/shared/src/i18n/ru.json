@@ -296,7 +296,7 @@
     "shareCookTogether": "Поделиться / Готовить вместе",
     "couldNotStartSearch": "Не удалось начать поиск",
     "findSimilar": "Найти похожие",
-    "editRecipe": "Изменить рецепт",
+    "editRecipe": "Изменить",
     "newRecipe": "Новый рецепт",
     "titlePlaceholder": "Название рецепта",
     "cuisine": "Кухня",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Поделиться рецептом",
+    "deleteRecipe": "Удалить рецепт",
+    "deleteTitle": "Удалить этот рецепт?",
+    "deleteBody": "«{{title}}» будет удалён из библиотеки."
   },
   "partner": {
     "setup": "Настройка Cooking Partner",

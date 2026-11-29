@@ -284,7 +284,7 @@
     "scalingFailed": "调整份量失败",
     "deleteConfirmTitle": "删除这道食谱？",
     "deleteConfirmBody": "删除后无法恢复。",
-    "couldNotDelete": "删除失败",
+    "couldNotDelete": "无法删除",
     "planAMeal": "计划一餐",
     "planned": "已计划",
     "bookedFor": "已预订 {{slot}}——去日历查看吧。",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "这道够几个人吃？",
     "shareCookTogether": "分享 / 一起做",
     "couldNotStartSearch": "搜索启动失败",
-    "findSimilar": "找相似",
-    "editRecipe": "编辑食谱",
+    "findSimilar": "查找相似",
+    "editRecipe": "编辑",
     "newRecipe": "新食谱",
     "titlePlaceholder": "食谱标题",
     "cuisine": "菜系",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "分享食谱",
+    "deleteRecipe": "删除食谱",
+    "deleteTitle": "删除此食谱？",
+    "deleteBody": "“{{title}}”将从您的资料库中移除。"
   },
   "partner": {
     "setup": "烹饪伙伴设置",

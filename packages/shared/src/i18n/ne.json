@@ -295,8 +295,8 @@
     "howManyWillThisServe": "यो कति जनालाई पुग्छ?",
     "shareCookTogether": "सेयर / सँगै पकाउनुहोस्",
     "couldNotStartSearch": "खोज सुरु गर्न सकिएन",
-    "findSimilar": "मिल्दोजुल्दो खोज्नुहोस्",
-    "editRecipe": "रेसिपी सम्पादन गर्नुहोस्",
+    "findSimilar": "समान खोज्नुहोस्",
+    "editRecipe": "सम्पादन गर्नुहोस्",
     "newRecipe": "नयाँ रेसिपी",
     "titlePlaceholder": "रेसिपीको शीर्षक",
     "cuisine": "परिकार",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपी साझा गर्नुहोस्",
+    "deleteRecipe": "रेसिपी मेट्नुहोस्",
+    "deleteTitle": "यो रेसिपी मेट्ने?",
+    "deleteBody": "“{{title}}” तपाईंको लाइब्रेरीबाट हटाइनेछ।"
   },
   "partner": {
     "setup": "कुकिङ पार्टनर सेटअप",

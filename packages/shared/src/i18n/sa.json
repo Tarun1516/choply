@@ -284,7 +284,7 @@
     "scalingFailed": "स्केलिंग् असफलम् अभवत्",
     "deleteConfirmTitle": "नुस्खा विलोपयन्तु ?",
     "deleteConfirmBody": "एतत् निवर्तयितुं न शक्यते।",
-    "couldNotDelete": "लोपयितुं न शक्तवान्",
+    "couldNotDelete": "अपनयितुं न शक्यते",
     "planAMeal": "भोजनस्य योजनां कुर्वन्तु",
     "planned": "योजनाकृतम्",
     "bookedFor": "{{slot}} कृते बुकं कृतम् — भवतः पञ्चाङ्गे पश्यन्तु ।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "एतत् कति सेविष्यति ?",
     "shareCookTogether": "साझां कुर्वन्तु / एकत्र पचन्तु",
     "couldNotStartSearch": "अन्वेषणं आरभुं न शक्तवान्",
-    "findSimilar": "तत्सदृशं ज्ञातव्यम्",
-    "editRecipe": "नुस्खा सम्पादयतु",
+    "findSimilar": "समानम् अन्विष्य",
+    "editRecipe": "सम्पादय",
     "newRecipe": "नवीन नुस्खा",
     "titlePlaceholder": "नुस्खा शीर्षक",
     "cuisine": "भोजनम्",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "पाकविधिं साझां कुरु",
+    "deleteRecipe": "पाकविधिं अपनय",
+    "deleteTitle": "इमां पाकविधिं अपनयामि?",
+    "deleteBody": "“{{title}}” भवतः पुस्तकालयात् अपनीयते।"
   },
   "partner": {
     "setup": "पाककला भागीदार सेटअप",

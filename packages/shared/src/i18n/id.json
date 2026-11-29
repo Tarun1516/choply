@@ -284,7 +284,7 @@
     "scalingFailed": "Penyesuaian porsi gagal",
     "deleteConfirmTitle": "Hapus resep?",
     "deleteConfirmBody": "Ini tidak bisa dibatalkan.",
-    "couldNotDelete": "Tidak bisa menghapus",
+    "couldNotDelete": "Tidak dapat menghapus",
     "planAMeal": "Rencanakan makan",
     "planned": "Terjadwal",
     "bookedFor": "Dijadwalkan {{slot}} — lihat di kalendermu.",
@@ -296,7 +296,7 @@
     "shareCookTogether": "Bagikan / Masak bareng",
     "couldNotStartSearch": "Tidak bisa memulai pencarian",
     "findSimilar": "Cari yang mirip",
-    "editRecipe": "Ubah resep",
+    "editRecipe": "Edit",
     "newRecipe": "Resep baru",
     "titlePlaceholder": "Judul resep",
     "cuisine": "Masakan",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Bagikan resep",
+    "deleteRecipe": "Hapus resep",
+    "deleteTitle": "Hapus resep ini?",
+    "deleteBody": "“{{title}}” akan dihapus dari perpustakaan Anda."
   },
   "partner": {
     "setup": "Siapkan Teman Masak",

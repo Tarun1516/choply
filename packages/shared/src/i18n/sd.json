@@ -284,7 +284,7 @@
     "scalingFailed": "ترتيب ناڪام ٿي",
     "deleteConfirmTitle": "ريسيپي ڊيليٽ ڪجي؟",
     "deleteConfirmBody": "هي واپس نه ٿي سگهندو.",
-    "couldNotDelete": "ڊيليٽ نه ڪري سگهيو",
+    "couldNotDelete": "ڊاهي نه سگهيو",
     "planAMeal": "ماني جو منصوبو ٺاهيو",
     "planned": "منصوبو ٺهيل",
     "bookedFor": "{{slot}} لاءِ بڪ ٿيو — پنهنجي ڪئلينڊر ۾ ڏسو.",
@@ -296,7 +296,7 @@
     "shareCookTogether": "شيئر / گڏجي پچايو",
     "couldNotStartSearch": "ڳولا شروع نه ڪري سگهيو",
     "findSimilar": "ملندڙ ڳوليو",
-    "editRecipe": "ريسيپي ايڊٽ ڪريو",
+    "editRecipe": "ترميم ڪريو",
     "newRecipe": "نئين ريسيپي",
     "titlePlaceholder": "ريسيپي جو عنوان",
     "cuisine": "کاڌي جو انداز",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "ريپ شيئر ڪريو",
+    "deleteRecipe": "ريپ ڊاهيو",
+    "deleteTitle": "هي ريپ ڊاهيو؟",
+    "deleteBody": "“{{title}}” توهان جي لائبريري مان هٽايو ويندو."
   },
   "partner": {
     "setup": "ڪوڪنگ پارٽنر سيٽ اپ",

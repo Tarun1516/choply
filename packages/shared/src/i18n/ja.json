@@ -256,7 +256,7 @@
     "shareCookTogether": "共有 / 一緒に作る",
     "couldNotStartSearch": "検索を開始できませんでした",
     "findSimilar": "似たレシピを探す",
-    "editRecipe": "レシピを編集",
+    "editRecipe": "編集",
     "newRecipe": "新しいレシピ",
     "titlePlaceholder": "レシピ名",
     "cuisine": "ジャンル",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "レシピを共有",
+    "deleteRecipe": "レシピを削除",
+    "deleteTitle": "このレシピを削除しますか？",
+    "deleteBody": "「{{title}}」をライブラリから削除します。"
   },
   "partner": {
     "setup": "調理パートナーの設定",

@@ -1,8 +1,8 @@
 // AI Discovery tab (F2): chat history list; chat streams land in ai/chat/[id].
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { listChats, type ChatBrief } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -31,14 +31,29 @@ export default function AiTabScreen() {
     void load();
   }, [load]);
 
-  const newChat = useCallback(async () => {
+  // FR-2.6: arriving from a recipe's "Find similar" carries a seed prompt and
+  // the source recipe. Create the chat row and forward both to the chat screen.
+  const { seedAsk, contextRecipeId } = useLocalSearchParams<{ seedAsk?: string; contextRecipeId?: string }>();
+  const newChat = useCallback(async (seed?: string) => {
     try {
       const res = await api.post<{ id: string }>('/ai/chats', {});
-      router.push(`/ai/chat/${res.id}`);
+      const params = new URLSearchParams();
+      if (seed) params.set('seedAsk', seed);
+      if (contextRecipeId) params.set('contextRecipeId', contextRecipeId);
+      const qs = params.toString();
+      router.push(`/ai/chat/${res.id}${qs ? `?${qs}` : ''}` as never);
     } catch (e) {
       Alert.alert(t('ai.couldNotStartChat'), e instanceof Error ? e.message : t('errors.unknown'));
     }
-  }, []);
+  }, [contextRecipeId]);
+
+  // A seed from "Find similar" opens a chat with the question pre-loaded once.
+  const seedOpened = useRef(false);
+  useEffect(() => {
+    if (!seedAsk || seedOpened.current) return;
+    seedOpened.current = true;
+    void newChat(seedAsk);
+  }, [seedAsk, newChat]);
 
   return (
     <FlatList
@@ -54,7 +69,7 @@ export default function AiTabScreen() {
               <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('ai.allHistory')}</AppText>
             </Pressable>
           </View>
-          <Pressable onPress={newChat} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
+          <Pressable onPress={() => void newChat()} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }}>
             <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>+ {t('ai.newChat')}</AppText>
           </Pressable>
         </View>

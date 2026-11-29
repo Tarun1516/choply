@@ -255,8 +255,8 @@
     "howManyWillThisServe": "हे किती जणांना पुरेल?",
     "shareCookTogether": "शेअर / एकत्र शिजवा",
     "couldNotStartSearch": "शोध सुरू झाला नाही",
-    "findSimilar": "सारखे शोधा",
-    "editRecipe": "रेसिपी संपादित करा",
+    "findSimilar": "समान शोधा",
+    "editRecipe": "संपादित करा",
     "newRecipe": "नवीन रेसिपी",
     "titlePlaceholder": "रेसिपीचे नाव",
     "cuisine": "पाकशैली",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपी शेअर करा",
+    "deleteRecipe": "रेसिपी हटवा",
+    "deleteTitle": "ही रेसिपी हटवायची?",
+    "deleteBody": "“{{title}}” तुमच्या लायब्ररीतून हटवली जाईल."
   },
   "partner": {
     "setup": "स्वयंपाक सोबती सेटअप",

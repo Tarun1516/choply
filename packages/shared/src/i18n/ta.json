@@ -255,8 +255,8 @@
     "howManyWillThisServe": "இது எத்தனை பேருக்குப் பரிமாறும்?",
     "shareCookTogether": "பகிர் / சேர்ந்து சமை",
     "couldNotStartSearch": "தேடலைத் தொடங்க முடியவில்லை",
-    "findSimilar": "இதுபோன்றதைக் காண்க",
-    "editRecipe": "குறிப்பைத் திருத்துக",
+    "findSimilar": "ஒத்தவற்றைத் தேடு",
+    "editRecipe": "திருத்து",
     "newRecipe": "புதிய குறிப்பு",
     "titlePlaceholder": "குறிப்புத் தலைப்பு",
     "cuisine": "சமையல் வகை",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "குறிப்பைப் பகிர்",
+    "deleteRecipe": "குறிப்பை நீக்கு",
+    "deleteTitle": "இந்தக் குறிப்பை நீக்கவா?",
+    "deleteBody": "“{{title}}” உங்கள் நூலகத்திலிருந்து நீக்கப்படும்."
   },
   "partner": {
     "setup": "சமையல் துணை அமைப்பு",

@@ -284,7 +284,7 @@
     "scalingFailed": "जरा सोलायनाय जाया",
     "deleteConfirmTitle": "रेसिपीखौ डिलिट खालामगोन नामा?",
     "deleteConfirmBody": "बेखौ फिन लाबोनो हानाय नङा।",
-    "couldNotDelete": "डिलिट जाया",
+    "couldNotDelete": "मुखा हाया",
     "planAMeal": "मैथाय थियारि खालाम",
     "planned": "थियारि जाबाय",
     "bookedFor": "{{slot}} आव बुक जाबाय — क्यालेन्डारआव नाय।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "बेयो बेसेब सुबुंनो होगोन?",
     "shareCookTogether": "रानलाय / जयै आखाइ खालाम",
     "couldNotStartSearch": "नागिरनाय जागायनो हाया",
-    "findSimilar": "बायदि रोखोम नागिर",
-    "editRecipe": "रेसिपी सोलाय",
+    "findSimilar": "गोरोबनाय नागिर",
+    "editRecipe": "सोलाय",
     "newRecipe": "गोदान रेसिपी",
     "titlePlaceholder": "रेसिपीनि मुं",
     "cuisine": "आखाइ बादा",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपि रुजु",
+    "deleteRecipe": "रेसिपि मुखा",
+    "deleteTitle": "बे रेसिपि मुखा?",
+    "deleteBody": "“{{title}}” नोंनि लाइब्रेरीनिफ्राय लावगोन।"
   },
   "partner": {
     "setup": "आखाइ लोगोनि थियारि",

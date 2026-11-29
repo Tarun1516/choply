@@ -295,8 +295,8 @@
     "howManyWillThisServe": "Món này cho mấy người ăn?",
     "shareCookTogether": "Chia sẻ / Cùng nấu",
     "couldNotStartSearch": "Không thể bắt đầu tìm kiếm",
-    "findSimilar": "Tìm món tương tự",
-    "editRecipe": "Sửa công thức",
+    "findSimilar": "Tìm tương tự",
+    "editRecipe": "Sửa",
     "newRecipe": "Công thức mới",
     "titlePlaceholder": "Tên công thức",
     "cuisine": "Ẩm thực",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Chia sẻ công thức",
+    "deleteRecipe": "Xóa công thức",
+    "deleteTitle": "Xóa công thức này?",
+    "deleteBody": "“{{title}}” sẽ bị xóa khỏi thư viện."
   },
   "partner": {
     "setup": "Thiết lập Đồng hành Nấu ăn",

@@ -244,7 +244,7 @@
     "scalingFailed": "પ્રમાણ બદલવું નિષ્ફળ",
     "deleteConfirmTitle": "રેસિપી કાઢવી?",
     "deleteConfirmBody": "આ પાછું વાળી શકાશે નહીં.",
-    "couldNotDelete": "કાઢી શકાયું નહીં",
+    "couldNotDelete": "દૂર કરી શકાઈ નહીં",
     "planAMeal": "ભોજન આયોજન કરો",
     "planned": "આયોજિત",
     "bookedFor": "{{slot}} માટે બુક — કૅલેન્ડરમાં જુઓ.",
@@ -255,8 +255,8 @@
     "howManyWillThisServe": "આ કેટલાને પૂરું પડશે?",
     "shareCookTogether": "શેર કરો / સાથે બનાવો",
     "couldNotStartSearch": "શોધ શરૂ થઈ શકી નહીં",
-    "findSimilar": "મળતું શોધો",
-    "editRecipe": "રેસિપી સુધારો",
+    "findSimilar": "સમાન શોધો",
+    "editRecipe": "સંપાદિત કરો",
     "newRecipe": "નવી રેસિપી",
     "titlePlaceholder": "રેસિપી શીર્ષક",
     "cuisine": "વાનગી શૈલી",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "રેસિપી શેર કરો",
+    "deleteRecipe": "રેસિપી દૂર કરો",
+    "deleteTitle": "આ રેસિપી દૂર કરવી?",
+    "deleteBody": "“{{title}}” તમારી લાઇબ્રેરીમાંથી દૂર કરવામાં આવશે."
   },
   "partner": {
     "setup": "રસોઈ સાથીદાર સેટઅપ",

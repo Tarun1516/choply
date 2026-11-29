@@ -2,9 +2,9 @@
 // servings, prep/cook time, cuisine/course, diet tags, per-step timers, notes —
 // plus the link-import path. Every field writes to the createRecipe contract
 // (packages/shared/src/schemas/recipe.ts).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Alert, ScrollView, Pressable, Image } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
@@ -13,9 +13,10 @@ import Input from '@/components/Input';
 import Icon from '@/components/Icon';
 import { Screen, SectionHeader, Meta } from '@/components/ui';
 import { LoadError } from '@/components/LoadError';
-import { createRecipe, listImports, uploadStepMedia } from '@/lib/endpoints';
+import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { t } from '@/lib/i18n';
 import { radius, spacing } from '@/lib/theme/tokens';
 
 type ImportState = 'idle' | 'working' | 'ready' | 'needs_review' | 'failed';
@@ -43,6 +44,39 @@ export default function RecipeEditScreen() {
   const [importNote, setImportNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // FR-1.5 edit mode: opening with ?id= hydrates the form and saves via PATCH
+  // instead of POST, so an existing recipe can be changed rather than cloned.
+  const { id: editId } = useLocalSearchParams<{ id?: string }>();
+  const isEdit = Boolean(editId);
+  const [hydrating, setHydrating] = useState(Boolean(editId));
+
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const r = await fetchRecipe(editId);
+        if (cancelled) return;
+        setTitle(r.title);
+        setDescription(r.description ?? '');
+        setServings(r.servings ?? 2);
+        setPrepMinutes(r.prepMinutes ? String(r.prepMinutes) : '');
+        setCookMinutes(r.cookMinutes ? String(r.cookMinutes) : '');
+        setCuisine(r.cuisine ?? '');
+        setIngredientsText((r.ingredients ?? []).map((i) => [i.name, i.quantity != null ? `${i.quantity}${i.unit ? ` ${i.unit}` : ''}` : null].filter(Boolean).join(' — ')).join('\n'));
+        setMethodText((r.steps ?? []).map((st) => st.text).join('\n'));
+        setTimers(Object.fromEntries((r.steps ?? []).map((st, i) => [i, st.timerMinutes ? String(st.timerMinutes) : ''])));
+        setNotes(r.notes ?? '');
+        setDietTags(r.dietTags ?? []);
+        setCoverUrl(r.coverUrl ?? null);
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      } finally {
+        if (!cancelled) setHydrating(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [editId]);
 
   const parseLines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 
@@ -122,7 +156,7 @@ export default function RecipeEditScreen() {
     setSaving(true);
     setError(null);
     try {
-      const created = await createRecipe({
+      const payload = {
         title: title.trim(),
         ...(description.trim() ? { description: description.trim() } : {}),
         servings,
@@ -134,11 +168,17 @@ export default function RecipeEditScreen() {
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         dietTags,
         ...(coverUrl ? { coverUrl } : {}),
-        source: { type: 'manual' },
+        source: { type: 'manual' as const },
         tags: [],
         vaultEncrypted: false,
-      });
-      router.replace(`/recipe/${created.id}`);
+      };
+      if (isEdit && editId) {
+        await updateRecipe(editId, payload);
+        router.replace(`/recipe/${editId}`);
+      } else {
+        const created = await createRecipe(payload);
+        router.replace(`/recipe/${created.id}`);
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -155,7 +195,7 @@ export default function RecipeEditScreen() {
     <Screen>
       <ChoplyTopBar />
       <View style={styles.heading}>
-        <AppText variant="display">Add a recipe</AppText>
+        <AppText variant="display">{isEdit ? t('recipe.editRecipe') : t('library.addRecipe')}</AppText>
         <Meta>Import from a link or write it yourself</Meta>
       </View>
 

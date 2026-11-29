@@ -284,7 +284,7 @@
     "scalingFailed": "सकअलइनग असफल",
     "deleteConfirmTitle": "रेसिपी हटाऊ?",
     "deleteConfirmBody": "ई वापस नहि होयत।",
-    "couldNotDelete": "सकैत नहि हटाऊ",
+    "couldNotDelete": "हटाएल नहि भेल",
     "planAMeal": "प्लान a खाना",
     "planned": "पलअननएड",
     "bookedFor": "बऊकएड लेल {{slot}} — देखू इत मे अहाँक कैलेंडर.",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "कना कतेक होयत ई परोसू?",
     "shareCookTogether": "साझा करू / बनाऊ तओगएथएर",
     "couldNotStartSearch": "सकैत नहि शुरू करू खोजू",
-    "findSimilar": "खोजू सइमइलअर",
-    "editRecipe": "बदलू रेसिपी",
+    "findSimilar": "समान खोजू",
+    "editRecipe": "संपादित करू",
     "newRecipe": "नव रेसिपी",
     "titlePlaceholder": "रेसिपी तइतलए",
     "cuisine": "व्यंजन",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपी साझा करू",
+    "deleteRecipe": "रेसिपी हटाउ",
+    "deleteTitle": "ई रेसिपी हटाउ?",
+    "deleteBody": "“{{title}}” अहाँक लाइब्रेरी सँ हटा देल जायत।"
   },
   "partner": {
     "setup": "रसोई संगी सेटअप",

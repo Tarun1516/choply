@@ -284,7 +284,7 @@
     "scalingFailed": "인분 조절에 실패했어요",
     "deleteConfirmTitle": "레시피를 삭제할까요?",
     "deleteConfirmBody": "되돌릴 수 없어요.",
-    "couldNotDelete": "삭제하지 못했어요",
+    "couldNotDelete": "삭제할 수 없습니다",
     "planAMeal": "식사 계획하기",
     "planned": "계획됨",
     "bookedFor": "{{slot}}에 예약됐어요 — 캘린더에서 확인해보세요.",
@@ -296,7 +296,7 @@
     "shareCookTogether": "공유 / 함께 요리",
     "couldNotStartSearch": "검색을 시작하지 못했어요",
     "findSimilar": "비슷한 레시피 찾기",
-    "editRecipe": "레시피 수정",
+    "editRecipe": "편집",
     "newRecipe": "새 레시피",
     "titlePlaceholder": "레시피 제목",
     "cuisine": "요리 종류",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "레시피 공유",
+    "deleteRecipe": "레시피 삭제",
+    "deleteTitle": "이 레시피를 삭제할까요?",
+    "deleteBody": "“{{title}}”이(가) 라이브러리에서 삭제됩니다."
   },
   "partner": {
     "setup": "쿠킹 파트너 설정",

@@ -284,7 +284,7 @@
     "scalingFailed": "স্কেলিং বিফল হ'ল",
     "deleteConfirmTitle": "ৰেচিপি মচি পেলাওক?",
     "deleteConfirmBody": "এইটো বাতিল কৰিব নোৱাৰি।",
-    "couldNotDelete": "মচি পেলাব পৰা নগ'ল",
+    "couldNotDelete": "মচিব পৰা নগ'ল",
     "planAMeal": "খাদ্যৰ পৰিকল্পনা কৰক",
     "planned": "পৰিকল্পিত",
     "bookedFor": "{{slot}} ৰ বাবে বুকিং কৰা হৈছে — আপোনাৰ কেলেণ্ডাৰত চাওক।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "এইটোৱে কিমানক সেৱা আগবঢ়াব?",
     "shareCookTogether": "শ্বেয়াৰ কৰক / একেলগে ৰান্ধক",
     "couldNotStartSearch": "সন্ধান আৰম্ভ কৰিব পৰা নগ'ল",
-    "findSimilar": "অনুৰূপ বিচাৰি উলিয়াওক",
-    "editRecipe": "ৰেচিপি সম্পাদনা কৰক",
+    "findSimilar": "একে ধৰণৰ বিচাৰি উলিয়াওক",
+    "editRecipe": "সম্পাদনা কৰক",
     "newRecipe": "নতুন ৰেচিপি",
     "titlePlaceholder": "ৰেচিপিৰ শিৰোনাম",
     "cuisine": "ৰান্ধনীশাল",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "ৰেচিপি শেয়াৰ কৰক",
+    "deleteRecipe": "ৰেচিপি মচক",
+    "deleteTitle": "এই ৰেচিপি মচক?",
+    "deleteBody": "“{{title}}” আপোনাৰ লাইব্ৰেৰীৰ পৰা আঁতৰোৱা হ'ব।"
   },
   "partner": {
     "setup": "ৰন্ধন অংশীদাৰ ছেটআপ",

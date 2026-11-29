@@ -244,7 +244,7 @@
     "scalingFailed": "ಪ್ರಮಾಣ ಬದಲಾವಣೆ ವಿಫಲವಾಯಿತು",
     "deleteConfirmTitle": "ರೆಸಿಪಿ ಅಳಿಸಬೇಕೆ?",
     "deleteConfirmBody": "ಇದನ್ನು ರದ್ದು ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.",
-    "couldNotDelete": "ಅಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+    "couldNotDelete": "ಅಳಿಸಲಾಗಲಿಲ್ಲ",
     "planAMeal": "ಊಟ ಯೋಜಿಸಿ",
     "planned": "ಯೋಜಿಸಲಾಗಿದೆ",
     "bookedFor": "{{slot}} ಗಾಗಿ ಬುಕ್ ಆಗಿದೆ — ನಿಮ್ಮ ಕ್ಯಾಲೆಂಡರ್‌ನಲ್ಲಿ ನೋಡಿ.",
@@ -255,8 +255,8 @@
     "howManyWillThisServe": "ಇದು ಎಷ್ಟು ಜನಕ್ಕೆ ಸಾಕಾಗುತ್ತದೆ?",
     "shareCookTogether": "ಹಂಚಿಕೊಳ್ಳಿ / ಜೊತೆಗೆ ಬೇಯಿಸಿ",
     "couldNotStartSearch": "ಹುಡುಕಾಟ ಪ್ರಾರಂಭಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-    "findSimilar": "ಹೋಲುವಂತಹದ್ದು ಹುಡುಕಿ",
-    "editRecipe": "ರೆಸಿಪಿ ಸಂಪಾದಿಸಿ",
+    "findSimilar": "ಸಮಾನವಾದವನ್ನು ಹುಡುಕಿ",
+    "editRecipe": "ಸಂಪಾದಿಸಿ",
     "newRecipe": "ಹೊಸ ರೆಸಿಪಿ",
     "titlePlaceholder": "ರೆಸಿಪಿ ಶೀರ್ಷಿಕೆ",
     "cuisine": "ಪಾಕಶೈಲಿ",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "ರೆಸಿಪಿ ಹಂಚಿಕೊಳ್ಳಿ",
+    "deleteRecipe": "ರೆಸಿಪಿ ಅಳಿಸಿ",
+    "deleteTitle": "ಈ ರೆಸಿಪಿ ಅಳಿಸುವುದೇ?",
+    "deleteBody": "“{{title}}” ನಿಮ್ಮ ಲೈಬ್ರರಿಯಿಂದ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ."
   },
   "partner": {
     "setup": "ಅಡುಗೆ ಸಂಗಾತಿ ಹೊಂದಾಣಿಕೆ",

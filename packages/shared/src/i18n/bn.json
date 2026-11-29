@@ -255,8 +255,8 @@
     "howManyWillThisServe": "এটা কজনকে পরিবেশন করবে?",
     "shareCookTogether": "শেয়ার / একসাথে রাঁধুন",
     "couldNotStartSearch": "খোঁজ শুরু করা যায়নি",
-    "findSimilar": "একই রকম খুঁজুন",
-    "editRecipe": "রেসিপি সম্পাদনা করুন",
+    "findSimilar": "মিল খুঁজুন",
+    "editRecipe": "সম্পাদনা করুন",
     "newRecipe": "নতুন রেসিপি",
     "titlePlaceholder": "রেসিপির নাম",
     "cuisine": "রান্নার ধরন",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "রেসিপি শেয়ার করুন",
+    "deleteRecipe": "রেসিপি মুছুন",
+    "deleteTitle": "এই রেসিপি মুছবেন?",
+    "deleteBody": "“{{title}}” আপনার লাইব্রেরি থেকে সরানো হবে।"
   },
   "partner": {
     "setup": "রান্নার সঙ্গী সেটআপ",

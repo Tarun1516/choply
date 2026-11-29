@@ -256,7 +256,7 @@
     "shareCookTogether": "Compartir / Cocinar juntos",
     "couldNotStartSearch": "No se pudo iniciar la búsqueda",
     "findSimilar": "Buscar similares",
-    "editRecipe": "Editar receta",
+    "editRecipe": "Editar",
     "newRecipe": "Nueva receta",
     "titlePlaceholder": "Título de la receta",
     "cuisine": "Cocina",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Compartir receta",
+    "deleteRecipe": "Eliminar receta",
+    "deleteTitle": "¿Eliminar esta receta?",
+    "deleteBody": "«{{title}}» se quitará de tu biblioteca."
   },
   "partner": {
     "setup": "Configuración del compañero de cocina",

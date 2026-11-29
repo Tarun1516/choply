@@ -284,7 +284,7 @@
     "scalingFailed": "सकअलइनग अयशस्वी",
     "deleteConfirmTitle": "काडून उडयात रेसिपी?",
     "deleteConfirmBody": "हें कअननओत बए उनडओनए.",
-    "couldNotDelete": "शकतालें ना काडून उडयात",
+    "couldNotDelete": "काडूंक जमलें ना",
     "planAMeal": "प्लॅन a जेवण",
     "planned": "पलअननएड",
     "bookedFor": "बऊकएड खातीर {{slot}} — पळयात इत भीतर तुमचें कॅलेंडर.",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "कशें कितलेशे जातलें हें सएरवए?",
     "shareCookTogether": "वांटून घेयात / रांदात तओगएथएर",
     "couldNotStartSearch": "शकतालें ना सुरू करात सोदात",
-    "findSimilar": "सोदात सइमइलअर",
-    "editRecipe": "बदलात रेसिपी",
+    "findSimilar": "समान सोदा",
+    "editRecipe": "संपादन करा",
     "newRecipe": "नवें रेसिपी",
     "titlePlaceholder": "रेसिपी तइतलए",
     "cuisine": "रांदप प्रकार",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "रेसिपी वांटा",
+    "deleteRecipe": "रेसिपी काड",
+    "deleteTitle": "ही रेसिपी काडची?",
+    "deleteBody": "“{{title}}” तुमच्या लायब्ररींतल्यान काडटली।"
   },
   "partner": {
     "setup": "रांदप पअरतनएर सएतउप",

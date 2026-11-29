@@ -284,7 +284,7 @@
     "scalingFailed": "সর্ভিং চাং য়েংবা ঙমদ্রে",
     "deleteConfirmTitle": "রেসিপি লৌথোক্কদরা?",
     "deleteConfirmBody": "মসি অমুক হন্দোকপা ঙম্লোই।",
-    "couldNotDelete": "লৌথোকপা ঙমদ্রে",
+    "couldNotDelete": "মুৎখৎপা ঙমদে",
     "planAMeal": "চাক্কী থৌরাং তৌ",
     "planned": "থৌরাং তৌরে",
     "bookedFor": "{{slot}} গীদমক বুক তৌরে — নঙগী কেলেন্দরদা য়েংউ।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "মসি কয়াদা য়ৌগনি?",
     "shareCookTogether": "শেয়র তৌ / পুন্না থোঙউ",
     "couldNotStartSearch": "থিবা হৌবা ঙমদ্রে",
-    "findSimilar": "মান্নবা থিবা",
-    "editRecipe": "রেসিপি এদিত তৌ",
+    "findSimilar": "মরোম মরোম থিবা",
+    "editRecipe": "এদিত তৌ",
     "newRecipe": "অনৌবা রেসিপি",
     "titlePlaceholder": "রেসিপিগী মিংথোল",
     "cuisine": "কুইজিন",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "রেসিপি শেয়র তৌ",
+    "deleteRecipe": "রেসিপি মুৎখৎপা",
+    "deleteTitle": "মসি রেসিপি মুৎখৎপা?",
+    "deleteBody": "“{{title}}” নখোয়গী লাইব্রেরীদগী লৌথোক্কনি।"
   },
   "partner": {
     "setup": "কুকিং পার্তনর সেতপ",

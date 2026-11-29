@@ -244,7 +244,7 @@
     "scalingFailed": "పరిమాణం మార్చడం విఫలమైంది",
     "deleteConfirmTitle": "వంటకం తొలగించాలా?",
     "deleteConfirmBody": "దీన్ని రద్దు చేయలేరు.",
-    "couldNotDelete": "తొలగించలేకపోయాం",
+    "couldNotDelete": "తొలగించలేము",
     "planAMeal": "భోజనం ప్లాన్ చేయండి",
     "planned": "ప్లాన్ చేయబడింది",
     "bookedFor": "{{slot}}కు బుక్ అయింది — క్యాలెండర్‌లో చూడండి.",
@@ -255,8 +255,8 @@
     "howManyWillThisServe": "ఇది ఎంతమందికి సరిపోతుంది?",
     "shareCookTogether": "షేర్ / కలిసి వండండి",
     "couldNotStartSearch": "శోధన ప్రారంభించలేకపోయాం",
-    "findSimilar": "ఇలాంటివి చూడండి",
-    "editRecipe": "వంటకం సవరించండి",
+    "findSimilar": "సమానమైనవి వెతకు",
+    "editRecipe": "సవరించు",
     "newRecipe": "కొత్త వంటకం",
     "titlePlaceholder": "వంటకం శీర్షిక",
     "cuisine": "వంటకాల రకం",
@@ -357,7 +357,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "రెసిపీని పంచుకో",
+    "deleteRecipe": "రెసిపీని తొలగించు",
+    "deleteTitle": "ఈ రెసిపీని తొలగించాలా?",
+    "deleteBody": "“{{title}}” మీ లైబ్రరీ నుండి తొలగించబడుతుంది."
   },
   "partner": {
     "setup": "వంట సహచరుడి సెటప్",

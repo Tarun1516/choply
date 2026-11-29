@@ -284,7 +284,7 @@
     "scalingFailed": "ମାପିବା ବିଫଳ ହେଲା",
     "deleteConfirmTitle": "ରେସିପି ବିଲୋପ କରନ୍ତୁ?",
     "deleteConfirmBody": "ଏହାକୁ ପୂର୍ବବତ୍ କରାଯାଇପାରିବ ନାହିଁ ।",
-    "couldNotDelete": "ବିଲୋପ କରିପାରିଲା ନାହିଁ",
+    "couldNotDelete": "ଡିଲିଟ୍ ହୋଇପାରିଲା ନାହିଁ",
     "planAMeal": "ଭୋଜନ ଯୋଜନା କରନ୍ତୁ",
     "planned": "ଯୋଜନାବଦ୍ଧ",
     "bookedFor": "{{slot}} ପାଇଁ ବୁକ୍ ହୋଇଛି - ଏହାକୁ ଆପଣଙ୍କର କ୍ୟାଲେଣ୍ଡରରେ ଦେଖନ୍ତୁ ।",
@@ -295,8 +295,8 @@
     "howManyWillThisServe": "ଏହା କେତେ ସେବା କରିବ?",
     "shareCookTogether": "ଏକତ୍ର ଅଂଶୀଦାର / ରାନ୍ଧ",
     "couldNotStartSearch": "ସନ୍ଧାନ ଆରମ୍ଭ କରିପାରିଲା ନାହିଁ",
-    "findSimilar": "ସମାନ ସନ୍ଧାନ କରନ୍ତୁ",
-    "editRecipe": "ରେସିପି ସଂପାଦନ କରନ୍ତୁ",
+    "findSimilar": "ସମାନ ଖୋଜନ୍ତୁ",
+    "editRecipe": "ସମ୍ପାଦନ କରନ୍ତୁ",
     "newRecipe": "ନୂତନ ରେସିପି",
     "titlePlaceholder": "ରେସିପି ଆଖ୍ୟା",
     "cuisine": "ରୋଷେଇ ଘର",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "ରେସିପି ସେୟାର କରନ୍ତୁ",
+    "deleteRecipe": "ରେସିପି ଡିଲିଟ୍ କରନ୍ତୁ",
+    "deleteTitle": "ଏହି ରେସିପି ଡିଲିଟ୍ କରିବେ?",
+    "deleteBody": "“{{title}}” ଆପଣଙ୍କ ଲାଇବ୍ରେରୀରୁ ହଟାଯିବ।"
   },
   "partner": {
     "setup": "ରନ୍ଧନ ପାର୍ଟନର ସେଟଅପ୍",

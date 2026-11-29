@@ -284,7 +284,7 @@
     "scalingFailed": "Ridimensionamento non riuscito",
     "deleteConfirmTitle": "Eliminare la ricetta?",
     "deleteConfirmBody": "Non potrai annullarlo.",
-    "couldNotDelete": "Eliminazione non riuscita",
+    "couldNotDelete": "Impossibile eliminare",
     "planAMeal": "Pianifica un pasto",
     "planned": "Pianificata",
     "bookedFor": "Prenotata per {{slot}} — la vedi nel calendario.",
@@ -296,7 +296,7 @@
     "shareCookTogether": "Condividi / Cucinate insieme",
     "couldNotStartSearch": "Ricerca non avviata",
     "findSimilar": "Trova simili",
-    "editRecipe": "Modifica ricetta",
+    "editRecipe": "Modifica",
     "newRecipe": "Nuova ricetta",
     "titlePlaceholder": "Titolo ricetta",
     "cuisine": "Cucina",
@@ -397,7 +397,11 @@
     "servingsInvalid": "Servings must be 1 or more",
     "savedTitle": "Recipe saved",
     "savedBody": "It's in your library — ready to cook, share, or add to a meal plan.",
-    "viewRecipe": "View recipe"
+    "viewRecipe": "View recipe",
+    "shareRecipe": "Condividi ricetta",
+    "deleteRecipe": "Elimina ricetta",
+    "deleteTitle": "Eliminare questa ricetta?",
+    "deleteBody": "«{{title}}» verrà rimossa dalla libreria."
   },
   "partner": {
     "setup": "Configura Compagno di Cucina",
