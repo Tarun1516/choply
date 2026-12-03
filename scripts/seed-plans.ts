@@ -120,16 +120,33 @@ const fromFile = (() => {
     return '';
   }
 })();
-const url = process.env.DATABASE_URL?.trim() || fromFile.trim();
+// Seeding writes rows the runtime role is not allowed to write (RLS denies
+// INSERT on `plans` to everyone but the owner), so prefer the owner credential.
+const ownerFile = (() => {
+  try {
+    return parseEnv(readFileSync(resolve(process.cwd(), '.env'), 'utf8')).DATABASE_URL_OWNER ?? '';
+  } catch {
+    return '';
+  }
+})();
+const url = process.env.DATABASE_URL_OWNER?.trim() || ownerFile.trim() || process.env.DATABASE_URL?.trim() || fromFile.trim();
 if (!url) {
   console.error('DATABASE_URL is empty: set it in the repo-root .env before seeding plans.');
   process.exit(1);
 }
-const d = createDbClient(url);
-let inserted = 0;
-for (const r of ROWS) {
-  await d.insert(plans).values(r as never).onConflictDoNothing({ target: plans.tier });
-  inserted++;
+async function main(): Promise<void> {
+  const d = createDbClient(url);
+  let inserted = 0;
+  for (const r of ROWS) {
+    await d.insert(plans).values(r as never).onConflictDoNothing({ target: plans.tier });
+    inserted++;
+  }
+  console.log(`OK: ${inserted} plan rows upserted.`);
 }
-console.log(`OK: ${inserted} plan rows upserted.`);
-process.exit(0);
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(`FAILED: ${e instanceof Error ? e.message : e}`);
+    process.exit(1);
+  },
+);
