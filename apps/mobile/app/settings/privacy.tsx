@@ -1,15 +1,30 @@
 // Privacy screen: memory category toggles (preferences / cook history / session
 // summaries), data export, and the irreversible delete-account flow with the
 // "type your email to confirm" guard.
+//
+// Presentation: three plates, in escalating weight — memory controls (switch
+// rows), export (a strong secondary), and the destructive block, which is the
+// only place on the app that wears the maximum-contrast rule. That order matters
+// in a monochrome world: the delete plate is separated by value and by space, so
+// nobody lands on it while reaching for a toggle.
 import { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Switch, Pressable, Alert, TextInput, ActivityIndicator } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, StyleSheet, Alert, TextInput } from 'react-native';
 import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { api } from '@/lib/client';
+import { setAnalyticsConsent } from '@/lib/analytics';
 import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import Toggle from '@/components/Toggle';
+import { Meta, Screen, SectionHeader } from '@/components/ui';
+import Reveal from '@/lib/motion/Reveal';
 
 type ToggleKey = 'preferences' | 'cook_history' | 'session_summaries';
 
@@ -67,7 +82,9 @@ export default function PrivacyScreen() {
       const mt = me.settings?.memoryToggles;
       if (mt) {
         setToggles({ preferences: mt.preferences ?? true, cook_history: mt.cook_history ?? true, session_summaries: mt.session_summaries ?? true });
-        setConsent({ pantryContext: mt.pantryContext ?? true, memoryPersonalization: mt.memoryPersonalization ?? true });
+        const nextConsent = { pantryContext: mt.pantryContext ?? true, memoryPersonalization: mt.memoryPersonalization ?? true };
+        setConsent(nextConsent);
+        setAnalyticsConsent(nextConsent.pantryContext && nextConsent.memoryPersonalization);
       }
     } catch {
       /* defaults in place */
@@ -93,6 +110,7 @@ export default function PrivacyScreen() {
   const flipConsent = (key: ConsentKey, value: boolean) => {
     const nextConsent = { ...consent, [key]: value };
     setConsent(nextConsent);
+    setAnalyticsConsent(nextConsent.pantryContext && nextConsent.memoryPersonalization);
     // The server applies consentToggles as a wholesale memory_toggles write,
     // which would drop the category toggles above — so re-assert them second
     // (category writes merge onto the stored blob; last write wins intact).
@@ -158,82 +176,126 @@ export default function PrivacyScreen() {
   }, [confirmEmail, signOut, user]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.header}>
+          <AppText variant="display">{t('settings.vaultPrivacy')}</AppText>
+          <Meta>{t('memory.whatChoplyRemembers')}</Meta>
+        </View>
+      </Reveal>
 
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('memory.title')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('memory.whatChoplyRemembers')}</AppText>
-        {TOGGLE_KEYS.map((key) => (
-          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-            <View style={{ flex: 1 }}>
-              <AppText style={{ color: theme.text, fontWeight: '600' }}>{toggleLabel(key)}</AppText>
-              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{toggleDesc(key)}</AppText>
-            </View>
-            <Switch
-              value={toggles[key]}
-              onValueChange={(v) => flip(key, v)}
-              trackColor={{ true: theme.ai }}
-              accessibilityLabel={toggleLabel(key)}
-            />
-          </View>
-        ))}
-      </View>
+      <Reveal index={1}>
+        <View style={styles.section}>
+          <SectionHeader title={t('memory.title')} />
+          <Card padded={false}>
+            {TOGGLE_KEYS.map((key, i) => (
+              <View
+                key={key}
+                style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+              >
+                <View style={styles.rowCopy}>
+                  <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{toggleLabel(key)}</AppText>
+                  <Meta>{toggleDesc(key)}</Meta>
+                </View>
+                <Toggle
+                  value={toggles[key]}
+                  onValueChange={(v) => flip(key, v)}
+                  accessibilityLabel={toggleLabel(key)}
+                />
+              </View>
+            ))}
+          </Card>
+        </View>
+      </Reveal>
 
       {/* Consent toggles → PATCH /me/settings consentToggles (previously
           unwired anywhere in mobile). Copy reuses existing keys only. */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.memory')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('memory.whatChoplyRemembers')}</AppText>
-        {(['memoryPersonalization', 'pantryContext'] as ConsentKey[]).map((key) => (
-          <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-            <View style={{ flex: 1 }}>
-              <AppText style={{ color: theme.text, fontWeight: '600' }}>{consentLabel(key)}</AppText>
-              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{consentDesc(key)}</AppText>
-            </View>
-            <Switch
-              value={consent[key]}
-              onValueChange={(v) => flipConsent(key, v)}
-              trackColor={{ true: theme.ai }}
-              accessibilityLabel={consentLabel(key)}
-            />
-          </View>
-        ))}
-      </View>
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.memory')} />
+          <Card padded={false}>
+            {(['memoryPersonalization', 'pantryContext'] as ConsentKey[]).map((key, i) => (
+              <View
+                key={key}
+                style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+              >
+                <View style={styles.rowCopy}>
+                  <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{consentLabel(key)}</AppText>
+                  <Meta>{consentDesc(key)}</Meta>
+                </View>
+                <Toggle
+                  value={consent[key]}
+                  onValueChange={(v) => flipConsent(key, v)}
+                  accessibilityLabel={consentLabel(key)}
+                />
+              </View>
+            ))}
+          </Card>
+        </View>
+      </Reveal>
 
-      <Pressable
-        onPress={() => void exportData()}
-        disabled={exporting}
-        accessibilityRole="button"
-        accessibilityLabel={t('settings.exportData')}
-        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
-      >
-        {exporting ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('settings.exportData')}</AppText>}
-      </Pressable>
-
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error }}>
-        <AppText style={{ fontWeight: '700', color: theme.error }}>{t('settings.deleteAccountTitle')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.deleteAccountIntro')}</AppText>
-        <TextInput
-          value={confirmEmail}
-          onChangeText={setConfirmEmail}
-          placeholder={t('settings.deleteAccountConfirmLabel')}
-          placeholderTextColor={theme.textSecondary}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          accessibilityLabel={t('settings.deleteAccountConfirmLabel')}
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surfaceMuted }}
+      <Reveal index={3}>
+        <Button
+          label={t('settings.exportData')}
+          variant="support"
+          icon={<Icon name="download" size={18} color={theme.text} />}
+          loading={exporting}
+          onPress={() => void exportData()}
+          disabled={exporting}
+          style={styles.fullButton}
         />
-        <Pressable
-          onPress={() => void deleteAccount()}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={t('settings.deleteAccountAction')}
-          style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.error, opacity: busy ? 0.6 : 1 }}
-        >
-          {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('settings.deleteAccountAction')}</AppText>}
-        </Pressable>
-      </View>
-    </ScrollView>
+      </Reveal>
+
+      <Reveal index={4}>
+        <Card level={1} style={[styles.danger, { borderColor: theme.error }]}>
+          <View style={styles.dangerHead}>
+            <Icon name="octagon-alert" size={20} color={theme.error} />
+            <AppText style={[typeScale.titleMedium, { color: theme.error, flex: 1 }]}>
+              {t('settings.deleteAccountTitle')}
+            </AppText>
+          </View>
+          <Meta>{t('settings.deleteAccountIntro')}</Meta>
+          <TextInput
+            value={confirmEmail}
+            onChangeText={setConfirmEmail}
+            placeholder={t('settings.deleteAccountConfirmLabel')}
+            placeholderTextColor={theme.textSecondary}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            accessibilityLabel={t('settings.deleteAccountConfirmLabel')}
+            style={[
+              styles.confirmField,
+              { borderColor: theme.border, color: theme.text, backgroundColor: theme.surfaceMuted },
+            ]}
+          />
+          <Button
+            label={t('settings.deleteAccountAction')}
+            variant="danger"
+            loading={busy}
+            onPress={() => void deleteAccount()}
+            disabled={busy}
+            style={styles.fullButton}
+          />
+        </Card>
+      </Reveal>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { gap: spacing[1] },
+  section: { gap: spacing[3] },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 64, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  rowCopy: { flex: 1, gap: 2 },
+  fullButton: { alignSelf: 'stretch' },
+  danger: { gap: spacing[3] },
+  dangerHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  confirmField: {
+    minHeight: 48, borderWidth: 1, borderRadius: radius.control,
+    paddingHorizontal: spacing[3], ...typeScale.body,
+  },
+});

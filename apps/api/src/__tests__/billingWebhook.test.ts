@@ -15,9 +15,6 @@ function makeEnv(opts?: { rcAuth?: string; rzpSecret?: string }) {
   return {
     REVENUECAT_WEBHOOK_AUTH: opts?.rcAuth,
     RAZORPAY_WEBHOOK_SECRET: opts?.rzpSecret,
-    SUPABASE_URL: 'https://xyz.supabase.co',
-    SUPABASE_ANON_KEY: 'anon',
-    SUPABASE_JWT_SECRET: 'x'.repeat(32),
   } as unknown as Env;
 }
 

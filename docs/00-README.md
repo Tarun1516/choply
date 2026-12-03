@@ -38,7 +38,7 @@ This folder is the **complete build specification**. It is written so that AI co
 
 - **Product name:** Choply · tagline: *Cooking Partner*
 - **Platforms:** iOS + Android (mobile-first), one React Native + Expo + TypeScript codebase
-- **Backend:** Supabase (Postgres + Auth + Realtime + Storage + pgvector) + Hono API on Cloudflare Workers + BullMQ workers
+- **Backend:** Neon (Postgres + Auth + Realtime + Storage + pgvector) + Hono API on Cloudflare Workers + BullMQ workers
 - **Live AI:** Gemini Live API (primary), OpenAI Realtime API (fallback)
 - **Monetization:** RevenueCat + Razorpay (India), plans exactly as defined in PRD §8
 - **Brand:** Ember Saffron `#E85D04` primary, Curry Leaf Teal `#0F766E` AI accent — full palette in `11-Design-System.md`

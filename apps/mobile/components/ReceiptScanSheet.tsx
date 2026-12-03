@@ -195,14 +195,14 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
     title: { ...typeScale.title, color: theme.text },
     close: { ...typeScale.subtitle,color: theme.textSecondary, paddingHorizontal: 4 },
     hint: { color: theme.textSecondary },
-    preview: { flex: 1, borderRadius: 12, backgroundColor: theme.text },
+    preview: { flex: 1, borderRadius: 10, backgroundColor: theme.text },
     reviewTitle: { fontWeight: '600', color: theme.text },
     row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
     rowText: { flex: 1, color: theme.text },
     remove: { color: theme.error, fontWeight: '600' },
-    primaryBtn: { padding: 16, borderRadius: 12, alignItems: 'center' },
-    primaryBtnText: { color: theme.onPrimary, fontWeight: '700' },
-    secondaryBtn: { padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+    primaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center' },
+    primaryBtnText: { color: theme.onPrimary, fontWeight: '600' },
+    secondaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
     secondaryBtnText: { fontWeight: '600', color: theme.text },
   });
 }

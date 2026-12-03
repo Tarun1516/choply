@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
+import { newIdempotencyKey } from '@/lib/idempotency';
 import { useSession } from '@/lib/session';
 import { enqueueOfflineShare } from '@/lib/powersync';
 import { isImageMime, isVideoMime } from '@/lib/shareIntent';
@@ -80,7 +81,7 @@ export default function ShareIntentScreen() {
   }, [sharedMediaUri, sharedMediaType]);
 
   const submit = async () => {
-    const idempotencyKey = `share-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = newIdempotencyKey();
     // Media path first: a shared/picked image becomes a data-URL import.
     if (imageDataUrl) {
       if (!user) {

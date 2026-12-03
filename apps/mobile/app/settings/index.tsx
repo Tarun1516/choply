@@ -1,21 +1,28 @@
+// Settings hub.
+//
+// Presentation: this screen is a directory, so it is built out of two ruled
+// plates — "your account" and "your kitchen" — with a real display heading
+// above them. Rows answer three questions on one line each: what it is, what it
+// holds, and that it leads somewhere (the chevron).
+//
+// There is no appearance picker: v5 ships one theme.
 import React from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
+import { t } from '@/lib/i18n';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
-import Icon from '@/components/Icon';
 import { Screen, Meta } from '@/components/ui';
-import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
+import Icon, { type IconName } from '@/components/Icon';
 import { useSession } from '@/lib/session';
+import { useTheme } from '@/lib/theme/ThemeProvider';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import Reveal from '@/lib/motion/Reveal';
+import MotionPressable from '@/lib/motion/MotionPressable';
 import Button from '@/components/Button';
-
-const APPEARANCE: { key: ThemePreference; label: string }[] = [
-  { key: 'light', label: 'Light' },
-  { key: 'dark', label: 'Dark' },
-  { key: 'system', label: 'System' },
-];
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -26,103 +33,116 @@ export default function SettingsScreen() {
   const name = user?.displayName || user?.email?.split('@')[0] || 'Choply cook';
   const initial = name.slice(0, 1).toUpperCase();
   return (
-    <Screen>
+    <Screen topInset={false}>
       <ChoplyTopBar />
-      <View style={styles.heading}>
-        <AppText variant="display">Settings</AppText>
-        <Meta>Account, cooking, privacy and billing</Meta>
-      </View>
 
-      <Card>
-        <Pressable onPress={() => router.push('/settings/profile')} accessibilityRole="button" accessibilityLabel="Edit profile" style={styles.profile}>
-          <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
-            <AppText style={{ color: theme.onInverseSurface, fontWeight: '600' }}>{initial}</AppText>
-          </View>
-          <View style={styles.profileCopy}>
-            <AppText variant="titleMedium">{name}</AppText>
-            <Meta>{user ? `${user.plan} plan · ${user.workspaceMemberships.length} workspace${user.workspaceMemberships.length === 1 ? '' : 's'}` : 'Signed out'}</Meta>
-          </View>
-          <Icon name="chevron-right" size={18} color={theme.textSecondary} />
-        </Pressable>
-      </Card>
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">Settings</AppText>
+          <Meta>Account, cooking, privacy and billing</Meta>
+        </View>
+      </Reveal>
 
-      <Card padded={false}>
-        <SettingRow icon="credit-card" label="Billing & plan" detail="Plans, minutes packs, invoices" onPress={() => router.push('/settings/billing')} />
-        <SettingRow icon="languages" label="Language" detail="36 languages · RTL supported" onPress={() => router.push('/settings/language')} />
-        <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
-        <SettingRow icon="brain" label="Cooking memory" detail="Recall recipes from past sessions" onPress={() => router.push('/memory')} />
-        <SettingRow icon="bell" label="Notifications" detail="Meal reminders and expiring stock" onPress={() => router.push('/settings/notifications')} />
-        <SettingRow icon="shopping-cart" label="Auto-buy settings" detail="Caps and confirmation policy" onPress={() => router.push('/settings/autobuy')} />
-        <SettingRow icon="link" label="Linked accounts" detail="Grocery platforms for the Shopping Agent" onPress={() => router.push('/settings/linked-accounts')} />
-      </Card>
-
-      <Card padded={false}>
-        <SettingRow icon="layout-grid" label="My workspaces" detail="Shared kitchens, roles and invites" onPress={() => router.push('/workspaces')} />
-        <SettingRow icon="inbox" label="Inbox" detail="Invites, join requests and alerts" onPress={() => router.push('/inbox')} />
-        <SettingRow icon="bot" label="Agent hub" detail="Shopping, nutrition, budget and more" onPress={() => router.push('/agents')} />
-        <SettingRow icon="download" label="Imports" detail="Recipes processing from shares" onPress={() => router.push('/imports')} />
-        <SettingRow icon="flame" label="Cooking IQ" detail="Skill insights from your sessions" onPress={() => router.push('/cooking-iq')} />
-        <SettingRow icon="wallet" label="Savings" detail="Budget tracking and dish costs" onPress={() => router.push('/savings')} />
-        <SettingRow icon="info" label="About Choply" detail="Version, policies and support" onPress={() => router.push('/settings/about')} />
-      </Card>
-
-      <View>
-        <Meta>Appearance</Meta>
-        <Card padded={false}>
-          {APPEARANCE.map((opt, i) => (
-            <Pressable
-              key={opt.key}
-              onPress={() => theme.setMode(opt.key)}
-              accessibilityRole="button"
-              accessibilityLabel={`${opt.label} appearance`}
-              accessibilityState={{ selected: theme.preference === opt.key }}
-              style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
-            >
-              <Icon name={opt.key === 'light' ? 'sun' : opt.key === 'dark' ? 'moon' : 'settings'} size={18} color={theme.textSecondary} />
-              <AppText variant="body" style={styles.rowCopy}>{opt.label}</AppText>
-              {theme.preference === opt.key ? <Icon name="check" size={18} color={theme.primary} /> : null}
-            </Pressable>
-          ))}
+      <Reveal index={1}>
+        <Card level={1}>
+          <MotionPressable
+            onPress={() => router.push('/settings/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            style={styles.profile}
+          >
+            <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
+              <AppText style={{ color: theme.onInverseSurface, fontWeight: '600' }}>{initial}</AppText>
+            </View>
+            <View style={styles.profileCopy}>
+              <AppText variant="titleMedium">{name}</AppText>
+              <Meta>{user ? `${user.plan} plan · ${user.workspaceMemberships.length} workspace${user.workspaceMemberships.length === 1 ? '' : 's'}` : 'Signed out'}</Meta>
+            </View>
+            <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+          </MotionPressable>
         </Card>
-      </View>
+      </Reveal>
 
-      {theme.themeLocked ? <Meta>Appearance follows the system until you sign in.</Meta> : null}
+      <Reveal index={2}>
+        <Card padded={false}>
+          <SettingRow icon="credit-card" label={t('settings.pricingTitle')} detail={t('settings.pricingSubtitle')} onPress={() => router.push('/settings/billing')} first />
+          <SettingRow icon="sliders-horizontal" label={t('settings.usageLink')} detail={t('settings.usageLinkDesc')} onPress={() => router.push('/settings/usage')} />
+          <SettingRow icon="languages" label="Language" detail="36 languages · RTL supported" onPress={() => router.push('/settings/language')} />
+          <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
+          <SettingRow icon="brain" label="Cooking memory" detail="Recall recipes from past sessions" onPress={() => router.push('/memory')} />
+          <SettingRow icon="bell" label="Notifications" detail="Meal reminders and expiring stock" onPress={() => router.push('/settings/notifications')} />
+          <SettingRow icon="shopping-cart" label="Auto-buy settings" detail="Caps and confirmation policy" onPress={() => router.push('/settings/autobuy')} />
+          <SettingRow icon="link" label="Connected apps" detail="Zepto, Blinkit, Instamart, Swiggy, Zomato" onPress={() => router.push('/settings/linked-accounts')} />
+        </Card>
+      </Reveal>
+
+      <Reveal index={3}>
+        <Card padded={false}>
+          <SettingRow icon="layout-grid" label="My workspaces" detail="Shared kitchens, roles and invites" onPress={() => router.push('/workspaces')} first />
+          <SettingRow icon="inbox" label="Inbox" detail="Invites, join requests and alerts" onPress={() => router.push('/inbox')} />
+          <SettingRow icon="bot" label="Agent hub" detail="Shopping, nutrition, budget and more" onPress={() => router.push('/agents')} />
+          <SettingRow icon="download" label="Imports" detail="Recipes processing from shares" onPress={() => router.push('/imports')} />
+          <SettingRow icon="flame" label="Cooking IQ" detail="Skill insights from your sessions" onPress={() => router.push('/cooking-iq')} />
+          <SettingRow icon="wallet" label="Savings" detail="Budget tracking and dish costs" onPress={() => router.push('/savings')} />
+          <SettingRow icon="info" label="About Choply" detail="Version, policies and support" onPress={() => router.push('/settings/about')} />
+        </Card>
+      </Reveal>
+
 
       {user ? <Button label="Sign out" variant="quiet" onPress={() => { void session.signOut(); }} /> : null}
     </Screen>
   );
 }
 
-function SettingRow({ icon, label, detail, onPress }: {
-  icon: string;
+function SettingRow({ icon, label, detail, onPress, first }: {
+  icon: IconName;
   label: string;
   detail: string;
   onPress?: () => void;
+  /** The first row of a plate draws no divider. */
+  first?: boolean;
 }) {
   const theme = useTheme();
-  const content = (
+  const body = (
     <>
-      <Icon name={icon as never} size={18} color={theme.textSecondary} />
+      <View style={[styles.icon, { backgroundColor: theme.surfaceMuted }]}>
+        <Icon name={icon} size={18} color={theme.text} />
+      </View>
       <View style={styles.rowCopy}>
         <AppText variant="body">{label}</AppText>
         <Meta>{detail}</Meta>
       </View>
-      <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+      {onPress ? <Icon name="chevron-right" size={18} color={theme.textSecondary} /> : null}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  const divider = first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border };
+  if (!onPress) return <View style={[styles.row, divider]}>{body}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
-      {content}
-    </Pressable>
+    <MotionPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.row, divider]}
+    >
+      {body}
+    </MotionPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 8 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  profileCopy: { flex: 1, gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 10 },
+  heading: { gap: spacing[1] },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 56 },
+  avatar: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  profileCopy: { flex: 1, gap: 2 },
+  section: { gap: spacing[3] },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 60, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  icon: {
+    width: 36, height: 36, borderRadius: radius.control,
+    alignItems: 'center', justifyContent: 'center',
+  },
   rowCopy: { flex: 1, gap: 2 },
+  label: typeScale.body,
 });

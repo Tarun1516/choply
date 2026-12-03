@@ -67,7 +67,7 @@ export default function SessionCostHud({
       accessibilityLiveRegion="polite"
       accessibilityLabel={`${t(MODE_LABEL[frameMode])}, ${unlimited ? t('partner.unlimitedPartnerTime') : `${Math.floor(minutesRemaining ?? 0)} ${t('partner.hudMinLeft')}`}`}
       style={{
-        borderRadius: 12,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: warn ? theme.warning : theme.border,
         backgroundColor: warn ? theme.surfaceMuted : theme.surface,

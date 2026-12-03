@@ -5,16 +5,18 @@
 import React, { useEffect } from 'react';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ThemeProvider, useTheme } from '@/lib/theme/ThemeProvider';
+import { useDisplayFont } from '@/lib/theme/useDisplayFont';
 import { isAuthViewActive } from '@/lib/auth-view-state';
 import { hydrateStoredLocale, applyRtlLayout, hasChosenLanguage } from '@/lib/i18n';
-import { initAnalytics } from '@/lib/analytics';
+import { getStartupDestination } from '@/lib/startupNavigation';
+import { initAnalytics, setAnalyticsConsent } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
 import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
 import { tagRequestId } from '@/lib/sentry';
@@ -33,7 +35,7 @@ function OfflineBanner() {
   const offline = useIsOffline();
   if (!offline) return null;
   return (
-    <View style={{ position: 'absolute', bottom: 76, left: 16, right: 16, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning, alignItems: 'center' }}>
+    <View style={{ position: 'absolute', bottom: 76, left: 16, right: 16, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning, alignItems: 'center' }}>
       <AppText style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>
         Offline — showing what's cached; edits sync when you reconnect
       </AppText>
@@ -47,7 +49,23 @@ function Shell() {
   // keeps the startsWith checks honest without a separate effect.
   const pathname = usePathname() ?? '/';
   const focusedSession = pathname.startsWith('/partner/session');
-  const isDark = theme.mode === 'dark';
+
+  // The dock is the app's navigation, so it belongs to the app — not to the
+  // first-run flow. Onboarding order is: language chooser → account creation →
+  // onboarding/vault → main app. The signed-out stack renders full-screen with
+  // no navigation, and the dock appears only once the cook is actually inside
+  // the authenticated app.
+  const { user } = useSession();
+  const segments = useSegments();
+  const seg0 = segments[0] ?? '';
+  const seg1 = (segments as readonly string[])[1] ?? '';
+  // Post-sign-up steps that are part of (auth) but still setup, not the app.
+  const inSetup = ['onboarding', 'vault-setup', 'vault-recover'].includes(seg1);
+  // The dock rides on app routes only: the tab screens and their pushed
+  // detail screens. It is hidden for the chooser, (auth), and while signed out.
+  const showDock =
+    Boolean(user) && !inSetup && !focusedSession && seg0 !== 'language';
+
 
   // FR-1.8: replay offline edits the moment connectivity returns, not just on
   // next launch. The queues are idempotent, so a redundant replay is harmless.
@@ -60,7 +78,7 @@ function Shell() {
           await flushLwwWrites((path, fields) => api.patch(path, fields));
         } catch { /* stays queued */ }
         try {
-          const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787/v1';
+          const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8790/v1';
           const { flushOfflineShares } = await import('@/lib/powersync');
           const { getSessionTokenSnapshot } = await import('@/lib/client');
           await flushOfflineShares(baseUrl, () => Promise.resolve(getSessionTokenSnapshot()));
@@ -69,11 +87,13 @@ function Shell() {
     });
     return off;
   }, []);
-  const bg = isDark ? '#16110C' : '#FBF8F4';
+  // The root wrapper paints behind every screen: a literal here would tint the
+  // entire app regardless of the tokens, which is exactly what v2 left behind.
+  const bg = theme.bg;
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -88,7 +108,7 @@ function Shell() {
         <Stack.Screen name="inbox/index" options={{ headerShown: false }} />
         <Stack.Screen name="memory/index" options={{ headerShown: false }} />
         <Stack.Screen name="workspaces/index" options={{ headerShown: false }} />
-        <Stack.Screen name="workspaces/detail" options={{ headerShown: false }} />
+        <Stack.Screen name="workspaces/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="cook-together/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="settings/index" options={{ headerShown: false }} />
         <Stack.Screen name="settings/billing" options={{ headerShown: false }} />
@@ -102,10 +122,27 @@ function Shell() {
         <Stack.Screen name="partner/session/[id]" options={{ headerShown: false }} />
       </Stack>
       <OfflineBanner />
-      {/* Persistent floating dock navigation bar visible on all pages */}
-      {!focusedSession ? <FloatingDock /> : null}
+      {/* Navigation opens only once setup is done — see showDock above. */}
+      {showDock ? <FloatingDock /> : null}
     </View>
   );
+}
+
+/** Keep routed screens unmounted until the session token exists. Deep links
+ *  (/ai, /pantry, …) previously mounted immediately and fired their first GET
+ *  with no Authorization header, showing "Missing or malformed Bearer token"
+ *  until a manual retry even though /me succeeded moments later. */
+function ShellGate() {
+  const { loading } = useSession();
+  const theme = useTheme();
+  if (loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
+        <ActivityIndicator color={theme.primary} />
+      </View>
+    );
+  }
+  return <Shell />;
 }
 
 /** Session gate: one routing authority for signed-out vs signed-in (FR-1). */
@@ -133,21 +170,26 @@ function Gate() {
     // own exit; the gate must not yank a signed-in user off them.
     const postSignup = ['onboarding', 'vault-setup', 'vault-recover'].includes(seg1);
 
-    if (!user) {
-      if (onChooser || inAuth) return;
-      if (!atRoot) {
-        router.replace('/(auth)/welcome');
-        return;
-      }
-      // Entry route: first run goes to the chooser, everyone else to welcome.
-      void hasChosenLanguage()
-        .then((chosen) => router.replace(chosen ? '/(auth)/welcome' : '/language'))
-        .catch(() => router.replace('/language'));
-      return;
-    }
-
-    if (atRoot || onChooser || (inAuth && !postSignup)) router.replace('/(tabs)/home');
-    tagRequestId(null);
+    // Check the saved choice on every entry, including the chooser itself.
+    // A restored choice must advance automatically instead of trapping the
+    // cook on /language after a restart or completed sign-up.
+    void hasChosenLanguage()
+      .then((chosen) => {
+        const destination = getStartupDestination({ isSignedIn: Boolean(user), hasChosenLanguage: chosen });
+        if (!chosen) {
+          if (!onChooser) router.replace(destination);
+          return;
+        }
+        if (!user) {
+          if (onChooser || !inAuth) router.replace(destination);
+          return;
+        }
+        // Setup screens own their exit. Other auth/entry screens are left only
+        // after a real session exists; ordinary authenticated deep links stay.
+        if (atRoot || onChooser || (inAuth && !postSignup)) router.replace(destination);
+      })
+      .catch(() => router.replace('/language'));
+    if (user) tagRequestId(null);
   }, [user, loading, segments, router]);
 
   // Push registration on every authenticated launch — idempotent per token.
@@ -172,9 +214,14 @@ function Gate() {
     });
   }, [user, loading]);
 
-  // Product analytics init (PostHog) once per session.
+  // Product analytics init (PostHog) once per session. Apply the stored
+  // consent blob BEFORE init so a user who opted out stays opted out across
+  // launches — the privacy screen used to write server-side only, so this
+  // gate never saw it.
   useEffect(() => {
     if (loading) return;
+    const mt = user?.settings?.memoryToggles;
+    if (mt) setAnalyticsConsent(mt.pantryContext !== false && mt.memoryPersonalization !== false);
     void initAnalytics(user?.id ? { distinctId: user.id } : undefined);
   }, [user, loading]);
 
@@ -182,21 +229,25 @@ function Gate() {
 }
 
 export default function RootLayout() {
+  // Hold the splash until the display face is registered, so the first screen
+  // never paints in the system font and then reflows into Fraunces.
+  const { ready: fontReady } = useDisplayFont();
   useEffect(() => {
-    void SplashScreen.hideAsync().catch(() => {});
-  }, []);
+    if (fontReady) void SplashScreen.hideAsync().catch(() => {});
+  }, [fontReady]);
 
   const inner = (
     <SafeAreaProvider>
       <SessionProvider clerkAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}>
         <Gate />
         <ThemeProvider>
-          <Shell />
+          <ShellGate />
         </ThemeProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );
 
+  if (!fontReady) return null;
   if (!CLERK_PUBLISHABLE_KEY) return inner;
 
   return (

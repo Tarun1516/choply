@@ -147,7 +147,7 @@ function loadEnv(): void {
 }
 
 function databaseUrl(): string {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = process.env.DATABASE_URL_OWNER ?? process.env.DATABASE_URL?.trim();
   if (!url) die('DATABASE_URL is required — set it in the repo-root .env or export it.');
   return url;
 }

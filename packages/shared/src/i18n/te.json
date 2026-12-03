@@ -1054,6 +1054,9 @@
     "matchedRecent": "Cooked recently"
   },
   "community": {
+    "searchPlaceholder": "Search channels",
+    "noMatches": "No channels match",
+    "noMatchesBody": "Nothing matches \"{{query}}\". Try a shorter word.",
     "title": "కమ్యూనిటీ",
     "channels": "ఛానెళ్లు",
     "createChannel": "ఛానెల్ సృష్టించండి",
@@ -1278,7 +1281,16 @@
     },
     "signedInAs": "Signed in as",
     "themeLockedUntilSignIn": "మీరు సైన్ ఇన్ చేసే వరకు లైట్ థీమ్.",
-    "changePhoto": "Change photo"
+    "changePhoto": "Change photo",
+    "notSignedIn": "Not signed in",
+    "pricingTitle": "Plan & pricing",
+    "pricingSubtitle": "One page, every plan, compared side by side.",
+    "comparePlans": "Compare plans",
+    "compareHint": "Swipe for more plans",
+    "included": "Included",
+    "notIncluded": "Not included",
+    "usageLink": "Usage this period",
+    "usageLinkDesc": "Meters for minutes, agent runs and imports."
   },
   "billing": {
     "free": "ఫ్రీ",
@@ -1338,7 +1350,20 @@
     "cookToday": "Cook {{recipe}} today",
     "cookTodayBody": "Your planned meal is today. Check the pantry flags before you shop.",
     "startingSoon": "{{recipe}} — {{slot}}",
-    "startingSoonBody": "Start cooking in about an hour — ingredients were checked when you booked."
+    "startingSoonBody": "Start cooking in about an hour — ingredients were checked when you booked.",
+    "descMealReminders": "A reminder before lunch and dinner, based on your plan.",
+    "descPantryExpiring": "When something in your pantry is about to expire.",
+    "descImportDone": "When a recipe import finishes or fails.",
+    "descWorkspaceActivity": "When someone in a shared workspace changes a plan.",
+    "descCommunity": "Replies, mentions and new posts in channels you follow.",
+    "descPartnerSummary": "A weekly summary from any partner account you linked.",
+    "descQuietHours": "Nothing is delivered during these hours. Notifications are held, not dropped.",
+    "descDeviceOnly": "Keep notifications on this phone only — never mirrored to email or another device.",
+    "saved": "Saved",
+    "saveFailed": "That preference did not save",
+    "quietInvalid": "Use 24-hour time, like 22:00.",
+    "title": "Notifications",
+    "subtitle": "Choose what reaches you, and when it may."
   },
   "errors": {
     "network": "ఇంటర్నెట్ కనెక్షన్ లేదు",
@@ -1348,7 +1373,7 @@
     "tryAgain": "మళ్లీ ప్రయత్నించండి",
     "contactSupport": "సపోర్ట్‌ను సంప్రదించండి",
     "unknown": "తెలియని లోపం",
-    "backendNotConfigured": "బ్యాకెండ్ కాన్ఫిగర్ చేయలేదు — సైన్ ఇన్ కోసం Supabase కనెక్ట్ చేయండి. ఆఫ్‌లైన్ మోడ్ మాత్రమే."
+    "backendNotConfigured": "బ్యాకెండ్ కాన్ఫిగర్ చేయలేదు — సైన్ ఇన్ కోసం Clerk కనెక్ట్ చేయండి. ఆఫ్‌లైన్ మోడ్ మాత్రమే."
   },
   "channel": {
     "title": "ఛానల్",

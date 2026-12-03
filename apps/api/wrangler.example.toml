@@ -1,0 +1,65 @@
+# Choply API — Wrangler configuration TEMPLATE
+#
+# Copy to apps/api/wrangler.toml and replace every <PLACEHOLDER>:
+#   cp apps/api/wrangler.example.toml apps/api/wrangler.toml
+#
+# This template is development-first:
+#   - no custom route or zone (use the generated *.workers.dev URL)
+#   - local `wrangler dev` needs only apps/api/.dev.vars
+#   - no legacy auth-provider bindings; the database is Neon via DATABASE_URL
+#
+# For a real deployment, create the KV namespaces and R2 bucket first
+# (`wrangler kv namespace create ...`, `wrangler r2 bucket create ...`) and
+# put secret values with `wrangler secret put <NAME>`; never commit them here.
+
+name = "choply-api"
+main = "src/index.ts"
+compatibility_date = "2024-10-22"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Uncomment and replace only after you own a domain and have routed it to
+# Cloudflare. Do not add a route for a hostname you do not control.
+# routes = [
+#   { pattern = "api.<YOUR_DOMAIN>/v1/*", zone_name = "<YOUR_DOMAIN>" }
+# ]
+
+# ── KV bindings (required by the API) ──
+# `wrangler kv namespace create RATE_LIMIT_KV`
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "<RATE_LIMIT_KV_NAMESPACE_ID>"
+
+# `wrangler kv namespace create IDEMPOTENCY_KV`
+[[kv_namespaces]]
+binding = "IDEMPOTENCY_KV"
+id = "<IDEMPOTENCY_KV_NAMESPACE_ID>"
+
+# ── Native edge rate limiter ──
+# Atomic per-key ceiling. Choose a namespace_id unique in your account.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 1200, period = 60 }
+
+# ── Media storage (optional locally; required for production uploads) ──
+# `wrangler r2 bucket create <BUCKET_NAME>`
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "<R2_BUCKET_NAME>"
+
+# ── Non-secret [vars] ──
+# CLERK_ISSUER and CLERK_JWKS_URL are public; copy them from the Clerk
+# dashboard. Leave R2_PUBLIC_BASE empty for local development.
+[vars]
+CLERK_ISSUER = "https://<YOUR_CLERK_INSTANCE>.clerk.accounts.dev"
+CLERK_JWKS_URL = "https://<YOUR_CLERK_INSTANCE>.clerk.accounts.dev/.well-known/jwks.json"
+R2_PUBLIC_BASE = ""
+SENTRY_DSN = ""
+
+# Secrets that must be set with `wrangler secret put`:
+#   DATABASE_URL (Neon pooled), CLERK_SECRET_KEY, MEDIA_SIGNING_SECRET,
+#   LINKED_ACCOUNT_KEK, GEMINI_API_KEY, and any provider used by the app.
+# Optional: PLATFORM_ADMIN_USER_IDS, PLATFORM_ADMIN_EMAILS,
+#   SCIM_TOKEN, SCIM_WORKSPACE_ID, SAML_IDP_CERT, SAML_IDP_SSO_URL,
+#   SAML_SP_ENTITY_ID, RESEND_API_KEY.

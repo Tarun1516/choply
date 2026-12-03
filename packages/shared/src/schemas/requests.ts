@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { recipeSchema } from './recipe';
 
 // ── Auth & Profile ──
-export const refreshTokenSchema = z.object({ refreshToken: z.string().min(1) });
 export const patchProfileSchema = z.object({
   displayName: z.string().min(1).max(60).optional(),
   avatarUrl: z.string().url().optional(),
@@ -133,7 +132,7 @@ export const rateSessionSchema = z.object({
 });
 export const sessionEventSchema = z.object({
   type: z.enum(['substitution', 'barge_in', 'replan', 'safety_warning', 'off_path_flag', 'frame_mode_change', 'phase_change']),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
 });
 // Minute heartbeat (PRD §9.3 metering) — its own schema, not sessionEventSchema:
 // the client posts {type:'heartbeat'} which the event enum deliberately excludes.
@@ -173,7 +172,7 @@ export const nextStepSchema = z.object({
 
 // ── Agents ──
 export const createAgentRunSchema = z.object({
-  input: z.record(z.unknown()),
+  input: z.record(z.string(), z.unknown()),
   voiceTranscript: z.string().optional(),
 });
 export const confirmAgentRunSchema = z.object({
@@ -280,7 +279,7 @@ export const joinCookTogetherSchema = z.object({ joinCode: z.string() });
 // co-edit = propose-back (CONTEXT §Share Link): the co-editor's edited draft.
 export const coEditProposalSchema = z.object({
   note: z.string().max(1000).optional(),
-  proposalBody: z.record(z.unknown()),
+  proposalBody: z.record(z.string(), z.unknown()),
 });
 export const resolveCoEditSchema = z.object({ action: z.enum(['apply', 'reject']) });
 
@@ -497,6 +496,14 @@ export const linkedAccountAuthSchema = z.object({
   redirectUri: z.string().url().max(2048).optional(),
 });
 
+// Explicit consent decision for a provider-connection ask (POST
+// /connections/:provider/consent). `granted` must be sent explicitly — a
+// omitted/falsey field can never be read as "yes".
+export const providerConsentSchema = z.object({
+  consentId: z.string().min(1).max(64),
+  granted: z.boolean(),
+});
+
 export const directInviteSchema = z
   .object({
     userId: z.string().min(1).optional(),
@@ -569,7 +576,7 @@ export const heirloomCreateSchema = z.object({
 export const heirloomConfirmSchema = z.object({
   title: z.string().min(1).max(200),
   /** Structured recipe body (ingredients/steps/servings) as edited by the user. */
-  body: z.record(z.unknown()),
+  body: z.record(z.string(), z.unknown()),
   language: z.string().min(2).max(20),
   servings: z.number().positive().max(100).optional(),
   cuisine: z.string().max(80).optional(),

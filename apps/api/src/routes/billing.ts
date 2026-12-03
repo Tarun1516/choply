@@ -645,7 +645,8 @@ function seqForRunId(runId: string): number {
 }
 
 /** GET /billing/invoice/:runId?gstin=... — M6 GST invoice for a paid run.
- *  Returns a JSON invoice (PDF generation is a follow-up). Looks up the
+ *  Returns JSON by default, or a PDF when `format=pdf` (or Accept includes
+ *  application/pdf); see services/pdf.ts renderInvoicePdf. Looks up the
  *  billing event by `railEventId` and joins against the user's profile
  *  to compose the GST line items. No live Razorpay calls — the ledger row
  *  written by the payment webhook is the single source of truth.
@@ -657,9 +658,8 @@ function seqForRunId(runId: string): number {
  *  compute the split based on the Choply-registered state vs the
  *  customer's GSTIN state.
  *
- *  TODO: replace the JSON envelope with a signed PDF once the customer's
- *  invoicing flow is in production. The PDF generator will live in
- *  `apps/api/src/lib/invoicePdf.ts`. */
+ *  The PDF is generated in-Worker by `services/pdf.ts` (no external
+ *  service); e-invoicing/IRN remains a separate onboarding requirement. */
 billingRoutes.get('/invoice/:runId', async (c) => {
   const user = c.get('user');
   const db = c.get('db') as DbClient | null;

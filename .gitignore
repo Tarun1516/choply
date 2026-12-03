@@ -50,8 +50,29 @@ coverage/
 .runtime/
 .local-stack/
 .e2e/logs/
+.e2e/.npm-cache/
 .scratch/
 
 # Cloudflare wrangler runtime state (never source)
 apps/api/.wrangler/
 .wrangler/
+# Security-audit local artifacts (OSV scanner binary/JSON, temp pnpm/semgrep homes)
+.security-osv*.json
+.tools/
+.pnpm-cache/
+.pnpm-home/
+.semgrep-home/
+.npm-cache/
+.pnpm-home/
+node_modules.pre-upgrade/
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Workspace-local Gradle home used by the Android build
+.gradle-home/
+
+# Local tooling and benchmark binaries: never part of the app payload.
+.local/
+fast-anything/
+perf-lab/fast-anything-baseline

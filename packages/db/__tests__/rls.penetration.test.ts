@@ -35,7 +35,7 @@ function sqlFile(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-/** Strip statements stock Postgres 18 can't run (pgvector lives only on Supabase). */
+/** Strip statements stock Postgres 18 can't run (pgvector is enabled on managed Postgres). */
 function patchSql(sql: string): string {
   return sql
     .replace(/vector\(3072\)/g, 'text')
@@ -65,9 +65,9 @@ beforeAll(async () => {
     (globalThis as Record<string, unknown>).__choply_pen_pg = pg;
 
     superPool = new PoolCtor!({ connectionString: SUPER_URL });
-    // Stock-Postgres extensions the schema expects (Supabase pre-installs).
+    // Stock-Postgres extensions the schema expects (managed Postgres pre-installs).
     await superPool.query('create extension if not exists citext; create extension if not exists pg_trgm;');
-    // Legacy auth.uid() shim (historical migration 0004_user_blocks.sql still
+    // Legacy auth.uid() shim (older historical migrations may still
     // references it; current RLS uses app_current_user_id() instead — Neon
     // has no auth schema). Kept so the historical migration applies cleanly.
     await superPool.query('create schema if not exists auth');
@@ -76,7 +76,7 @@ beforeAll(async () => {
     // Neon RLS identity helper (drizzle/0007): reads app.user_id bound per
     // request by the API after Clerk verify. Fail-closed → NULL denies.
     await superPool.query(sqlFile(resolve(dbDir, 'drizzle/0007_neon_rls_session_var.sql')));
-    // Supabase built-in roles: several policies are scoped `TO authenticated`,
+    // Managed-Postgres built-in roles: several policies are scoped `TO authenticated`,
     // which must exist at CREATE POLICY time and match via membership.
     await superPool.query(`create role anon with nologin;
       create role authenticated with nologin;
@@ -99,6 +99,11 @@ beforeAll(async () => {
       // AFTER hardening here. In production the full migration set (0025)
       // creates those tables, so journal order is fine.
       'drizzle/0032_new_features.sql',
+      // 0037 creates the provider-connection tables. The harness applies every
+      // rls/*.sql file below, and personal.sql carries policies for these
+      // tables — without the migration here the `alter table … enable row
+      // level security` fails and the whole boot aborts.
+      'drizzle/0037_provider_connections.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));

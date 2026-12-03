@@ -13,7 +13,7 @@ import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
 
 const USER = 'user-1';
-const RECIPE = '11111111-1111-1111-1111-111111111111';
+const RECIPE = '11111111-1111-4111-8111-111111111111';
 
 const LINE = (name: string, quantity: string | null, unit: string | null, optional = false) => ({
   id: `l-${name}`,

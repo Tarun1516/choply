@@ -16,9 +16,10 @@
 // later link into here via router.push(`/cook-together/${cookSessionId}`).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { listCookTogetherMessages, postCookTogetherMessage, getCookTogetherState, type CookTogetherMessage, type CookTogetherState } from '@/lib/endpoints';
 import { api } from '@/lib/client';
@@ -149,118 +150,111 @@ export default function CookTogetherChatScreen() {
   }, [draft_, sessionId, sending]);
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.surface, gap: 12 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Icon name="chevron-left" size={16} color={theme.ai} />
-          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</AppText>
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{sessionId.slice(0, 8)}</AppText>
-        </View>
-        {loading ? <ActivityIndicator color={theme.ai} /> : null}
-      </View>
-
-      <FlatList
-        data={messages}
-        keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: 16, gap: 8 }}
-        ListHeaderComponent={
-          live && live.tasks.length > 0 ? (
-            <View style={{ marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-              <AppText style={{ fontWeight: '700', color: theme.text }}>
-                {t('sharing.liveProgress')} · {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
-              </AppText>
-              {live.tasks.slice(0, 8).map((task) => (
-                <View key={task.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                  <Icon
-                    name={task.status === 'completed' ? 'check' : task.status === 'active' ? 'play' : 'circle'}
-                    size={16}
-                    color={task.status === 'completed' ? theme.success : task.status === 'active' ? theme.ai : theme.textSecondary}
-                  />
-                  <AppText style={{ flex: 1, color: theme.text }} numberOfLines={2}>{task.label}</AppText>
-                </View>
-              ))}
-              {live.timers.filter((x) => x.status === 'running').map((tm) => (
-                <View key={tm.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Icon name="clock" size={16} color={theme.warningText} />
-                  <AppText style={{ color: theme.warningText }}>{tm.label}</AppText>
-                </View>
-              ))}
-            </View>
-          ) : null
-        }
-        ListEmptyComponent={
-          error ? (
-            <AppText style={{ color: theme.error, padding: 16 }}>{error}</AppText>
-          ) : (
-            <EmptyState image={Illustrations.cookTogether} title={t('community.noCommentsYet')} />
-          )
-        }
-        renderItem={({ item }) => {
-          const mine = user && item.senderId === user.id;
-          return (
-            <View
-              style={{
-                alignSelf: mine ? 'flex-end' : 'flex-start',
-                maxWidth: '80%',
-                padding: 12,
-                borderRadius: 12,
-                backgroundColor: mine ? theme.ai : theme.surface,
-                borderWidth: mine ? 0 : 1,
-                borderColor: theme.border,
-              }}
-            >
-              <AppText style={{ color: mine ? theme.onAi : theme.textSecondary, ...typeScale.caption,marginBottom: 4 }}>
-                {item.senderName} · {new Date(item.createdAt).toLocaleTimeString()}
-              </AppText>
-              <AppText style={{ color: mine ? theme.onAi : theme.text }}>{item.body}</AppText>
-            </View>
-          );
-        }}
-      />
-
-      <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: theme.border, backgroundColor: theme.surface, alignItems: 'flex-end' }}>
-        <TextInput
-          value={draft_}
-          onChangeText={setDraft}
-          onSubmitEditing={() => void send()}
-          placeholder={t('community.writeCommentPlaceholder')}
-          placeholderTextColor={theme.textSecondary}
-          multiline
-          accessibilityLabel={t('community.writeCommentPlaceholder')}
-          style={{
-            flex: 1,
-            minHeight: 40,
-            maxHeight: 120,
-            borderWidth: 1,
-            borderColor: theme.border,
-            borderRadius: 12,
-            padding: 12,
-            backgroundColor: theme.bg,
-            color: theme.text,
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {loading ? <ActivityIndicator color={theme.ai} style={{ marginTop: 12 }} /> : null}
+        <FlatList
+          ListHeaderComponentStyle={{ gap: 8 }}
+          data={messages}
+          keyExtractor={(m) => m.id}
+          contentContainerStyle={{ padding: 16, gap: 8 }}
+          ListHeaderComponent={
+            live && live.tasks.length > 0 ? (
+              <View style={{ marginBottom: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+                <AppText style={{ fontWeight: '600', color: theme.text }}>
+                  {t('sharing.liveProgress')} · {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
+                </AppText>
+                {live.tasks.slice(0, 8).map((task) => (
+                  <View key={task.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <Icon
+                      name={task.status === 'completed' ? 'check' : task.status === 'active' ? 'play' : 'circle'}
+                      size={16}
+                      color={task.status === 'completed' ? theme.success : task.status === 'active' ? theme.ai : theme.textSecondary}
+                    />
+                    <AppText style={{ flex: 1, color: theme.text }} numberOfLines={2}>{task.label}</AppText>
+                  </View>
+                ))}
+                {live.timers.filter((x) => x.status === 'running').map((tm) => (
+                  <View key={tm.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Icon name="clock" size={16} color={theme.warningText} />
+                    <AppText style={{ color: theme.warningText }}>{tm.label}</AppText>
+                  </View>
+                ))}
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            error ? (
+              <AppText style={{ color: theme.error, padding: 16 }}>{error}</AppText>
+            ) : (
+              <EmptyState image={Illustrations.cookTogether} title={t('community.noCommentsYet')} />
+            )
+          }
+          renderItem={({ item }) => {
+            const mine = user && item.senderId === user.id;
+            return (
+              <View
+                style={{
+                  alignSelf: mine ? 'flex-end' : 'flex-start',
+                  maxWidth: '80%',
+                  padding: 12,
+                  borderRadius: 10,
+                  backgroundColor: mine ? theme.ai : theme.surface,
+                  borderWidth: mine ? 0 : 1,
+                  borderColor: theme.border,
+                }}
+              >
+                <AppText style={{ color: mine ? theme.onAi : theme.textSecondary, ...typeScale.caption,marginBottom: 4 }}>
+                  {item.senderName} · {new Date(item.createdAt).toLocaleTimeString()}
+                </AppText>
+                <AppText style={{ color: mine ? theme.onAi : theme.text }}>{item.body}</AppText>
+              </View>
+            );
           }}
         />
-        <Pressable
-          onPress={() => void send()}
-          disabled={sending || draft_.trim().length === 0}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.send')}
-          style={{
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            borderRadius: 12,
-            backgroundColor: draft_.trim().length === 0 ? theme.border : theme.primary,
-            opacity: sending ? 0.6 : 1,
-          }}
-        >
-          {sending ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</AppText>}
-        </Pressable>
-      </View>
-    </KeyboardAvoidingView>
+
+        <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: theme.border, backgroundColor: theme.surface, alignItems: 'flex-end' }}>
+          <TextInput
+            value={draft_}
+            onChangeText={setDraft}
+            onSubmitEditing={() => void send()}
+            placeholder={t('community.writeCommentPlaceholder')}
+            placeholderTextColor={theme.textSecondary}
+            multiline
+            accessibilityLabel={t('community.writeCommentPlaceholder')}
+            style={{
+              flex: 1,
+              minHeight: 40,
+              maxHeight: 120,
+              borderWidth: 1,
+              borderColor: theme.border,
+              borderRadius: 10,
+              padding: 12,
+              backgroundColor: theme.bg,
+              color: theme.text,
+            }}
+          />
+          <Pressable
+            onPress={() => void send()}
+            disabled={sending || draft_.trim().length === 0}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.send')}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderRadius: 10,
+              backgroundColor: draft_.trim().length === 0 ? theme.border : theme.primary,
+              opacity: sending ? 0.6 : 1,
+            }}
+          >
+            {sending ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.send')}</AppText>}
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
   );
 }

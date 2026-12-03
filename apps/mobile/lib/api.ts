@@ -17,8 +17,8 @@ export interface ApiClientOptions {
    *  @default 15000
    */
   timeoutMs?: number;
-  /** Headers attached to every request (e.g. the X-Cert-Pin SPKI pin the
-   *  API's cert-pin middleware expects on production hosts). */
+  /** Static headers attached to every request (for example a tracing or
+   *  tenant header). Certificate pinning is not implemented. */
   staticHeaders?: Record<string, string>;
   onRequestId?: (id: string) => void;
   /** Fired on an auth-invalid response (HTTP 401 or an AUTH_* error code).

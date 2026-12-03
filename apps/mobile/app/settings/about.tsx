@@ -1,44 +1,97 @@
 // About screen (linked from settings/index → '/settings/about', which previously
 // 404'd). App identity + tagline. Token-styled to match the other settings
 // screens; uses only existing i18n keys (no new locale strings).
-import { View, ScrollView, Linking, Pressable } from 'react-native';
+//
+// Presentation: the identity plate is the one place on this screen with a large
+// voice — the product name in Fraunces over a quiet tagline — then the practical
+// rows below it, then the one-paragraph description as the footnote.
+import { View, StyleSheet, Linking } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import { Meta, Screen } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 export default function AboutScreen() {
   const theme = useTheme();
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.about')}</AppText>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <AppText variant="display">{t('settings.about')}</AppText>
+      </Reveal>
 
-      <View style={{ gap: 8, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
-        <AppText style={{ ...typeScale.subtitle, color: theme.text }}>{t('common.appName')}</AppText>
-        <AppText style={{ color: theme.textSecondary }}>{t('common.tagline')}</AppText>
-      </View>
+      <Reveal index={1}>
+        <Card level={1} style={styles.identity}>
+          <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
+            <Icon name="chef-hat" size={32} color={theme.ink} />
+          </View>
+          <AppText style={[typeScale.title, { color: theme.text }]}>{t('common.appName')}</AppText>
+          <Meta>{t('common.tagline')}</Meta>
+        </Card>
+      </Reveal>
 
-      <Row label={t('settings.about')} value={t('common.appName')} theme={theme} />
-      <Row label="Support" value="support@choply.app" theme={theme} onPress={() => void Linking.openURL('mailto:support@choply.app')} />
-      <Row label="Web" value="choply.app" theme={theme} onPress={() => void Linking.openURL('https://choply.app')} />
+      <Reveal index={2}>
+        <Card padded={false}>
+          <Row label={t('settings.about')} value={t('common.appName')} first />
+          <Row label="Support" value="support@choply.app" onPress={() => void Linking.openURL('mailto:support@choply.app')} />
+          <Row label="Web" value="choply.app" onPress={() => void Linking.openURL('https://choply.app')} />
+        </Card>
+      </Reveal>
 
-      <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-        Choply is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you.
-      </AppText>
-    </ScrollView>
+      <Reveal index={3}>
+        <AppText style={[typeScale.caption, styles.footnote, { color: theme.textSecondary }]}>
+          Choply is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you.
+        </AppText>
+      </Reveal>
+    </Screen>
   );
 }
 
-function Row({ label, value, theme, onPress }: { label: string; value: string; theme: ReturnType<typeof useTheme>; onPress?: () => void }) {
-  const content = (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
-      <AppText style={{ color: theme.text, fontWeight: '600' }}>{label}</AppText>
-      <AppText style={{ color: theme.textSecondary }}>{value}</AppText>
-    </View>
+function Row({ label, value, onPress, first }: {
+  label: string;
+  value: string;
+  onPress?: () => void;
+  /** The first row of a plate draws no divider. */
+  first?: boolean;
+}) {
+  const theme = useTheme();
+  const divider = first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border };
+  const body = (
+    <>
+      <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{label}</AppText>
+      <AppText style={[typeScale.body, { color: theme.textSecondary }]} numberOfLines={1}>{value}</AppText>
+      {onPress ? <Icon name="arrow-up-right" size={14} color={theme.textSecondary} /> : null}
+    </>
   );
-  return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={`${label}: ${value}`}>
-      {content}
-    </Pressable>
-  ) : content;
+  if (!onPress) return <View style={[styles.row, divider]}>{body}</View>;
+  return (
+    <MotionPressable
+      onPress={onPress}
+      accessibilityRole="link"
+      accessibilityLabel={`${label}: ${value}`}
+      style={[styles.row, divider]}
+    >
+      {body}
+    </MotionPressable>
+  );
 }
+
+const styles = StyleSheet.create({
+  identity: { alignItems: 'center', gap: spacing[2], paddingVertical: spacing[6] },
+  mark: {
+    width: 72, height: 72, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center', marginBottom: spacing[1],
+  },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 56, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  footnote: { lineHeight: 20 },
+});

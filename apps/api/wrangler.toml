@@ -7,10 +7,6 @@ compatibility_date = "2024-10-22"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
-routes = [
-  { pattern = "api.choply.app/v1/*", zone_name = "choply.app" }
-]
-
 # ── Bindings ──
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"     # edge token buckets (API spec §5.3)
@@ -19,6 +15,17 @@ id = "placeholder-rate-limit"
 [[kv_namespaces]]
 binding = "IDEMPOTENCY_KV"    # Idempotency-Key store, 24h TTL (§1.5)
 id = "placeholder-idempotency"
+
+# ── Optional native rate limiting (recommended for production) ──
+# Atomic per-key edge limiter. middleware/rateLimit.ts uses it as the hard
+# ceiling and keeps KV as the exact per-plan counter. `namespace_id` must be
+# unique within the account; change 1001 if another Worker already uses it.
+# The limit is the shared per-key ceiling, so keep it at or above the highest
+# per-plan budget (1200 rpm).
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 1200, period = 60 }
 
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"      # recipe covers, voice notes, receipts (signed URLs)
@@ -31,7 +38,11 @@ bucket_name = "choply-media"
 [vars]
 CLERK_ISSUER = "https://artistic-coyote-454.clerk.accounts.dev"
 CLERK_JWKS_URL = "https://artistic-coyote-454.clerk.accounts.dev/.well-known/jwks.json"
-R2_PUBLIC_BASE = "https://media.choply.app"
+R2_PUBLIC_BASE = ""
 SENTRY_DSN = ""
 
-# Secrets (set via `wrangler secret put`): DATABASE_URL (Neon pooled string), SERVICE_ROLE_KEY
+# Secrets (set via `wrangler secret put` for a real deployment): DATABASE_URL
+# (Neon pooled string), CLERK_SECRET_KEY, MEDIA_SIGNING_SECRET, provider keys.
+# PLATFORM_ADMIN_USER_IDS / PLATFORM_ADMIN_EMAILS, SCIM_TOKEN and
+# SCIM_WORKSPACE_ID are optional. Local development uses .env / .dev.vars and
+# `wrangler dev` + workers.dev; no custom domain is configured.

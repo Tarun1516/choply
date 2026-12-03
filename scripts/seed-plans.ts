@@ -4,7 +4,10 @@
 //
 // Usage: pnpm --filter @choply/db exec tsx scripts/seed-plans.ts
 import { plans } from '../packages/db/src/schema/billing';
-import { db } from '../packages/db/src/client';
+import { createDbClient } from '../packages/db/src/client';
+import { parseEnv } from './parse-env';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const ROWS = [
   {
@@ -108,7 +111,21 @@ const ROWS = [
   },
 ];
 
-const d = db();
+// Scripts do not inherit the repo-root .env; read it the same way the local
+// stack does, so `pnpm tsx scripts/seed-plans.ts` works from a clean shell.
+const fromFile = (() => {
+  try {
+    return parseEnv(readFileSync(resolve(process.cwd(), '.env'), 'utf8')).DATABASE_URL ?? '';
+  } catch {
+    return '';
+  }
+})();
+const url = process.env.DATABASE_URL?.trim() || fromFile.trim();
+if (!url) {
+  console.error('DATABASE_URL is empty: set it in the repo-root .env before seeding plans.');
+  process.exit(1);
+}
+const d = createDbClient(url);
 let inserted = 0;
 for (const r of ROWS) {
   await d.insert(plans).values(r as never).onConflictDoNothing({ target: plans.tier });

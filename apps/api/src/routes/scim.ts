@@ -39,7 +39,7 @@
 import { Hono } from 'hono';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { err } from '../middleware/errors';
 import { rateLimit } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
@@ -54,9 +54,27 @@ export const scimRoutes = new Hono<{ Bindings: Env }>();
 // shed before the DB sees them.
 scimRoutes.use('*', rateLimit({ bucket: 'scim', perPlanRpm: { free: 60 } }));
 
-// ── Auth: timing-safe shared-secret check ────────────────────────────────
+// ── Auth: tenant-bound, opt-in, timing-safe ──────────────────────────────
+// SCIM is NOT a global admin API. One deployment token maps to exactly one
+// workspace (`SCIM_WORKSPACE_ID`); every handler below is forced to that
+// workspace, and any request naming a different tenant is rejected. This
+// replaces the old global-SSO_SECRET check that let one IdP credential read or
+// mutate every workspace.
+declare module 'hono' {
+  interface ContextVariableMap {
+    scimWorkspaceId: string;
+  }
+}
+
 scimRoutes.use('*', async (c, next) => {
-  const allowedIps = ((c.env as unknown as Record<string, string | undefined>).SCIM_ALLOWED_IPS ?? process.env.SCIM_ALLOWED_IPS ?? '')
+  if (c.env.SCIM_ENABLED !== 'true') {
+    throw err.provider('SCIM is disabled on this deployment');
+  }
+  const workspaceId = c.env.SCIM_WORKSPACE_ID ?? '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)) {
+    throw err.provider('SCIM_WORKSPACE_ID is not configured');
+  }
+  const allowedIps = (c.env.SCIM_ALLOWED_IPS ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
@@ -66,9 +84,9 @@ scimRoutes.use('*', async (c, next) => {
       throw err.forbidden('SCIM source IP not allowlisted');
     }
   }
-  const expected = (c.env.SSO_SECRET as string | undefined) ?? process.env.SSO_SECRET;
+  const expected = c.env.SCIM_TOKEN ?? '';
   if (!expected) {
-    throw err.provider('SCIM is not configured (SSO_SECRET missing)');
+    throw err.provider('SCIM is not configured (SCIM_TOKEN missing)');
   }
   const header = c.req.header('authorization') ?? '';
   const m = /^Bearer\s+([^\s]+)$/.exec(header);
@@ -80,6 +98,11 @@ scimRoutes.use('*', async (c, next) => {
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     throw err.authInvalid('Invalid SCIM token');
   }
+  const requested = c.req.query('workspaceId');
+  if (requested && requested !== workspaceId) {
+    throw err.forbidden('SCIM token is scoped to a different workspace');
+  }
+  c.set('scimWorkspaceId', workspaceId);
   await next();
 });
 
@@ -224,40 +247,51 @@ function listEnvelope(startIndex: number, count: number, total: number, resource
 
 type ProfileRow = { id: string; email: string | null; displayName: string | null };
 type MemberRow = { workspaceId: string; userId: string; roleKey: string };
-type WorkspaceRow = { id: string; name: string; deletedAt?: Date | string | null };
+type WorkspaceRow = { id: string; name: string; ownerId?: string; deletedAt?: Date | string | null };
 
 // ── Users ────────────────────────────────────────────────────────────────
-/** GET /scim/v2/Users — list users in the tenant. */
+/** Every handler must operate on the token's bound workspace. */
+function boundWorkspace(c: { get: (k: 'scimWorkspaceId') => string }): string {
+  return c.get('scimWorkspaceId');
+}
+
+async function memberRole(db: DbClient, workspaceId: string, userId: string): Promise<string | null> {
+  const rows = (await db.query.workspaceMembers.findMany({
+    where: (m, { and: a, eq: e }) => a(e(m.workspaceId, workspaceId), e(m.userId, userId)),
+  }).catch(() => [])) as MemberRow[];
+  return rows.find((m) => m.workspaceId === workspaceId && m.userId === userId)?.roleKey ?? null;
+}
+
+/** GET /scim/v2/Users — list users in the bound tenant. */
 scimRoutes.get('/v2/Users', async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const q = listQuerySchema.parse({
     filter: c.req.query('filter') ?? undefined,
     startIndex: c.req.query('startIndex') ?? '1',
     count: c.req.query('count') ?? '50',
   });
-  const workspaceId = c.req.query('workspaceId') ?? undefined;
   const parsed = parseUserFilter(q.filter);
 
-  const profiles = (await db.query.profiles.findMany({}).catch(() => [])) as ProfileRow[];
-  // Scope the membership read to the resolved tenant in SQL when the IdP names
-  // a workspace — this stops SCIM pulling every tenant's members into memory
-  // (the JS filters below still apply as defense-in-depth).
-  const memberships = workspaceId
-    ? ((await db.query.workspaceMembers.findMany({ where: (m, { eq: eqW }) => eqW(m.workspaceId, workspaceId) }).catch(() => [])) as MemberRow[])
-    : ((await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[]);
-  const memberUserIds = workspaceId ? new Set(memberships.filter((m) => m.workspaceId === workspaceId).map((m) => m.userId)) : null;
-  const roleByUser = new Map(memberships.map((m) => [m.userId, m.roleKey]));
+  const memberships = (await db.query.workspaceMembers.findMany({
+    where: (m, { eq: e }) => e(m.workspaceId, workspaceId),
+  }).catch(() => [])) as MemberRow[];
+  const scoped = memberships.filter((m) => m.workspaceId === workspaceId);
+  const memberUserIds = new Set(scoped.map((m) => m.userId));
+  const roleByUser = new Map(scoped.map((m) => [m.userId, m.roleKey]));
 
+  // The profile scan is still global at the stub DB layer, so filter to the
+  // tenant's member ids before any row can reach the response.
+  const profiles = (await db.query.profiles.findMany({}).catch(() => [])) as ProfileRow[];
   let rows: ScimUserRow[] = profiles
-    .filter((p) => p.email)
-    .filter((p) => (memberUserIds ? memberUserIds.has(p.id) : true))
+    .filter((p) => p.email && memberUserIds.has(p.id))
     .map((p) => ({
       id: p.id,
       email: p.email as string,
       displayName: p.displayName,
       role: roleByUser.get(p.id) ?? 'member',
-      active: memberUserIds ? memberUserIds.has(p.id) : memberships.some((m) => m.userId === p.id) || memberships.length === 0,
+      active: true,
     }));
   rows = applyUserFilter(rows, parsed);
   const total = rows.length;
@@ -265,32 +299,28 @@ scimRoutes.get('/v2/Users', async (c) => {
   return c.json(listEnvelope(q.startIndex, q.count, total, page.map(toScimUser)));
 });
 
-/** GET /scim/v2/Users/:id */
+/** GET /scim/v2/Users/:id — only members of the bound workspace. */
 scimRoutes.get('/v2/Users/:id', async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const id = c.req.param('id');
+  const role = await memberRole(db, workspaceId, id);
+  if (role === null) throw err.notFound('User not found');
   const p = (await db.query.profiles.findFirst({ where: eq(s.profiles.id, id) })) as ProfileRow | null;
   if (!p) throw err.notFound('User not found');
-  const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
-  const mine = memberships.filter((m) => m.userId === id);
-  return c.json(
-    toScimUser({
-      id: p.id,
-      email: p.email ?? '',
-      displayName: p.displayName,
-      role: mine[0]?.roleKey ?? 'member',
-      active: mine.length > 0 || memberships.length === 0,
-    }),
-  );
+  return c.json(toScimUser({ id: p.id, email: p.email ?? '', displayName: p.displayName, role, active: true }));
 });
 
-/** POST /scim/v2/Users — provision a new user. */
+/** POST /scim/v2/Users — provision into the bound tenant only. */
 scimRoutes.post('/v2/Users', validate(scimUserSchema), async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const body = c.get('validated') as z.infer<typeof scimUserSchema>;
-  const workspaceId = body['urn:choply:workspaceId'];
+  if (body['urn:choply:workspaceId'] && body['urn:choply:workspaceId'] !== workspaceId) {
+    throw err.forbidden('SCIM token is scoped to a different workspace');
+  }
 
   // Idempotent upsert by email.
   const existing = (await db.query.profiles.findFirst({
@@ -309,26 +339,23 @@ scimRoutes.post('/v2/Users', validate(scimUserSchema), async (c) => {
   }
   if (!userId) throw err.internal('Failed to provision user');
 
-  // Add to workspace when the IdP names one and the user is not yet a member.
-  if (workspaceId) {
-    const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
-    const has = memberships.some((m) => m.workspaceId === workspaceId && m.userId === userId);
-    if (!has) {
-      await db.insert(s.workspaceMembers).values({ workspaceId, userId, roleKey: 'member', joinedVia: 'scim' });
-    }
+  if ((await memberRole(db, workspaceId, userId)) === null) {
+    await db.insert(s.workspaceMembers).values({ workspaceId, userId, roleKey: 'member', joinedVia: 'scim' });
   }
-
   return c.json(
     toScimUser({ id: userId, email: body.userName, displayName: null, role: 'member', active: body.active ?? true }),
     201,
   );
 });
 
-/** PATCH /scim/v2/Users/:id — partial update (active / name / email / role). */
+/** PATCH /scim/v2/Users/:id — partial update inside the bound tenant. */
 scimRoutes.patch('/v2/Users/:id', validate(scimPatchSchema), async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const id = c.req.param('id');
+  const currentRole = await memberRole(db, workspaceId, id);
+  if (currentRole === null) throw err.notFound('User not found');
   const body = c.get('validated') as z.infer<typeof scimPatchSchema>;
   let active: boolean | null = null;
   let role: string | null = null;
@@ -356,19 +383,18 @@ scimRoutes.patch('/v2/Users/:id', validate(scimPatchSchema), async (c) => {
         : `${parts[0] ?? ''} ${op.value}`.trim();
     }
   }
-  if (email) {
-    await db.update(s.profiles).set({ email }).where(eq(s.profiles.id, id));
-  }
-  if (displayName) {
-    await db.update(s.profiles).set({ displayName }).where(eq(s.profiles.id, id));
-  }
+  if (email) await db.update(s.profiles).set({ email }).where(eq(s.profiles.id, id));
+  if (displayName) await db.update(s.profiles).set({ displayName }).where(eq(s.profiles.id, id));
   if (role) {
-    await db.update(s.workspaceMembers).set({ roleKey: role }).where(eq(s.workspaceMembers.userId, id));
+    await db.update(s.workspaceMembers).set({ roleKey: role }).where(
+      and(eq(s.workspaceMembers.workspaceId, workspaceId), eq(s.workspaceMembers.userId, id)),
+    );
   }
   if (active === false) {
-    // Deactivate: drop from all workspaces. The profile row is retained so
-    // audit history keeps its actor reference (RFC 7644 §3.6 soft-delete).
-    await db.delete(s.workspaceMembers).where(eq(s.workspaceMembers.userId, id));
+    // Deactivate this tenant membership only; the profile is retained for audit.
+    await db.delete(s.workspaceMembers).where(
+      and(eq(s.workspaceMembers.workspaceId, workspaceId), eq(s.workspaceMembers.userId, id)),
+    );
   }
   const p = (await db.query.profiles.findFirst({ where: eq(s.profiles.id, id) })) as ProfileRow | null;
   if (!p) throw err.notFound('User not found');
@@ -377,120 +403,91 @@ scimRoutes.patch('/v2/Users/:id', validate(scimPatchSchema), async (c) => {
       id: p.id,
       email: p.email ?? email ?? '',
       displayName: p.displayName ?? displayName,
-      role: role ?? 'member',
+      role: role ?? currentRole,
       active: active ?? true,
     }),
   );
 });
 
-/** DELETE /scim/v2/Users/:id — deactivate (soft). */
+/** DELETE /scim/v2/Users/:id — remove from the bound tenant only. */
 scimRoutes.delete('/v2/Users/:id', async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const id = c.req.param('id');
-  await db.delete(s.workspaceMembers).where(eq(s.workspaceMembers.userId, id));
+  if ((await memberRole(db, workspaceId, id)) === null) throw err.notFound('User not found');
+  await db.delete(s.workspaceMembers).where(
+    and(eq(s.workspaceMembers.workspaceId, workspaceId), eq(s.workspaceMembers.userId, id)),
+  );
   return c.body(null, 204);
 });
 
-// ── Groups (workspaces) ──────────────────────────────────────────────────
-/** GET /scim/v2/Groups — list workspaces. */
+// ── Groups (the one bound workspace) ─────────────────────────────────────
+/** GET /scim/v2/Groups — the bound workspace only. */
 scimRoutes.get('/v2/Groups', async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const q = listQuerySchema.parse({
     filter: c.req.query('filter') ?? undefined,
     startIndex: c.req.query('startIndex') ?? '1',
     count: c.req.query('count') ?? '50',
   });
   const { displayName } = parseGroupFilter(q.filter);
-  const spaces = (await db.query.workspaces.findMany({}).catch(() => [])) as WorkspaceRow[];
-  const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
-  const live = spaces.filter((w) => !w.deletedAt);
-  const filtered = displayName ? live.filter((w) => w.name.toLowerCase() === displayName.toLowerCase()) : live;
-  const total = filtered.length;
-  const page = paginate(filtered, q.startIndex, q.count);
-  return c.json(
-    listEnvelope(
-      q.startIndex,
-      q.count,
-      total,
-      page.map((w) =>
-        toScimGroup({
-          id: w.id,
-          displayName: w.name,
-          members: memberships
-            .filter((m) => m.workspaceId === w.id)
-            .map((m) => ({ value: m.userId })),
-        }),
-      ),
-    ),
-  );
+  const w = (await db.query.workspaces.findFirst({ where: eq(s.workspaces.id, workspaceId) })) as WorkspaceRow | null;
+  if (!w || w.deletedAt) throw err.notFound('Group not found');
+  if (displayName && w.name.toLowerCase() !== displayName.toLowerCase()) {
+    return c.json(listEnvelope(q.startIndex, q.count, 0, []));
+  }
+  const memberships = (await db.query.workspaceMembers.findMany({
+    where: (m, { eq: e }) => e(m.workspaceId, workspaceId),
+  }).catch(() => [])) as MemberRow[];
+  const group = toScimGroup({
+    id: w.id,
+    displayName: w.name,
+    members: memberships.filter((m) => m.workspaceId === workspaceId).map((m) => ({ value: m.userId })),
+  });
+  return c.json(listEnvelope(q.startIndex, q.count, 1, [group]));
 });
 
-/** GET /scim/v2/Groups/:id — one workspace + members with display names. */
+/** GET /scim/v2/Groups/:id — only the bound workspace. */
 scimRoutes.get('/v2/Groups/:id', async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const id = c.req.param('id');
+  if (id !== workspaceId) throw err.forbidden('SCIM token is scoped to a different workspace');
   const w = (await db.query.workspaces.findFirst({ where: eq(s.workspaces.id, id) })) as WorkspaceRow | null;
   if (!w || w.deletedAt) throw err.notFound('Group not found');
-  const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
+  const memberships = (await db.query.workspaceMembers.findMany({
+    where: (m, { eq: e }) => e(m.workspaceId, id),
+  }).catch(() => [])) as MemberRow[];
+  const userIds = memberships.filter((m) => m.workspaceId === id).map((m) => m.userId);
   const profiles = (await db.query.profiles.findMany({}).catch(() => [])) as ProfileRow[];
   const nameById = new Map(profiles.map((p) => [p.id, p.displayName ?? p.email ?? p.id]));
-  return c.json(
-    toScimGroup({
-      id: w.id,
-      displayName: w.name,
-      members: memberships
-        .filter((m) => m.workspaceId === id)
-        .map((m) => ({ value: m.userId, display: nameById.get(m.userId) ?? m.userId })),
-    }),
-  );
+  return c.json(toScimGroup({
+    id: w.id,
+    displayName: w.name,
+    members: userIds.map((userId) => ({ value: userId, display: nameById.get(userId) ?? userId })),
+  }));
 });
 
-/** POST /scim/v2/Groups — provision a workspace (first member = owner). */
-scimRoutes.post('/v2/Groups', validate(scimGroupSchema), async (c) => {
-  const db = c.get('db') as DbClient | null;
-  if (!db) throw err.provider('Database unavailable');
-  const body = c.get('validated') as z.infer<typeof scimGroupSchema>;
-  const memberIds = body.members?.map((m) => m.value) ?? [];
-  if (memberIds.length === 0) throw err.validation('members must name at least one user (the first becomes owner)');
-  // Every member must already be provisioned (POST /Users first).
-  const profiles = (await db.query.profiles.findMany({}).catch(() => [])) as ProfileRow[];
-  const known = new Set(profiles.map((p) => p.id));
-  const missing = memberIds.filter((id) => !known.has(id));
-  if (missing.length > 0) throw err.validation(`unknown member ids: ${missing.join(', ')} (provision Users first)`);
-  const [created] = (await db
-    .insert(s.workspaces)
-    .values({
-      id: crypto.randomUUID(),
-      name: body.displayName,
-      type: body['urn:choply:type'] ?? 'home',
-      ownerId: memberIds[0]!,
-    })
-    .returning({ id: s.workspaces.id })) as Array<{ id: string }>;
-  const workspaceId = created?.id;
-  if (!workspaceId) throw err.internal('Failed to provision group');
-  for (const [i, userId] of memberIds.entries()) {
-    await db
-      .insert(s.workspaceMembers)
-      .values({ workspaceId, userId, roleKey: i === 0 ? 'owner' : 'member', joinedVia: 'scim' });
-  }
-  return c.json(
-    toScimGroup({ id: workspaceId, displayName: body.displayName, members: memberIds.map((v) => ({ value: v })) }),
-    201,
-  );
+/** POST /scim/v2/Groups — rejected: a tenant token cannot create tenancy. */
+scimRoutes.post('/v2/Groups', validate(scimGroupSchema), async () => {
+  throw err.forbidden('SCIM tenant tokens cannot create workspaces; provision the workspace in Choply first');
 });
 
-/** PATCH /scim/v2/Groups/:id — rename / add-remove members. */
+/** PATCH /scim/v2/Groups/:id — rename / add-remove members of the bound workspace. */
 scimRoutes.patch('/v2/Groups/:id', validate(scimPatchSchema), async (c) => {
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  const workspaceId = boundWorkspace(c);
   const id = c.req.param('id');
-  const body = c.get('validated') as z.infer<typeof scimPatchSchema>;
+  if (id !== workspaceId) throw err.forbidden('SCIM token is scoped to a different workspace');
   const w = (await db.query.workspaces.findFirst({ where: eq(s.workspaces.id, id) })) as WorkspaceRow | null;
   if (!w || w.deletedAt) throw err.notFound('Group not found');
   let displayName = w.name;
+  const body = c.get('validated') as z.infer<typeof scimPatchSchema>;
   for (const op of body.Operations) {
     const path = op.path ?? '';
     if ((op.op === 'replace' || op.op === 'add') && /^displayName$/i.test(path) && typeof op.value === 'string') {
@@ -502,36 +499,35 @@ scimRoutes.patch('/v2/Groups/:id', validate(scimPatchSchema), async (c) => {
       for (const v of vals) {
         const userId = (v as { value?: unknown }).value;
         if (typeof userId !== 'string') continue;
-        const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
-        if (!memberships.some((m) => m.workspaceId === id && m.userId === userId)) {
-          await db.insert(s.workspaceMembers).values({ workspaceId: id, userId, roleKey: 'member', joinedVia: 'scim' });
+        const profile = (await db.query.profiles.findFirst({ where: eq(s.profiles.id, userId) })) as ProfileRow | null;
+        if (!profile) throw err.validation(`unknown member id: ${userId} (provision Users first)`);
+        if ((await memberRole(db, workspaceId, userId)) === null) {
+          await db.insert(s.workspaceMembers).values({ workspaceId, userId, roleKey: 'member', joinedVia: 'scim' });
         }
       }
     }
     if (op.op === 'remove' && /^members(\[.*\])?$/i.test(path)) {
       const m = /value eq "([^"]+)"/i.exec(path);
       if (m?.[1]) {
-        await db
-          .delete(s.workspaceMembers)
-          .where(eq(s.workspaceMembers.userId, m[1]));
+        const userId = m[1];
+        if (userId === w.ownerId) throw err.forbidden('Cannot remove the workspace owner through SCIM');
+        await db.delete(s.workspaceMembers).where(
+          and(eq(s.workspaceMembers.workspaceId, workspaceId), eq(s.workspaceMembers.userId, userId)),
+        );
       }
     }
   }
-  const memberships = (await db.query.workspaceMembers.findMany({}).catch(() => [])) as MemberRow[];
-  return c.json(
-    toScimGroup({
-      id,
-      displayName,
-      members: memberships.filter((m) => m.workspaceId === id).map((m) => ({ value: m.userId })),
-    }),
-  );
+  const memberships = (await db.query.workspaceMembers.findMany({
+    where: (m, { eq: e }) => e(m.workspaceId, workspaceId),
+  }).catch(() => [])) as MemberRow[];
+  return c.json(toScimGroup({
+    id,
+    displayName,
+    members: memberships.filter((m) => m.workspaceId === workspaceId).map((m) => ({ value: m.userId })),
+  }));
 });
 
-/** DELETE /scim/v2/Groups/:id — soft-delete (sets deleted_at, keeps history). */
-scimRoutes.delete('/v2/Groups/:id', async (c) => {
-  const db = c.get('db') as DbClient | null;
-  if (!db) throw err.provider('Database unavailable');
-  const id = c.req.param('id');
-  await db.update(s.workspaces).set({ deletedAt: new Date() }).where(eq(s.workspaces.id, id));
-  return c.body(null, 204);
+/** DELETE /scim/v2/Groups/:id — rejected: IdP cannot delete its tenant. */
+scimRoutes.delete('/v2/Groups/:id', async () => {
+  throw err.forbidden('SCIM tenant tokens cannot delete workspaces');
 });

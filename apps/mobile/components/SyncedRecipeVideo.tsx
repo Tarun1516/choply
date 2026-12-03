@@ -4,9 +4,13 @@
 // replay button re-watches just the current step. Telemetry rides
 // POST /partner/sessions/:id/video-events (server gates the entitlement —
 // a 402 here simply means the button stays quiet).
+//
+// Playback is expo-video (expo-av is deprecated and its native module fails to
+// load on RN 0.86 — `UnsatisfiedLinkError` in libexpo-av.so at app start).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Video, ResizeMode, type AVPlaybackStatus } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { useEvent } from 'expo';
 import { fetchRecipe, reportVideoSync } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -31,7 +35,6 @@ interface Props {
 
 export default function SyncedRecipeVideo({ sessionId, recipeId, currentStepRef }: Props) {
   const theme = useTheme();
-  const videoRef = useRef<Video>(null);
   const [steps, setSteps] = useState<SyncedStep[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const announced = useRef(false);
@@ -53,55 +56,68 @@ export default function SyncedRecipeVideo({ sessionId, recipeId, currentStepRef 
     };
   }, [recipeId]);
 
+  const activeStep = currentStepRef != null ? steps.find((s) => s.stepOrder === currentStepRef) : null;
+  const mediaUrl = activeStep?.mediaUrl
+    ?? steps.find((s) => s.mediaUrl)?.mediaUrl
+    ?? null;
+
+  // One player for the component's lifetime; the source is swapped in place so
+  // the view (and its position) survives a step change on the same clip.
+  const player = useVideoPlayer(mediaUrl, (p) => {
+    p.loop = false;
+  });
+
+  useEffect(() => {
+    if (!player) return;
+    if (mediaUrl) void player.replaceAsync(mediaUrl);
+    else player.pause();
+  }, [player, mediaUrl]);
+
+  // A player that cannot load the source must not leave the screen on a black
+  // box: fall back to the step text like the no-video case.
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  if (status === 'error' && !loadFailed) setLoadFailed(true);
+
   // NF1 core behavior: task changes → the video seeks to that step's moment.
   useEffect(() => {
-    if (currentStepRef == null || steps.length === 0) return;
+    if (currentStepRef == null || steps.length === 0 || !player) return;
     const step = steps.find((s) => s.stepOrder === currentStepRef) ?? null;
     const seekTo = step?.referenceTimestampS;
     if (seekTo != null) {
-      void videoRef.current?.setPositionAsync(seekTo * 1000);
-      void videoRef.current?.playAsync().catch(() => undefined);
+      player.currentTime = seekTo;
+      player.play();
     }
-  }, [currentStepRef, steps]);
+  }, [currentStepRef, steps, player]);
+
+  // Announce telemetry once, as soon as the clip is actually playable.
+  useEffect(() => {
+    if (announced.current || status !== 'readyToPlay') return;
+    announced.current = true;
+    void reportVideoSync(sessionId, recipeId).catch(() => undefined);
+    track(ANALYTICS_EVENTS.videoSyncUsed, { recipeId });
+  }, [status, sessionId, recipeId]);
 
   const replayStep = useCallback(() => {
-    if (currentStepRef == null) return;
+    if (currentStepRef == null || !player) return;
     const step = steps.find((s) => s.stepOrder === currentStepRef);
     if (step?.referenceTimestampS != null) {
-      void videoRef.current?.setPositionAsync(step.referenceTimestampS * 1000);
-      void videoRef.current?.playAsync().catch(() => undefined);
+      player.currentTime = step.referenceTimestampS;
+      player.play();
     }
     void reportVideoSync(sessionId, recipeId, currentStepRef).catch(() => undefined);
     track(ANALYTICS_EVENTS.stepReplayed, { recipeId, stepOrder: currentStepRef });
-  }, [currentStepRef, steps, sessionId, recipeId]);
-
-  const activeStep = currentStepRef != null ? steps.find((s) => s.stepOrder === currentStepRef) : null;
-  const videoSource = activeStep?.mediaUrl
-    ? { uri: activeStep.mediaUrl }
-    : steps.find((s) => s.mediaUrl)?.mediaUrl
-      ? { uri: steps.find((s) => s.mediaUrl)!.mediaUrl! }
-      : null;
-
-  const onStatus = (status: AVPlaybackStatus) => {
-    if (!announced.current && status.isLoaded) {
-      announced.current = true;
-      void reportVideoSync(sessionId, recipeId).catch(() => undefined);
-      track(ANALYTICS_EVENTS.videoSyncUsed, { recipeId });
-    }
-  };
+  }, [currentStepRef, steps, sessionId, recipeId, player]);
 
   if (loadFailed || steps.length === 0) return null;
 
   return (
-    <View style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft, gap: 8 }}>
-      {videoSource ? (
-        <Video
-          ref={videoRef}
-          source={videoSource}
-          useNativeControls
-          resizeMode={ResizeMode.CONTAIN}
-          style={{ width: '100%', height: 200, backgroundColor: '#0C0A09' }}
-          onPlaybackStatusUpdate={onStatus}
+    <View style={{ borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft, gap: 8 }}>
+      {mediaUrl ? (
+        <VideoView
+          player={player}
+          nativeControls
+          contentFit="contain"
+          style={{ width: '100%', height: 200, backgroundColor: '#000000' }}
         />
       ) : (
         <View style={{ padding: 16, alignItems: 'center' }}>

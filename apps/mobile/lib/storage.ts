@@ -111,3 +111,51 @@ export async function storageDelete(key: string): Promise<void> {
     }
   }
 }
+
+/** Every known key with this prefix. Native uses SecureStore's key listing;
+ *  web uses localStorage; the in-memory fallback is always included so tests
+ *  and degraded environments see a consistent view. */
+export async function storageKeysWithPrefix(prefix: string): Promise<string[]> {
+  const out = new Set<string>();
+  for (const k of mem.keys()) if (k.startsWith(prefix)) out.add(k);
+  const web = webStore();
+  if (web) {
+    try {
+      for (let i = 0; i < web.length; i++) {
+        const k = web.key(i);
+        if (k && k.startsWith(prefix)) out.add(k);
+      }
+    } catch {
+      /* private mode */
+    }
+    return [...out];
+  }
+  const native = await nativeStore();
+  const list = (native as unknown as { getAllKeysAsync?: () => Promise<string[]> } | null)?.getAllKeysAsync;
+  if (native && typeof list === 'function') {
+    try {
+      for (const k of await list.call(native)) if (k.startsWith(prefix)) out.add(k);
+    } catch {
+      /* key listing unavailable */
+    }
+  }
+  return [...out];
+}
+
+/** Remove every account-scoped cache and queued mutation. Locale, theme and
+ *  onboarding flags are deliberately NOT in this list — they are device
+ *  preferences, not account data. */
+export async function clearAccountScopedStorage(): Promise<void> {
+  const exact = [
+    'choply.offline.writes',
+    'choply.offline.shares',
+    'choply.offline.recipes',
+    'choply.lww.queue',
+    'choply.analytics.queue',
+    'choply.activeWorkspaceId',
+  ];
+  for (const k of exact) await storageDelete(k);
+  for (const prefix of ['choply.offlineCache.', 'choply.offline.recipe.', 'choply.cache.', 'choply.lww.']) {
+    for (const k of await storageKeysWithPrefix(prefix)) await storageDelete(k);
+  }
+}

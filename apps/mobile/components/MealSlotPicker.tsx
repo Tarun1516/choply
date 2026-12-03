@@ -203,7 +203,7 @@ export default function MealSlotPicker({
                   minHeight: 44,
                   borderRadius: 8,
                   backgroundColor: isHover ? theme.aiSoft : assigned ? theme.primarySoft : theme.surfaceMuted,
-                  borderWidth: isHover ? 2 : 1,
+                  borderWidth: 1,
                   borderColor: isHover ? theme.ai : assigned ? theme.primary : theme.border,
                   alignItems: 'center',
                   justifyContent: 'center',

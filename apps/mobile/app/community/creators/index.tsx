@@ -3,17 +3,30 @@
 // on failure; a 402 ENTITLEMENT_LIMIT opens the PaywallSheet (the follow
 // surface is plan-gated upstream even though the current route isn't — we
 // handle both). Tap a card → the creator profile screen.
+//
+// Presentation — "Paper & Ink". A directory: a quiet back row, a display
+// heading with the roster size under it, then one plate per creator. No filled
+// plates here on purpose — a row of Follow buttons must not outrank the names.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { Alert, FlatList, RefreshControl, View, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import PaywallSheet from '@/components/PaywallSheet';
 import CreatorCard from '@/app/community/components/CreatorCard';
 import { listCreators, followCreator, unfollowCreator, isEntitlementError, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import Icon from '@/components/Icon';
+import { spacing } from '@/lib/theme/tokens';
+
+import { gradientDirections, gradients } from '@/lib/theme/surfaces';
 import AppText from '@/components/AppText';
+import EmptyState from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
+import { SkeletonList } from '@/components/Skeleton';
+import { Meta } from '@/components/ui';
+import Reveal from '@/lib/motion/Reveal';
 
 export default function CreatorsDirectoryScreen() {
   const theme = useTheme();
@@ -63,54 +76,71 @@ export default function CreatorsDirectoryScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Icon name="chevron-left" size={16} color={theme.ai} />
-          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
-        </Pressable>
-        <AppText style={{ ...typeScale.title, color: theme.text, flex: 1 }}>{t('community.creatorsTitle')}</AppText>
-      </View>
-
-      {loading ? (
-        <View style={{ paddingVertical: 40, alignItems: 'center', gap: 8 }}>
-          <ActivityIndicator color={theme.primary} />
-          <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
-        </View>
-      ) : (
-        <FlatList
-          contentContainerStyle={{ padding: 16, paddingTop: 4, gap: 12 }}
-          data={creators}
-          keyExtractor={(c) => c.id}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                void load().finally(() => setRefreshing(false));
-              }}
-            />
-          }
-          ListHeaderComponent={
-            error ? (
-              <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-                <AppText style={{ color: theme.error, marginBottom: 4 }}>{error} — {t('common.tapToRetry')}</AppText>
-              </Pressable>
-            ) : null
-          }
-          ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 40 }}>{t('community.noCreators')}</AppText>}
-          renderItem={({ item }) => (
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <ChoplyTopBar />
+      <LinearGradient
+        colors={gradients(theme, theme.mode).page}
+        {...gradientDirections.toBottom}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <FlatList
+        contentContainerStyle={styles.content}
+        data={creators}
+        keyExtractor={(c) => c.id}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load().finally(() => setRefreshing(false));
+            }}
+            tintColor={theme.primary}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Reveal>
+              <View style={styles.titleCopy}>
+                <AppText variant="display">{t('community.creatorsTitle')}</AppText>
+                {creators.length > 0 ? (
+                  <Meta tabular>{`${creators.length} ${creators.length === 1 ? 'creator' : 'creators'}`}</Meta>
+                ) : null}
+              </View>
+            </Reveal>
+            {loading ? <SkeletonList rows={5} /> : null}
+            {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
+          </View>
+        }
+        ListEmptyComponent={
+          loading || error ? null : <EmptyState icon="users" title={t('community.noCreators')} />
+        }
+        renderItem={({ item, index }) => (
+          <Reveal index={index} distance={8}>
             <CreatorCard
               creator={item}
               followBusy={pendingId === item.id}
               onPress={() => router.push(`/community/creators/${item.id}`)}
               onToggleFollow={() => void toggleFollow(item)}
             />
-          )}
-        />
-      )}
+          </Reveal>
+        )}
+      />
 
       <PaywallSheet visible={paywallVisible} trigger="community_creators" onClose={() => setPaywallVisible(false)} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  topRow: { paddingHorizontal: spacing[4], paddingBottom: spacing[2] },
+  back: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    alignSelf: 'flex-start', minHeight: 44,
+  },
+  content: { paddingHorizontal: spacing[4], paddingBottom: spacing[16], gap: spacing[3] },
+  header: { gap: spacing[4], paddingBottom: spacing[2] },
+  titleCopy: { gap: spacing[1] },
+});

@@ -3,10 +3,25 @@
 // into a vault-encrypted library row. Run after every migration that touches
 // recipes. Exits 0 on pass, 1 on any leaked plaintext.
 
-import { db } from '../packages/db/src/client';
+import { createDbClient } from '../packages/db/src/client';
+import { parseEnv } from './parse-env';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 async function main(): Promise<void> {
-  const d = db();
+  const fromFile = (() => {
+    try {
+      return parseEnv(readFileSync(resolve(process.cwd(), '.env'), 'utf8')).DATABASE_URL ?? '';
+    } catch {
+      return '';
+    }
+  })();
+  const url = process.env.DATABASE_URL?.trim() || fromFile.trim();
+  if (!url) {
+    console.error('DATABASE_URL is empty: set it in the repo-root .env so this guard can reach the database.');
+    process.exit(2);
+  }
+  const d = createDbClient(url);
   const rows = await d.execute(
     'select id, owner_id, vault_encrypted, body is not null as has_plaintext from recipes where vault_encrypted = true and body is not null limit 100',
   );

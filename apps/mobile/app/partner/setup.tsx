@@ -1,5 +1,9 @@
+// Cooking Partner setup (FR-3.x). The screen forces the dark stage — this is
+// the kitchen-at-night surface — so "Paper & Ink" reads inverted: the page is
+// black and a selected plate is paper. Selection is a material change plus a
+// check glyph, never a tint. One filled plate: Begin session.
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, Switch, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -9,13 +13,17 @@ import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
+import Toggle from '@/components/Toggle';
 import {
   listRecipes, startPartnerSession, fetchMinutesBalance,
   type RecipeSummary,
 } from '@/lib/endpoints';
 import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { radius } from '@/lib/theme/tokens';
+import { radius, spacing } from '@/lib/theme/tokens';
+import Reveal from '@/lib/motion/Reveal';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import { haptics } from '@/lib/haptics';
 
 const DIETARY = ['Less spicy', 'No onion', 'No garlic', 'Vegan', 'Lower salt'];
 
@@ -67,48 +75,63 @@ export default function PartnerSetupScreen() {
   };
 
   return (
-    <Screen>
+    <Screen topInset={false}>
       <ChoplyTopBar />
-      <View style={styles.heading}>
-        <AppText variant="display">Cooking Partner setup</AppText>
-        <Meta>Set up once, then cook hands-free.</Meta>
-      </View>
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">Cooking Partner setup</AppText>
+          <Meta>Set up once, then cook hands-free.</Meta>
+        </View>
+      </Reveal>
 
       {actionError ? <LoadError message={actionError} onRetry={() => setActionError(null)} /> : null}
       {recipesState.error ? <LoadError message={recipesState.error} onRetry={recipesState.retry} /> : null}
       {recipesState.loading ? <LoadingLine label="Loading recipes…" /> : null}
 
-      <Card>
-        <SectionHeader title="Recipe" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipeRail}>
-          {recipes.map((r) => (
-            <Pressable
-              key={r.id}
-              onPress={() => setSelectedRecipe(r.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`Use ${r.title}`}
-              accessibilityState={{ selected: selectedRecipe === r.id }}
-              style={({ pressed }) => [
-                styles.recipeChip,
-                { borderColor: selectedRecipe === r.id ? theme.primary : theme.border, opacity: pressed ? 0.75 : 1 },
-              ]}
-            >
-              <Icon name="chef-hat" size={16} color={selectedRecipe === r.id ? theme.primary : theme.textSecondary} />
-              <AppText variant="captionStrong" numberOfLines={1} style={styles.recipeChipText}>{r.title}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
-        {!recipesState.loading && !recipesState.error && recipes.length === 0 ? (
-          <Meta>Add a recipe to your library before starting a session.</Meta>
-        ) : null}
-        <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 16 }} />
-        <SectionHeader title="Servings" />
-        <View style={styles.servings}>
-          {[1, 2, 4, 6].map((s) => <Tag key={s} label={`${s}`} selected={servings === s} onPress={() => setServings(s)} />)}
-        </View>
-      </Card>
+      <Reveal index={1} style={styles.section}>
+        <Card>
+          <SectionHeader title="Recipe" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipeRail}>
+            {recipes.map((r) => {
+              const on = selectedRecipe === r.id;
+              return (
+                <MotionPressable
+                  key={r.id}
+                  onPress={() => { haptics.selection(); setSelectedRecipe(r.id); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${r.title}`}
+                  accessibilityState={{ selected: on }}
+                  style={[
+                    styles.recipeChip,
+                    on
+                      ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                      : { backgroundColor: theme.surface, borderColor: theme.border },
+                  ]}
+                >
+                  <Icon name={on ? 'check' : 'chef-hat'} size={14} color={on ? theme.onInverseSurface : theme.textSecondary} />
+                  <AppText
+                    variant="captionStrong"
+                    numberOfLines={1}
+                    style={[styles.recipeChipText, { color: on ? theme.onInverseSurface : theme.text }]}
+                  >
+                    {r.title}
+                  </AppText>
+                </MotionPressable>
+              );
+            })}
+          </ScrollView>
+          {!recipesState.loading && !recipesState.error && recipes.length === 0 ? (
+            <Meta>Add a recipe to your library before starting a session.</Meta>
+          ) : null}
+          <View style={[styles.rule, { backgroundColor: theme.border }]} />
+          <SectionHeader title="Servings" />
+          <View style={styles.servings}>
+            {[1, 2, 4, 6].map((s) => <Tag key={s} label={`${s}`} selected={servings === s} onPress={() => setServings(s)} />)}
+          </View>
+        </Card>
+      </Reveal>
 
-      <View style={styles.section}>
+      <Reveal index={2} style={styles.section}>
         <SectionHeader title="Dietary tweaks" />
         <View style={styles.chips}>
           {DIETARY.map((d) => (
@@ -120,29 +143,35 @@ export default function PartnerSetupScreen() {
             />
           ))}
         </View>
-      </View>
+      </Reveal>
 
-      <Card padded={false}>
-        <SettingRow icon="video" label="Camera guidance" detail="Choply watches the pan and checks your steps" value={camera} onValueChange={setCamera} />
-        <SettingRow icon="mic" label="Microphone" detail="Speak naturally, Choply listens and replies" value={mic} onValueChange={setMic} />
-      </Card>
+      <Reveal index={3}>
+        <Card padded={false}>
+          <SettingRow icon="video" label="Camera guidance" detail="Choply watches the pan and checks your steps" value={camera} onValueChange={setCamera} />
+          <View style={[styles.rule, { backgroundColor: theme.border, marginVertical: 0 }]} />
+          <SettingRow icon="mic" label="Microphone" detail="Speak naturally, Choply listens and replies" value={mic} onValueChange={setMic} />
+        </Card>
+      </Reveal>
 
-      <Card>
-        {minutesState.error ? <Meta>Could not load your plan minutes.</Meta> : null}
-        {balance ? (
-          <View style={styles.minuteRow}>
-            <Icon name="clock" size={18} color={theme.ai} />
-            <AppText variant="body">
-              {balance.totalMinutes < 0
-                ? 'Unlimited partner minutes on your plan'
-                : `${balance.remainingMinutes} of ${balance.totalMinutes} minutes left`}
-            </AppText>
-          </View>
-        ) : <LoadingLine label="Checking your plan…" />}
-        <StatusPill icon="check" label="Voice subtitles are always on" tone="ai" />
-      </Card>
+      <Reveal index={4}>
+        <Card>
+          {minutesState.error ? <Meta>Could not load your plan minutes.</Meta> : null}
+          {balance ? (
+            <View style={styles.minuteRow}>
+              <Icon name="clock" size={18} color={theme.textSecondary} />
+              <AppText variant="body" style={styles.minuteText}>
+                {balance.totalMinutes < 0
+                  ? 'Unlimited partner minutes on your plan'
+                  : `${balance.remainingMinutes} of ${balance.totalMinutes} minutes left`}
+              </AppText>
+            </View>
+          ) : <LoadingLine label="Checking your plan…" />}
+          <StatusPill icon="check" label="Voice subtitles are always on" tone="ai" />
+        </Card>
+      </Reveal>
 
-      <Button label={starting ? 'Starting…' : 'Begin session'} variant="support" loading={starting} onPress={begin} />
+      {/* The screen's one filled plate. */}
+      <Button label={starting ? 'Starting…' : 'Begin session'} variant="action" loading={starting} onPress={begin} />
     </Screen>
   );
 }
@@ -153,25 +182,33 @@ function SettingRow({ icon, label, detail, value, onValueChange }: {
   const theme = useTheme();
   return (
     <View style={styles.settingRow}>
-      <Icon name={icon} size={20} color={theme.textSecondary} />
+      <View style={[styles.settingGlyph, { backgroundColor: theme.surfaceMuted }]}>
+        <Icon name={icon} size={18} color={theme.textSecondary} />
+      </View>
       <View style={styles.settingCopy}>
         <AppText variant="titleMedium">{label}</AppText>
         <Meta>{detail}</Meta>
       </View>
-      <Switch value={value} onValueChange={onValueChange} trackColor={{ false: theme.border, true: theme.ai }} thumbColor={theme.surface} accessibilityLabel={label} />
+      <Toggle value={value} onValueChange={onValueChange} accessibilityLabel={label} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 8 },
-  recipeRail: { gap: 8, paddingRight: 4 },
-  recipeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 40, borderRadius: radius.pill, borderWidth: 1, maxWidth: 200 },
+  heading: { gap: spacing[2] },
+  section: { gap: spacing[3] },
+  rule: { height: 1, marginVertical: spacing[4] },
+  recipeRail: { gap: spacing[2], paddingRight: spacing[1] },
+  recipeChip: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.control, borderWidth: 1, maxWidth: 200,
+  },
   recipeChipText: { maxWidth: 150 },
-  servings: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  section: { gap: 12 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
-  settingCopy: { flex: 1, gap: 4 },
-  minuteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  servings: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[3] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[4], minHeight: 64 },
+  settingGlyph: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  settingCopy: { flex: 1, gap: spacing[1] },
+  minuteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginBottom: spacing[3] },
+  minuteText: { flex: 1 },
 });

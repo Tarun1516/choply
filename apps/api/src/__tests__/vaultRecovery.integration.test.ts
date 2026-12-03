@@ -31,12 +31,14 @@ const { createVaultMaterial, toHex, b64ToBytes, generateDek, wrapDekWithUmk, unw
 }>('../../../mobile/lib/crypto');
 import type { Env } from '../env';
 
-const USER = '00000000-0000-0000-0000-aaaaaaaaaaaa';
-const RECIPE = '00000000-0000-0000-0000-bbbbbbbbbbbb';
+const USER = '00000000-0000-4000-8000-aaaaaaaaaaaa';
+const RECIPE = '00000000-0000-4000-8000-bbbbbbbbbbbb';
 const root = resolve(process.cwd(), '../..');
+const PORT = Number(process.env.VAULT_TEST_PG_PORT ?? 55000 + Math.floor(Math.random() * 900));
 const directory = mkdtempSync(resolve(tmpdir(), 'choply-vault-recovery-'));
-const pg = new EmbeddedPostgres({ databaseDir: directory, user: 'postgres', password: 'postgres', port: 55436, persistent: false });
-const connection = postgres('postgres://postgres:postgres@127.0.0.1:55436/postgres', { max: 1, prepare: false });
+let STARTED = false;
+const pg = new EmbeddedPostgres({ databaseDir: directory, user: 'postgres', password: 'postgres', port: PORT, persistent: false });
+const connection = postgres(`postgres://postgres:postgres@127.0.0.1:${PORT}/postgres`, { max: 1, prepare: false });
 const db = drizzle(connection, { schema });
 const app = new Hono<{ Bindings: Env }>();
 app.use('*', async (c, next) => {
@@ -59,6 +61,7 @@ const post = (path: string, body: unknown) => app.request(path, {
 beforeAll(async () => {
   await pg.initialise();
   await pg.start();
+  STARTED = true;
   await connection.unsafe(`CREATE EXTENSION citext; CREATE EXTENSION pg_trgm;
     CREATE SCHEMA auth;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
@@ -90,8 +93,13 @@ beforeAll(async () => {
 }, 120000);
 
 afterAll(async () => {
-  await connection.end();
-  await pg.stop();
+  // Best-effort: a beforeAll that failed (port taken) never started the server,
+  // and calling stop() then throws and leaves the postgres child running,
+  // squatting the port for every later run.
+  try { await connection.end(); } catch { /* already closed */ }
+  if (STARTED) {
+    try { await pg.stop(); } catch (e) { console.error("embedded postgres did not stop cleanly:", e); }
+  }
   rmSync(directory, { recursive: true, force: true });
 }, 30000);
 
@@ -158,7 +166,7 @@ it('recovers after losing the device DEK between envelope upload and finalizatio
 });
 
 it('rejects a complete-looking draft upload that would lose children and historical diffs', async () => {
-  const id = '00000000-0000-0000-0000-eeeeeeeeeeee';
+  const id = '00000000-0000-4000-8000-eeeeeeeeeeee';
   const umk = generateDek();
   const dek = generateDek();
   const wrapped = await wrapDekWithUmk(dek, umk);
@@ -201,7 +209,7 @@ it('rejects a complete-looking draft upload that would lose children and histori
 });
 
 it('keeps a newer edit intact while new finalization remains guarded', async () => {
-  const id = '00000000-0000-0000-0000-ffffffffff0f';
+  const id = '00000000-0000-4000-8000-ffffffffff0f';
   const umk = generateDek();
   const dek = generateDek();
   const wrapped = await wrapDekWithUmk(dek, umk);
@@ -266,7 +274,7 @@ it('restores the persisted DEK and backup on a fresh device after phrase recover
 });
 
 it('exports all recipe rows and historical diffs for a lossless client-encrypted archive', async () => {
-  const id = '00000000-0000-0000-0000-eeeeeeeeeee2';
+  const id = '00000000-0000-4000-8000-eeeeeeeeeee2';
   await connection`INSERT INTO recipes (id, owner_id, created_by, title, body)
     VALUES (${id}, ${USER}, ${USER}, 'Stew archive', '{"steps":["current"]}')`;
   await connection`INSERT INTO recipe_ingredients (recipe_id, line_order, name, quantity)
@@ -300,7 +308,7 @@ it('exports all recipe rows and historical diffs for a lossless client-encrypted
 });
 
 it('finalizes a full snapshot archive atomically: encrypted copy durable, plaintext wiped, retry idempotent', async () => {
-  const id = '00000000-0000-0000-0000-eeeeeeeeeeab';
+  const id = '00000000-0000-4000-8000-eeeeeeeeeeab';
   await connection`INSERT INTO recipes (id, owner_id, created_by, title, body)
     VALUES (${id}, ${USER}, ${USER}, 'Final stew', '{"steps":["current"]}')`;
   await connection`INSERT INTO recipe_ingredients (recipe_id, line_order, name, quantity, unit)
@@ -367,7 +375,7 @@ it('finalizes a full snapshot archive atomically: encrypted copy durable, plaint
 });
 
 it('rejects an archive sealed against a stale snapshot and preserves every plaintext row', async () => {
-  const id = '00000000-0000-0000-0000-eeeeeeeeeeac';
+  const id = '00000000-0000-4000-8000-eeeeeeeeeeac';
   await connection`INSERT INTO recipes (id, owner_id, created_by, title, body)
     VALUES (${id}, ${USER}, ${USER}, 'Racing stew', '{"steps":["as read"]}')`;
   await connection`INSERT INTO recipe_ingredients (recipe_id, line_order, name) VALUES (${id}, 1, 'lentils')`;
@@ -396,7 +404,7 @@ it('rejects an archive sealed against a stale snapshot and preserves every plain
 });
 
 it('rejects raw key material on the archive path with 400 (strict schema)', async () => {
-  const id = '00000000-0000-0000-0000-eeeeeeeeeead';
+  const id = '00000000-0000-4000-8000-eeeeeeeeeead';
   await connection`INSERT INTO recipes (id, owner_id, created_by, title, body)
     VALUES (${id}, ${USER}, ${USER}, 'Raw probe', '{"steps":[]}')`;
   const response = await post(`/recipes/${id}/finalize-archive`, {
@@ -412,9 +420,9 @@ it('rejects raw key material on the archive path with 400 (strict schema)', asyn
 });
 
 it('denies snapshot export for other owners, workspace recipes, deleted recipes and free accounts', async () => {
-  const other = '00000000-0000-0000-0000-aaaaaaaaaaa2';
+  const other = '00000000-0000-4000-8000-aaaaaaaaaaa2';
   await connection`INSERT INTO profiles (id, display_name) VALUES (${other}, 'Other owner')`;
-  const ids = ['00000000-0000-0000-0000-eeeeeeeeee03', '00000000-0000-0000-0000-eeeeeeeeee04', '00000000-0000-0000-0000-eeeeeeeeee05'];
+  const ids = ['00000000-0000-4000-8000-eeeeeeeeee03', '00000000-0000-4000-8000-eeeeeeeeee04', '00000000-0000-4000-8000-eeeeeeeeee05'];
   await connection`INSERT INTO recipes (id, owner_id, created_by, title) VALUES (${ids[0]!}, ${other}, ${other}, 'Private')`;
   await connection`INSERT INTO recipes (id, owner_id, created_by, title, workspace_id)
     VALUES (${ids[1]!}, ${USER}, ${USER}, 'Workspace', ${other})`;
@@ -434,7 +442,7 @@ it('denies snapshot export for other owners, workspace recipes, deleted recipes 
 });
 
 it('accepts an exact retry of an already committed ciphertext without changing data', async () => {
-  const id = '00000000-0000-0000-0000-cccccccccccc';
+  const id = '00000000-0000-4000-8000-cccccccccccc';
   const umk = generateDek();
   const dek = generateDek();
   const wrapped = await wrapDekWithUmk(dek, umk);

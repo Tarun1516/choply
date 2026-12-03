@@ -2,6 +2,7 @@
 // delete (Owner + typed name confirmation, 7-day soft-delete).
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -105,92 +106,95 @@ export default function WorkspaceDetailScreen() {
   }, [id, draftName, wsName, savingName]);
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-      data={members}
-      keyExtractor={(m) => m.userId}
-      ListHeaderComponent={
-        <View style={{ gap: 8 }}>
-          <AppText style={{ ...typeScale.title,}}>{t('workspaces.membersHeader')}</AppText>
-          {error ? (
-            <Pressable onPress={() => void load()}>
-              <AppText style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
-            </Pressable>
-          ) : null}
-          {/* FR-7.1 settings.update — rename (Owner + Admin only). */}
-          {/* FR-7.2/7.4: the members, roles and audit-log screens were built
-              but nothing in the app ever navigated to them, so they were only
-              reachable by a hand-typed deep link. */}
-          <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {[
-              { href: `/workspaces/${id}/members`, label: t('workspaces.membersHeader') },
-              ...(canManage
-                ? [
-                    { href: `/workspaces/${id}/roles`, label: t('workspaces.rolesHeader') },
-                    { href: `/workspaces/${id}/audit`, label: t('workspaces.auditHeader') },
-                  ]
-                : []),
-            ].map((l) => (
-              <Pressable
-                key={l.href}
-                onPress={() => router.push(l.href as never)}
-                accessibilityRole="button"
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
-              >
-                <AppText style={{ fontWeight: '600' }}>{l.label}</AppText>
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <FlatList
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
+        data={members}
+        keyExtractor={(m) => m.userId}
+        ListHeaderComponent={
+          <View style={{ gap: 8 }}>
+            <AppText style={{ ...typeScale.title,}}>{t('workspaces.membersHeader')}</AppText>
+            {error ? (
+              <Pressable onPress={() => void load()}>
+                <AppText style={{ color: theme.error }}>{error} — {t('library.tapToRetry')}</AppText>
               </Pressable>
-            ))}
+            ) : null}
+            {/* FR-7.1 settings.update — rename (Owner + Admin only). */}
+            {/* FR-7.2/7.4: the members, roles and audit-log screens were built
+                but nothing in the app ever navigated to them, so they were only
+                reachable by a hand-typed deep link. */}
+            <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {[
+                { href: `/workspaces/${id}/members`, label: t('workspaces.membersHeader') },
+                ...(canManage
+                  ? [
+                      { href: `/workspaces/${id}/roles`, label: t('workspaces.rolesHeader') },
+                      { href: `/workspaces/${id}/audit`, label: t('workspaces.auditHeader') },
+                    ]
+                  : []),
+              ].map((l) => (
+                <Pressable
+                  key={l.href}
+                  onPress={() => router.push(l.href as never)}
+                  accessibilityRole="button"
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
+                >
+                  <AppText style={{ fontWeight: '600' }}>{l.label}</AppText>
+                </Pressable>
+              ))}
+            </View>
+            {canManage ? (
+              <View style={{ marginTop: 8, padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+                <AppText style={{ fontWeight: '600' }}>{t('workspaces.settingsHeader')}</AppText>
+                <TextInput
+                  value={draftName}
+                  onChangeText={setDraftName}
+                  placeholder={wsName}
+                  placeholderTextColor={theme.textSecondary}
+                  maxLength={80}
+                  style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }}
+                />
+                <Pressable
+                  onPress={() => void doRename()}
+                  disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
+                  style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.success, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
+                >
+                  <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.saveName')}</AppText>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
-          {canManage ? (
-            <View style={{ marginTop: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-              <AppText style={{ fontWeight: '700' }}>{t('workspaces.settingsHeader')}</AppText>
+        }
+        ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>{t('workspaces.noMembers')}</AppText>}
+        renderItem={({ item }) => (
+          <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+            <AppText style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId} · {item.role}</AppText>
+          </View>
+        )}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
+        ListFooterComponent={
+          isOwner ? (
+            <View style={{ marginTop: 8, padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
+              <AppText style={{ fontWeight: '600', color: theme.error }}>{t('workspaces.dangerZone')}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.deleteHint', { name: wsName })}</AppText>
               <TextInput
-                value={draftName}
-                onChangeText={setDraftName}
+                value={confirmName}
+                onChangeText={setConfirmName}
                 placeholder={wsName}
                 placeholderTextColor={theme.textSecondary}
-                maxLength={80}
-                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}
+                autoCapitalize="none"
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }}
               />
-              <Pressable
-                onPress={() => void doRename()}
-                disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
-                style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.success, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
-              >
-                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('workspaces.saveName')}</AppText>
+              <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
+                <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.deleteAction')}</AppText>
               </Pressable>
             </View>
-          ) : null}
-        </View>
-      }
-      ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>{t('workspaces.noMembers')}</AppText>}
-      renderItem={({ item }) => (
-        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <AppText style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</AppText>
-          <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId} · {item.role}</AppText>
-        </View>
-      )}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
-      ListFooterComponent={
-        isOwner ? (
-          <View style={{ marginTop: 8, padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
-            <AppText style={{ fontWeight: '700', color: theme.error }}>{t('workspaces.dangerZone')}</AppText>
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.deleteHint', { name: wsName })}</AppText>
-            <TextInput
-              value={confirmName}
-              onChangeText={setConfirmName}
-              placeholder={wsName}
-              placeholderTextColor={theme.textSecondary}
-              autoCapitalize="none"
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 }}
-            />
-            <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
-              <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('workspaces.deleteAction')}</AppText>
-            </Pressable>
-          </View>
-        ) : null
-      }
-    />
+          ) : null
+        }
+      />
+    </View>
   );
 }

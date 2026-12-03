@@ -65,9 +65,6 @@ function buildApp(opts: { user: { id: string; role: string; email: string }; db:
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
   R2_PUBLIC_BASE: 'https://r2.example',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),

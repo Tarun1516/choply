@@ -1,22 +1,37 @@
+// Recipe detail — "Paper & Ink".
+//
+// The photo hero is the one place colour could hide; it does not. The cover
+// image carries a bottom-up scrim and the title in Fraunces, exactly as before,
+// and everything under it is a ledger: quantity in a quiet chip, name, unit;
+// steps numbered in a filled ink disc; meta as icon + label pairs. One filled
+// plate on the screen (Start Cooking Partner) — every other control is a paper
+// plate with a hairline or a rule.
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, Alert, Pressable } from 'react-native';
+import { View, StyleSheet, Alert, Pressable, Image } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
-import { Screen, SectionHeader, StatusPill, Meta, IconButton } from '@/components/ui';
+import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { useAudioPlayer } from 'expo-audio';
 import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, deleteRecipe, type RecipeDetail } from '@/lib/endpoints';
-import { useEndpoint, useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
+import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
 import OfflineBanner from '@/components/OfflineBanner';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { typeScale } from '@/lib/theme/type';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import { t } from '@/lib/i18n';
 import { useUnits } from '@/lib/useUnits';
 import { useLocalizedIngredientName } from '@/lib/ingredientNames';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
+import { haptics } from '@/lib/haptics';
 
 export default function RecipeDetailScreen() {
   const theme = useTheme();
@@ -32,11 +47,43 @@ export default function RecipeDetailScreen() {
   const load = useCallback(() => fetchRecipe(id), [id]);
   // FR-1.8: a saved recipe stays readable in the kitchen with no signal.
   const { data: recipe, loading, error, retry, stale, cachedAt } = useOfflineEndpoint<RecipeDetail>(`recipe:${id}`, load, [id]);
-  const { system, display } = useUnits();
+  const { display } = useUnits();
 
-  if (loading) return <Screen><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
+  // FR-2.6: hand the discovery chat a seeded prompt about this recipe.
+  // /ai/chat/[id] reads `seedAsk` + `contextRecipeId`; the AI tab creates the
+  // chat row and forwards them, so we route there with the seed attached.
+  // Hooks must run before the loading/error returns below: returning early
+  // changes the hook count between renders ("Rendered more hooks than during
+  // the previous render") and crashed recipe detail on first open.
+  const findSimilar = useCallback(() => {
+    if (!recipe) return;
+    router.push({
+      pathname: '/(tabs)/ai',
+      params: { seedAsk: `Find recipes similar to "${recipe.title}"`, contextRecipeId: recipe.id },
+    });
+  }, [recipe]);
+
+  // FR-1.5: delete the recipe (soft delete server-side) then leave the screen.
+  const doDelete = useCallback(() => {
+    if (!recipe) return;
+    Alert.alert(t('recipe.deleteTitle'), t('recipe.deleteBody', { title: recipe.title }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteRecipe(recipe.id);
+            router.replace('/(tabs)/library');
+          } catch (e) { Alert.alert(t('recipe.couldNotDelete'), errorMessage(e)); }
+        },
+      },
+    ]);
+  }, [recipe]);
+
+  if (loading) return <Screen topInset={false}><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
   if (error || !recipe || !id) {
-    return <Screen><ChoplyTopBar /><LoadError message={error ?? 'Recipe not found'} onRetry={retry} /></Screen>;
+    return <Screen topInset={false}><ChoplyTopBar /><LoadError message={error ?? 'Recipe not found'} onRetry={retry} /></Screen>;
   }
 
   const addToPantry = async () => {
@@ -87,77 +134,94 @@ export default function RecipeDetailScreen() {
 
   const scale = servings / (recipe.servings || 2);
   const total = (recipe.prepMinutes || 0) + (recipe.cookMinutes || 0);
-
-  // FR-2.6: hand the discovery chat a seeded prompt about this recipe.
-  // /ai/chat/[id] reads `seedAsk` + `contextRecipeId`; the AI tab creates the
-  // chat row and forwards them, so we route there with the seed attached.
-  const findSimilar = useCallback(() => {
-    router.push({
-      pathname: '/(tabs)/ai',
-      params: { seedAsk: `Find recipes similar to "${recipe.title}"`, contextRecipeId: recipe.id },
-    });
-  }, [recipe.title, recipe.id]);
-
-  // FR-1.5: delete the recipe (soft delete server-side) then leave the screen.
-  const doDelete = useCallback(() => {
-    Alert.alert(t('recipe.deleteTitle'), t('recipe.deleteBody', { title: recipe.title }), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteRecipe(recipe.id);
-            router.replace('/(tabs)/library');
-          } catch (e) { Alert.alert(t('recipe.couldNotDelete'), errorMessage(e)); }
-        },
-      },
-    ]);
-  }, [recipe.id, recipe.title]);
+  const lifts = gradients(theme, theme.mode);
 
   return (
-    <Screen>
+    <Screen topInset={false}>
       <ChoplyTopBar />
-      {stale ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><OfflineBanner cachedAt={cachedAt} onRetry={retry} /></View> : null}
+      {stale ? <View style={styles.bannerWrap}><OfflineBanner cachedAt={cachedAt} onRetry={retry} /></View> : null}
 
-      <View style={styles.heading}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-          <View style={{ flex: 1, gap: 12 }}>
-            <AppText variant="display">{recipe.title}</AppText>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <IconButton name="share" label={t('recipe.shareRecipe')} onPress={() => router.push({ pathname: '/recipe/share', params: { id: recipe.id } })} />
-            {/* FR-1.5 — edit an existing recipe (the editor already handles updates). */}
-            <IconButton name="sliders-horizontal" label={t('recipe.editRecipe')} onPress={() => router.push({ pathname: '/recipe/edit', params: { id: recipe.id } })} />
-            {/* FR-2.6 — discovery: find recipes similar to this one. */}
-            <IconButton name="search" label={t('recipe.findSimilar')} onPress={findSimilar} />
+      {/* ── Hero: the photo, or a lit ink plate when there is none ──────────
+          Full-bleed to the screen edges: a 16pt-inset photo reads as a thumbnail,
+          an edge-to-edge one reads as the dish. */}
+      <Reveal>
+        <View style={[styles.heroShell, elevation(2, theme, theme.mode)]}>
+          <View style={styles.heroClip}>
+            {recipe.coverUrl ? (
+              <Image source={{ uri: recipe.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+            ) : (
+              <LinearGradient colors={lifts.hero} {...gradientDirections.diagonal} style={StyleSheet.absoluteFill} />
+            )}
+            {/* The scrim is what makes white type legible over any photo. */}
+            <LinearGradient
+              colors={lifts.photoScrim}
+              {...gradientDirections.toBottom}
+              style={StyleSheet.absoluteFill}
+            />
+            <View style={styles.heroBody}>
+              <View style={styles.heroTags}>
+                {recipe.cuisine ? (
+                  <View style={styles.heroPill}>
+                    <Icon name="soup" size={14} color={theme.onPhoto} />
+                    <AppText style={[typeScale.captionStrong, { color: theme.onPhoto }]}>{recipe.cuisine}</AppText>
+                  </View>
+                ) : null}
+                {total ? (
+                  <View style={styles.heroPill}>
+                    <Icon name="clock" size={14} color={theme.onPhoto} />
+                    <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onPhoto }]}>{total} min</AppText>
+                  </View>
+                ) : null}
+              </View>
+              <AppText style={[typeScale.title, styles.heroTitle, { color: theme.onPhoto }]} numberOfLines={3}>
+                {recipe.title}
+              </AppText>
+              {recipe.description ? (
+                <AppText style={[typeScale.caption, { color: theme.onPhoto, opacity: 0.9 }]} numberOfLines={3}>
+                  {recipe.description}
+                </AppText>
+              ) : null}
+            </View>
           </View>
         </View>
-        <View style={styles.metaRow}>
-          {recipe.cuisine ? <StatusPill icon="soup" label={recipe.cuisine} tone="neutral" /> : null}
-          <Meta tabular>{total ? `${total} min` : 'Time not set'}</Meta>
-          <Meta tabular>{servings} servings</Meta>
-          {prediction ? <StatusPill icon="users" label={prediction} tone="ai" /> : null}
+      </Reveal>
+
+      {/* ── Actions: paper tiles, one glyph over one word ────────────────── */}
+      <Reveal index={1}>
+        <View style={styles.actionRow}>
+          <ActionPill icon="share" label={t('recipe.shareRecipe')} onPress={() => { haptics.selection(); router.push({ pathname: '/recipe/share', params: { id: recipe.id } }); }} />
+          {/* FR-1.5 — edit an existing recipe (the editor already handles updates). */}
+          <ActionPill icon="sliders-horizontal" label={t('recipe.editRecipe')} onPress={() => { haptics.selection(); router.push({ pathname: '/recipe/edit', params: { id: recipe.id } }); }} />
+          {/* FR-2.6 — discovery: find recipes similar to this one. */}
+          <ActionPill icon="search" label={t('recipe.findSimilar')} onPress={() => { haptics.selection(); findSimilar(); }} />
         </View>
-        {recipe.description ? <AppText variant="body" tone="secondary">{recipe.description}</AppText> : null}
-        {!prediction ? (
-          <Button label="How many does this serve?" variant="quiet" small onPress={predict} />
-        ) : null}
+      </Reveal>
+
+      {/* ── Meta: icon + label pairs, the only way state reads without hue ── */}
+      <View style={styles.metaRow}>
+        <MetaPair icon="users" label={`${servings} servings`} />
+        {prediction ? <StatusPill icon="users" label={prediction} tone="ai" /> : null}
+        {recipe.updatedAt ? <MetaPair icon="clock" label={`Updated ${new Date(recipe.updatedAt).toLocaleDateString()}`} /> : null}
       </View>
+      {/* FR-10.1 — ask the server how many this actually serves. */}
+      {!prediction ? (
+        <Button label="How many does this serve?" variant="quiet" small hitSlop={4} onPress={() => { void predict(); }} />
+      ) : null}
 
-      <Card>
-        <SectionHeader title="Servings" />
+      {/* ── Servings scaler ──────────────────────────────────────────────── */}
+      <Card level={1}>
+        <View style={styles.scalerHead}>
+          <AppText style={[typeScale.titleMedium, { color: theme.text }]}>Servings</AppText>
+          <Meta tabular>Quantities adjust with servings</Meta>
+        </View>
         <View style={styles.scalerRow}>
           {[1, 2, 4, 6].map((s) => (
             <Tag key={s} label={`${s}`} selected={servings === s} onPress={() => { void applyScale(s); }} />
           ))}
-          <View style={styles.scalerNote}>
-            <Meta tabular>Quantities adjust with servings</Meta>
-          </View>
         </View>
         {scaleBatches != null ? <Meta tabular>{`Cook in ${scaleBatches} batches`}</Meta> : null}
         {scaleNotes.length > 0 ? (
-          <View style={{ gap: 4, marginTop: 8 }}>
+          <View style={styles.noteList}>
             {scaleNotes.map((n, i) => <Meta key={i}>{n}</Meta>)}
           </View>
         ) : null}
@@ -165,39 +229,50 @@ export default function RecipeDetailScreen() {
 
       {actionError ? <LoadError message={actionError} onRetry={addToPantry} /> : null}
 
+      {/* The lead action of the screen — the only filled plate here. */}
       <Button
         label="Start Cooking Partner"
-        variant="support"
+        variant="action"
         icon={<Icon name="play" size={18} color={theme.onPrimary} />}
         onPress={() => router.push({ pathname: '/partner/setup', params: { recipeId: recipe.id } })}
+        style={styles.primaryCta}
       />
 
-      <View style={styles.section}>
+      <Reveal index={2} style={styles.section}>
         <SectionHeader title="Ingredients" />
-        <Card padded={false}>
+        {/* A ledger: the quantity is a quiet chip, the name is the line, the
+            unit trails it. tabular-nums keeps the column of figures aligned. */}
+        <Card padded={false} level={1}>
           {(recipe.ingredients || []).map((ing, i) => {
             const disp = ing.quantity ? display(ing.quantity * scale, ing.unit) : null;
             return (
-              <View key={i} style={[styles.ingredientRow, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
-                <AppText style={[styles.qty, { color: theme.text }]}>
-                  {disp ? `${disp.value}${disp.unit ? ` ${disp.unit}` : ''}` : 'to taste'}
-                </AppText>
+              <View
+                key={i}
+                style={[styles.ledgerRow, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
+              >
+                <View style={[styles.qtyChip, { backgroundColor: theme.surfaceMuted }]}>
+                  <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.text }]}>
+                    {disp ? `${disp.value}` : '—'}
+                  </AppText>
+                </View>
                 <LocalizedIngredient id={ing.ingredientId} fallback={ing.name} />
+                {disp?.unit ? <Meta>{disp.unit}</Meta> : null}
+                {!disp ? <Meta>to taste</Meta> : null}
               </View>
             );
           })}
         </Card>
-      </View>
+      </Reveal>
 
       {playbackUrl ? <VoiceNotePlayer url={playbackUrl} /> : null}
       {(recipe.voiceNotes ?? []).length > 0 ? (
-        <View style={styles.section}>
+        <Reveal index={3} style={styles.section}>
           <SectionHeader title="Voice note" />
-          <Card padded={false}>
+          <Card padded={false} level={1}>
             {(recipe.voiceNotes ?? []).map((vn) => (
-              <View key={vn.id} style={[styles.ingredientRow, { gap: 12 }]}>
-                <View style={{ flex: 1, gap: 6 }}>
-                  <AppText variant="body" style={{ color: theme.text }}>
+              <View key={vn.id} style={styles.voiceRow}>
+                <View style={styles.voiceCopy}>
+                  <AppText style={[typeScale.body, { color: theme.text }]}>
                     {vn.transcript ? `Transcript: ${vn.transcript}` : 'Transcript pending'}
                   </AppText>
                   {vn.locale ? <Meta>Locale: {vn.locale}</Meta> : null}
@@ -207,37 +282,94 @@ export default function RecipeDetailScreen() {
                   label={playbackUrl ? 'Playing…' : 'Play'}
                   variant="quiet"
                   small
+                  hitSlop={4}
                   disabled={playbackUrl != null}
                   onPress={() => { void playVoiceNote(vn.id); }}
                 />
               </View>
             ))}
           </Card>
-        </View>
+        </Reveal>
       ) : null}
 
-      <View style={styles.section}>
+      <Reveal index={4} style={styles.section}>
         <SectionHeader title="Method" />
-        <Card padded={false}>
+        {/* The numeral is a filled ink disc: the only ink on the page that is
+            not a control, so the eye can count the steps at a glance. */}
+        <Card padded={false} level={1}>
           {(recipe.steps || []).map((s) => (
             <View key={s.position} style={[styles.stepRow, s.position > 1 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
-              <View style={[styles.stepNum, { backgroundColor: theme.ink }]}>
-                <AppText variant="captionStrong" style={{ color: theme.onInverseSurface }}>{s.position}</AppText>
+              <View style={[styles.stepDisc, { backgroundColor: theme.ink }]}>
+                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onInverseSurface }]}>
+                  {s.position}
+                </AppText>
               </View>
-              <AppText variant="body" style={styles.stepText}>{s.text}</AppText>
+              <AppText style={[typeScale.body, styles.stepText, { color: theme.text }]}>{s.text}</AppText>
             </View>
           ))}
         </Card>
-      </View>
+      </Reveal>
 
       <View style={styles.actions}>
-        <Button label="Schedule" variant="ink" onPress={() => router.push('/(tabs)/calendar')} style={styles.action} />
-        <Pressable onPress={doDelete} accessibilityRole="button" accessibilityLabel={t('recipe.deleteRecipe')} style={{ alignSelf: 'center', paddingVertical: 12 }}>
-          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('recipe.deleteRecipe')}</AppText>
-        </Pressable>
+        <Button label="Schedule" variant="outline" onPress={() => router.push('/(tabs)/calendar')} style={styles.action} />
         <Button label="Add to pantry" variant="outline" onPress={addToPantry} style={styles.action} />
       </View>
+      {/* Quiet, but the word and the glyph say what it does — never a colour. */}
+      <Pressable
+        onPress={doDelete}
+        accessibilityRole="button"
+        accessibilityLabel={t('recipe.deleteRecipe')}
+        style={styles.deleteButton}
+      >
+        <Icon name="circle-minus" size={14} color={theme.error} />
+        <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('recipe.deleteRecipe')}</AppText>
+      </Pressable>
     </Screen>
+  );
+}
+
+/** One icon over one word in the action row under the hero. */
+function ActionPill({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Icon>['name'];
+  label: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <MotionPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.actionPill, { backgroundColor: theme.surface, borderColor: theme.border }]}
+    >
+      <Icon name={icon} size={18} color={theme.text} />
+      <AppText style={[typeScale.caption, styles.actionPillText, { color: theme.textSecondary }]} numberOfLines={1}>
+        {label}
+      </AppText>
+    </MotionPressable>
+  );
+}
+
+/** A fact as a glyph plus a word — the monochrome substitute for a tint. */
+function MetaPair({
+  icon,
+  label,
+  tabular = false,
+}: {
+  icon: React.ComponentProps<typeof Icon>['name'];
+  label: string;
+  tabular?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.metaPair}>
+      <Icon name={icon} size={14} color={theme.textSecondary} />
+      <Meta tabular={tabular}>{label}</Meta>
+    </View>
   );
 }
 
@@ -261,17 +393,53 @@ function VoiceNotePlayer({ url }: { url: string }) {
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 12 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  scalerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  scalerNote: { flexBasis: '100%' },
-  section: { gap: 12 },
-  ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
-  qty: { width: 88, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  bannerWrap: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
+  heroShell: { marginHorizontal: -spacing[4], borderRadius: radius.sheet },
+  heroClip: { borderRadius: radius.sheet, overflow: 'hidden' },
+  heroBody: { padding: spacing[5], paddingTop: 40, gap: spacing[2], minHeight: 232, justifyContent: 'flex-end' },
+  heroTags: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
+  // White at 18% directly over the cover photo — the one sanctioned overlay.
+  heroPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    paddingHorizontal: spacing[3], paddingVertical: 5, borderRadius: radius.control,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+  },
+  heroTitle: { fontSize: 27, lineHeight: 32 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  actionRow: { flexDirection: 'row', gap: spacing[2] },
+  actionPill: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5,
+    paddingVertical: spacing[3], borderRadius: radius.control, borderWidth: 1, minHeight: 64,
+  },
+  actionPillText: { fontSize: 11, fontWeight: '600' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[3] },
+  metaPair: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  scalerHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing[2] },
+  scalerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3] },
+  noteList: { gap: spacing[1], marginTop: spacing[2] },
+  primaryCta: { width: '100%' },
+  section: { gap: spacing[3] },
+  ledgerRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingVertical: spacing[3], paddingHorizontal: spacing[4], minHeight: 52,
+  },
+  qtyChip: {
+    minWidth: 56, paddingHorizontal: spacing[2], paddingVertical: 4,
+    borderRadius: radius.control, alignItems: 'center',
+  },
   ingredientName: { flex: 1 },
-  stepRow: { flexDirection: 'row', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
-  stepNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  stepText: { flex: 1, paddingTop: 2 },
-  actions: { flexDirection: 'row', gap: 8 },
+  voiceRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingVertical: spacing[3], paddingHorizontal: spacing[4], minHeight: 52,
+  },
+  voiceCopy: { flex: 1, gap: spacing[2] },
+  stepRow: { flexDirection: 'row', gap: spacing[3], paddingVertical: spacing[4], paddingHorizontal: spacing[4] },
+  stepDisc: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  stepText: { flex: 1, paddingTop: 4 },
+  actions: { flexDirection: 'row', gap: spacing[2] },
   action: { flex: 1 },
+  deleteButton: {
+    alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    paddingVertical: spacing[3], minHeight: 44, justifyContent: 'center',
+  },
 });

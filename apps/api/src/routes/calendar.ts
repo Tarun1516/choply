@@ -193,8 +193,16 @@ async function activeReminderCount(
   ).length;
 }
 
+/** Workspace mutations require calendar.write; members are read-only. */
+function assertCalendarWrite(c: import('hono').Context): void {
+  if (c.get('workspaceId') && !(c.get('workspacePermissions') ?? []).includes('calendar.write')) {
+    throw err.wsRoleRequired('calendar.write');
+  }
+}
+
 calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
@@ -274,6 +282,7 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
  *  itself is never edited. */
 calendarRoutes.post('/entries/:id/exceptions', validate(calendarExceptionSchema), async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
@@ -300,6 +309,7 @@ calendarRoutes.post('/entries/:id/exceptions', validate(calendarExceptionSchema)
 
 calendarRoutes.patch('/entries/:id', validate(calendarEntryPatchSchema), async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
@@ -353,6 +363,7 @@ function withUntil(ruleStr: string, untilIso: string): string | null {
 
 calendarRoutes.patch('/entries/:id/move', validate(moveCalendarEntrySchema), async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
@@ -474,6 +485,7 @@ calendarRoutes.patch('/entries/:id/move', validate(moveCalendarEntrySchema), asy
 
 calendarRoutes.delete('/entries/:id', async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
@@ -485,6 +497,7 @@ calendarRoutes.delete('/entries/:id', async (c) => {
  *  and decrements the matching pantry items by the scaled recipe quantities. */
 calendarRoutes.post('/entries/:id/cooked', async (c) => {
   const user = c.get('user');
+  assertCalendarWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));

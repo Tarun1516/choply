@@ -7,7 +7,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 
-const SITE_BASE = process.env.WEB_BASE_URL ?? 'https://choply.app';
+const SITE_BASE = process.env.WEB_BASE_URL ?? 'http://localhost:8081';
 
 function escapeXml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

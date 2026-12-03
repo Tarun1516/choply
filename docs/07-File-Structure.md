@@ -30,7 +30,7 @@ choply/
 │
 ├── apps/
 │   ├── mobile/                         # ═══ Expo SDK 57 · Expo Router · RN New Architecture · TS strict ═══
-│   │   ├── app.json                    # Expo config: name "Choply", scheme choply://, universal links choply.app,
+│   │   ├── app.json                    # Expo config: name "Choply", scheme choply://, universal links disabled until a domain exists,
 │   │   │                               # plugins: [expo-share-intent, expo-camera, expo-audio, expo-notifications,
 │   │   │                               # expo-background-task, @livekit/react-native, expo-keep-awake,
 │   │   │                               # react-native-libsodium, expo-router, expo-localization]
@@ -155,14 +155,14 @@ choply/
 │   │   │   └── billing/                # Entitlements cache, usage meters, add-ons, RC/Razorpay clients
 │   │   │
 │   │   ├── lib/
-│   │   │   ├── session.tsx             # Clerk session provider + auth gate (reconciled: was supabase.ts; adr/0012)
+│   │   │   ├── session.tsx             # Clerk session provider + auth gate (adr/0012)
 │   │   │   ├── api.ts                  # Fetch wrapper: base URL, JWT, X-Workspace-Id, Idempotency-Key, error model
 │   │   │   ├── powersync.ts            # PowerSync client + schema + sync rules connector (offline-first, D4)
 │   │   │   ├── livekit.ts              # LiveKit RN room setup, data-channel codec (choply.control schemas)
 │   │   │   ├── crypto.ts               # libsodium: DEK/KEK Argon2id, XChaCha20-Poly1305, Curve25519 boxes (D8)
 │   │   │   ├── notifications.ts        # expo-notifications: local meal reminders, partner timers, push handler
 │   │   │   ├── shareIntent.ts          # expo-share-intent hook wrapper + offline share queue (FR-1.1)
-│   │   │   ├── deepLinks.ts            # choply.app/r/{token} universal link routing
+│   │   │   ├── deepLinks.ts            # /r/{token} deep-link routing (local)
 │   │   │   ├── analytics.ts            # PostHog events (PRD §11 event names)
 │   │   │   ├── sentry.ts               # Crash reporting init + request-id tagging
 │   │   │   ├── i18n/                   # i18next init, locale detection, RTL handling
@@ -175,7 +175,7 @@ choply/
 │   │   └── __tests__/                  # Component + feature-hook tests (jest-expo), pseudo-loc screenshot tests
 │   │
 │   ├── api/                            # ═══ Hono on Cloudflare Workers — implements 06-API-Specification.md ═══
-│   │   ├── wrangler.toml               # Worker config: routes api.choply.app, KV (rate limits/idem), R2 bindings, queues
+│   │   ├── wrangler.toml               # Worker config: workers.dev, KV (rate limits/idem), R2 bindings, queues; no custom route
 │   │   ├── package.json
 │   │   ├── src/
 │   │   │   ├── index.ts                # Hono app: middleware chain mount, route registry, /v1 prefix
@@ -233,7 +233,7 @@ choply/
 │   │   │   ├── realtime/
 │   │   │   │   ├── livekit.ts          # LiveKit webhook ingress + room/participant token minting
 │   │   │   │   ├── sse.ts              # SSE stream helpers for discovery chat
-│   │   │   │   └── supabaseRealtime.ts # Broadcast projections (cook-together state, partner tasks)
+│   │   │   │   └── realtimePoll.ts      # Polling projections (cook-together state, partner tasks)
 │   │   │   │
 │   │   │   └── webhooks/
 │   │   │       ├── revenuecat.ts       # Signature verify → subscription upsert → entitlement recompute
@@ -302,7 +302,7 @@ choply/
 │   │   ├── types/
 │   │   │   ├── api.ts                  # API DTOs (Recipe, PantryItem, CalendarEntry, SessionTask, AgentRun…)
 │   │   │   ├── enums.ts                # PlanId, AgentType, ImportStatus, SessionStatus, WsRole, permissions…
-│   │   │   └── realtime.ts             # LiveKit data-channel + Supabase Realtime message types (API spec §3)
+│   │   │   └── realtime.ts             # LiveKit data-channel + polling message types (API spec §3)
 │   │   ├── schemas/
 │   │   │   ├── recipe.ts               # zod recipeSchema — schema.org/Recipe compatible (import target shape)
 │   │   │   ├── requests.ts             # zod schemas for every API request body (drives middleware/validate.ts)
@@ -369,7 +369,7 @@ choply/
 │           └── build.ts                # Generates apps/mobile/lib/theme/tokens.ts + tailwind preset values
 │
 └── scripts/
-    ├── dev.sh                          # One-command local dev: supabase start + api + workers + expo
+    ├── dev.sh                          # One-command local dev: embedded Postgres + api + workers + expo
     ├── gen-theme.ts                    # Runs design-tokens build
     └── check-handbook-sync.ts          # CI guard: errorCodes/plans constants match docs (06 + PRD §9)
 ```
@@ -422,7 +422,7 @@ Hard rules enforced by ESLint `no-restricted-imports`: mobile cannot import `@ch
 ## 3. Scaffold command sequence
 
 ```bash
-# 0. Prereqs: node ≥ 20, pnpm 9, watchman (mac), supabase CLI, wrangler, eas-cli, trigger.dev CLI
+# 0. Prereqs: node ≥ 20, pnpm 9, watchman (mac), wrangler, eas-cli, trigger.dev CLI
 
 # 1. Monorepo shell
 pnpm dlx create-turbo@latest choply --package-manager pnpm --skip-install
@@ -469,7 +469,7 @@ cd packages/ai && pnpm add @mastra/core @ai-sdk/google ai && cd ../..
 # 8. Configure turbo.json pipeline (build dependsOn ^build; db:generate; gen:theme)
 
 # 9. Database
-supabase init && supabase start
+node node_modules/tsx/dist/cli.mjs scripts/local-stack.ts
 cd packages/db && pnpm drizzle-kit generate && pnpm drizzle-kit migrate && pnpm tsx seed/ingredients.ts && cd ../..
 
 # 10. Theme tokens + i18n keys
@@ -496,7 +496,7 @@ pnpm dev          # turbo: expo start + wrangler dev + trigger dev + bullmq work
    `packages/shared/constants/plans.ts`, and the two must never drift.
 
 2. **Locked stack.** Expo RN (SDK 57) + Expo Router mobile; Hono on
-   Cloudflare Workers API; Neon Postgres; Clerk (auth); Supabase (storage/realtime where used);
+   Cloudflare Workers API; Neon Postgres; Clerk (auth); R2 (storage); polling (realtime);
    Drizzle ORM; Mastra agents; MCP tools shared between Gemini Live
    function-calling and agents; LiveKit transport; Gemini Live primary /
    OpenAI Realtime fallback; PowerSync offline; Trigger.dev + BullMQ jobs;
@@ -552,88 +552,137 @@ pnpm dev          # turbo: expo start + wrangler dev + trigger dev + bullmq work
 
 ## 5. `.env.example` (every variable, commented)
 
+Comments go on their own line above a variable, never inline after a value.
+The parsers strip inline `#…`, but a value that is *only* an inline comment
+(`DATABASE_URL=   # postgres://…`) reads as data to anything that doesn't, and
+the postgres driver then dies with `TypeError: Invalid URL` on every request.
+There are two files: the root `.env` (backend) and `apps/mobile/.env` (Expo —
+`EXPO_PUBLIC_*` only, `apps/mobile/.env.example`).
+
 ```bash
-# ══ Supabase (transient uploads only; auth moved to Clerk — adr/0012) ══
-EXPO_PUBLIC_SUPABASE_URL=            # https://<project>.supabase.co — public, used by mobile client
-EXPO_PUBLIC_SUPABASE_ANON_KEY=       # Supabase anon key (public; RLS protects data)
-SUPABASE_SERVICE_ROLE_KEY=           # SECRET — workers/webhooks only, bypasses RLS; never in mobile
-DATABASE_URL=                        # Postgres connection string (Drizzle, pooler :6543)
-SUPABASE_JWT_SECRET=                 # LEGACY (test-only HS256 dev path); production verification is Clerk JWKS RS256
+# ══ Neon Postgres (Drizzle; backend only) ══
+# postgres://USER:PASS@ep-xxx-pooler.REGION.aws.neon.tech/DB?sslmode=require
+DATABASE_URL=
 
 # ══ API / edge (apps/api — wrangler secrets) ══
-API_BASE_URL=                        # https://api.choply.app/v1
-WEB_BASE_URL=                        # https://choply.app — deep links + public recipe viewer
-CF_ACCOUNT_ID=                       # Cloudflare account (wrangler deploys)
-R2_BUCKET=                           # choply-media — recipe images, PDF exports (15-min signed URLs)
-R2_ACCESS_KEY_ID=                    # R2 S3-compat credentials
-R2_SECRET_ACCESS_KEY=                # SECRET
-RATE_LIMIT_KV_NAMESPACE=             # Cloudflare KV namespace id for token buckets + idempotency keys
+# Local default: http://localhost:8790/v1
+API_BASE_URL=
+# Local default: http://localhost:8081
+WEB_BASE_URL=
+# Cloudflare account (wrangler deploys)
+CF_ACCOUNT_ID=
+# choply-media — recipe images, PDF exports (15-min signed URLs)
+R2_BUCKET=
+# R2 S3-compat credentials
+R2_ACCESS_KEY_ID=
+# SECRET
+R2_SECRET_ACCESS_KEY=
+# Cloudflare KV namespace id for token buckets + idempotency keys
+RATE_LIMIT_KV_NAMESPACE=
 
 # ══ Gemini / Google AI ══
-GEMINI_API_KEY=                      # SECRET — extraction (Flash video understanding) + Live ephemeral-token minting
-GEMINI_LIVE_MODEL=                   # e.g. gemini-2.5-flash-preview-native-audio-dialog
-GEMINI_EXTRACT_MODEL=                # e.g. gemini-3-flash — structured recipe extraction
+# SECRET — extraction (Flash video understanding) + Live ephemeral-token minting
+GEMINI_API_KEY=
+# e.g. gemini-2.5-flash-preview-native-audio-dialog
+GEMINI_LIVE_MODEL=
+# e.g. gemini-3-flash — structured recipe extraction
+GEMINI_EXTRACT_MODEL=
 
 # ══ OpenAI (fallback realtime + embeddings) ══
-OPENAI_API_KEY=                      # SECRET — Realtime fallback, text-embedding-3-large for memory
-OPENAI_REALTIME_MODEL=               # e.g. gpt-realtime-2.1
+# SECRET — Realtime fallback, text-embedding-3-large for memory
+OPENAI_API_KEY=
+# e.g. gpt-realtime-2.1
+OPENAI_REALTIME_MODEL=
 
 # ══ LiveKit ══
-LIVEKIT_URL=                         # wss://<project>.livekit.cloud
-LIVEKIT_API_KEY=                     # SECRET — participant token minting
-LIVEKIT_API_SECRET=                  # SECRET
+# wss://<project>.livekit.cloud
+LIVEKIT_URL=
+# SECRET — participant token minting
+LIVEKIT_API_KEY=
+# SECRET
+LIVEKIT_API_SECRET=
 
 # ══ LiveKit Agents worker ══
-LIVEKIT_AGENTS_API_KEY=              # SECRET — server-side agent deployment
-GOOGLE_APPLICATION_CREDENTIALS=      # (if agent worker uses GCP speech fallback)
+# SECRET — server-side agent deployment
+LIVEKIT_AGENTS_API_KEY=
+# (if agent worker uses GCP speech fallback)
+GOOGLE_APPLICATION_CREDENTIALS=
 
 # ══ Sarvam (Indic STT/TTS) ══
-SARVAM_API_KEY=                      # SECRET — Saarika STT (voice notes, code-mixed Hinglish), Bulbul TTS
+# SECRET — Saarika STT (voice notes, code-mixed Hinglish), Bulbul TTS
+SARVAM_API_KEY=
 
 # ══ Ingestion fetchers (F1/F2) ══
-APIFY_TOKEN=                         # SECRET — Instagram/social scraper actors fallback
-YTDLP_COOKIES_B64=                   # Optional — platform cookies for yt-dlp where required
+# SECRET — Instagram/social scraper actors fallback
+APIFY_TOKEN=
+# Optional — platform cookies for yt-dlp where required
+YTDLP_COOKIES_B64=
 
 # ══ Jobs ══
-TRIGGER_SECRET_KEY=                  # SECRET — Trigger.dev project
-TRIGGER_API_URL=                     # https://api.trigger.dev
-UPSTASH_REDIS_REST_URL=              # BullMQ connection (notifications/fanout queues)
-UPSTASH_REDIS_REST_TOKEN=            # SECRET
+# SECRET — Trigger.dev project
+TRIGGER_SECRET_KEY=
+# https://api.trigger.dev
+TRIGGER_API_URL=
+# BullMQ connection (notifications/fanout queues)
+UPSTASH_REDIS_REST_URL=
+# SECRET
+UPSTASH_REDIS_REST_TOKEN=
 
 # ══ PowerSync ══
-EXPO_PUBLIC_POWERSYNC_URL=           # PowerSync instance URL (public)
-POWERSYNC_TOKEN=                     # SECRET — server-side sync connector JWT (if custom backend mode)
+# PowerSync instance URL (public)
+EXPO_PUBLIC_POWERSYNC_URL=
+# SECRET — server-side sync connector JWT (if custom backend mode)
+POWERSYNC_TOKEN=
 
 # ══ Billing ══
-REVENUECAT_WEBHOOK_SECRET=           # SECRET — Authorization header check on /billing/revenuecat/webhook
-REVENUECAT_API_KEY=                  # SECRET — server-side entitlement verification
-EXPO_PUBLIC_REVENUECAT_IOS_KEY=      # public SDK key (iOS)
-EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=  # public SDK key (Android)
-RAZORPAY_KEY_ID=                     # web-direct + Team/Enterprise invoicing
-RAZORPAY_KEY_SECRET=                 # SECRET
-RAZORPAY_WEBHOOK_SECRET=             # SECRET — X-Razorpay-Signature HMAC verification
+# SECRET — Authorization header check on /billing/revenuecat/webhook
+REVENUECAT_WEBHOOK_SECRET=
+# SECRET — server-side entitlement verification
+REVENUECAT_API_KEY=
+# public SDK key (iOS)
+EXPO_PUBLIC_REVENUECAT_IOS_KEY=
+# public SDK key (Android)
+EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=
+# web-direct + Team/Enterprise invoicing
+RAZORPAY_KEY_ID=
+# SECRET
+RAZORPAY_KEY_SECRET=
+# SECRET — X-Razorpay-Signature HMAC verification
+RAZORPAY_WEBHOOK_SECRET=
 
 # ══ ONDC (v1.5, buyer-side) ══
-ONDC_SUBSCRIBER_ID=                  # Beckn subscriber id (registered buyer app)
-ONDC_SIGNING_PRIVATE_KEY=            # SECRET — Beckn Authorization signatures
-ONDC_REGISTRY_LOOKUP_URL=            # registry gateway lookup
+# Beckn subscriber id (registered buyer app)
+ONDC_SUBSCRIBER_ID=
+# SECRET — Beckn Authorization signatures
+ONDC_SIGNING_PRIVATE_KEY=
+# registry gateway lookup
+ONDC_REGISTRY_LOOKUP_URL=
 
 # ══ Grocery price data (F4 cart comparisons) ══
-GROCERY_DATA_API_KEY=                # SECRET — third-party quick-commerce price API
+# SECRET — third-party quick-commerce price API
+GROCERY_DATA_API_KEY=
 
 # ══ Observability ══
-SENTRY_DSN=                          # API + workers
-EXPO_PUBLIC_SENTRY_DSN=              # mobile crash reporting
-EXPO_PUBLIC_POSTHOG_KEY=             # product analytics (PRD §11 events)
-POSTHOG_HOST=                        # https://us.i.posthog.com
-OTEL_EXPORTER_OTLP_ENDPOINT=         # workers tracing
+# API + workers
+SENTRY_DSN=
+# mobile crash reporting
+EXPO_PUBLIC_SENTRY_DSN=
+# product analytics (PRD §11 events)
+EXPO_PUBLIC_POSTHOG_KEY=
+# https://us.i.posthog.com
+POSTHOG_HOST=
+# workers tracing
+OTEL_EXPORTER_OTLP_ENDPOINT=
 
 # ══ E2E Vault ══
-VAULT_KEK_PEPPER=                    # SECRET — server-side pepper for wrapped recovery blobs (client keys stay client-side)
+# SECRET — server-side pepper for wrapped recovery blobs (client keys stay client-side)
+VAULT_KEK_PEPPER=
 
 # ══ Expo / EAS ══
-EAS_TOKEN=                           # CI builds/submits
-EXPO_TOKEN=                          # OTA updates on main merge
+# CI builds/submits
+EAS_TOKEN=
+# OTA updates on main merge
+EXPO_TOKEN=
 ```
 
 ---

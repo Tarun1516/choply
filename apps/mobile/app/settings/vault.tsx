@@ -2,16 +2,32 @@
 // upsell, and per-device session list. Existing implementation is kept
 // intact for the migration / recovery-phrase flows; we add the per-device
 // session list and a "Disabled for free tier" card for the upsell.
+//
+// Presentation: security is a sequence, so the plates are ordered the way a
+// cook has to walk them — phrase, then encrypt what already exists, then the
+// devices holding that key. State that used to be a colour (configured? nagging?
+// free tier?) is now an icon plus a word: `circle-check` configured, `lock`
+// not set up, `sparkles` for the upgrade path.
 import { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { api } from '@/lib/client';
 import { runVaultMigration, loadMigrationPayload } from '@/lib/vaultMigration';
 import { getVaultNagState, setVaultNagState, shouldShowVaultNag } from '@/lib/vaultNag';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import EmptyState from '@/components/EmptyState';
+import Icon from '@/components/Icon';
+import Skeleton from '@/components/Skeleton';
+import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 interface MeResponse {
   id?: string;
@@ -126,136 +142,205 @@ export default function VaultSettingsScreen() {
   }, []);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.vaultPrivacy')}</AppText>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.header}>
+          <AppText variant="display">{t('settings.vaultPrivacy')}</AppText>
+          <Meta>{t('vault.encrypted')}</Meta>
+        </View>
+      </Reveal>
 
       {/* changes.md §9.2 — day 1/3/7 recovery-phrase nag. Dismissible; gone forever
          after day 7 so the cook isn't harassed long-term. */}
-      {showNag && (
-        <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.warning, opacity: 0.95 }}>
-          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('vault.nagTitle')}</AppText>
-          <AppText style={{ color: theme.text, ...typeScale.caption }}>{t('vault.nagBody')}</AppText>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Pressable
-              onPress={() => {
-                // "Later" = suppress for the rest of today only; days 1/3/7
-                // each still get their one prompt.
-                setShowNag(false);
-                if (meId && daysSinceEnabled !== null) {
-                  void setVaultNagState(meId, { lastShownDay: daysSinceEnabled, confirmed: false });
-                }
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('vault.nagLater')}
-              style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
-            >
-              <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('vault.nagLater')}</AppText>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                // Confirmed stored safely — the nag never appears again for
-                // this account (persisted, survives reinstall).
-                setShowNag(false);
-                if (meId) void setVaultNagState(meId, { lastShownDay: daysSinceEnabled, confirmed: true });
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('vault.nagConfirm')}
-              style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
-            >
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.nagConfirm')}</AppText>
-            </Pressable>
-          </View>
-        </View>
-      )}
+      {showNag ? (
+        <Reveal index={1}>
+          <Card level={2} style={[styles.nag, { borderColor: theme.inkBorder }]}>
+            <View style={styles.nagHead}>
+              <Icon name="lock" size={20} color={theme.ink} />
+              <AppText style={[typeScale.titleMedium, { color: theme.text, flex: 1 }]}>{t('vault.nagTitle')}</AppText>
+            </View>
+            <Meta>{t('vault.nagBody')}</Meta>
+            <View style={styles.nagActions}>
+              <Button
+                label={t('vault.nagLater')}
+                variant="outline"
+                small
+                onPress={() => {
+                  // "Later" = suppress for the rest of today only; days 1/3/7
+                  // each still get their one prompt.
+                  setShowNag(false);
+                  if (meId && daysSinceEnabled !== null) {
+                    void setVaultNagState(meId, { lastShownDay: daysSinceEnabled, confirmed: false });
+                  }
+                }}
+                style={styles.flex}
+              />
+              <Button
+                label={t('vault.nagConfirm')}
+                variant="support"
+                small
+                onPress={() => {
+                  // Confirmed stored safely — the nag never appears again for
+                  // this account (persisted, survives reinstall).
+                  setShowNag(false);
+                  if (meId) void setVaultNagState(meId, { lastShownDay: daysSinceEnabled, confirmed: true });
+                }}
+                style={styles.flex}
+              />
+            </View>
+          </Card>
+        </Reveal>
+      ) : null}
 
       {/* Section 1 — Recovery phrase */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('vault.recoveryPhrase')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-          {enabled === null
-            ? t('common.loading')
-            : enabled
-              ? t('vault.configured')
-              : t('vault.recoverPhraseHelp')}
-        </AppText>
-        <Pressable
-          onPress={() => router.push('/(auth)/vault-setup')}
-          accessibilityRole="button"
-          accessibilityLabel={enabled ? t('vault.newRecoveryPhrase') : t('vault.setupVault')}
-          style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
-        >
-          <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{enabled ? t('vault.newRecoveryPhrase') : t('vault.setupVault')}</AppText>
-        </Pressable>
-        <Pressable
-          onPress={() => router.push('/(auth)/vault-recover')}
-          accessibilityRole="button"
-          accessibilityLabel={t('vault.recoverPhrase')}
-          style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
-        >
-          <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('vault.recoverPhrase')}</AppText>
-        </Pressable>
-      </View>
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('vault.recoveryPhrase')} />
+          <Card level={1} style={styles.plate}>
+            {enabled === null ? (
+              <View style={styles.loadingRow}>
+                <Skeleton width="72%" height={14} />
+                <Skeleton width="44%" height={14} />
+              </View>
+            ) : (
+              <View style={styles.statusRow}>
+                <StatusPill
+                  icon={enabled ? 'circle-check' : 'lock'}
+                  label={enabled ? t('vault.configured') : t('vault.notConfigured')}
+                  tone={enabled ? 'ok' : 'neutral'}
+                />
+              </View>
+            )}
+            {enabled === null ? (
+              <Meta>{t('common.loading')}</Meta>
+            ) : enabled ? null : (
+              <Meta>{t('vault.recoverPhraseHelp')}</Meta>
+            )}
+            <Button
+              label={enabled ? t('vault.newRecoveryPhrase') : t('vault.setupVault')}
+              onPress={() => router.push('/(auth)/vault-setup')}
+              style={styles.primaryAction}
+            />
+            <Button
+              label={t('vault.recoverPhrase')}
+              variant="outline"
+              onPress={() => router.push('/(auth)/vault-recover')}
+              style={styles.secondaryAction}
+            />
+          </Card>
+        </View>
+      </Reveal>
 
       {/* Section 2 — Encrypt all existing recipes */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('vault.migratingRecipes')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-          {t('vault.recoveryPhraseWarning')}
-        </AppText>
-        <Pressable
-          onPress={() => void startMigration()}
-          disabled={migrating}
-          accessibilityRole="button"
-          accessibilityLabel={t('vault.migratingRecipes')}
-          style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: migrating ? 0.6 : 1 }}
-        >
-          {migrating ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('vault.migratingRecipes')}</AppText>}
-        </Pressable>
-        {lastMigration ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-            {t('vault.migrateProgress', { done: lastMigration.sealed, total: lastMigration.sealed + lastMigration.failed })}
-          </AppText>
-        ) : null}
-      </View>
+      <Reveal index={3}>
+        <View style={styles.section}>
+          <SectionHeader title={t('vault.migratingRecipes')} />
+          <Card level={1} style={styles.plate}>
+            <Meta>{t('vault.recoveryPhraseWarning')}</Meta>
+            <Button
+              label={t('vault.migratingRecipes')}
+              variant="support"
+              loading={migrating}
+              disabled={migrating}
+              onPress={() => void startMigration()}
+              style={styles.primaryAction}
+            />
+            {lastMigration ? (
+              <Meta tabular>
+                {t('vault.migrateProgress', { done: lastMigration.sealed, total: lastMigration.sealed + lastMigration.failed })}
+              </Meta>
+            ) : null}
+          </Card>
+        </View>
+      </Reveal>
 
       {/* Section 3 — Disabled for free tier (upsell) */}
       {plan === 'free' ? (
-        <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.warning, opacity: 0.95 }}>
-          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('onboarding.vaultRequiredTitle')}</AppText>
-          <AppText style={{ color: theme.text, ...typeScale.caption }}>
-            {t('paywall.upgradeTo', { plan: t('billing.pro') })}
-          </AppText>
-        </View>
+        <Reveal index={4}>
+          <MotionPressable
+            onPress={() => router.push('/settings/billing')}
+            accessibilityRole="button"
+            accessibilityLabel={t('onboarding.vaultRequiredTitle')}
+            style={[styles.upsell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
+          >
+            <Icon name="sparkles" size={20} color={theme.ai} />
+            <View style={styles.upsellCopy}>
+              <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{t('onboarding.vaultRequiredTitle')}</AppText>
+              <Meta>{t('paywall.upgradeTo', { plan: t('billing.pro') })}</Meta>
+            </View>
+            <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+          </MotionPressable>
+        </Reveal>
       ) : null}
 
       {/* Section 4 — Per-device session list */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('inbox.activity')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-          {t('workspaces.auditSubtitle')}
-        </AppText>
-        {sessions.length === 0 ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('common.empty')}</AppText>
-        ) : (
-          sessions.map((s) => (
-            <View key={s.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.text, fontWeight: '600' }}>{s.device}</AppText>
-                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('recipe.lastCooked', { date: new Date(s.lastActiveAt).toLocaleString() })}</AppText>
-              </View>
-              {!s.current ? (
-                <Pressable onPress={() => void revokeSession(s.id)} accessibilityRole="button" accessibilityLabel={t('sharing.revoke')}>
-                  <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('sharing.revoke')}</AppText>
-                </Pressable>
-              ) : null}
-            </View>
-          ))
-        )}
-      </View>
+      <Reveal index={5}>
+        <View style={styles.section}>
+          <SectionHeader title={t('inbox.activity')} />
+          <Meta>{t('workspaces.auditSubtitle')}</Meta>
+          {sessions.length === 0 ? (
+            <EmptyState icon="users" title={t('common.empty')} />
+          ) : (
+            <Card padded={false}>
+              {sessions.map((s, i) => (
+                <View
+                  key={s.id}
+                  style={[styles.sessionRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+                >
+                  <View style={styles.sessionCopy}>
+                    <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{s.device}</AppText>
+                    <Meta>{t('recipe.lastCooked', { date: new Date(s.lastActiveAt).toLocaleString() })}</Meta>
+                  </View>
+                  {!s.current ? (
+                    <MotionPressable
+                      onPress={() => void revokeSession(s.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('sharing.revoke')} ${s.device}`}
+                      style={styles.revoke}
+                    >
+                      <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('sharing.revoke')}</AppText>
+                    </MotionPressable>
+                  ) : <StatusPill icon="circle-check" label={s.device} tone="ok" />}
+                </View>
+              ))}
+            </Card>
+          )}
+        </View>
+      </Reveal>
 
-      <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-        {t('vault.encrypted')}
-      </AppText>
-    </ScrollView>
+      <Reveal index={6}>
+        <View style={styles.footer}>
+          <Icon name="lock" size={14} color={theme.textSecondary} />
+          <AppText style={[typeScale.caption, { color: theme.textSecondary, flex: 1 }]}>{t('vault.encrypted')}</AppText>
+        </View>
+      </Reveal>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { gap: spacing[1] },
+  section: { gap: spacing[3] },
+  plate: { gap: spacing[3] },
+  nag: { gap: spacing[3] },
+  nagHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  nagActions: { flexDirection: 'row', gap: spacing[2] },
+  flex: { flex: 1 },
+  primaryAction: { alignSelf: 'stretch' },
+  secondaryAction: { alignSelf: 'stretch' },
+  statusRow: { flexDirection: 'row' },
+  loadingRow: { gap: spacing[2] },
+  upsell: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    padding: spacing[4], borderRadius: radius.card, borderWidth: 1, minHeight: 64,
+  },
+  upsellCopy: { flex: 1, gap: 2 },
+  sessionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 64, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  sessionCopy: { flex: 1, gap: 2 },
+  revoke: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+});

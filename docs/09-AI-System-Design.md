@@ -20,7 +20,7 @@
 | Discovery chat (F2) | Gemini 2.5 Flash | Gemini 2.5 Flash-Lite (Free tier) | ~$0.001–0.003 per msg with tool traces | Food-only scoped; citations mandatory (§6.1) |
 | Agent reasoning — cheap (Shopping delta, Budget, Kitchen Mgmt) | Gemini 2.5 Flash | Flash-Lite | ~$0.005–0.02 per run | Tool-heavy, schema-constrained outputs |
 | Agent reasoning — complex (Event Planning, Recipe Improvement) | **Frontier model (GPT-4.1 / Claude-class)** | Gemini 2.5 Pro | ~$0.05–0.25 per run | Per 03 §6: frontier only for high-stakes reasoning |
-| Embeddings (memory F11, recipe search) | OpenAI text-embedding-3-large | Google gemini-embedding | $0.13/1M tok / $0.15/1M tok | pgvector HNSW in Supabase (D10) |
+| Embeddings (memory F11, recipe search) | OpenAI text-embedding-3-large | Google gemini-embedding | $0.13/1M tok / $0.15/1M tok | pgvector HNSW in Neon (D10) |
 | Summarization (session summaries, chat compaction) | Gemini 2.5 Flash-Lite | Gemini 2.5 Flash | <$0.001 per summary | Used by session supervisor (§3) and memory write path (§8) |
 
 Routing is config-driven (`ai/model-routing.ts`) so a pricing change or deprecation is a one-line edit + OTA update, not a release.
@@ -64,7 +64,7 @@ flowchart LR
 
     subgraph DATA["Backend"]
         API[Hono API]
-        DB[(Supabase Postgres\nrecipes, session_events,\npgvector memory)]
+        DB[(Neon Postgres\nrecipes, session_events,\npgvector memory)]
     end
 
     LKSDK <-->|WebRTC| ROOM
@@ -78,10 +78,10 @@ flowchart LR
 
 **Data paths (normative)**
 1. **Audio/video:** mobile → LiveKit room → agent worker → Gemini Live session. Media **never hairpins through our API** (ephemeral-token direct connect, PRD §10 scalability).
-2. **Function calls:** Gemini emits `tool_call` → worker's router → MCP tool server → Hono API → Supabase. Tool results return into the Live session within the same turn where possible.
+2. **Function calls:** Gemini emits `tool_call` → worker's router → MCP tool server → Hono API → Neon. Tool results return into the Live session within the same turn where possible.
 3. **Vision-diff loop (async):** worker samples keyframes (every ~30s, plus on step change) → Gemini 2.5 Flash compares frame vs (a) current step expectation text and (b) the reference video's extracted step timeline (stored at import time when the recipe came from video, FR-3.4) → verdict `{onPath, confidence, observation}` → if `!onPath && confidence ≥ 0.7`, inject a **nudge utterance** into the Live session context ("the onions look close to burning — flag it proactively").
 4. **Subtitles:** Live API transcript events (input + output) → LiveKit **data channel** → `SubtitleOverlay` (white text, 70% black scrim, per `11-Design-System.md`). Subtitles render for both AI speech and recognized user speech.
-5. **State of record:** the compiled **task list** in Supabase is the AI's working state (FR-3.7); every mutation is an idempotent API write + Realtime broadcast to the client.
+5. **State of record:** the compiled **task list** in Neon is the AI's working state (FR-3.7); every mutation is an idempotent API write + Realtime broadcast to the client.
 
 ---
 
@@ -108,7 +108,7 @@ Gemini Live's raw limits would kill F3: **~2 min audio+video / ~15 min audio-onl
 interface SupervisorState {
   sessionId: string;
   recipeId: string;
-  taskList: TaskList;            // state of record, synced to Supabase
+  taskList: TaskList;            // state of record, synced to Neon
   activeTimers: Timer[];
   substitutionLog: Substitution[];
   resumptionHandle?: string;     // Gemini Live, valid 2h

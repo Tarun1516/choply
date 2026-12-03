@@ -175,7 +175,7 @@ export function __resetPowerSyncForTests(): void {
 // ── Client surface ──
 
 export interface PowerSyncClient {
-  /** Attach a sync connector (opaque handle — the Supabase connector was
+  /** Attach a sync connector (opaque handle; the legacy connector was
    *  removed with the Clerk cutover; pass-through when provided). */
   connect(connector?: unknown): Promise<void>;
   disconnect(): Promise<void>;

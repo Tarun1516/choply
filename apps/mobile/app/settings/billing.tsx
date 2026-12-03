@@ -1,27 +1,42 @@
-// Billing screen: current plan badge, plan comparison table, upgrade / downgrade
-// buttons wired to the PaywallSheet, invoice history, and auto-buy settings
-// (toggle + per-tx cap + Razorpay e-mandate state).
-import { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, RefreshControl, Switch, Alert, ActivityIndicator, Linking } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
-import {
-  listPlans,
-  fetchEntitlements,
-  fetchSubscription,
-  cancelSubscription,
-  type PlanView,
-  type SubscriptionView, fetchUsage } from '@/lib/endpoints';
+// Plan & pricing.
+//
+// This screen used to be "Billing": current plan, plan cards, metered usage,
+// subscription management, invoices and auto-buy — two unrelated questions on
+// one page ("what am I paying for" and "how much have I used"). Usage and the
+// spend controls now live at /settings/usage, and this page is pricing only.
+//
+// What is new is the comparison table: every plan side by side, feature by
+// feature, in one view. The plan cards answer "what does it cost"; the table
+// answers "what do I actually get", which the cards could not — each card only
+// listed its own features, so comparing meant reading four lists and holding
+// them in your head at once.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, StyleSheet, ScrollView, Alert, Linking } from 'react-native';
+import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import PaywallSheet from '@/components/PaywallSheet';
+import Skeleton from '@/components/Skeleton';
+import AppText from '@/components/AppText';
+import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import { api } from '@/lib/client';
+import {
+  fetchEntitlements, listPlans, fetchSubscription, cancelSubscription,
+  type PlanView, type SubscriptionView,
+} from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import PaywallSheet from '@/components/PaywallSheet';
-import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
-import AppText from '@/components/AppText';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
+
+interface Invoice { id: string; description: string; amountInr: number; status: string; createdAt: string }
 
 const PLAN_ORDER = ['free', 'pro', 'ai_pro_plus', 'team', 'enterprise'] as const;
 
-/** Tier display names reuse billing.* keys (product names stay consistent
- *  across locales without new strings). */
 function planTitle(id: string): string {
   switch (id) {
     case 'free': return t('billing.free');
@@ -33,31 +48,17 @@ function planTitle(id: string): string {
   }
 }
 
-interface Invoice {
-  id: string;
-  amountInr: number;
-  description: string;
-  createdAt: string;
-  status: 'paid' | 'open' | 'failed';
-}
-
-export default function BillingScreen() {
+export default function PricingScreen() {
   const theme = useTheme();
   const [plans, setPlans] = useState<PlanView[] | null>(null);
-  const [tier, setTier] = useState<string>('free');
+  const [tier, setTier] = useState('free');
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [paywall, setPaywall] = useState(false);
-
-  const [autoBuy, setAutoBuy] = useState(false);
-  const [perTxCap, setPerTxCap] = useState('500');
-  const [mandateLinked, setMandateLinked] = useState(false);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [subscription, setSubscription] = useState<SubscriptionView | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  // FR-4.9 / PRD §11 — metered usage for this period (minutes, agent runs…).
-  const [usage, setUsage] = useState<{ periodStart: string | null; counters: Array<{ key: string; used: number; limit: number; resetsAt: string | null }> } | null>(null);
+  const [term, setTerm] = useState<'monthly' | 'yearly'>('monthly');
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +67,6 @@ export default function BillingScreen() {
       setExpiresAt(ent.expiresAt ?? null);
       setPlans(planRes.plans);
       setError(null);
-      void fetchUsage().then(setUsage).catch(() => undefined);
     } catch (e) {
       setPlans([]);
       setError(e instanceof Error ? e.message : t('common.loadFailed'));
@@ -78,62 +78,30 @@ export default function BillingScreen() {
       setInvoices([]);
     }
     try {
-      const res = await fetchSubscription();
-      setSubscription(res.subscription);
+      setSubscription((await fetchSubscription()).subscription);
     } catch {
-      // Endpoint may be ahead of this build; the rest of the screen still works.
       setSubscription(null);
     }
-    try {
-      // Contract per apps/api/src/routes/me.ts `/me/autobuy` (GET/PATCH).
-      const res = await api.get<{
-        enabled: boolean;
-        perTransactionCapInr: number;
-        requireConfirmation: boolean;
-        upiMandateId: string | null;
-      }>('/me/autobuy');
-      setAutoBuy(Boolean(res.enabled));
-      setPerTxCap(String(res.perTransactionCapInr ?? 500));
-      setMandateLinked(Boolean(res.upiMandateId));
-    } catch {
-      /* auto-buy may be ahead of this build */
-    }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
-  const persistAutoBuy = useCallback(
-    async (enabled: boolean, cap: number) => {
-      try {
-        await api.patch('/me/autobuy', { enabled, perTransactionCapInr: cap });
-      } catch (e) {
-        // Entitlement/route errors must not leave the switch visually lying.
-        const msg = e instanceof Error ? e.message : t('errors.unknown');
-        Alert.alert(t('settings.couldNotSaveTitle'), msg);
-        void load();
-      }
-    },
-    [load],
-  );
+  /** Ordered cheapest first — the order a person compares in. */
+  const ordered = useMemo(() => {
+    const list = plans ?? [];
+    return [...list].sort(
+      (a, b) => PLAN_ORDER.indexOf(a.id as typeof PLAN_ORDER[number]) - PLAN_ORDER.indexOf(b.id as typeof PLAN_ORDER[number]),
+    );
+  }, [plans]);
 
-  /** FR-4.2: mandate creation is a real server call (Razorpay UPI Autopay). */
-  const createMandate = useCallback(async () => {
-    try {
-      await api.post('/me/autobuy/mandate', {});
-      track(ANALYTICS_EVENTS.autobuyConfirmed, { rail: 'razorpay' });
-      setMandateLinked(true);
-    } catch (e) {
-      Alert.alert(
-        t('settings.linkMandate'),
-        e instanceof Error ? e.message : t('settings.autobuyUpiNote'),
-      );
-    }
-  }, []);
+  /** Every feature any plan offers, as table rows, ordered by first mention so
+   *  the rows read the way the product describes itself. */
+  const featureRows = useMemo(() => {
+    const rows: string[] = [];
+    for (const p of ordered) for (const f of p.features) if (!rows.includes(f)) rows.push(f);
+    return rows;
+  }, [ordered]);
 
-  /** Razorpay cancellation is server-side (cancel at cycle end); store rails
-   *  answer 409 with a manageUrl and must be cancelled by the user in the store. */
   const manageSubscription = useCallback(async () => {
     setCancelling(true);
     try {
@@ -143,281 +111,313 @@ export default function BillingScreen() {
         return;
       }
       if (result.cancelled) {
-        setSubscription((prev) =>
-          prev ? { ...prev, cancelAtPeriodEnd: true, nextChargeAt: null } : prev,
-        );
+        setSubscription((prev) => (prev ? { ...prev, cancelAtPeriodEnd: true, nextChargeAt: null } : prev));
       }
     } catch (e) {
-      Alert.alert(
-        t('settings.manageSubscription'),
-        e instanceof Error ? e.message : t('errors.unknown'),
-      );
+      Alert.alert(t('settings.manageSubscription'), e instanceof Error ? e.message : t('errors.unknown'));
     } finally {
       setCancelling(false);
     }
   }, []);
 
-  const confirmCancel = useCallback(() => {
-    if (!subscription) return;
-    if (subscription.rail !== 'razorpay') {
-      void manageSubscription();
-      return;
-    }
-    Alert.alert(
-      t('settings.cancelSubscription'),
-      subscription.currentPeriodEnd
-        ? t('settings.cancelsOn', {
-            date: new Date(subscription.currentPeriodEnd).toLocaleDateString(),
-          })
-        : undefined,
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('settings.cancelSubscription'),
-          style: 'destructive',
-          onPress: () => void manageSubscription(),
-        },
-      ],
-    );
-  }, [subscription, manageSubscription]);
-
-  const currentPlanIndex = PLAN_ORDER.indexOf(tier as (typeof PLAN_ORDER)[number]);
-
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
-    >
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.planUsage')}</AppText>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
 
-      {/* Current plan badge */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.primary }}>
-        <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.currentPlan')}: {planTitle(tier)}</AppText>
-        <AppText style={{ color: theme.primaryText, ...typeScale.caption }}>
-          {expiresAt ? t('billing.resetsAt', { date: new Date(expiresAt).toLocaleDateString() }) : t('billing.activeNow')}
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Pressable
-            onPress={() => setPaywall(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.upgrade')}
-            style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
-          >
-            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.upgrade')}</AppText>
-          </Pressable>
-          {tier !== 'free' ? (
-            <Pressable
-              onPress={() => {
-                Alert.alert(t('settings.downgrade'));
-                setPaywall(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t('settings.downgrade')}
-              style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.primary }}
-            >
-              <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('settings.downgrade')}</AppText>
-            </Pressable>
-          ) : null}
+      <Reveal>
+        <View style={styles.header}>
+          <AppText variant="display">{t('settings.pricingTitle')}</AppText>
+          <Meta>{t('settings.pricingSubtitle')}</Meta>
         </View>
-      </View>
+      </Reveal>
 
-      {/* FR-4.9 — metered usage. Shows each counter as used/limit with a bar. */}
-      {usage ? (
-        <View style={{ padding: 16, borderRadius: 16, gap: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('usage.title')}</AppText>
-          {usage.counters.length === 0 ? (
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('usage.noLimits')}</AppText>
+      <Reveal index={1}>
+        <Card level={1} style={styles.plate}>
+          <View style={styles.kvRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{t('settings.currentPlan')}</AppText>
+              <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{planTitle(tier)}</AppText>
+            </View>
+            <StatusPill icon="circle-check" label={t('billing.activeNow')} tone="ok" />
+          </View>
+          <Meta>
+            {expiresAt
+              ? t('billing.resetsAt', { date: new Date(expiresAt).toLocaleDateString() })
+              : t('billing.activeNow')}
+          </Meta>
+          <Button label={t('common.upgrade')} variant="action" onPress={() => setPaywall(true)} />
+        </Card>
+      </Reveal>
+
+      {error ? (
+        <View style={[styles.errorRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Icon name="triangle-alert" size={18} color={theme.error} />
+          <Meta>{error}</Meta>
+        </View>
+      ) : null}
+
+      {/* ── The comparison table ────────────────────────────────────────── */}
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.comparePlans')} />
+          {plans === null ? (
+            <Card level={1}>
+              <Skeleton width="100%" height={140} radius={radius.control} />
+            </Card>
+          ) : featureRows.length === 0 ? (
+            <Meta>{t('common.empty')}</Meta>
           ) : (
-            usage.counters.map((c) => {
-              const unlimited = c.limit <= 0;
-              const pct = unlimited ? 0 : Math.min(100, Math.round((c.used / c.limit) * 100));
-              const warn = !unlimited && pct >= 90;
-              return (
-                <View key={c.key} style={{ gap: 6 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <AppText style={{ color: theme.text, fontWeight: '600' }}>{c.key.replace(/_/g, ' ')}</AppText>
-                    <AppText style={{ color: warn ? theme.error : theme.textSecondary, ...typeScale.caption, fontVariant: ['tabular-nums'] }}>
-                      {unlimited ? t('usage.unlimited') : t('usage.used', { used: c.used, limit: c.limit })}
-                    </AppText>
+            <Card level={1} padded={false} style={styles.tableCard}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tableScroll}>
+                <View>
+                  {/* Header row: feature column + one column per plan, with the
+                      current plan marked so the comparison is anchored. */}
+                  <View style={styles.tableHead}>
+                    <View style={styles.featureCol} />
+                    {ordered.map((p) => (
+                      <View key={p.id} style={styles.planCol}>
+                        <AppText
+                          numberOfLines={2}
+                          style={[
+                            typeScale.captionStrong,
+                            { color: p.id === tier ? theme.secondaryText : theme.text, textAlign: 'center' },
+                          ]}
+                        >
+                          {planTitle(p.id)}
+                        </AppText>
+                        {p.id === tier ? <View style={[styles.currentDot, { backgroundColor: theme.secondary }]} /> : null}
+                      </View>
+                    ))}
                   </View>
-                  {!unlimited ? (
-                    <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}>
-                      <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: warn ? theme.error : theme.primary }} />
+
+                  {featureRows.map((feature, rowIndex) => (
+                    <View
+                      key={feature}
+                      style={[
+                        styles.tableRow,
+                        rowIndex > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                      ]}
+                    >
+                      <AppText numberOfLines={2} style={[typeScale.caption, styles.featureCol, { color: theme.text }]}>
+                        {feature}
+                      </AppText>
+                      {ordered.map((p) => (
+                        <View key={p.id} style={styles.planCol}>
+                          <Icon
+                            name={p.features.includes(feature) ? 'check' : 'circle-minus'}
+                            size={16}
+                            color={p.features.includes(feature) ? theme.secondaryText : theme.textSecondary}
+                          />
+                        </View>
+                      ))}
                     </View>
-                  ) : null}
-                  {c.resetsAt ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('usage.resets', { date: new Date(c.resetsAt).toLocaleDateString() })}</AppText> : null}
+                  ))}
                 </View>
-              );
-            })
+              </ScrollView>
+              <View style={[styles.tableFoot, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
+                <Meta>{t('settings.compareHint')}</Meta>
+              </View>
+            </Card>
           )}
         </View>
-      ) : null}
+      </Reveal>
+
+      {/* ── What each plan costs ────────────────────────────────────────── */}
+      <Reveal index={3}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.yourPlan')} />
+          <View style={styles.termRow}>
+            {(['monthly', 'yearly'] as const).map((option) => (
+              <MotionPressable
+                key={option}
+                onPress={() => setTerm(option)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: term === option }}
+                accessibilityLabel={t(option === 'monthly' ? 'billing.monthly' : 'billing.yearly')}
+                style={[
+                  styles.termChip,
+                  {
+                    backgroundColor: term === option ? theme.secondary : theme.surface,
+                    borderColor: term === option ? theme.secondary : theme.border,
+                  },
+                ]}
+              >
+                <AppText style={[typeScale.captionStrong, { color: term === option ? theme.onSecondary : theme.text }]}>
+                  {t(option === 'monthly' ? 'billing.monthly' : 'billing.yearly')}
+                </AppText>
+              </MotionPressable>
+            ))}
+          </View>
+
+          {ordered.map((p) => {
+            const price = term === 'monthly' ? p.monthlyInr : p.yearlyInr;
+            const isCurrent = p.id === tier;
+            return (
+              <Card
+                key={p.id}
+                level={1}
+                style={[styles.planCard, isCurrent ? { borderColor: theme.secondary, borderWidth: 1 } : undefined]}
+              >
+                <View style={styles.kvRow}>
+                  <AppText style={[typeScale.titleMedium, { color: theme.text, flex: 1 }]}>{planTitle(p.id)}</AppText>
+                  <AppText style={[typeScale.titleMedium, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
+                    {price === 0 ? t('billing.free') : `₹${price}`}
+                  </AppText>
+                </View>
+                {p.features.length > 0 ? (
+                  <View style={styles.planFeatures}>
+                    {p.features.slice(0, 4).map((f) => (
+                      <View key={f} style={styles.featureLine}>
+                        <Icon name="check" size={14} color={theme.secondaryText} />
+                        <AppText style={[typeScale.caption, { color: theme.textSecondary, flex: 1 }]}>{f}</AppText>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {isCurrent ? (
+                  <Meta>{t('billing.activeNow')}</Meta>
+                ) : (
+                  <Button
+                    label={t('common.upgrade')}
+                    variant={p.id === 'pro' ? 'action' : 'outline'}
+                    small
+                    onPress={() => setPaywall(true)}
+                  />
+                )}
+              </Card>
+            );
+          })}
+        </View>
+      </Reveal>
 
       {subscription ? (
-        <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-          <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.manageSubscription')}</AppText>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ color: theme.text, fontWeight: '600' }}>
-              {planTitle(subscription.planTier)} · {subscription.term === 'yearly' ? t('billing.yearly') : t('billing.monthly')}
-            </AppText>
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{subscription.status}</AppText>
-          </View>
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-            {subscription.cancelAtPeriodEnd
-              ? subscription.currentPeriodEnd
-                ? t('settings.cancelsOn', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })
-                : t('shopping.cartState_cancelled')
-              : subscription.nextChargeAt
-                ? t('settings.renewsOn', { date: new Date(subscription.nextChargeAt).toLocaleDateString() })
-                : t('billing.activeNow')}
-          </AppText>
-          {subscription.rail !== 'razorpay' ? (
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.managedByStore')}</AppText>
-          ) : null}
-          {!subscription.cancelAtPeriodEnd ? (
-            <Pressable
-              onPress={confirmCancel}
-              disabled={cancelling}
-              accessibilityRole="button"
-              accessibilityLabel={subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
-              style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.error, opacity: cancelling ? 0.6 : 1 }}
-            >
-              {cancelling ? (
-                <ActivityIndicator color={theme.error} size="small" />
-              ) : (
-                <AppText style={{ color: theme.error, ...typeScale.captionStrong }}>
-                  {subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
+        <Reveal index={4}>
+          <View style={styles.section}>
+            <SectionHeader title={t('settings.manageSubscription')} />
+            <Card level={1} style={styles.plate}>
+              <View style={styles.kvRow}>
+                <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>
+                  {planTitle(subscription.planTier)} · {subscription.term === 'yearly' ? t('billing.yearly') : t('billing.monthly')}
                 </AppText>
-              )}
-            </Pressable>
-          ) : null}
-        </View>
+                <StatusPill
+                  icon={subscription.cancelAtPeriodEnd ? 'clock' : 'circle-check'}
+                  label={subscription.status}
+                  tone={subscription.cancelAtPeriodEnd ? 'warn' : 'ok'}
+                />
+              </View>
+              <Meta>
+                {subscription.cancelAtPeriodEnd
+                  ? subscription.currentPeriodEnd
+                    ? t('settings.cancelsOn', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })
+                    : t('shopping.cartState_cancelled')
+                  : subscription.nextChargeAt
+                    ? t('settings.renewsOn', { date: new Date(subscription.nextChargeAt).toLocaleDateString() })
+                    : t('billing.activeNow')}
+              </Meta>
+              {subscription.rail !== 'razorpay' ? <Meta>{t('settings.managedByStore')}</Meta> : null}
+              {!subscription.cancelAtPeriodEnd ? (
+                <Button
+                  label={subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
+                  variant="danger"
+                  small
+                  loading={cancelling}
+                  disabled={cancelling}
+                  onPress={() => void manageSubscription()}
+                />
+              ) : null}
+            </Card>
+          </View>
+        </Reveal>
       ) : null}
 
-      {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
-
-      {/* Plan comparison table */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.yourPlan')}</AppText>
-        {plans === null ? (
-          <ActivityIndicator color={theme.primary} />
-        ) : plans.length === 0 ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{error ?? t('common.empty')}</AppText>
-        ) : (
-          plans
-            .filter((p) => PLAN_ORDER.includes(p.id as (typeof PLAN_ORDER)[number]))
-            .map((p) => {
-              const idx = PLAN_ORDER.indexOf(p.id as (typeof PLAN_ORDER)[number]);
-              const isCurrent = p.id === tier;
-              const canUpgrade = idx > currentPlanIndex;
-              return (
-                <View key={p.id} style={{ gap: 4, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <AppText style={{ color: theme.text, fontWeight: '600' }}>{planTitle(p.id)}</AppText>
-                    <AppText style={{ color: theme.text, fontWeight: '700' }}>
-                      {p.monthlyInr === -1 ? t('common.unknown') : `₹${p.monthlyInr}${t('billing.perMonth')}`}
-                    </AppText>
+      <Reveal index={5}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.invoices')} />
+          {invoices.length === 0 ? (
+            <Meta>{t('common.empty')}</Meta>
+          ) : (
+            <Card padded={false}>
+              {invoices.map((invoice, index) => (
+                <View
+                  key={invoice.id}
+                  style={[styles.invoiceRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+                >
+                  <View style={styles.invoiceCopy}>
+                    <AppText style={[typeScale.body, { color: theme.text }]}>{invoice.description}</AppText>
+                    <Meta>{new Date(invoice.createdAt).toLocaleDateString()}</Meta>
                   </View>
-                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{p.features.slice(0, 3).join(' · ')}</AppText>
-                  {isCurrent ? (
-                    <AppText style={{ color: theme.success, ...typeScale.captionStrong }}>{t('settings.yourPlan')}</AppText>
-                  ) : canUpgrade ? (
-                    <Pressable
-                      onPress={() => setPaywall(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('paywall.upgradeTo', { plan: planTitle(p.id) })}
-                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.ai }}
-                    >
-                      <AppText style={{ color: theme.onAi, ...typeScale.captionStrong }}>{t('common.upgrade')}</AppText>
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      onPress={() => setPaywall(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('paywall.upgradeTo', { plan: planTitle(p.id) })}
-                      style={{ alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border }}
-                    >
-                      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('common.continue')}</AppText>
-                    </Pressable>
-                  )}
+                  <View style={styles.invoiceRight}>
+                    <AppText style={[typeScale.body, { color: theme.text, fontVariant: ['tabular-nums'] }]}>
+                      ₹{invoice.amountInr}
+                    </AppText>
+                    <StatusPill
+                      icon={invoice.status === 'paid' ? 'circle-check' : invoice.status === 'failed' ? 'octagon-alert' : 'hourglass'}
+                      label={invoice.status}
+                      tone={invoice.status === 'paid' ? 'ok' : invoice.status === 'failed' ? 'bad' : 'neutral'}
+                    />
+                  </View>
                 </View>
-              );
-            })
-        )}
-      </View>
-
-      {/* Invoice history */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.invoices')}</AppText>
-        {invoices.length === 0 ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('common.empty')}</AppText>
-        ) : (
-          invoices.map((i) => (
-            <View key={i.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border }}>
-              <View style={{ flex: 1 }}>
-                <AppText style={{ color: theme.text, fontWeight: '600' }}>{i.description}</AppText>
-                <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(i.createdAt).toLocaleDateString()}</AppText>
-              </View>
-              <AppText style={{ color: i.status === 'paid' ? theme.success : i.status === 'failed' ? theme.error : theme.warningText, fontWeight: '700' }}>₹{i.amountInr}</AppText>
-            </View>
-          ))
-        )}
-      </View>
-
-      {/* Auto-buy settings */}
-      <View style={{ padding: 16, borderRadius: 16, gap: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('settings.autoBuy')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('settings.autoBuyDesc')}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText style={{ color: theme.text }}>{t('settings.autoBuyEnabled')}</AppText>
-          <Switch
-            value={autoBuy}
-            onValueChange={(v) => {
-              setAutoBuy(v);
-              void persistAutoBuy(v, Number(perTxCap) || 500);
-            }}
-            trackColor={{ true: theme.ai }}
-            accessibilityLabel={t('settings.autoBuy')}
-          />
+              ))}
+            </Card>
+          )}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText style={{ color: theme.text }}>{t('settings.maxPerTransaction')} (₹)</AppText>
-          <Pressable
-            onPress={() => {
-              Alert.prompt?.(t('settings.maxPerTransaction'), t('settings.autobuyPerTxnCap'), (v) => {
-                const n = Number(v);
-                if (Number.isFinite(n) && n > 0) {
-                  setPerTxCap(String(n));
-                  void persistAutoBuy(autoBuy, n);
-                }
-              });
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t('settings.maxPerTransaction')}
-          >
-            <AppText style={{ color: theme.ai, fontWeight: '700' }}>₹{perTxCap}</AppText>
-          </Pressable>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText style={{ color: theme.text }}>{t('settings.linkMandate')}</AppText>
-          <AppText style={{ color: mandateLinked ? theme.success : theme.textSecondary, fontWeight: '600' }}>
-            {mandateLinked ? t('settings.mandateLinked') : t('settings.noMandate')}
-          </AppText>
-        </View>
-        {!mandateLinked ? (
-          <Pressable
-            onPress={() => void createMandate()}
-            accessibilityRole="button"
-            accessibilityLabel={t('settings.linkMandate')}
-            style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}
-          >
-            <AppText style={{ color: theme.ai, fontWeight: '700' }}>{t('settings.linkMandate')}</AppText>
-          </Pressable>
-        ) : null}
-      </View>
+      </Reveal>
 
-      <PaywallSheet visible={paywall} trigger="billing_settings" onClose={() => setPaywall(false)} />
-    </ScrollView>
+      {/* Usage lives on its own page now; this is the way there. */}
+      <Reveal index={6}>
+        <MotionPressable
+          onPress={() => router.push('/settings/usage')}
+          accessibilityRole="button"
+          accessibilityLabel={t('settings.usageLink')}
+          style={[styles.linkRow, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
+          <Icon name="sliders-horizontal" size={18} color={theme.textSecondary} />
+          <View style={{ flex: 1, gap: 1 }}>
+            <AppText style={[typeScale.captionStrong, { color: theme.text }]}>{t('settings.usageLink')}</AppText>
+            <Meta>{t('settings.usageLinkDesc')}</Meta>
+          </View>
+          <Icon name="chevron-right" size={16} color={theme.textSecondary} />
+        </MotionPressable>
+      </Reveal>
+
+      <PaywallSheet visible={paywall} trigger="settings.billing" onClose={() => setPaywall(false)} />
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { gap: spacing[1] },
+  section: { gap: spacing[2] },
+  plate: { gap: spacing[3] },
+  kvRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  errorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    padding: spacing[3], borderRadius: radius.control, borderWidth: 1,
+  },
+  // Comparison table. The feature column is fixed and the plan columns scroll
+  // beneath it: four plans do not fit on a 320pt screen, and shrinking the type
+  // until they do is what made the old side-by-side unreadable.
+  tableCard: { overflow: 'hidden' },
+  tableScroll: { flexGrow: 1 },
+  tableHead: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: spacing[2], paddingHorizontal: spacing[2] },
+  tableRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing[2], paddingHorizontal: spacing[2] },
+  featureCol: { width: 148, paddingRight: spacing[2] },
+  planCol: { width: 92, alignItems: 'center', gap: 4 },
+  currentDot: { width: 5, height: 5, borderRadius: 3 },
+  tableFoot: { padding: spacing[2], alignItems: 'center' },
+  termRow: { flexDirection: 'row', gap: spacing[2] },
+  termChip: {
+    paddingHorizontal: spacing[3], minHeight: 36, justifyContent: 'center',
+    borderRadius: radius.pill, borderWidth: 1,
+  },
+  planCard: { gap: spacing[2] },
+  planFeatures: { gap: spacing[1] },
+  featureLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
+  invoiceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[3] },
+  invoiceCopy: { flex: 1, gap: 2 },
+  invoiceRight: { alignItems: 'flex-end', gap: spacing[1] },
+  linkRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    padding: spacing[3], borderRadius: radius.control, borderWidth: 1, minHeight: 56,
+  },
+});

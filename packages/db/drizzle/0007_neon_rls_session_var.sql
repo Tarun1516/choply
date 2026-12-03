@@ -1,10 +1,8 @@
 -- 0007_neon_rls_session_var.sql — Neon cutover: per-request RLS identity.
 --
--- (a) Neon has no `auth.uid()`. Supabase exposed the caller's UUID via
---     `auth.uid()` (backed by `request.jwt.claim.sub` from PostgREST). Neon is
---     stock Postgres: there is no `auth` schema and no JWT claim GUC, so every
---     policy referencing `auth.uid()` would fail with "schema auth does not
---     exist" on Neon. All RLS in packages/db/rls/*.sql now uses
+-- (a) Neon is stock Postgres: there is no legacy `auth` schema or PostgREST
+--     JWT-claim GUC, so policies must not reference `auth.uid()`. All RLS in
+--     packages/db/rls/*.sql uses
 --     `app_current_user_id()` instead.
 --
 -- (b) The API binds identity per request after Clerk JWT verify

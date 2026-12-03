@@ -6,7 +6,7 @@
 // and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState } from 'react-native';
+import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   fetchPartnerSession,
@@ -34,6 +34,7 @@ import {
   type FrameMode,
   type PartnerPhase,
 } from '@/lib/endpoints';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import SubtitleOverlay from '@/components/SubtitleOverlay';
 import SessionCostHud from '@/components/SessionCostHud';
 import TimerPill from '@/components/TimerPill';
@@ -53,7 +54,12 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useSession } from '@/lib/session';
 import { setLastFrameMode } from '@/lib/partnerMode';
 import Icon from '@/components/Icon';
+import Button from '@/components/Button';
 import { typeScale } from '@/lib/theme/type';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation } from '@/lib/theme/surfaces';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 import type { RoomHandle } from '@/lib/livekit';
 import AppText from '@/components/AppText';
 
@@ -912,18 +918,20 @@ export default function PartnerSessionScreen() {
 
   if (error) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <AppText style={{ color: theme.error }}>{error}</AppText>
-        <Pressable onPress={() => void load()}>
-          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.retry')}</AppText>
-        </Pressable>
+      <View style={[styles.stateScreen, { backgroundColor: theme.bg }]}>
+      <ChoplyTopBar />
+        <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.inkBorder }]}>
+          <Icon name="octagon-alert" size={20} color={theme.text} />
+          <AppText style={[typeScale.body, styles.flex, { color: theme.text }]}>{error}</AppText>
+        </View>
+        <Button label={t('common.retry')} variant="outline" onPress={() => void load()} />
       </View>
     );
   }
 
   if (!session) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
+      <View style={[styles.stateScreen, { backgroundColor: theme.bg }]}>
         <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
@@ -941,15 +949,19 @@ export default function PartnerSessionScreen() {
         keyExtractor={(t) => `${t.taskOrder}`}
         ListHeaderComponent={
           <View style={{ gap: 12 }}>
-            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('partner.cookingPartner')}</AppText>
-            <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>
-              {session.state} · {session.servings ?? 4} {t('partner.servingsUnit')} · {session.language}
-              {' · '}
-              {unlimitedMinutes
-                ? t('partner.unlimitedPartnerTime')
-                : minutesRemaining !== null ? t('partner.minLeft', { n: Math.floor(minutesRemaining) }) : t('partner.minUsed', { n: session.minutesConsumed })}
-              {isLive ? ` · ${t('partner.liveDot')}` : session.livekit ? ` · ${t('partner.connecting')}` : ''}
-            </AppText>
+            <Reveal>
+              <View style={{ gap: spacing[2] }}>
+                <AppText variant="display">{t('partner.cookingPartner')}</AppText>
+                <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>
+                  {session.state} · {session.servings ?? 4} {t('partner.servingsUnit')} · {session.language}
+                  {' · '}
+                  {unlimitedMinutes
+                    ? t('partner.unlimitedPartnerTime')
+                    : minutesRemaining !== null ? t('partner.minLeft', { n: Math.floor(minutesRemaining) }) : t('partner.minUsed', { n: session.minutesConsumed })}
+                  {isLive ? ` · ${t('partner.liveDot')}` : session.livekit ? ` · ${t('partner.connecting')}` : ''}
+                </AppText>
+              </View>
+            </Reveal>
 
             <SessionCostHud
               frameMode={frameMode}
@@ -960,12 +972,14 @@ export default function PartnerSessionScreen() {
               phase={session.phase ?? null}
             />
 
+            {/* Capture mode: three plates, and the selected one is a block of
+                ink. Same "selected" grammar as the dock — no hue needed. */}
             {session.state === 'active' ? (
-              <View style={{ flexDirection: 'row', gap: 8, opacity: modeSwitching ? 0.6 : 1 }}>
+              <View style={{ flexDirection: 'row', gap: spacing[2], opacity: modeSwitching ? 0.6 : 1 }}>
                 {MODE_OPTIONS.map((option) => {
                   const selected = frameMode === option.id;
                   return (
-                    <Pressable
+                    <MotionPressable
                       key={option.id}
                       accessibilityRole="button"
                       accessibilityLabel={t(option.labelKey)}
@@ -974,25 +988,43 @@ export default function PartnerSessionScreen() {
                       onPress={() => void changeMode(option.id)}
                       style={{
                         flex: 1,
-                        paddingVertical: 8,
-                        borderRadius: 10,
+                        minHeight: 44,
+                        paddingHorizontal: spacing[2],
+                        paddingVertical: spacing[2],
+                        borderRadius: radius.control,
                         alignItems: 'center',
+                        justifyContent: 'center',
                         borderWidth: 1,
-                        borderColor: selected ? theme.ai : theme.border,
-                        backgroundColor: selected ? theme.ai : theme.surface,
+                        borderColor: selected ? theme.ink : theme.border,
+                        backgroundColor: selected ? theme.ink : theme.surface,
                       }}
                     >
-                      <AppText style={{ color: selected ? theme.onAi : theme.textSecondary, ...typeScale.captionStrong,}} numberOfLines={1}>
+                      <AppText
+                        style={[
+                          typeScale.captionStrong,
+                          { color: selected ? theme.onInverseSurface : theme.textSecondary, textAlign: 'center' },
+                        ]}
+                        numberOfLines={1}
+                      >
                         {t(option.labelKey)}
                       </AppText>
-                    </Pressable>
+                    </MotionPressable>
                   );
                 })}
               </View>
             ) : null}
 
             {session.camera && cameraView ? (
-              <View style={{ height: 140, borderRadius: 12, overflow: 'hidden', backgroundColor: theme.bg, borderWidth: 1, borderColor: isLive ? theme.ai : theme.border }}>
+              <View
+                style={{
+                  height: 140,
+                  borderRadius: radius.control,
+                  overflow: 'hidden',
+                  backgroundColor: theme.bg,
+                  borderWidth: 1,
+                  borderColor: isLive ? theme.ink : theme.border,
+                }}
+              >
                 {createElement(cameraView as never, {
                   // `as never` on cameraView already satisfies the ref type; the
                   // dynamic import is guarded at runtime.
@@ -1007,16 +1039,14 @@ export default function PartnerSessionScreen() {
 
             {/* NF1 "cook with the video" (new_features.md): the reference video
                 tracks the active task's step; replay re-watches just that step. */}
-            <Pressable
+            <ActionChip
+              icon="video"
+              label={showVideoSync ? t('common.done') : t('nf.videoSyncOpen')}
+              a11yLabel={t('nf.videoSyncOpen')}
+              active={showVideoSync}
               onPress={() => setShowVideoSync((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel={t('nf.videoSyncOpen')}
-              style={{ padding: 12, borderRadius: 10, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}
-            >
-              <AppText style={{ color: theme.ai, ...typeScale.captionStrong }}>
-                {showVideoSync ? t('common.done') : t('nf.videoSyncOpen')}
-              </AppText>
-            </Pressable>
+              style={styles.wide}
+            />
             {showVideoSync && session.recipeId ? (
               <SyncedRecipeVideo
                 sessionId={id}
@@ -1026,7 +1056,7 @@ export default function PartnerSessionScreen() {
             ) : null}
 
             {timers.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] }}>
                 {timers.map((t) => (
                   <TimerPill
                     key={t.id}
@@ -1043,93 +1073,67 @@ export default function PartnerSessionScreen() {
             ) : null}
 
             {showLowWarning ? (
-              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning }}>
-                <AppText style={{ color: theme.text, fontWeight: '600' }}>
+              <View style={[styles.notice, { backgroundColor: theme.inkSoft, borderColor: theme.inkBorder }]}>
+                <Icon name="octagon-alert" size={18} color={theme.text} />
+                <AppText style={{ color: theme.text, ...typeScale.captionStrong, flex: 1 }}>
                   {t('partner.onlyNMinutesLeft', { n: minutesRemaining })}
                 </AppText>
               </View>
             ) : null}
             {allDone ? (
-              <Pressable onPress={endSession} disabled={ending} style={{ padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.successSoft, borderWidth: 1, borderColor: theme.success }}>
-                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('partner.allDoneFinish')}</AppText>
-              </Pressable>
+              <Button label={t('partner.allDoneFinish')} variant="support" disabled={ending} onPress={endSession} style={styles.wide} />
             ) : null}
             {/* FR-3.10 reconnect pill — task list + timers below keep running locally */}
             {reconnecting ? (
-              <View style={{ padding: 12, borderRadius: 12, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning }}>
-                <AppText style={{ color: theme.text, fontWeight: '600', textAlign: 'center' }}>{t('partner.reconnecting')}</AppText>
+              <View style={[styles.notice, { backgroundColor: theme.inkSoft, borderColor: theme.inkBorder }]}>
+                <Icon name="info" size={18} color={theme.text} />
+                <AppText style={{ color: theme.text, ...typeScale.captionStrong, flex: 1 }}>{t('partner.reconnecting')}</AppText>
               </View>
             ) : null}
             {/* FR-3.10 resume banner — "Resume from step N?" after an app kill */}
             {resume.showBanner ? (
-              <Pressable
+              <MotionPressable
                 onPress={resume.dismiss}
                 accessibilityRole="button"
                 accessibilityLabel={t('partner.resumeSession')}
-                style={{ padding: 12, borderRadius: 12, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}
+                style={[styles.notice, { backgroundColor: theme.surface, borderColor: theme.border }]}
               >
-                <AppText style={{ color: theme.ai, fontWeight: '700' }}>{t('partner.resumeSession')}</AppText>
-                <AppText style={{ color: theme.ai }}>{t('partner.stepSubtitle', { n: resume.stepN, label: '' })}</AppText>
-              </Pressable>
+                <Icon name="play" size={18} color={theme.text} />
+                <View style={{ flex: 1, gap: spacing[1] }}>
+                  <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{t('partner.resumeSession')}</AppText>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('partner.stepSubtitle', { n: resume.stepN, label: '' })}</AppText>
+                </View>
+              </MotionPressable>
             ) : null}
 
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Pressable
-                onPress={() => setTimerModalVisible(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('partner.timerLabel')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
-              >
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>+ {t('partner.timerLabel')}</AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => setReplanVisible(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('partner.swapIngredient')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
-              >
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.swapIngredient')}</AppText>
-              </Pressable>
+            {/* Every one of these is a paper plate with a hairline: the glyph
+                plus the word says what it does, and nothing here competes with
+                the one filled plate pinned at the bottom. */}
+            <View style={{ flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' }}>
+              <ActionChip icon="plus" label={t('partner.timerLabel')} onPress={() => setTimerModalVisible(true)} />
+              <ActionChip icon="arrow-up-down" label={t('partner.swapIngredient')} onPress={() => setReplanVisible(true)} />
               {/* FR-3.6 own-recipe intelligence: guess the next step when improvising */}
-              <Pressable
-                onPress={() => void suggestNextStep()}
-                accessibilityRole="button"
-                accessibilityLabel={t('partner.suggestNext')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
-              >
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.suggestNext')}</AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => void runFrameCheck()}
+              <ActionChip icon="lightbulb" label={t('partner.suggestNext')} onPress={() => void suggestNextStep()} />
+              <ActionChip
+                icon="camera"
+                label={checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}
                 disabled={checkingFrame}
-                accessibilityRole="button"
-                accessibilityLabel={checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
-              >
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{checkingFrame ? t('partner.checking') : t('partner.checkMyPan')}</AppText>
-              </Pressable>
+                onPress={() => void runFrameCheck()}
+              />
               {/* FR-6.2: host a cook-together room from the live session */}
-              <Pressable
-                onPress={() => void hostTogether()}
-                accessibilityRole="button"
-                accessibilityLabel={t('sharing.hostTogether')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai }]}
-              >
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('sharing.hostTogether')}</AppText>
-              </Pressable>
-              <Pressable
+              <ActionChip icon="users" label={t('sharing.hostTogether')} onPress={() => void hostTogether()} />
+              <ActionChip
+                icon={voiceOn ? 'volume-2' : 'volume-x'}
+                label={t('partner.voiceLabel')}
+                a11yLabel={voiceOn ? t('partner.voiceOn') : t('partner.voiceOff')}
+                role="switch"
+                checked={voiceOn}
+                active={voiceOn}
                 onPress={toggleVoice}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: voiceOn }}
-                accessibilityLabel={voiceOn ? t('partner.voiceOn') : t('partner.voiceOff')}
-                style={[styles.chip, { backgroundColor: theme.aiSoft, borderColor: theme.ai, flexDirection: 'row', alignItems: 'center', gap: 8 }]}
-              >
-                <Icon name={voiceOn ? 'volume-2' : 'volume-x'} size={16} color={theme.ai} />
-                <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('partner.voiceLabel')}</AppText>
-              </Pressable>
+              />
             </View>
 
-            <AppText style={{ fontWeight: '600', color: theme.text }}>{t('partner.sessionTasks')}</AppText>
+            <AppText variant="titleMedium">{t('partner.sessionTasks')}</AppText>
           </View>
         }
         ListEmptyComponent={<AppText style={{ color: theme.textSecondary }}>{t('partner.noTasksYet')}</AppText>}
@@ -1146,60 +1150,58 @@ export default function PartnerSessionScreen() {
           />
         )}
         ListFooterComponent={
-          <View style={{ gap: 12, marginTop: 12, marginBottom: 88 }}>
+          <View style={{ gap: spacing[3], marginTop: spacing[3], marginBottom: 88 }}>
             {ctSupported ? (
-              <View style={{ gap: 8, padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.cookTogether')}</AppText>
+              <View style={[styles.sectionPlate, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <AppText variant="titleMedium">{t('sharing.cookTogether')}</AppText>
                 {ctMessages.length === 0 ? (
-                  <AppText style={{ color: theme.textSecondary }}>{t('channel.noPosts')}</AppText>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('channel.noPosts')}</AppText>
                 ) : (
                   ctMessages.slice(-20).map((m) => (
-                    <View key={m.id} style={{ gap: 4 }}>
-                      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>{m.senderName}</AppText>
-                      <AppText style={{ color: theme.text }}>{m.body}</AppText>
+                    <View key={m.id} style={{ gap: spacing[1] }}>
+                      <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{m.senderName}</AppText>
+                      <AppText style={{ color: theme.text, ...typeScale.body }}>{m.body}</AppText>
                     </View>
                   ))
                 )}
-                <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: spacing[2], alignItems: 'center' }}>
                   <TextInput
                     value={ctText}
                     onChangeText={setCtText}
                     placeholder={t('channel.composerPlaceholder')}
                     placeholderTextColor={theme.textSecondary}
                     onSubmitEditing={() => void sendCtChat()}
-                    style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: theme.text }}
+                    style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
                   />
-                  <Pressable onPress={() => void sendCtChat()} disabled={ctSending} style={{ justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: theme.ai }}>
-                    {ctSending ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.post')}</AppText>}
-                  </Pressable>
+                  <Button label={t('channel.post')} variant="support" loading={ctSending} onPress={() => void sendCtChat()} />
                 </View>
               </View>
             ) : null}
             {/* FR-3.2 mic mute — keeps the AI talking + subtitles on, stops
-                the cook's voice reaching the model. */}
-            <Pressable
+                the cook's voice reaching the model. Muted is the quieter
+                material; the glyph and the word say which it is. */}
+            <MotionPressable
               onPress={() => void toggleMic()}
               accessibilityRole="button"
               accessibilityState={{ selected: micMuted }}
               accessibilityLabel={micMuted ? t('partner.unmuteMic') : t('partner.muteMic')}
               style={[
-                styles.chip,
+                styles.micPlate,
                 {
-                  backgroundColor: micMuted ? theme.error : theme.aiSoft,
-                  borderColor: micMuted ? theme.error : theme.ai,
-                  flexDirection: 'row', alignItems: 'center', gap: 8,
+                  backgroundColor: micMuted ? theme.inkSoft : theme.surface,
+                  borderColor: micMuted ? theme.inkBorder : theme.border,
                 },
               ]}
             >
-              <Icon name={micMuted ? 'mic-off' : 'mic'} size={16} color={micMuted ? theme.onPrimary : theme.text} />
-              <AppText style={{ color: micMuted ? theme.onPrimary : theme.text, ...typeScale.body }}>
+              <Icon name={micMuted ? 'mic-off' : 'mic'} size={18} color={theme.text} />
+              <AppText style={{ color: theme.text, ...typeScale.body }}>
                 {micMuted ? t('partner.unmuteMic') : t('partner.muteMic')}
               </AppText>
-            </Pressable>
-            {/* P2-32: End Recipe sits in a FIXED trailing slot in saffron (the
-                brand primary), not in the destructive red where it read as a
-                delete action and moved with the rest of the control row. The
-                action is still destructive, so the label carries that meaning. */}
+            </MotionPressable>
+            {/* P2-32: End Recipe sits in a FIXED trailing slot, and it is the
+                one filled plate on this screen: a solid ink block with paper
+                type. The action is still destructive, so the label carries
+                that meaning rather than a hue. */}
             <Pressable
               onPress={endSession}
               disabled={ending}
@@ -1217,15 +1219,17 @@ export default function PartnerSessionScreen() {
                 end: 12,
                 bottom: 84,
                 minWidth: 132,
-                paddingVertical: 16,
-                paddingHorizontal: 16,
-                borderRadius: 999,
+                minHeight: 48,
+                paddingVertical: spacing[4],
+                paddingHorizontal: spacing[4],
+                borderRadius: radius.control,
                 alignItems: 'center',
-                backgroundColor: theme.primary,
+                justifyContent: 'center',
+                backgroundColor: theme.ink,
                 opacity: ending ? 0.7 : 1,
               }}
             >
-              {ending ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.endRecipe')}</AppText>}
+              {ending ? <ActivityIndicator color={theme.onInverseSurface} /> : <AppText style={{ color: theme.onInverseSurface, ...typeScale.titleMedium }}>{t('partner.endRecipe')}</AppText>}
             </Pressable>
           </View>
         }
@@ -1234,35 +1238,32 @@ export default function PartnerSessionScreen() {
       {/* FR-3.2 live subtitles */}
       <SubtitleOverlay text={subtitle} />
 
-      {/* Type-instead-of-speak composer */}
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 16, flexDirection: 'row', gap: 8 }}>
+      {/* Type-instead-of-speak composer. Paper plate for the field, an ink
+          rule on the send plate: the filled plate on this screen is End
+          Recipe, so the composer is the strong secondary, not a second lead. */}
+      <View style={styles.composer}>
         <TextInput
           value={typedText}
           onChangeText={setTypedText}
           placeholder={t('partner.askOrType')}
           placeholderTextColor={theme.textSecondary}
           onSubmitEditing={() => void sendTyped()}
-          style={{ flex: 1, backgroundColor: theme.surfaceMuted, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, color: theme.text }}
+          style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
         />
-        <Pressable onPress={() => void sendTyped()} disabled={thinking} style={{ justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: theme.ai }}>
-          {thinking ? <ActivityIndicator size="small" color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.send')}</AppText>}
-        </Pressable>
+        <Button label={t('common.send')} variant="support" loading={thinking} onPress={() => void sendTyped()} />
       </View>
 
       {/* Substitution sheet (FR-3.5) */}
       <Modal visible={replanVisible} transparent animationType="slide" onRequestClose={() => setReplanVisible(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>{t('partner.swapTitle')}</AppText>
-            <AppText style={{ color: theme.textSecondary }}>{t('partner.swapBody')}</AppText>
-            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <Pressable onPress={() => void applyReplan()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 16, alignItems: 'center' }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.replanRemaining')}</AppText>
-            </Pressable>
-            <Pressable onPress={() => setReplanVisible(false)} style={{ padding: 8, alignItems: 'center' }}>
-              <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
-            </Pressable>
+        <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
+          <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
+            <AppText variant="title">{t('partner.swapTitle')}</AppText>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('partner.swapBody')}</AppText>
+            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
+            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
+            {/* A sheet is its own surface, so its confirm may be filled. */}
+            <Button label={t('partner.replanRemaining')} variant="action" onPress={() => void applyReplan()} style={styles.wide} />
+            <Button label={t('common.cancel')} variant="quiet" onPress={() => setReplanVisible(false)} style={styles.wide} />
           </View>
         </View>
       </Modal>
@@ -1271,81 +1272,83 @@ export default function PartnerSessionScreen() {
           rating control. Rendered over the session so the cook reads it before
           navigating away. Carries the FR-3.13 "AI can make mistakes" line. */}
       <Modal visible={summaryCard !== null} transparent animationType="slide" onRequestClose={() => setSummaryCard(null)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>{t('partner.summary')}</AppText>
+        <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
+          <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
+            <AppText variant="title">{t('partner.summary')}</AppText>
             {summaryCard ? (
               <>
-                <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>
+                <AppText style={{ color: theme.text, ...typeScale.titleMedium }}>
                   {summaryCard.cookedTitle ?? t('memory.cookedDish')}
                 </AppText>
-                <AppText style={{ color: theme.textSecondary }}>
+                <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
                   {`${t('partner.duration')}: ${summaryCard.duration} min · ${summaryCard.tasksCompleted}/${summaryCard.tasksTotal} ${t('partner.sessionTasks').toLowerCase()}`}
                 </AppText>
                 {summaryCard.substitutions.filter(Boolean).length > 0 ? (
-                  <View style={{ gap: 4 }}>
+                  <View style={{ gap: spacing[1] }}>
                     <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('partner.substitutions')}</AppText>
                     {summaryCard.substitutions.filter(Boolean).map((sub, i) => (
-                      <View key={`${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <AppText style={{ color: theme.text }}>{sub!.fromIngredient}</AppText>
+                      <View key={`${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}>
+                        <AppText style={{ color: theme.text, ...typeScale.body }}>{sub!.fromIngredient}</AppText>
                         <Icon name="arrow-right" size={14} color={theme.textSecondary} />
-                        <AppText style={{ color: theme.text }}>{sub!.toIngredient}</AppText>
+                        <AppText style={{ color: theme.text, ...typeScale.body }}>{sub!.toIngredient}</AppText>
                       </View>
                     ))}
                   </View>
                 ) : null}
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: spacing[2] }}>
                   <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong }}>{t('partner.rateSession')}</AppText>
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Pressable
-                        key={n}
-                        onPress={() => setSummaryCard({ ...summaryCard, rating: n })}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${n}`}
-                        style={{
-                          width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-                          backgroundColor: (summaryCard.rating ?? 0) >= n ? theme.primary : theme.surfaceMuted,
-                        }}
-                      >
-                        <AppText style={{ color: (summaryCard.rating ?? 0) >= n ? theme.onPrimary : theme.text, fontWeight: '700' }}>{n}</AppText>
-                      </Pressable>
-                    ))}
+                  {/* Rating: the chosen numerals are ink discs. Value, not hue. */}
+                  <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                    {[1, 2, 3, 4, 5].map((n) => {
+                      const on = (summaryCard.rating ?? 0) >= n;
+                      return (
+                        <Pressable
+                          key={n}
+                          onPress={() => setSummaryCard({ ...summaryCard, rating: n })}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${n}`}
+                          accessibilityState={{ selected: on }}
+                          style={{
+                            width: 44, height: 44, borderRadius: radius.pill,
+                            alignItems: 'center', justifyContent: 'center',
+                            backgroundColor: on ? theme.ink : theme.surfaceMuted,
+                          }}
+                        >
+                          <AppText style={{ color: on ? theme.onInverseSurface : theme.text, ...typeScale.captionStrong }}>{n}</AppText>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 </View>
                 {summaryDisclaimer ? (
-                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption,fontStyle: 'italic' }}>{summaryDisclaimer}</AppText>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption, fontStyle: 'italic' }}>{summaryDisclaimer}</AppText>
                 ) : null}
               </>
             ) : null}
-            <Pressable
+            <Button
+              label={t('common.done')}
+              variant="action"
               onPress={() => {
                 const card = summaryCard;
                 setSummaryCard(null);
                 if (card?.rating) void rateSession(id, card.rating);
                 router.back();
               }}
-              style={{ backgroundColor: theme.primary, borderRadius: 12, padding: 16, alignItems: 'center' }}
-            >
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.done')}</AppText>
-            </Pressable>
+              style={styles.wide}
+            />
           </View>
         </View>
       </Modal>
 
       {/* Timer sheet */}
       <Modal visible={timerModalVisible} transparent animationType="slide" onRequestClose={() => setTimerModalVisible(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.overlay }}>
-          <View style={{ backgroundColor: theme.surface, padding: 16, borderTopLeftRadius: 20, borderTopRightRadius: 20, gap: 12 }}>
-            <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('partner.timerSheetTitle')}</AppText>
-            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[sheetInput, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
-            <Pressable onPress={() => void addTimer()} style={{ backgroundColor: theme.ai, borderRadius: 12, padding: 16, alignItems: 'center' }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('partner.startTimer')}</AppText>
-            </Pressable>
-            <Pressable onPress={() => setTimerModalVisible(false)} style={{ padding: 8, alignItems: 'center' }}>
-              <AppText style={{ color: theme.textSecondary }}>{t('common.cancel')}</AppText>
-            </Pressable>
+        <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
+          <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
+            <AppText variant="titleMedium">{t('partner.timerSheetTitle')}</AppText>
+            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
+            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
+            <Button label={t('partner.startTimer')} variant="action" onPress={() => void addTimer()} style={styles.wide} />
+            <Button label={t('common.cancel')} variant="quiet" onPress={() => setTimerModalVisible(false)} style={styles.wide} />
           </View>
         </View>
       </Modal>
@@ -1433,25 +1436,94 @@ export default function PartnerSessionScreen() {
   );
 }
 
-const styles = {
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 999,
-    // background + borderColor are applied at render time using theme.aiSoft
-    // / theme.ai so the dark/light variants land correctly.
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: 'transparent',
-  },
-};
+/**
+ * A quiet control plate for the session: paper, hairline, glyph plus word.
+ * State (on / off, busy) is a material change — never a hue — and every one of
+ * these carries the same accessibility role, label and state it had inline.
+ */
+function ActionChip({
+  icon,
+  label,
+  a11yLabel,
+  onPress,
+  disabled = false,
+  active = false,
+  role = 'button',
+  checked,
+  style,
+}: {
+  icon: React.ComponentProps<typeof Icon>['name'];
+  label: string;
+  a11yLabel?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  role?: 'button' | 'switch';
+  checked?: boolean;
+  style?: React.ComponentProps<typeof MotionPressable>['style'];
+}) {
+  const theme = useTheme();
+  return (
+    <MotionPressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={role}
+      accessibilityLabel={a11yLabel ?? label}
+      accessibilityState={checked === undefined ? (disabled ? { disabled: true } : undefined) : { checked, disabled }}
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing[2],
+          paddingHorizontal: spacing[3],
+          minHeight: 44,
+          borderRadius: radius.control,
+          borderWidth: 1,
+          backgroundColor: active ? theme.inkSoft : theme.surface,
+          borderColor: active ? theme.inkBorder : theme.border,
+          opacity: disabled ? 0.5 : 1,
+        },
+        style,
+      ]}
+    >
+      <Icon name={icon} size={14} color={theme.text} />
+      <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{label}</AppText>
+    </MotionPressable>
+  );
+}
 
-const sheetInput = {
-  // backgroundColor + color are overridden at render time using theme tokens
-  // so the same screen works in both light and dark modes.
-  backgroundColor: 'transparent',
-  borderRadius: 12,
-  paddingHorizontal: 16,
-  paddingVertical: 12,
-  color: 'transparent',
-};
+// One sheet of styles for the session surface. Everything here is a token, so
+// the forced-dark kitchen stage and the light stage both read correctly.
+const styles = StyleSheet.create({
+  stateScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[6] },
+  stateCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    padding: spacing[4], borderRadius: radius.card, borderWidth: 1,
+  },
+  flex: { flex: 1 },
+  wide: { width: '100%' },
+  notice: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    padding: spacing[3], borderRadius: radius.control, borderWidth: 1, minHeight: 44,
+  },
+  micPlate: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2],
+    paddingHorizontal: spacing[4], minHeight: 48,
+    borderRadius: radius.control, borderWidth: 1,
+  },
+  sectionPlate: { gap: spacing[2], padding: spacing[4], borderRadius: radius.card, borderWidth: 1 },
+  field: {
+    flex: 1, minHeight: 44,
+    borderRadius: radius.control,
+    paddingHorizontal: spacing[4], paddingVertical: spacing[3],
+  },
+  composer: {
+    position: 'absolute', left: 12, right: 12, bottom: 16,
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+  },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    padding: spacing[4], gap: spacing[3],
+    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
+  },
+});

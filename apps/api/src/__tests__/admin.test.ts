@@ -60,7 +60,7 @@ function makeDb(overrides: Partial<{
   } as unknown as DbClient;
 }
 
-function buildApp(opts: { user: { id: string; role: string; email: string }; db: DbClient | null }) {
+function buildApp(opts: { user: { id: string; role: string; email: string; emailVerified?: boolean }; db: DbClient | null }) {
   const app = new Hono<{ Bindings: Env }>();
   app.use('*', requestId);
   app.use('*', async (c, next) => {
@@ -74,9 +74,7 @@ function buildApp(opts: { user: { id: string; role: string; email: string }; db:
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
+  PLATFORM_ADMIN_USER_IDS: 'admin-1',
   R2_PUBLIC_BASE: 'https://r2.example',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),
@@ -92,18 +90,41 @@ describe('admin routes (M6 stub)', () => {
     expect(body.error.code).toBe('AUTH_FORBIDDEN');
   });
 
-  it('does NOT trust a client-set role:admin JWT claim without a paid subscription', async () => {
-    const app = buildApp({ user: { id: 'admin-1', role: 'admin', email: 'admin@x' }, db: makeDb() });
+  it('does NOT trust a client-set role:admin JWT claim', async () => {
+    const app = buildApp({ user: { id: 'claim-admin', role: 'admin', email: 'admin@x' }, db: makeDb() });
     const res = await app.request('/admin/metrics', { method: 'GET' }, ENV);
     expect(res.status).toBe(403);
   });
 
-  it('allows callers with an active team subscription on GET /admin/metrics', async () => {
+  it('allows a configured platform admin on GET /admin/metrics', async () => {
     const app = buildApp({ user: { id: 'admin-1', role: 'authenticated', email: 'admin@x' }, db: makeDb({ subscriptionRows: [{ planTier: 'team' }] }) });
     const res = await app.request('/admin/metrics', { method: 'GET' }, ENV);
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
     expect(body).toMatchObject({ totalUsers: 0, totalWorkspaces: 0, mrrInr: 0 });
+  });
+
+  it('does not grant email allowlist access without a verified email', async () => {
+    const env = { ...ENV, PLATFORM_ADMIN_USER_IDS: '', PLATFORM_ADMIN_EMAILS: 'boss@x' } as unknown as Env;
+    const app = buildApp({ user: { id: 'u9', role: 'authenticated', email: 'boss@x' }, db: makeDb() });
+    const res = await app.request('/admin/metrics', { method: 'GET' }, env);
+    expect(res.status).toBe(403);
+  });
+
+  it('grants email allowlist access only when Clerk marks the email verified', async () => {
+    const env = { ...ENV, PLATFORM_ADMIN_USER_IDS: '', PLATFORM_ADMIN_EMAILS: 'boss@x' } as unknown as Env;
+    const app = buildApp({
+      user: { id: 'u10', role: 'authenticated', email: 'boss@x', emailVerified: true },
+      db: makeDb(),
+    });
+    const res = await app.request('/admin/metrics', { method: 'GET' }, env);
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a Team subscriber who is not a platform admin', async () => {
+    const app = buildApp({ user: { id: 'team-customer', role: 'authenticated', email: 'team@x' }, db: makeDb({ subscriptionRows: [{ planTier: 'team' }] }) });
+    const res = await app.request('/admin/metrics', { method: 'GET' }, ENV);
+    expect(res.status).toBe(403);
   });
 
   it('rejects a caller whose only subscription is free', async () => {
@@ -114,9 +135,9 @@ describe('admin routes (M6 stub)', () => {
 
   it('rejects suspend when target profile is missing', async () => {
     const app = buildApp({ user: { id: 'admin-1', role: 'authenticated', email: 'admin@x' }, db: makeDb({ subscriptionRows: [{ planTier: 'team' }] }) });
-    const res = await app.request('/admin/users/00000000-0000-0000-0000-000000000000/suspend', {
+    const res = await app.request('/admin/users/00000000-0000-4000-8000-000000000000/suspend', {
       method: 'POST',
-      headers: { 'Idempotency-Key': '11111111-1111-1111-1111-111111111111' },
+      headers: { 'Idempotency-Key': '11111111-1111-4111-8111-111111111111' },
       body: JSON.stringify({ reason: 'spam' }),
     }, ENV);
     expect(res.status).toBe(404);
@@ -128,10 +149,10 @@ describe('admin routes (M6 stub)', () => {
       workspaces: { findFirst: async () => ({ id: 'w1', ownerId: 'old', deletedAt: null }) },
     });
     const app = buildApp({ user: { id: 'admin-1', role: 'authenticated', email: 'admin@x' }, db });
-    const res = await app.request('/admin/workspaces/22222222-2222-2222-2222-222222222222/transfer', {
+    const res = await app.request('/admin/workspaces/22222222-2222-4222-8222-222222222222/transfer', {
       method: 'POST',
-      headers: { 'Idempotency-Key': '22222222-2222-2222-2222-222222222222' },
-      body: JSON.stringify({ newOwnerId: '33333333-3333-3333-3333-333333333333', password: 'x' }),
+      headers: { 'Idempotency-Key': '22222222-2222-4222-8222-222222222222' },
+      body: JSON.stringify({ newOwnerId: '33333333-3333-4333-8333-333333333333', password: 'x' }),
     }, ENV);
     // Idempotency middleware runs first — it requires a uuid, which we pass.
     // The admin guard runs second; we pass via the team subscription. The body
@@ -142,7 +163,7 @@ describe('admin routes (M6 stub)', () => {
 
   it('rejects a malformed Idempotency-Key on POST suspend', async () => {
     const app = buildApp({ user: { id: 'admin-1', role: 'authenticated', email: 'admin@x' }, db: makeDb({ subscriptionRows: [{ planTier: 'team' }] }) });
-    const res = await app.request('/admin/users/00000000-0000-0000-0000-000000000000/suspend', {
+    const res = await app.request('/admin/users/00000000-0000-4000-8000-000000000000/suspend', {
       method: 'POST',
       headers: { 'Idempotency-Key': 'not-a-uuid' },
       body: JSON.stringify({ reason: 'spam' }),

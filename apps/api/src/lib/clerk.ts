@@ -2,8 +2,7 @@
 // Reads CLERK_SECRET_KEY from process.env (tests) or c.env (Workers runtime).
 // Fails closed when unset — callers must check or handle missing client.
 
-// Use stub implementation when @clerk/backend is unavailable
-import { createClerkClient } from './clerk-stub';
+import { createClerkClient } from '@clerk/backend';
 import type { Env } from '../env';
 
 let _client: ReturnType<typeof createClerkClient> | null = null;

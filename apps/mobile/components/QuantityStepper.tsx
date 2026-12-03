@@ -41,7 +41,7 @@ export default function QuantityStepper({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: theme.surfaceMuted,
-        borderRadius: 12,
+        borderRadius: 10,
         padding: 4,
         gap: 4,
         alignSelf: 'flex-start',

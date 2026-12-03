@@ -1,20 +1,39 @@
+// Pantry (FR-8.2): stock, quality and expiry in one place.
+//
+// Presentation — "Paper & Ink". The screen has one job at the top (add an item,
+// so it wears the single filled plate), one status line under the display
+// heading, and one quiet nudge when something is about to spoil. Each item is
+// its own level-1 plate rather than a ruled row inside a bigger card: a pantry
+// is a ledger of individual things, and an item that can be opened should look
+// separate from its neighbours.
+//
+// Nothing carries meaning by colour — the pill on each row is icon + word, and
+// its tone is a rank of value (filled ink / tint + rule / quiet fill / outline).
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, RefreshControl, Pressable, Modal, TextInput } from 'react-native';
+import { View, StyleSheet, RefreshControl, Pressable, Modal } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
-import Card from '@/components/Card';
 import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
-import { LoadError, LoadingLine } from '@/components/LoadError';
+import { LoadError } from '@/components/LoadError';
+import { SkeletonList } from '@/components/Skeleton';
 import OfflineBanner from '@/components/OfflineBanner';
 import { listPantry, addPantryItem, type PantryItem, type PantryView } from '@/lib/endpoints';
-import { useEndpoint, useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
+import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import { elevation } from '@/lib/theme/surfaces';
+import EmptyState from '@/components/EmptyState';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
+import { haptics } from '@/lib/haptics';
+
+const LOCATION_LABELS = { fridge: 'Fridge', pantry: 'Pantry', freezer: 'Freezer' } as const;
 
 const FILTERS: Array<{ key: PantryView; label: string }> = [
   { key: 'all', label: 'All' },
@@ -39,6 +58,16 @@ export default function PantryScreen() {
   const { data, loading, error, retry, stale, cachedAt } = useOfflineEndpoint(`pantry:${filter}`, load, [filter]);
   const items = (data?.data ?? []) as PantryItem[];
   const expiring = items.filter((i) => { const d = daysLeft(i.expiryDate); return d != null && d >= 0 && d <= 3; }).length;
+  const expired = items.filter((i) => i.status === 'expired').length;
+
+  /** The quiet status line under the heading: three facts, no badge noise. */
+  const summary = items.length === 0
+    ? 'Stock, quality and expiry in one place'
+    : [
+        `${items.length} ${items.length === 1 ? 'item' : 'items'}`,
+        expiring > 0 ? `${expiring} expiring` : null,
+        expired > 0 ? `${expired} expired` : null,
+      ].filter(Boolean).join('  ·  ');
 
   return (
     <Screen
@@ -49,64 +78,98 @@ export default function PantryScreen() {
           tintColor={theme.primary}
         />
       }
+      topInset={false}
     >
-      <ChoplyTopBar />
-      <View style={styles.heading}>
-        <AppText variant="display">Pantry</AppText>
-        <Meta>Stock, quality and expiry in one place</Meta>
-      </View>
+      <ChoplyTopBar showBack={false} />
 
       {stale ? <OfflineBanner cachedAt={cachedAt} onRetry={retry} /> : null}
       {error ? <LoadError message={error} onRetry={retry} /> : null}
-      {loading ? <LoadingLine label="Loading pantry…" /> : null}
       {actionError ? <LoadError message={actionError} onRetry={() => setActionError(null)} /> : null}
 
-      {expiring > 0 ? (
-        <View style={[styles.notice, { backgroundColor: theme.warningSoft, borderColor: theme.border }]}>
-          <Icon name="triangle-alert" size={18} color={theme.warningText} />
-          <View style={styles.noticeCopy}>
-            <AppText variant="titleMedium">{expiring} item{expiring === 1 ? '' : 's'} expiring soon</AppText>
-            <Meta>Use these first to cut down waste</Meta>
+      <Reveal>
+        <View style={styles.titleRow}>
+          <View style={styles.titleCopy}>
+            <AppText variant="display">Pantry</AppText>
+            <Meta tabular>{summary}</Meta>
           </View>
-          <Pressable onPress={() => router.push('/(tabs)/ai')} accessibilityRole="button" accessibilityLabel="Find recipes" style={{ padding: 8 }}>
-            <Icon name="sparkles" size={18} color={theme.ai} />
-          </Pressable>
+          <Button label="Add item" small onPress={() => { haptics.selection(); setSheet(true); }} />
         </View>
+      </Reveal>
+
+      {expiring > 0 ? (
+        <Reveal index={1}>
+          <MotionPressable
+            onPress={() => { haptics.selection(); router.push('/(tabs)/ai'); }}
+            accessibilityRole="button"
+            accessibilityLabel={`${expiring} items expiring soon — find recipes`}
+            style={[styles.notice, { backgroundColor: theme.inkSoft, borderColor: theme.inkBorder }]}
+          >
+            <View style={[styles.noticeGlyph, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Icon name="triangle-alert" size={18} color={theme.text} />
+            </View>
+            <View style={styles.noticeCopy}>
+              <AppText variant="titleMedium">{expiring} item{expiring === 1 ? '' : 's'} expiring soon</AppText>
+              <Meta>Use these first to cut down waste</Meta>
+            </View>
+            <View style={[styles.noticeAction, { backgroundColor: theme.aiSoft }]}>
+              <Icon name="sparkles" size={14} color={theme.ai} />
+              <AppText style={[typeScale.captionStrong, { color: theme.text }]}>Recipes</AppText>
+            </View>
+          </MotionPressable>
+        </Reveal>
       ) : null}
 
-      <View style={styles.filters}>
-        {FILTERS.map((f) => <Tag key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />)}
-      </View>
+      <Reveal index={2}>
+        <View style={styles.filters}>
+          {FILTERS.map((f) => <Tag key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />)}
+        </View>
+      </Reveal>
 
-      <SectionHeader title="Items" action="Add item" onAction={() => setSheet(true)} />
-      <Card padded={false}>
-        {!loading && !error && items.length === 0 ? (
-          <View style={styles.empty}>
-            <AppText variant="titleMedium">Nothing here yet</AppText>
-            <Meta>Add your first ingredient to start tracking stock.</Meta>
-          </View>
-        ) : items.map((item, i) => {
-          const d = daysLeft(item.expiryDate);
-          return (
-            <Pressable
-              key={item.id}
-              onPress={() => router.push(`/pantry/item/${item.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name} — open item`}
-              style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: theme.border }]}
-            >
-              <View style={styles.rowCopy}>
-                <AppText variant="titleMedium">{item.name}</AppText>
-                <Meta tabular>{item.location}  ·  {item.quantity} {item.unit}</Meta>
-              </View>
-              {item.status === 'expired' ? <StatusPill icon="octagon-alert" label="Expired" tone="bad" />
-                : d != null && d <= 3 ? <StatusPill icon="triangle-alert" label={`Use in ${d}d`} tone="warn" />
-                : item.status === 'missing' || item.status === 'run_out' ? <StatusPill icon="circle-minus" label="Run out" tone="neutral" />
-                : <StatusPill icon="circle-check" label={item.quality === 'fresh' ? 'Fresh' : 'In stock'} tone="ok" />}
-            </Pressable>
-          );
-        })}
-      </Card>
+      <Reveal index={3}>
+        <SectionHeader title="Items" />
+      </Reveal>
+
+      {loading && items.length === 0 ? <SkeletonList rows={4} /> : null}
+
+      {!loading && !error && items.length === 0 ? (
+        <EmptyState
+          icon="refrigerator"
+          title="Nothing here yet"
+          body="Add your first ingredient to start tracking stock, quality and expiry."
+        />
+      ) : (
+        <View style={styles.list}>
+          {items.map((item, i) => {
+            const d = daysLeft(item.expiryDate);
+            return (
+              <Reveal key={item.id} index={i} distance={8}>
+                <MotionPressable
+                  onPress={() => { haptics.selection(); router.push(`/pantry/item/${item.id}`); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.name} — open item`}
+                  style={[
+                    styles.row,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                    elevation(1, theme, theme.mode),
+                  ]}
+                >
+                  <View style={styles.rowCopy}>
+                    <AppText variant="titleMedium" numberOfLines={1}>{item.name}</AppText>
+                    <Meta tabular>{item.location}  ·  {item.quantity.value} {item.quantity.unit}</Meta>
+                  </View>
+                  {item.status === 'expired' || (d != null && d < 0)
+                    ? <StatusPill icon="octagon-alert" label="Expired" tone="bad" />
+                    : d != null && d <= 3
+                    ? <StatusPill icon="triangle-alert" label={d === 0 ? 'Use today' : `Use in ${d}d`} tone="warn" />
+                    : item.status === 'missing' || item.status === 'run_out'
+                    ? <StatusPill icon="circle-minus" label="Run out" tone="neutral" />
+                    : <StatusPill icon="circle-check" label={item.quality === 'fresh' ? 'Fresh' : 'In stock'} tone="ok" />}
+                </MotionPressable>
+              </Reveal>
+            );
+          })}
+        </View>
+      )}
 
       <AddItemSheet
         visible={sheet}
@@ -149,32 +212,38 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close add item sheet">
-        <Pressable style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }]} onPress={(e) => e.stopPropagation()}>
+      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose} accessibilityLabel="Close add item sheet">
+        <Pressable
+          style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(3, theme, theme.mode)]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
-          <AppText variant="title">Add to pantry</AppText>
+          <View style={styles.sheetHead}>
+            <AppText variant="title">Add to pantry</AppText>
+            <Meta>Name it once, then let Choply track expiry.</Meta>
+          </View>
           <Input placeholder="Item name" value={name} onChangeText={setName} accessibilityLabel="Item name" />
           <View style={styles.rowInputs}>
-            <Input placeholder="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="numeric" accessibilityLabel="Quantity" style={styles.flex} />
-            <Input placeholder="Unit" value={unit} onChangeText={setUnit} accessibilityLabel="Unit" style={styles.small} />
+            <View style={styles.flex}>
+              <Input placeholder="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="numeric" accessibilityLabel="Quantity" />
+            </View>
+            <View style={styles.small}>
+              <Input placeholder="Unit" value={unit} onChangeText={setUnit} accessibilityLabel="Unit" />
+            </View>
           </View>
           <View style={styles.filters}>
             {(['fridge', 'pantry', 'freezer'] as const).map((loc) => (
-              <Tag key={loc} label={loc} selected={location === loc} onPress={() => setLocation(loc)} />
+              <Tag key={loc} label={LOCATION_LABELS[loc]} selected={location === loc} onPress={() => setLocation(loc)} />
             ))}
           </View>
-          <View style={[styles.dateWrap, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
-            <TextInput
-              value={expiryDate}
-              onChangeText={setExpiryDate}
-              placeholder="Expiry date (YYYY-MM-DD)"
-              placeholderTextColor={theme.textSecondary}
-              accessibilityLabel="Expiry date"
-              style={[styles.date, { color: theme.text }]}
-            />
-          </View>
-          <Button label={saving ? 'Saving…' : 'Save item'} variant="action" loading={saving} onPress={save} />
-          <Button label="Cancel" variant="quiet" onPress={onClose} />
+          <Input
+            value={expiryDate}
+            onChangeText={setExpiryDate}
+            placeholder="Expiry date (YYYY-MM-DD)"
+            accessibilityLabel="Expiry date"
+          />
+          <Button label={saving ? 'Saving…' : 'Save item'} variant="action" loading={saving} onPress={save} style={styles.sheetAction} />
+          <Button label="Cancel" variant="quiet" onPress={onClose} style={styles.sheetAction} />
         </Pressable>
       </Pressable>
     </Modal>
@@ -182,19 +251,36 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 8 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.card, borderWidth: 1 },
-  noticeCopy: { flex: 1, gap: 4 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64 },
-  rowCopy: { flex: 1, gap: 4 },
-  empty: { padding: 24, alignItems: 'center', gap: 8 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,15,10,0.48)' },
-  sheet: { borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderWidth: 1, borderBottomWidth: 0, padding: spacing[4], gap: spacing[3] },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
-  rowInputs: { flexDirection: 'row', gap: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing[3] },
+  titleCopy: { flex: 1, gap: spacing[1] },
+  notice: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    padding: spacing[3], borderRadius: radius.card, borderWidth: 1,
+  },
+  noticeGlyph: { width: 40, height: 40, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  noticeCopy: { flex: 1, gap: 2 },
+  noticeAction: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    paddingHorizontal: spacing[3], height: 32, borderRadius: radius.pill,
+  },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  list: { gap: spacing[2] },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingHorizontal: spacing[4], paddingVertical: spacing[3],
+    borderRadius: radius.card, borderWidth: 1, minHeight: 64,
+  },
+  rowCopy: { flex: 1, gap: spacing[1] },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
+    borderWidth: 1, borderBottomWidth: 0,
+    padding: spacing[4], paddingBottom: spacing[6], gap: spacing[3],
+  },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.pill },
+  sheetHead: { gap: spacing[1] },
+  rowInputs: { flexDirection: 'row', gap: spacing[2] },
   flex: { flex: 2 },
   small: { flex: 1 },
-  dateWrap: { borderWidth: 1, borderRadius: radius.input, paddingHorizontal: spacing[3], height: 48, justifyContent: 'center' },
-  date: { fontSize: 16 },
+  sheetAction: { alignSelf: 'stretch' },
 });

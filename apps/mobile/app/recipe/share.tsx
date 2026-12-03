@@ -1,16 +1,29 @@
 // Share-link manager + cook-together start (F6). Lists existing grants,
 // creates new ones, revokes with one tap. Public viewers hit /v1/public/r/:token;
 // the raw token is only ever shown once at creation (server stores hashes).
+//
+// Presentation: "Paper & Ink". A link's state used to ride on a colour; it now
+// rides on a StatusPill — icon plus word, value-ranked — because a monochrome
+// world has no hue to spend on "expired" versus "revoked".
 import { useCallback, useEffect, useState } from 'react';
-import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Share } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, Pressable, Alert, ActivityIndicator, Share, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
+import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import Input from '@/components/Input';
+import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { api } from '@/lib/client';
 import { joinCookTogether } from '@/lib/endpoints';
+import { newIdempotencyKey } from '@/lib/idempotency';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import AppText from '@/components/AppText';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import Reveal from '@/lib/motion/Reveal';
 
 interface ShareLinkRow {
   id: string;
@@ -21,6 +34,13 @@ interface ShareLinkRow {
   viewCount: number;
   createdAt: string;
   url: string | null;
+}
+
+/** State → value-ranked pill. Nothing here relies on a hue to be readable. */
+function stateTone(state: string): { tone: 'ok' | 'warn' | 'bad'; icon: 'circle-check' | 'clock' | 'circle-minus' } {
+  if (state === 'active') return { tone: 'ok', icon: 'circle-check' };
+  if (state === 'expired') return { tone: 'warn', icon: 'clock' };
+  return { tone: 'bad', icon: 'circle-minus' };
 }
 
 export default function ShareScreen() {
@@ -73,7 +93,7 @@ export default function ShareScreen() {
       const res = await api.post<{ token: string; url: string; permission: string; expiresAt: string | null }>(
         `/recipes/${id}/share-links`,
         { permission: 'view' },
-        `sl-${id}-${Date.now()}`,
+        newIdempotencyKey(),
       );
       track(ANALYTICS_EVENTS.shareLinkCreated, { permission: res.permission });
       // Optimistically show the fresh link (raw URL exists only now).
@@ -111,68 +131,140 @@ export default function ShareScreen() {
     [id, load],
   );
 
+  const joinDisabled = joining || !joinId.trim() || !joinCode.trim();
+
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.title,}}>{t('recipe.shareThisRecipe')}</AppText>
-      <AppText style={{ color: theme.textSecondary }}>{t('recipe.shareBody')}</AppText>
-      <Pressable onPress={createLink} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('sharing.createLink')}</AppText>}
-      </Pressable>
-      {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
-      {loading ? <ActivityIndicator /> : null}
-      {!loading && links.length === 0 && !error ? <AppText style={{ color: theme.textSecondary }}>{t('recipe.noLinksYet')}</AppText> : null}
-      {links.map((l) => (
-        <View key={l.id} style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-          {l.url ? (
-            <Pressable onPress={() => void Share.share({ message: l.url! })}>
-              <AppText numberOfLines={2} style={{ color: theme.ai }}>{l.url} — {t('recipe.tapToSend')}</AppText>
-            </Pressable>
-          ) : (
-            <AppText numberOfLines={1} style={{ color: theme.textSecondary }}>
-              {t('recipe.linkCreated', { date: new Date(l.createdAt).toLocaleDateString(), views: l.viewCount })}
-            </AppText>
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <AppText style={{ color: l.state === 'active' ? theme.success : l.state === 'expired' ? theme.warningText : theme.error, fontWeight: '600', textTransform: 'capitalize' }}>
-              {l.state}
-            </AppText>
-            <AppText style={{ color: theme.textSecondary }}>{l.permission.replace('_', ' ')}</AppText>
-            {l.state === 'active' && !l.url ? (
-              <Pressable onPress={() => void revoke(l.id)}>
-                <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('sharing.revoke')}</AppText>
-              </Pressable>
-            ) : null}
-          </View>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">{t('recipe.shareThisRecipe')}</AppText>
+          <Meta>{t('recipe.shareBody')}</Meta>
         </View>
-      ))}
-      <Pressable onPress={() => router.back()}>
-        <AppText style={{ textAlign: 'center', color: theme.textSecondary, paddingVertical: 8 }}>{t('common.done')}</AppText>
+      </Reveal>
+
+      {error ? (
+        <View style={[styles.note, { backgroundColor: theme.errorSoft, borderColor: theme.inkBorder }]}>
+          <Icon name="octagon-alert" size={18} color={theme.text} />
+          <AppText tone="secondary" variant="caption" style={styles.noteText}>{error}</AppText>
+        </View>
+      ) : null}
+
+      {/* The screen's one filled plate: creating a link is the job here. */}
+      <Reveal index={1}>
+        <Button label={t('sharing.createLink')} variant="action" loading={busy} onPress={() => { void createLink(); }} style={styles.createButton} />
+      </Reveal>
+
+      {loading ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator color={theme.textSecondary} />
+          <Meta>{t('common.loading')}</Meta>
+        </View>
+      ) : null}
+
+      {!loading && links.length === 0 && !error ? (
+        <View style={[styles.emptyPlate, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+          <Icon name="link" size={20} color={theme.textSecondary} />
+          <Meta>{t('recipe.noLinksYet')}</Meta>
+        </View>
+      ) : null}
+
+      {links.map((l, i) => {
+        const tone = stateTone(l.state);
+        return (
+          <Reveal key={l.id} index={Math.min(i + 2, 6)} distance={8}>
+            <Card level={1} style={styles.linkCard}>
+              {l.url ? (
+                <Pressable onPress={() => void Share.share({ message: l.url! })} style={styles.urlRow}>
+                  <Icon name="link" size={18} color={theme.text} />
+                  <AppText numberOfLines={2} style={[typeScale.body, styles.urlText, { color: theme.text }]}>
+                    {l.url} — {t('recipe.tapToSend')}
+                  </AppText>
+                </Pressable>
+              ) : (
+                <AppText numberOfLines={1} style={[typeScale.body, { color: theme.textSecondary }]}>
+                  {t('recipe.linkCreated', { date: new Date(l.createdAt).toLocaleDateString(), views: l.viewCount })}
+                </AppText>
+              )}
+              <View style={styles.linkMeta}>
+                <StatusPill icon={tone.icon} label={l.state.charAt(0).toUpperCase() + l.state.slice(1)} tone={tone.tone} />
+                <Meta>{l.permission.replace('_', ' ')}</Meta>
+                {l.state === 'active' && !l.url ? (
+                  <Pressable
+                    onPress={() => void revoke(l.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('sharing.revoke')}
+                    style={styles.revokeButton}
+                  >
+                    <Icon name="circle-minus" size={14} color={theme.error} />
+                    <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('sharing.revoke')}</AppText>
+                  </Pressable>
+                ) : null}
+              </View>
+            </Card>
+          </Reveal>
+        );
+      })}
+
+      <Pressable
+        onPress={() => router.back()}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.done')}
+        style={styles.doneButton}
+      >
+        <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('common.done')}</AppText>
       </Pressable>
 
       {/* FR-6.2 join a shared cook-together session with id + code */}
-      <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('sharing.joinTitle')}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('sharing.joinBody')}</AppText>
-        <TextInput
+      <Card level={1}>
+        <SectionHeader title={t('sharing.joinTitle')} />
+        <Meta>{t('sharing.joinBody')}</Meta>
+        <Input
           value={joinId}
           onChangeText={setJoinId}
           placeholder={t('sharing.joinSessionPlaceholder')}
-          placeholderTextColor={theme.textSecondary}
           autoCapitalize="none"
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.bg }}
+          style={styles.joinInput}
         />
-        <TextInput
+        <Input
           value={joinCode}
           onChangeText={setJoinCode}
           placeholder={t('sharing.joinCodePlaceholder')}
-          placeholderTextColor={theme.textSecondary}
           autoCapitalize="none"
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.bg }}
+          style={styles.joinInput}
         />
-        <Pressable onPress={() => void join()} disabled={joining || !joinId.trim() || !joinCode.trim()} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai, opacity: joining || !joinId.trim() || !joinCode.trim() ? 0.5 : 1 }}>
-          {joining ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('sharing.joinAction')}</AppText>}
-        </Pressable>
-      </View>
-    </ScrollView>
+        <Button
+          label={t('sharing.joinAction')}
+          variant="outline"
+          loading={joining}
+          disabled={joinDisabled}
+          onPress={() => { void join(); }}
+          style={styles.joinButton}
+        />
+      </Card>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: spacing[2] },
+  note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, borderWidth: 1 },
+  noteText: { flex: 1 },
+  createButton: { width: '100%' },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[2] },
+  emptyPlate: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    padding: spacing[4], borderRadius: radius.card, borderWidth: 1, minHeight: 56,
+  },
+  linkCard: { gap: spacing[3] },
+  urlRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44 },
+  urlText: { flex: 1 },
+  linkMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexWrap: 'wrap' },
+  revokeButton: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    minHeight: 44, paddingHorizontal: spacing[1],
+  },
+  doneButton: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing[4] },
+  joinInput: { marginTop: spacing[2] },
+  joinButton: { width: '100%', marginTop: spacing[3] },
+});

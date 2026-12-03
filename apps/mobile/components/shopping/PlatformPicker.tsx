@@ -62,7 +62,7 @@ export default function PlatformPicker({
               disabled={busy}
               style={{
                 padding: 16,
-                borderRadius: 12,
+                borderRadius: 10,
                 backgroundColor: theme.surface,
                 borderWidth: 1,
                 borderColor: theme.border,

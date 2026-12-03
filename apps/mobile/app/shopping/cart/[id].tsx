@@ -7,6 +7,7 @@
 // screen reloads to pick up the re-quoted prices the server just refreshed.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Pressable, ScrollView, ActivityIndicator, RefreshControl, Alert, Linking } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import {
@@ -160,7 +161,7 @@ export default function CartDetailScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</AppText>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
           <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
@@ -173,109 +174,112 @@ export default function CartDetailScreen() {
   const canCheckout = cart.state === 'draft' && cart.items.length > 0;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.primary} />}
-    >
-      <Stack.Screen options={{ title: t('shopping.title') }} />
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <ScrollView
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={theme.primary} />}
+      >
+        <Stack.Screen options={{ title: t('shopping.title') }} />
 
-      <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Icon name="chevron-left" size={16} color={theme.textSecondary} />
-        <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('shopping.backToShopping')}</AppText>
-      </Pressable>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="chevron-left" size={16} color={theme.textSecondary} />
+          <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('shopping.backToShopping')}</AppText>
+        </Pressable>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.viewList')}</AppText>
-        <CartStateChip state={cart.state} />
-      </View>
-      <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-        {new Date(cart.createdAt).toLocaleString()}
-        {cart.provider ? ` · ${cart.provider}` : ''}
-      </AppText>
-
-      {cart.items.length === 0 ? (
-        <AppText style={{ color: theme.textSecondary, paddingVertical: 24, textAlign: 'center' }}>{t('shopping.emptyBody')}</AppText>
-      ) : null}
-
-      {/* Items: qty+unit, name, line price; OOS lines strike through (FR-4.2) */}
-      <View style={{ gap: 8 }}>
-        <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('shopping.items')}</AppText>
-        {cart.items.map((item) => {
-          const line = lineTotalMinor(item);
-          return (
-            <View
-              key={item.id}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
-            >
-              <AppText style={{ color: theme.textSecondary, width: 76, fontVariant: ['tabular-nums'] }}>{item.quantity} {item.unit}</AppText>
-              <View style={{ flex: 1, gap: 4 }}>
-                <AppText style={{ color: item.available ? theme.text : theme.textSecondary, textDecorationLine: item.available ? 'none' : 'line-through' }}>
-                  {item.name}
-                </AppText>
-                {item.substitutionOf ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Icon name="corner-down-right" size={14} color={theme.ai} />
-                    <AppText style={{ color: theme.ai, ...typeScale.caption }}>{item.substitutionOf}</AppText>
-                  </View>
-                ) : null}
-                {!item.available ? (
-                  <AppText style={{ color: theme.error, ...typeScale.overline,}}>{t('shopping.outOfStock')}</AppText>
-                ) : null}
-              </View>
-              <AppText style={{ color: theme.text, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
-                {line == null ? '' : formatMinor(line)}
-              </AppText>
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Estimated total vs the unchecked-prices notice (quote is time-boxed) */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>{t('shopping.estimatedTotal')}</AppText>
-        <AppText style={{ color: theme.primaryText, ...typeScale.titleMedium,fontVariant: ['tabular-nums'] }}>
-          {estimatedInr == null ? t('shopping.pricesUnchecked') : formatInr(estimatedInr)}
-        </AppText>
-      </View>
-      {cart.priceCheckedAt && estimatedInr != null ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.viewList')}</AppText>
+          <CartStateChip state={cart.state} />
+        </View>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-          {new Date(cart.priceCheckedAt).toLocaleString()}
+          {new Date(cart.createdAt).toLocaleString()}
+          {cart.provider ? ` · ${cart.provider}` : ''}
         </AppText>
-      ) : null}
 
-      <View style={{ gap: 12, marginTop: 4 }}>
-        <Pressable
-          onPress={() => void copyAsList()}
-          disabled={exporting}
-          style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: exporting ? 0.6 : 1 }}
-          accessibilityRole="button"
-        >
-          <AppText style={{ color: theme.text, fontWeight: '700' }}>{exporting ? `${t('common.loading')}` : t('shopping.copyAsText')}</AppText>
-        </Pressable>
+        {cart.items.length === 0 ? (
+          <AppText style={{ color: theme.textSecondary, paddingVertical: 24, textAlign: 'center' }}>{t('shopping.emptyBody')}</AppText>
+        ) : null}
 
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          disabled={!canCheckout || busy}
-          style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: canCheckout && !busy ? 1 : 0.5 }}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canCheckout }}
-        >
-          {busy ? (
-            <ActivityIndicator color={theme.onPrimary} />
-          ) : (
-            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('shopping.checkout')}</AppText>
-          )}
-        </Pressable>
-        {!canCheckout ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption,textAlign: 'center' }}>
-            {cart.state === 'draft' ? t('shopping.emptyBody') : cartStateLabel(cart.state)}
+        {/* Items: qty+unit, name, line price; OOS lines strike through (FR-4.2) */}
+        <View style={{ gap: 8 }}>
+          <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{t('shopping.items')}</AppText>
+          {cart.items.map((item) => {
+            const line = lineTotalMinor(item);
+            return (
+              <View
+                key={item.id}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+              >
+                <AppText style={{ color: theme.textSecondary, width: 76, fontVariant: ['tabular-nums'] }}>{item.quantity} {item.unit}</AppText>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <AppText style={{ color: item.available ? theme.text : theme.textSecondary, textDecorationLine: item.available ? 'none' : 'line-through' }}>
+                    {item.name}
+                  </AppText>
+                  {item.substitutionOf ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Icon name="corner-down-right" size={14} color={theme.ai} />
+                      <AppText style={{ color: theme.ai, ...typeScale.caption }}>{item.substitutionOf}</AppText>
+                    </View>
+                  ) : null}
+                  {!item.available ? (
+                    <AppText style={{ color: theme.error, ...typeScale.overline,}}>{t('shopping.outOfStock')}</AppText>
+                  ) : null}
+                </View>
+                <AppText style={{ color: theme.text, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+                  {line == null ? '' : formatMinor(line)}
+                </AppText>
+              </View>
+            );
+          })}
+        </View>
+
+        {/* Estimated total vs the unchecked-prices notice (quote is time-boxed) */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 10, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }}>
+          <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>{t('shopping.estimatedTotal')}</AppText>
+          <AppText style={{ color: theme.primaryText, ...typeScale.titleMedium,fontVariant: ['tabular-nums'] }}>
+            {estimatedInr == null ? t('shopping.pricesUnchecked') : formatInr(estimatedInr)}
+          </AppText>
+        </View>
+        {cart.priceCheckedAt && estimatedInr != null ? (
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
+            {new Date(cart.priceCheckedAt).toLocaleString()}
           </AppText>
         ) : null}
-      </View>
 
-      <PlatformPicker visible={pickerOpen} busy={busy} onPick={(p) => void runCheckout(p)} onClose={() => setPickerOpen(false)} />
-      <PaywallSheet visible={paywall} trigger="shopping_checkout" onClose={() => setPaywall(false)} />
-    </ScrollView>
+        <View style={{ gap: 12, marginTop: 4 }}>
+          <Pressable
+            onPress={() => void copyAsList()}
+            disabled={exporting}
+            style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: exporting ? 0.6 : 1 }}
+            accessibilityRole="button"
+          >
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>{exporting ? `${t('common.loading')}` : t('shopping.copyAsText')}</AppText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setPickerOpen(true)}
+            disabled={!canCheckout || busy}
+            style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary, opacity: canCheckout && !busy ? 1 : 0.5 }}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canCheckout }}
+          >
+            {busy ? (
+              <ActivityIndicator color={theme.onPrimary} />
+            ) : (
+              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('shopping.checkout')}</AppText>
+            )}
+          </Pressable>
+          {!canCheckout ? (
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption,textAlign: 'center' }}>
+              {cart.state === 'draft' ? t('shopping.emptyBody') : cartStateLabel(cart.state)}
+            </AppText>
+          ) : null}
+        </View>
+
+        <PlatformPicker visible={pickerOpen} busy={busy} onPick={(p) => void runCheckout(p)} onClose={() => setPickerOpen(false)} />
+        <PaywallSheet visible={paywall} trigger="shopping_checkout" onClose={() => setPaywall(false)} />
+      </ScrollView>
+    </View>
   );
 }

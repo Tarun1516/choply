@@ -29,7 +29,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
             return (
               <AppText
                 key={i}
-                style={{ color: theme.text, fontSize: size, fontWeight: '700' }}
+                style={{ color: theme.text, fontSize: size, fontWeight: '600' }}
                 accessibilityRole="header"
               >
                 {b.text}
@@ -72,7 +72,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
                 key={i}
                 style={{
                   height: 160,
-                  borderRadius: 12,
+                  borderRadius: 10,
                   backgroundColor: theme.surfaceMuted,
                   alignItems: 'center',
                   justifyContent: 'center',

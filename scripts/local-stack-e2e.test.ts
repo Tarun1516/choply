@@ -8,7 +8,7 @@ import { createServer } from 'http';
 
 // Honours LOCAL_STACK_PORT so parallel stacks don't fight over 8787
 // (scripts/local-stack.ts documents the env).
-const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8787}`;
+const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8790}`;
 const CLERK_ISSUER = 'https://local-stack.clerk.test';
 
 // The API accepts ONLY RS256 session JWTs verified against a JWKS (no HS256
@@ -65,7 +65,7 @@ async function main() {
   console.log('🚀 Booting local stack (Postgres + API)...');
   await startJwksServer();
   const { spawn } = await import('child_process');
-  localStackProcess = spawn('pnpm', ['tsx', 'scripts/local-stack.ts'], {
+  localStackProcess = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/local-stack.ts'], {
     cwd: process.cwd(),
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',

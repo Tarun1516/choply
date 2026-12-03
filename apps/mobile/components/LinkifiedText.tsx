@@ -33,7 +33,7 @@ export default function LinkifiedText({ text, onLinkPress, style, numberOfLines 
         c.isLink ? (
           <AppText
             key={i}
-            style={{ color: theme.primary, textDecorationLine: 'underline' }}
+            style={{ color: theme.primaryText, textDecorationLine: 'underline' }}
             onPress={() => onLinkPress?.(c.value)}
             accessibilityRole="link"
           >

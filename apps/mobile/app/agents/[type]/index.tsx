@@ -3,16 +3,24 @@
 // lives at the nested route /agents/[type]/index so the agents subtree is
 // routable from the hub.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
-import Icon from '@/components/Icon';
+import { View, StyleSheet, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import type { I18nKey } from '@choply/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import Input from '@/components/Input';
+import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 const AGENT_META: Record<string, { nameKey: I18nKey; descKey: I18nKey; prompts: string[] }> = {
   shopping: {
@@ -140,72 +148,102 @@ export default function AgentDetailScreen() {
   }, [recorder, stopVoiceAndRun]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t(meta.nameKey)}</AppText>
-      <AppText style={{ color: theme.textSecondary }}>{t(meta.descKey)} — {t('agents.runsLoggedNote')}</AppText>
-
-      <View style={{ padding: 16, borderRadius: 16, gap: 8, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('agents.suggestedPrompts')}</AppText>
-        {meta.prompts.map((p) => (
-          <Pressable
-            key={p}
-            onPress={() => setInput(p)}
-            accessibilityRole="button"
-            accessibilityLabel={t('agents.usePromptLabel', { prompt: p })}
-            style={{ padding: 12, borderRadius: 10, backgroundColor: theme.surfaceMuted }}
-          >
-            <AppText style={{ color: theme.text }}>{p}</AppText>
-          </Pressable>
-        ))}
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '700', color: theme.text }}>{t('agents.askInOwnWords')}</AppText>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder={t('agents.inputPlaceholder')}
-          placeholderTextColor={theme.textSecondary}
-          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text, minHeight: 80 }}
-          multiline
-        />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable
-            onPress={() => void run(input)}
-            disabled={busy || !input.trim()}
-            accessibilityRole="button"
-            accessibilityLabel={t('agents.runAgent')}
-            style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai, opacity: busy || !input.trim() ? 0.6 : 1 }}
-          >
-            {busy ? <ActivityIndicator color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('agents.runAgent')}</AppText>}
-          </Pressable>
-          <Pressable
-            onPress={() => void (recording ? stopVoiceAndRun() : startVoice())}
-            disabled={voiceBusy || busy}
-            accessibilityRole="button"
-            accessibilityLabel={t('agents.voiceCommand')}
-            style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.ai, backgroundColor: recording ? theme.error : 'transparent', opacity: voiceBusy || busy ? 0.6 : 1 }}
-          >
-            {voiceBusy
-              ? <ActivityIndicator color={theme.ai} />
-              : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Icon name="mic" size={16} color={recording ? theme.text : theme.ai} />
-                    <AppText style={{ ...typeScale.body, color: recording ? theme.text : theme.ai }}>{recording ? t('agents.stopAndRun') : t('agents.voice')}</AppText>
-                  </View>
-                )}
-          </Pressable>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">{t(meta.nameKey)}</AppText>
+          <Meta>{t(meta.descKey)} — {t('agents.runsLoggedNote')}</Meta>
         </View>
-      </View>
+      </Reveal>
 
-      <Pressable
-        onPress={() => router.push('/agents/history')}
-        accessibilityRole="button"
-        accessibilityLabel={t('agents.seeAllRuns')}
-        style={{ alignSelf: 'flex-start', padding: 8 }}
-      >
-        <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('agents.recentRuns')}</AppText>
-      </Pressable>
-    </ScrollView>
+      {/* Suggested prompts — one tap fills the ask, so they are the fastest path
+          into this agent and come first, as quiet rows rather than buttons. */}
+      {meta.prompts.length > 0 ? (
+        <Reveal index={1}>
+          <View style={styles.section}>
+            <SectionHeader title={t('agents.suggestedPrompts')} />
+            <Card padded={false}>
+              {meta.prompts.map((p, i) => (
+                <MotionPressable
+                  key={p}
+                  onPress={() => setInput(p)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('agents.usePromptLabel', { prompt: p })}
+                  style={[styles.promptRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+                >
+                  <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{p}</AppText>
+                  <Icon name="corner-down-right" size={18} color={theme.textSecondary} />
+                </MotionPressable>
+              ))}
+            </Card>
+          </View>
+        </Reveal>
+      ) : null}
+
+      {/* The ask. One filled plate on the screen: Run. */}
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('agents.askInOwnWords')} />
+          <Card level={1} style={styles.plate}>
+            <Input
+              value={input}
+              onChangeText={setInput}
+              placeholder={t('agents.inputPlaceholder')}
+              accessibilityLabel={t('agents.inputPlaceholder')}
+              multiline
+              multilineHeight={96}
+            />
+            <View style={styles.actions}>
+              <Button
+                label={t('agents.runAgent')}
+                onPress={() => void run(input)}
+                loading={busy}
+                disabled={busy || !input.trim()}
+                style={styles.flex}
+              />
+              <Button
+                label={recording ? t('agents.stopAndRun') : t('agents.voice')}
+                variant={recording ? 'support' : 'outline'}
+                icon={<Icon name={recording ? 'mic-off' : 'mic'} size={18} color={recording ? theme.onInverseSurface : theme.text} />}
+                onPress={() => void (recording ? stopVoiceAndRun() : startVoice())}
+                loading={voiceBusy}
+                disabled={voiceBusy || busy}
+              />
+            </View>
+            {recording ? <StatusPill icon="mic" label={t('agents.voiceCommand')} tone="ai" /> : null}
+          </Card>
+        </View>
+      </Reveal>
+
+      <Reveal index={3}>
+        <MotionPressable
+          onPress={() => router.push('/agents/history')}
+          accessibilityRole="button"
+          accessibilityLabel={t('agents.seeAllRuns')}
+          style={[styles.linkRow, { borderColor: theme.border }]}
+        >
+          <Icon name="clock" size={18} color={theme.textSecondary} />
+          <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t('agents.recentRuns')}</AppText>
+          <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+        </MotionPressable>
+      </Reveal>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: spacing[1] },
+  section: { gap: spacing[3] },
+  plate: { gap: spacing[3] },
+  promptRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 56, paddingHorizontal: spacing[4], paddingVertical: spacing[3],
+  },
+  actions: { flexDirection: 'row', gap: spacing[2] },
+  flex: { flex: 1 },
+  linkRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 56, paddingHorizontal: spacing[4], borderRadius: radius.card, borderWidth: 1,
+  },
+});

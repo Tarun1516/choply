@@ -3,6 +3,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { View, FlatList, RefreshControl } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -51,32 +52,35 @@ export default function AdminConsoleScreen() {
   }
 
   return (
-    <FlatList
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-      data={rows}
-      keyExtractor={(r) => r.id}
-      ListHeaderComponent={
-        <View>
-          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.adminTitle')}</AppText>
-          <AppText style={{ color: theme.textSecondary, marginBottom: 12 }}>{t('workspaces.adminSubtitle', { email: user.email ?? 'org' })}</AppText>
-        </View>
-      }
-      ListEmptyComponent={
-        <AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>
-          {error ? t('workspaces.adminFailed', { error }) : t('workspaces.adminEmpty')}
-        </AppText>
-      }
-      renderItem={({ item }) => (
-        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText style={{ fontWeight: '700', color: theme.text }}>{item.name}</AppText>
-            <AppText style={{ color: theme.textSecondary }}>{item.type}</AppText>
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <FlatList
+        style={{ flex: 1, backgroundColor: theme.bg }}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
+        data={rows}
+        keyExtractor={(r) => r.id}
+        ListHeaderComponent={
+          <View>
+            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.adminTitle')}</AppText>
+            <AppText style={{ color: theme.textSecondary, marginBottom: 12 }}>{t('workspaces.adminSubtitle', { email: user.email ?? 'org' })}</AppText>
           </View>
-          <AppText style={{ color: theme.textSecondary }}>{t('workspaces.adminMemberUtil', { count: item.memberCount, pct: Math.round(item.seatUtilization * 100) })}</AppText>
-        </View>
-      )}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
-    />
+        }
+        ListEmptyComponent={
+          <AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>
+            {error ? t('workspaces.adminFailed', { error }) : t('workspaces.adminEmpty')}
+          </AppText>
+        }
+        renderItem={({ item }) => (
+          <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText style={{ fontWeight: '600', color: theme.text }}>{item.name}</AppText>
+              <AppText style={{ color: theme.textSecondary }}>{item.type}</AppText>
+            </View>
+            <AppText style={{ color: theme.textSecondary }}>{t('workspaces.adminMemberUtil', { count: item.memberCount, pct: Math.round(item.seatUtilization * 100) })}</AppText>
+          </View>
+        )}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
+      />
+    </View>
   );
 }

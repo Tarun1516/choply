@@ -1,5 +1,5 @@
-import { Redirect } from 'expo-router';
-
 export default function Index() {
-  return <Redirect href="/(tabs)/home" />;
+  // Render no intermediate screen while the root gate restores the saved
+  // language choice and authentication session, then selects the destination.
+  return null;
 }

@@ -127,6 +127,8 @@ export async function materializeRecipe(db: DbClient, id: string, userId: string
       name: (i.ingredientId ? nameOverrides.get(i.ingredientId) : undefined) ?? i.name!,
       quantity: i.quantity ? Number(i.quantity) : undefined,
       unit: i.unit ?? undefined,
+      // FR-1.5 ingredient groups ("For the sauce") survive the round-trip.
+      group: i.groupHeader ?? undefined,
     })),
     steps: steps.map((st) => ({ position: st.stepOrder, text: st.text, timerMinutes: st.timerSeconds ? Math.round(st.timerSeconds / 60) : undefined, mediaUrl: st.mediaUrl ?? undefined })),
     cuisine: recipe.cuisine ?? undefined,
@@ -278,6 +280,9 @@ recipeRoutes.get('/', async (c) => {
         const ors: ReturnType<typeof eq>[] = [
           ilike(r.title ?? '', `%${q}%`),
           ilike(r.cuisine ?? '', `%${q}%`),
+          // FR-1.7 true FTS (migration 0035) alongside substring matching so
+          // "paneer butter" finds "Butter Paneer" and typos still fall back.
+          sql`"recipes"."search_tsv" @@ websearch_to_tsquery('simple', ${q})` as never,
         ] as never[];
         if (ingredientRecipeIds && ingredientRecipeIds.length > 0) {
           ors.push(inArray(r.id, ingredientRecipeIds) as never);
@@ -540,17 +545,22 @@ recipeRoutes.delete('/:id', async (c) => {
  *  whole batch). Returns per-id results so the UI can reconcile. */
 const bulkSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(100),
-  op: z.enum(['delete', 'addToCollection', 'removeFromCollection']),
+  op: z.enum(['delete', 'addToCollection', 'removeFromCollection', 'addTag', 'removeTag', 'export']),
   collectionId: z.string().uuid().optional(),
+  // FR-1.7 bulk tagging (max 10 labels per call; each label ≤40 chars).
+  tags: z.array(z.string().trim().min(1).max(40)).min(1).max(10).optional(),
 });
 recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  const body = c.get('validated') as { ids: string[]; op: 'delete' | 'addToCollection' | 'removeFromCollection'; collectionId?: string };
+  const body = c.get('validated') as { ids: string[]; op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'addTag' | 'removeTag' | 'export'; collectionId?: string; tags?: string[] };
 
   if ((body.op === 'addToCollection' || body.op === 'removeFromCollection') && !body.collectionId) {
     throw err.validation('collectionId is required for collection ops', { collectionId: ['required'] });
+  }
+  if ((body.op === 'addTag' || body.op === 'removeTag') && !body.tags?.length) {
+    throw err.validation('tags are required for tag ops', { tags: ['required'] });
   }
   if (body.collectionId) {
     const col = await db.query.collections.findFirst({
@@ -566,6 +576,37 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
   });
   const ownedIds = new Set(owned.map((r) => r.id));
   const skipped = body.ids.filter((id) => !ownedIds.has(id));
+
+  if (body.op === 'export') {
+    // FR-1.7 bulk export: a portable JSON archive (ingredients + steps),
+    // suitable for sharing to another device or re-importing later.
+    const full = await db.query.recipes.findMany({
+      where: (r, { and, eq, inArray, isNull: isNullCol }) =>
+        and(eq(r.ownerId, user.id), inArray(r.id, [...ownedIds]), isNullCol(r.deletedAt)),
+    });
+    const ingredients = await db.query.recipeIngredients.findMany({
+      where: (i, { inArray }) => inArray(i.recipeId, [...ownedIds]),
+      orderBy: (i, { asc }) => [asc(i.lineOrder)],
+    });
+    const steps = await db.query.recipeSteps.findMany({
+      where: (st, { inArray }) => inArray(st.recipeId, [...ownedIds]),
+      orderBy: (st, { asc }) => [asc(st.stepOrder)],
+    });
+    return c.json({
+      op: 'export',
+      applied: ownedIds.size,
+      skipped,
+      export: {
+        format: 'choply-recipe-export-v1',
+        exportedAt: new Date().toISOString(),
+        recipes: full.map((r) => ({
+          ...r,
+          ingredients: ingredients.filter((i) => i.recipeId === r.id),
+          steps: steps.filter((st) => st.recipeId === r.id),
+        })),
+      },
+    });
+  }
 
   if (body.op === 'delete') {
     // Soft delete (same reason as DELETE /:id): a hard delete trips the FKs
@@ -583,6 +624,18 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
     const fresh = [...ownedIds].filter((id) => !have.has(id));
     if (fresh.length > 0) {
       await db.insert(s.collectionRecipes).values(fresh.map((recipeId) => ({ collectionId: body.collectionId!, recipeId })));
+    }
+  } else if (body.op === 'addTag' || body.op === 'removeTag') {
+    const rows = await db.query.recipes.findMany({
+      where: (r, { and, eq, inArray }) => and(eq(r.ownerId, user.id), inArray(r.id, [...ownedIds])),
+      columns: { id: true, tags: true },
+    });
+    for (const row of rows) {
+      const current = row.tags ?? [];
+      const next = body.op === 'addTag'
+        ? [...new Set([...current, ...body.tags!])]
+        : current.filter((tag) => !body.tags!.includes(tag));
+      await db.update(s.recipes).set({ tags: next, updatedAt: new Date() }).where(eq(s.recipes.id, row.id));
     }
   } else {
     await db

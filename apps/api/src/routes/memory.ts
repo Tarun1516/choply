@@ -289,6 +289,12 @@ memoryRoutes.patch('/:id', validate(memoryPatchSchema), async (c) => {
     where: (mem, { and, eq }) => and(eq(mem.id, c.req.param('id')), eq(mem.ownerId, user.id)),
   });
   if (!m) throw err.notFound('Memory not found');
+  // Retention is enforced on GET by blanking out-of-window rows. PATCH used
+  // to return the full text for any old id, letting a Free (30-day) user
+  // recover memories the plan says are gone.
+  const tier = await resolveTier(db, user.id);
+  const cutoff = memoryRetentionCutoff(tier);
+  if (cutoff && m.occurredAt < cutoff) throw err.notFound('Memory outside the retention window');
 
   const body = c.get('validated') as { text?: string; category?: string };
   const patch: Record<string, unknown> = {};

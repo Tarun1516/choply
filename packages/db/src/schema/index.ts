@@ -6,6 +6,9 @@ export * from './partner';
 export * from './pantry';
 export * from './calendar';
 export * from './agents';
+// Consent-gated third-party delivery connections (Zepto/Blinkit/Instamart/
+// Swiggy/Zomato) — distinct from the legacy `linked_accounts` table.
+export * from './connections';
 export * from './ops';
 export * from './workspaces';
 export * from './inbox';

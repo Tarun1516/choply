@@ -37,7 +37,7 @@ If you're an AI coding assistant (Cursor, Claude Code, GitHub Copilot, Codex), s
 
 ```
 Phase 1 (MVP - Weeks 1-4):
-├── Auth (Supabase Auth)
+├── Auth (Clerk)
 ├── Recipe CRUD (manual creation)
 ├── Recipe List & Detail views
 ├── Basic AI Chat (text only)
@@ -94,8 +94,8 @@ Phase 5 (Scale - Weeks 17-20):
             │             │             │
             ▼             ▼             ▼
     ┌───────────┐ ┌───────────┐ ┌───────────┐
-    │ Supabase  │ │  Google   │ │  OpenAI   │
-    │ Platform  │ │  Cloud    │ │   API     │
+    │ Neon +    │ │  Google   │ │  OpenAI   │
+    │ Clerk +R2 │ │  Cloud    │ │   API     │
     │           │ │           │ │           │
     │ • Postgres│ │ • Gemini  │ │ • GPT-4o  │
     │ • Auth    │ │ • Vision  │ │ • Embeds  │

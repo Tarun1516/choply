@@ -142,7 +142,7 @@ The product's stated north-star metric — *weekly Partner-assisted cooks per ac
 | **SCIM bypasses RLS entirely.** `scimRoutes` mounts on `app`, outside `api`, so `bindRlsUser` never runs. Five `findMany({})` calls are full-table cross-tenant reads behind one global bearer secret | High |
 | **Admin authz trusts a client-settable JWT claim.** `admin.ts:21` — `if (user.role === 'admin') return;` — short-circuits the subscription check. `role` comes from `payload.role ?? 'authenticated'` | High |
 | **SSRF in discovery.** `discovery.ts:613` denylist is `localhost \| *.local \| *.internal` only. `169.254.169.254`, `10.0.0.1`, `[::1]` all reach `fetch()` from any chat message | High |
-| **Cert pinning is not implemented.** `certPin.ts` compares a client-supplied `X-Cert-Pin` header against `CERT_PIN_ALLOWLIST`, which is declared only in a comment and never set. No TLS inspection occurs | Medium |
+| **Cert pinning is not implemented.** The fake `X-Cert-Pin`/`CERT_PIN_ALLOWLIST` check was removed; the app now relies on the OS trust store. Real pinning requires a native trust manager and live SPKI pins (`docs/CERT_PINS.md`) | Medium |
 | `CLERK_TEST_HS_SECRET` accepts HS256 tokens — one env var from a prod bypass | Medium |
 | SAML SLO (`POST /v1/sso/saml/slo`) returns `status: Success` without touching any session; SAML `initiate` emits no signed AuthnRequest | Medium |
 
@@ -158,7 +158,7 @@ The product's stated north-star metric — *weekly Partner-assisted cooks per ac
 | 6 | **Model fallbacks are never executed.** `routeModelChain()` has zero production callers — only its own test file. `geminiFetch` retries the *same* model 3× | Code read |
 | 7 | **`GET /me` never returns a vault flag.** `settings/vault.tsx:45` reads `me.vault_enabled`; the route returns none of them. The screen permanently shows "vault not configured" | Code read |
 | 8 | **Workspace recipes can never leave the migration queue.** `me.ts:515` queues them; `recipes.ts:575` and `sharing.ts:249` both reject workspace-scoped recipes (404 / 403). `progress.failed` increments forever | Code read |
-| 9 | **`POST /workspaces/:id/members/:userId/transfer-owner` is unreachable under Clerk** — re-auth depends on deprecated Supabase env vars that are absent | Code read |
+| 9 | ~~`POST /workspaces/:id/members/:userId/transfer-owner` is unreachable under Clerk~~ — **resolved**: the route now uses Clerk-native recent-session re-auth and the contract test covers the 400/401 paths | Code + test |
 | 10 | **Rate limiting is one global bucket.** `rateLimit()` is called twice with no `bucket` option; per-domain buckets are dead code. Free users share 300 rpm across imports + AI + partner + agents | Code read |
 | 11 | **`settings/index.tsx:30` pushes `/settings/about`, which does not exist** → 404 | Code read |
 | 12 | **`app/community/channels/[id].tsx:3` claims a legacy shim at `app/channels/` that was never created** | Code read |

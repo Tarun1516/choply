@@ -3,21 +3,40 @@
 // cooked-times line and follower count; the channels this creator owns (tap →
 // channel feed); and the follow/unfollow button (hidden for yourself, with a
 // community.you chip). Follow toggles optimistically and revert on error.
+//
+// Presentation — "Paper & Ink". One hero plate: portrait or initials disc, the
+// name in the display face, then counts and badges as quiet rules. Follow is the
+// screen's single filled plate; once you follow it becomes a rule, so the state
+// change is visible in the control's weight rather than in a colour.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View, Image } from 'react-native';
+import { View, ScrollView, Image, StyleSheet, Alert } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PaywallSheet from '@/components/PaywallSheet';
 import { CreatorBadges } from '@/app/community/components/CreatorCard';
 import { fetchCreator, followCreator, unfollowCreator, isEntitlementError, type CreatorProfile } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Skeleton, { SkeletonList } from '@/components/Skeleton';
+import { LoadError } from '@/components/LoadError';
+import { Meta } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
+import { haptics } from '@/lib/haptics';
 
 export default function CreatorProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,132 +81,121 @@ export default function CreatorProfileScreen() {
   }, [profile, busy]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('common.back')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Icon name="chevron-left" size={16} color={theme.ai} />
-          <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.back')}</AppText>
-        </Pressable>
-        <AppText style={{ ...typeScale.titleMedium, color: theme.text, flex: 1 }} numberOfLines={1}>
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <ChoplyTopBar />
+      <LinearGradient
+        colors={gradients(theme, theme.mode).page}
+        {...gradientDirections.toBottom}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+
+      <View style={[styles.topRow, { paddingTop: Math.max(insets.top, 12) + spacing[2] }]}>
+        <MotionPressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          style={styles.back}
+        >
+          <Icon name="chevron-left" size={18} color={theme.text} />
+          <AppText style={[typeScale.captionStrong, { color: theme.text }]}>{t('common.back')}</AppText>
+        </MotionPressable>
+        <AppText variant="titleMedium" numberOfLines={1} style={styles.topTitle}>
           {profile?.displayName ?? t('community.creatorProfile')}
         </AppText>
       </View>
 
       {loading ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-          <ActivityIndicator color={theme.primary} />
-          <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
+        <View style={styles.loadingPad}>
+          <SkeletonList rows={1} />
+          <Skeleton height={120} radius={radius.card} />
+          <Skeleton height={64} radius={radius.card} />
         </View>
       ) : !profile ? (
-        <View style={{ padding: 16, alignItems: 'center', gap: 12 }}>
-          <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('common.empty')}</AppText>
-          <Pressable
-            onPress={() => { setLoading(true); void load(); }}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.retry')}
-            style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: theme.primary }}
-          >
-            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.retry')}</AppText>
-          </Pressable>
+        <View style={styles.loadingPad}>
+          <LoadError
+            message={error ?? t('common.empty')}
+            onRetry={() => { setLoading(true); void load(); }}
+          />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
-          {error ? (
-            <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <AppText style={{ color: theme.error }}>{error} — {t('common.tapToRetry')}</AppText>
-            </Pressable>
-          ) : null}
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
 
-          {/* Header: avatar + name + badges + counts */}
-          <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              {profile.avatarUrl ? (
-                <Image
-                  source={{ uri: profile.avatarUrl }}
-                  accessibilityLabel={profile.displayName}
-                  style={{ width: 64, height: 64, borderRadius: 32 }}
-                />
-              ) : (
-                <View
-                  style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.primarySoft }}
-                >
-                  <AppText style={{ color: theme.primaryText, ...typeScale.display,}}>
-                    {profile.displayName.slice(0, 1).toUpperCase() || '?'}
-                  </AppText>
-                </View>
-              )}
-              <View style={{ flex: 1, gap: 4 }}>
-                <AppText style={{ color: theme.text, ...typeScale.title,}}>{profile.displayName}</AppText>
-                <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-                  {t('community.cookedTimes', { count: profile.cookedCountBadge })} · {t('community.members', { count: profile.followers })}
-                </AppText>
-              </View>
-            </View>
-
-            <CreatorBadges badges={profile.badges} />
-
-            {profile.bio ? <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 20 }}>{profile.bio}</AppText> : null}
-
-            {profile.isSelf ? (
-              <View style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}>
-                <AppText style={{ color: theme.textSecondary, fontWeight: '700' }}>{t('community.you')}</AppText>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => void toggleFollow()}
-                disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel={profile.isFollowing ? t('community.unfollow') : t('community.follow')}
-                style={{
-                  marginTop: 4,
-                  paddingVertical: 12,
-                  borderRadius: 12,
-                  alignItems: 'center',
-                  backgroundColor: profile.isFollowing ? theme.surfaceMuted : theme.primary,
-                  borderWidth: 1,
-                  borderColor: profile.isFollowing ? theme.border : theme.primary,
-                  opacity: busy ? 0.6 : 1,
-                }}
-              >
-                {busy ? (
-                  <ActivityIndicator color={profile.isFollowing ? theme.textSecondary : theme.onPrimary} />
+          {/* Header: portrait + name + counts, on the one resting plate. */}
+          <Reveal>
+            <Card level={1} style={styles.profileCard}>
+              <View style={styles.identity}>
+                {profile.avatarUrl ? (
+                  <Image
+                    source={{ uri: profile.avatarUrl }}
+                    accessibilityLabel={profile.displayName}
+                    style={styles.avatar}
+                  />
                 ) : (
-                  <AppText style={{ color: profile.isFollowing ? theme.textSecondary : theme.onPrimary, ...typeScale.titleMedium }}>
-                    {profile.isFollowing ? t('community.unfollow') : t('community.follow')}
-                  </AppText>
+                  <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.inkSoft }]}>
+                    <AppText style={[typeScale.title, { color: theme.text }]}>
+                      {profile.displayName.slice(0, 1).toUpperCase() || '?'}
+                    </AppText>
+                  </View>
                 )}
-              </Pressable>
-            )}
-          </View>
+                <View style={styles.identityCopy}>
+                  <AppText variant="title" numberOfLines={2}>{profile.displayName}</AppText>
+                  <Meta tabular>
+                    {t('community.cookedTimes', { count: profile.cookedCountBadge })}  ·  {t('community.members', { count: profile.followers })}
+                  </Meta>
+                </View>
+              </View>
+
+              <CreatorBadges badges={profile.badges} />
+
+              {profile.bio ? <AppText variant="body" style={{ color: theme.text }}>{profile.bio}</AppText> : null}
+
+              {profile.isSelf ? (
+                <View style={[styles.youChip, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+                  <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('community.you')}</AppText>
+                </View>
+              ) : (
+                <Button
+                  label={profile.isFollowing ? t('community.unfollow') : t('community.follow')}
+                  variant={profile.isFollowing ? 'support' : 'action'}
+                  loading={busy}
+                  disabled={busy}
+                  onPress={() => void toggleFollow()}
+                  style={styles.stretch}
+                />
+              )}
+            </Card>
+          </Reveal>
 
           {/* Channels this creator owns → channel feed */}
           {profile.channelsOwned.length > 0 ? (
-            <View style={{ gap: 8 }}>
-              <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-                {t('community.channelsOwned', { count: profile.channelsOwned.length })}
-              </AppText>
-              {profile.channelsOwned.map((ch) => (
-                <Pressable
-                  key={ch.id}
-                  onPress={() => router.push(`/community/channels/${ch.id}`)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${ch.name} — ${t('community.open')}`}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: 16,
-                    borderRadius: 12,
-                    backgroundColor: theme.surface,
-                    borderWidth: 1,
-                    borderColor: theme.border,
-                  }}
-                >
-                  <AppText style={{ color: theme.text, fontWeight: '600', flex: 1 }} numberOfLines={1}>#{ch.name}</AppText>
-                  <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('community.open')}</AppText>
-                </Pressable>
-              ))}
-            </View>
+            <Reveal index={1}>
+              <View style={styles.ownedBlock}>
+                <View style={styles.ownedHead}>
+                  <AppText variant="titleMedium">{t('community.channelsOwned', { count: profile.channelsOwned.length })}</AppText>
+                </View>
+                {profile.channelsOwned.map((ch) => (
+                  <MotionPressable
+                    key={ch.id}
+                    onPress={() => { haptics.selection(); router.push(`/community/channels/${ch.id}`); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${ch.name} — ${t('community.open')}`}
+                    style={[
+                      styles.channelRow,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                      elevation(1, theme, theme.mode),
+                    ]}
+                  >
+                    <AppText variant="titleMedium" numberOfLines={1} style={styles.flex}>#{ch.name}</AppText>
+                    <View style={styles.openAffordance}>
+                      <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('community.open')}</AppText>
+                      <Icon name="chevron-right" size={18} color={theme.textSecondary} />
+                    </View>
+                  </MotionPressable>
+                ))}
+              </View>
+            </Reveal>
           ) : null}
         </ScrollView>
       )}
@@ -196,3 +204,34 @@ export default function CreatorProfileScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  topRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingHorizontal: spacing[4], paddingBottom: spacing[2],
+  },
+  back: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44 },
+  topTitle: { flex: 1 },
+  loadingPad: { padding: spacing[4], gap: spacing[3] },
+  content: { paddingHorizontal: spacing[4], paddingBottom: spacing[16], gap: spacing[6] },
+  profileCard: { gap: spacing[3] },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  avatar: { width: 64, height: 64, borderRadius: radius.pill },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  identityCopy: { flex: 1, gap: spacing[1] },
+  youChip: {
+    alignSelf: 'flex-start', paddingHorizontal: spacing[3], minHeight: 44,
+    borderRadius: radius.control, borderWidth: 1, justifyContent: 'center',
+  },
+  ownedBlock: { gap: spacing[3] },
+  ownedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
+  channelRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingHorizontal: spacing[4], minHeight: 56,
+    borderRadius: radius.card, borderWidth: 1,
+  },
+  openAffordance: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  flex: { flex: 1 },
+  stretch: { alignSelf: 'stretch' },
+});

@@ -3,7 +3,6 @@
 // "WorkspaceSwitcher component from docs/07 absent" remediation). The auth
 // session itself is persisted in lib/session.ts.
 import * as SecureStore from 'expo-secure-store';
-import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { ApiClient } from './api';
 import { tagRequestId } from './sentry';
@@ -65,14 +64,16 @@ export async function hydrateWorkspaceScope(): Promise<string | null> {
   return workspaceId;
 }
 
-// The API's cert-pin middleware (apps/api/src/middleware/certPin.ts) expects
-// the client to present the SPKI pin from app.json extra.certPins on
-// production hosts; without it the server 403s CERT_PIN_FAILED. Send the
-// configured api pin (if any) on every request.
-const certPinApi = Constants.expoConfig?.extra?.certPins?.api?.pins?.[0];
-const staticHeaders = certPinApi ? { 'X-Cert-Pin': certPinApi } : undefined;
+// NOTE: no X-Cert-Pin header. The previous "pinning" implementation only sent
+// a placeholder string in a plaintext header; it did not pin the TLS
+// certificate. Real pinning requires a native build (trust manager / ATS);
+// until then the platform trust store is the TLS root of trust.
 
-const DEFAULT_API_BASE = 'http://localhost:8787/v1';
+// Must match scripts/local-stack.ts DEFAULT_PORT. 8790 rather than 8787,
+// which unrelated local services commonly occupy.
+// A release build must never default to localhost. Dev builds (and the web
+// E2E) still default to the local stack; production uses the public API.
+const DEFAULT_API_BASE = 'http://localhost:8790/v1';
 
 /** Resolve the API base URL. Falls back to the local worker. On the Android
  *  emulator, `localhost` points at the emulator itself — rewrite it to
@@ -91,7 +92,6 @@ export const api = new ApiClient({
   getToken: () => (tokenProvider ? tokenProvider() : Promise.resolve(sessionToken)),
   getWorkspaceId: () => getWorkspaceIdSnapshot(),
   getRequestId: () => requestId,
-  staticHeaders,
   onRequestId: (id) => {
     requestId = id;
     tagRequestId(id); // crash ↔ server-log correlation (API spec §1.4)

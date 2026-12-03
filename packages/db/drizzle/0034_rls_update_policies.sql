@@ -13,38 +13,47 @@
 -- new `resolve_report` SECURITY DEFINER below.
 
 -- imports: owner retries/requeues their own imports (svc pipeline bypasses RLS)
+drop policy if exists imports_update on imports;
 create policy imports_update on imports for update using (owner_id = app_current_user_id());
 
 -- ai_chat_messages: owner path persists the streamed assistant turn
+drop policy if exists ai_chat_messages_update on ai_chat_messages;
 create policy ai_chat_messages_update on ai_chat_messages for update using (
   exists (select 1 from ai_chats where ai_chats.id = ai_chat_messages.chat_id and ai_chats.owner_id = app_current_user_id())
 );
 
 -- agent_runs: owner confirms/cancels their own runs (worker lifecycle writes are svc)
+drop policy if exists agent_runs_update on agent_runs;
 create policy agent_runs_update on agent_runs for update using (owner_id = app_current_user_id());
 
 -- recipe children: mirror the parent-guarded select policies
+drop policy if exists recipe_children_update on recipe_ingredients;
 create policy recipe_children_update on recipe_ingredients for update using (
   exists (select 1 from recipes where recipes.id = recipe_ingredients.recipe_id and
     (recipes.owner_id = app_current_user_id() or recipes.workspace_id in (select wm.workspace_id from workspace_members wm where wm.user_id = app_current_user_id())))
 );
+drop policy if exists recipe_children_update_steps on recipe_steps;
 create policy recipe_children_update_steps on recipe_steps for update using (
   exists (select 1 from recipes where recipes.id = recipe_steps.recipe_id and
     (recipes.owner_id = app_current_user_id() or recipes.workspace_id in (select wm.workspace_id from workspace_members wm where wm.user_id = app_current_user_id())))
 );
+drop policy if exists recipe_children_update_versions on recipe_versions;
 create policy recipe_children_update_versions on recipe_versions for update using (
   exists (select 1 from recipes where recipes.id = recipe_versions.recipe_id and
     (recipes.owner_id = app_current_user_id() or recipes.workspace_id in (select wm.workspace_id from workspace_members wm where wm.user_id = app_current_user_id())))
 );
 
 -- share_links: creator revokes/expiry-manages their own links (FR-6.4)
+drop policy if exists share_links_update on share_links;
 create policy share_links_update on share_links for update using (created_by = app_current_user_id());
 
 -- cook_together_sessions: host drives lobby/active/ended state (FR-6.2)
+drop policy if exists cook_together_sessions_update on cook_together_sessions;
 create policy cook_together_sessions_update on cook_together_sessions for update using (host_user_id = app_current_user_id());
 
 -- channel_members: a member manages their own membership row; channel
 -- owners/moderators manage roles.
+drop policy if exists channel_members_update on channel_members;
 create policy channel_members_update on channel_members for update using (
   user_id = app_current_user_id()
   or exists (

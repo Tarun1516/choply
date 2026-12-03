@@ -1,4 +1,4 @@
-// C6 — PITR verify-restore script. Supabase PITR (WAL) is the recovery
+// C6 — PITR verify-restore script. Neon point-in-time restore is the recovery
 // boundary for the data plane. Quarterly SREs run this script in staging
 // to confirm we can rebuild a 24h-ago snapshot without losing encrypted
 // recipes or member rows.
@@ -6,7 +6,7 @@
 // Usage:
 //   pnpm tsx scripts/verify-restore.ts
 //
-// Assumes DATABASE_URL points at the staging Supabase project. The script
+// Assumes DATABASE_URL points at the staging Neon branch. The script
 // intentionally does NOT write to the live database — it reads the
 // `usage_counters`, `recipes`, and `vault_key_epoch` snapshots and
 // compares them against a stored copy under /tmp.

@@ -1,18 +1,36 @@
 // Memory browser (FR-11.2 recall + FR-11.4 controls): partial-clue recall bar
 // ("that paneer thing from two years ago…"), delete, category filter, and the
 // per-category memory toggles wired to PATCH /me/settings.
-import { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, TextInput, FlatList, RefreshControl, Alert, Switch, ActivityIndicator } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+//
+// Presentation: this screen answers a question ("what do you remember about
+// me?"), so it opens with the recall bar as the primary action and keeps the
+// archive below it as quiet ruled rows. Recall results are the one place with a
+// lifted plate — they are the answer, not the list. "Why this matched" stays as
+// small words on a grey fill; there is no hue left to badge them with.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, StyleSheet, TextInput, FlatList, RefreshControl, Alert } from 'react-native';
+
 import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { listMemories, deleteMemory, pinMemory, updateMemory, updateMeSettings, fetchMe, recallMemories, wipeMemories, type MemoryItem } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
-import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon from '@/components/Icon';
+import Input from '@/components/Input';
+import Skeleton from '@/components/Skeleton';
+import Tag from '@/components/Tag';
+import Toggle from '@/components/Toggle';
+import { Meta, SectionHeader } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 const CATEGORIES = ['preference', 'cook_history', 'pantry', 'partner_summary', 'ingredient_note'];
 
@@ -24,11 +42,10 @@ const TOGGLE_KEYS: Array<{ key: 'preferences' | 'cook_history' | 'session_summar
 
 export default function MemoryScreen() {
   const theme = useTheme();
-
-const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 12, paddingVertical: 8 } as const;const chipActive = { backgroundColor: theme.ai, borderColor: theme.ai } as const;
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toggles, setToggles] = useState({ preferences: true, cook_history: true, session_summaries: true });
   // FR-11.2 recall state: query → ranked candidates (name + timestamp).
@@ -63,6 +80,8 @@ const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, bac
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('library.failedToLoad'));
+    } finally {
+      setLoading(false);
     }
   }, [category]);
 
@@ -75,7 +94,6 @@ const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, bac
         if (t) setToggles({ preferences: t.preferences ?? true, cook_history: t.cook_history ?? true, session_summaries: t.session_summaries ?? true });
       })
       .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const flipToggle = useCallback((key: 'preferences' | 'cook_history' | 'session_summaries', value: boolean) => {
@@ -183,189 +201,269 @@ const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, bac
     ]);
   }, []);
 
+  const count = useMemo(() => items.length, [items]);
+
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
+      contentContainerStyle={[styles.page, { paddingTop: spacing[4] }]}
       data={items}
       keyExtractor={(m) => m.id}
       ListHeaderComponent={
-        <View style={{ gap: 12 }}>
-          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('memory.whatChoplyRemembers')}</AppText>
+        <View style={styles.header}>
+      <ChoplyTopBar />
+          <Reveal>
+            <View style={styles.heading}>
+              <AppText variant="display">{t('memory.whatChoplyRemembers')}</AppText>
+              <Meta tabular>{count}</Meta>
+            </View>
+          </Reveal>
 
           {/* FR-11.2 recall bar — ask with partial clues */}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput
-              value={clue}
-              onChangeText={setClue}
-              onSubmitEditing={() => void runRecall()}
-              placeholder={t('memory.recallPlaceholderLong')}
-              placeholderTextColor={theme.textSecondary}
-              style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
-            />
-            <Pressable
-              onPress={() => void runRecall()}
-              disabled={recalling || !clue.trim()}
-              accessibilityRole="button"
-              accessibilityLabel={t('memory.recallAction')}
-              style={{ paddingHorizontal: 16, justifyContent: 'center', borderRadius: 12, backgroundColor: theme.ai }}
-            >
-              {recalling ? <ActivityIndicator size="small" color={theme.onAi} /> : <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('memory.recallAction')}</AppText>}
-            </Pressable>
-          </View>
+          <Reveal index={1}>
+            <View style={styles.recallRow}>
+              <View style={styles.recallField}>
+                <Input
+                  value={clue}
+                  onChangeText={setClue}
+                  onSubmitEditing={() => void runRecall()}
+                  placeholder={t('memory.recallPlaceholderLong')}
+                  accessibilityLabel={t('memory.recallPlaceholderLong')}
+                  icon={<Icon name="search" size={18} color={theme.textSecondary} />}
+                />
+              </View>
+              <Button
+                label={t('memory.recallAction')}
+                loading={recalling}
+                disabled={recalling || !clue.trim()}
+                onPress={() => void runRecall()}
+              />
+            </View>
+          </Reveal>
+
           {recalled ? (
-            <View style={{ gap: 8 }}>
+            <View style={styles.results}>
               {recalled.length === 0 ? (
-                <AppText style={{ color: theme.textSecondary }}>{t('memory.nothingMatched')}</AppText>
+                <Meta>{t('memory.nothingMatched')}</Meta>
               ) : (
-                recalled.map((r) => (
-                  <Pressable
-                    key={r.memoryId}
-                    onPress={() => r.recipeId && router.push(`/recipe/${r.recipeId}`)}
-                    accessibilityRole="button"
-                    accessibilityLabel={r.title ?? t('memory.cookedDish')}
-                    style={{ padding: 12, borderRadius: 12, backgroundColor: theme.aiSoft, borderWidth: 1, borderColor: theme.ai }}
-                  >
-                    <AppText style={{ fontWeight: '700', color: theme.text }}>{r.title ?? t('memory.cookedDish')} · {new Date(r.cookedAt).toLocaleString()}</AppText>
-                    <AppText numberOfLines={2} style={{ color: theme.textSecondary }}>{r.snippet}</AppText>
-                    {(() => {
-                      // FR-11.3 "why I suggested this" chips — human-legible
-                      // match signals instead of an opaque score.
-                      const chips: string[] = [...(r.matchedIngredients ?? [])];
-                      const m = r.matchedOn;
-                      if (m) {
-                        if (m.semantic >= 0.5) chips.push(t('memory.matchedSemantic'));
-                        if (m.ingredientOverlap > 0) chips.push(t('memory.matchedIngredients'));
-                        if (m.frequency >= 0.2) chips.push(t('memory.matchedFrequent'));
-                        if (m.recency >= 0.7) chips.push(t('memory.matchedRecent'));
-                      }
-                      if (chips.length === 0) return null;
-                      return (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                          {chips.slice(0, 4).map((c, i) => (
-                            <View key={i} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.ai }}>
-                              <AppText style={{ ...typeScale.overline, color: theme.onAi }}>{c}</AppText>
-                            </View>
-                          ))}
-                        </View>
-                      );
-                    })()}
-                  </Pressable>
+                recalled.map((r, i) => (
+                  <Reveal key={r.memoryId} index={i} distance={8}>
+                    <MotionPressable
+                      onPress={() => r.recipeId && router.push(`/recipe/${r.recipeId}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={r.title ?? t('memory.cookedDish')}
+                      style={[styles.result, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    >
+                      <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>
+                        {r.title ?? t('memory.cookedDish')} · {new Date(r.cookedAt).toLocaleString()}
+                      </AppText>
+                      <AppText numberOfLines={2} style={[typeScale.body, { color: theme.textSecondary }]}>
+                        {r.snippet}
+                      </AppText>
+                      {(() => {
+                        // FR-11.3 "why I suggested this" chips — human-legible
+                        // match signals instead of an opaque score.
+                        const chips: string[] = [...(r.matchedIngredients ?? [])];
+                        const m = r.matchedOn;
+                        if (m) {
+                          if (m.semantic >= 0.5) chips.push(t('memory.matchedSemantic'));
+                          if (m.ingredientOverlap > 0) chips.push(t('memory.matchedIngredients'));
+                          if (m.frequency >= 0.2) chips.push(t('memory.matchedFrequent'));
+                          if (m.recency >= 0.7) chips.push(t('memory.matchedRecent'));
+                        }
+                        if (chips.length === 0) return null;
+                        return (
+                          <View style={styles.chipRow}>
+                            {chips.slice(0, 4).map((c, i) => (
+                              <View key={i} style={[styles.reasonChip, { backgroundColor: theme.surfaceMuted }]}>
+                                <AppText style={[typeScale.overline, { color: theme.textSecondary }]}>{c}</AppText>
+                              </View>
+                            ))}
+                          </View>
+                        );
+                      })()}
+                    </MotionPressable>
+                  </Reveal>
                 ))
               )}
-              <Pressable onPress={() => setRecalled(null)} accessibilityRole="button" accessibilityLabel={t('memory.clearResults')}>
-                <AppText style={{ color: theme.textSecondary, textAlign: 'center' }}>{t('memory.clearResults')}</AppText>
-              </Pressable>
+              <MotionPressable
+                onPress={() => setRecalled(null)}
+                accessibilityRole="button"
+                accessibilityLabel={t('memory.clearResults')}
+                style={styles.clear}
+              >
+                <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('memory.clearResults')}</AppText>
+              </MotionPressable>
             </View>
           ) : null}
 
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Pressable key="all" onPress={() => { setCategory(undefined); }} accessibilityRole="button" accessibilityLabel={t('memory.allFilter')} accessibilityState={{ selected: !category }} style={[chip, !category && chipActive]}>
-              <AppText style={!category ? { color: theme.onAi, fontWeight: '600' } : { color: theme.textSecondary }}>{t('memory.allFilter')}</AppText>
-            </Pressable>
-            {CATEGORIES.map((c) => (
-              <Pressable key={c} onPress={() => setCategory(c)} accessibilityRole="button" accessibilityLabel={c.replace(/_/g, ' ')} accessibilityState={{ selected: category === c }} style={[chip, category === c && chipActive]}>
-                <AppText style={category === c ? { color: theme.onAi, fontWeight: '600' } : { color: theme.textSecondary }}>{c.replace(/_/g, ' ')}</AppText>
-              </Pressable>
-            ))}
-          </View>
-          {error ? (
-            <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <AppText style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</AppText>
-            </Pressable>
-          ) : null}
-          {TOGGLE_KEYS.map(({ key, labelKey }) => (
-            <View key={key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
-              <AppText style={{ color: theme.textSecondary }}>{t(`memory.${labelKey}` as const)}</AppText>
-              <Switch
-                value={toggles[key]}
-                onValueChange={(v) => flipToggle(key, v)}
-                trackColor={{ true: theme.ai }}
-                accessibilityLabel={t(`memory.${labelKey}` as const)}
-              />
+          <Reveal index={2}>
+            <View style={styles.filterRow}>
+              <Tag label={t('memory.allFilter')} selected={!category} onPress={() => { setCategory(undefined); }} />
+              {CATEGORIES.map((c) => (
+                <Tag
+                  key={c}
+                  label={c.replace(/_/g, ' ')}
+                  selected={category === c}
+                  onPress={() => setCategory(c)}
+                />
+              ))}
             </View>
-          ))}
+          </Reveal>
+
+          {error ? (
+            <MotionPressable
+              onPress={() => void load()}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.retry')}
+              style={[styles.errorRow, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
+              <Icon name="triangle-alert" size={18} color={theme.error} />
+              <Meta>{`${error} — ${t('library.tapToRetry')}`}</Meta>
+            </MotionPressable>
+          ) : null}
+
+          <Reveal index={3}>
+            <View style={styles.section}>
+              <SectionHeader title={t('memory.rememberPreferences')} />
+              <Card padded={false}>
+                {TOGGLE_KEYS.map(({ key, labelKey }, i) => (
+                  <View
+                    key={key}
+                    style={[styles.toggleRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+                  >
+                    <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t(`memory.${labelKey}` as const)}</AppText>
+                    <Toggle
+                      value={toggles[key]}
+                      onValueChange={(v) => flipToggle(key, v)}
+                      accessibilityLabel={t(`memory.${labelKey}` as const)}
+                    />
+                  </View>
+                ))}
+              </Card>
+            </View>
+          </Reveal>
+
           {/* FR-11.4 privacy control — was unreachable; the API route existed. */}
-          <Pressable
-            onPress={confirmWipe}
-            disabled={wiping}
-            accessibilityRole="button"
-            accessibilityLabel={t('memory.forgetEverything')}
-            style={{ marginTop: 8, padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
-          >
-            {wiping
-              ? <ActivityIndicator size="small" color={theme.error} />
-              : <AppText style={{ color: theme.error, fontWeight: '700' }}>{t('memory.forgetEverything')}</AppText>}
-          </Pressable>
+          <Reveal index={4}>
+            <Button
+              label={t('memory.forgetEverything')}
+              variant="danger"
+              loading={wiping}
+              disabled={wiping}
+              onPress={confirmWipe}
+              style={styles.stretch}
+            />
+          </Reveal>
+
+          {loading ? (
+            <View
+              style={styles.skeleton}
+              accessibilityRole="progressbar"
+              accessibilityLabel={t('common.loadingContent')}
+              accessibilityState={{ busy: true }}
+            >
+              {[0, 1, 2].map((i) => (
+                <Card key={i} padded={false} style={styles.skeletonCard}>
+                  <Skeleton width="46%" height={14} />
+                  <Skeleton width="86%" height={16} />
+                  <Skeleton width="68%" height={14} />
+                </Card>
+              ))}
+            </View>
+          ) : null}
         </View>
       }
-      ListEmptyComponent={<EmptyState image={Illustrations.memoryEmpty} title={t('memory.nothingStoredYet')} />}
-      renderItem={({ item }) => {
+      ListEmptyComponent={
+        loading ? null : <EmptyState image={Illustrations.memoryEmpty} title={t('memory.nothingStoredYet')} />
+      }
+      renderItem={({ item, index }) => {
         const editing = editingId === item.id;
         return (
-          <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: item.pinned ? theme.ai : theme.border, gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                {item.pinned ? <Icon name="pin" size={16} color={theme.ai} /> : null}
-                <AppText style={{ color: theme.textSecondary, fontWeight: '600', textTransform: 'capitalize' }}>
-                  {item.pinned ? `${t('memory.pinned')} · ` : ''}{item.category.replace(/_/g, ' ')}
-                </AppText>
-              </View>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <Pressable onPress={() => togglePin(item)} accessibilityRole="button" accessibilityLabel={item.pinned ? t('memory.unpin') : t('memory.pin')}>
-                  <AppText style={{ color: theme.ai, fontWeight: '600' }}>{item.pinned ? t('memory.unpin') : t('memory.pin')}</AppText>
-                </Pressable>
-                {!editing ? (
-                  <Pressable onPress={() => startEdit(item)} accessibilityRole="button" accessibilityLabel={t('common.edit')}>
-                    <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('common.edit')}</AppText>
-                  </Pressable>
-                ) : null}
-                <Pressable onPress={() => remove(item)} accessibilityRole="button" accessibilityLabel={t('memory.forgetAction')}>
-                  <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('memory.forgetAction')}</AppText>
-                </Pressable>
-              </View>
-            </View>
-            {editing ? (
-              <View style={{ gap: 8 }}>
-                <TextInput
-                  value={draftText}
-                  onChangeText={setDraftText}
-                  multiline
-                  placeholder={t('memory.editPlaceholder')}
-                  placeholderTextColor={theme.textSecondary}
-                  style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, backgroundColor: theme.bg, color: theme.text, minHeight: 64 }}
-                />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {CATEGORIES.map((c) => (
-                    <Pressable key={c} onPress={() => setDraftCategory(c)} accessibilityRole="button" accessibilityLabel={c.replace(/_/g, ' ')} accessibilityState={{ selected: draftCategory === c }} style={[chip, draftCategory === c && chipActive]}>
-                      <AppText style={draftCategory === c ? { color: theme.onAi, fontWeight: '600' } : { color: theme.textSecondary }}>{c.replace(/_/g, ' ')}</AppText>
-                    </Pressable>
-                  ))}
+          <Reveal index={index} distance={8}>
+            <Card padded={false} style={styles.memoryCard}>
+              <View style={styles.memoryBody}>
+                <View style={styles.memoryHead}>
+                  <View style={styles.memoryKind}>
+                    {item.pinned ? <Icon name="pin" size={14} color={theme.ink} /> : null}
+                    <AppText style={[typeScale.captionStrong, { color: theme.textSecondary, textTransform: 'capitalize' }]}>
+                      {item.pinned ? `${t('memory.pinned')} · ` : ''}{item.category.replace(/_/g, ' ')}
+                    </AppText>
+                  </View>
+                  <View style={styles.memoryActions}>
+                    <MotionPressable
+                      onPress={() => togglePin(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.pinned ? t('memory.unpin') : t('memory.pin')}
+                      style={styles.wordAction}
+                    >
+                      <AppText style={[typeScale.captionStrong, { color: theme.ink }]}>{item.pinned ? t('memory.unpin') : t('memory.pin')}</AppText>
+                    </MotionPressable>
+                    {!editing ? (
+                      <MotionPressable
+                        onPress={() => startEdit(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('common.edit')}
+                        style={styles.wordAction}
+                      >
+                        <AppText style={[typeScale.captionStrong, { color: theme.ink }]}>{t('common.edit')}</AppText>
+                      </MotionPressable>
+                    ) : null}
+                    <MotionPressable
+                      onPress={() => remove(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('memory.forgetAction')}
+                      style={styles.wordAction}
+                    >
+                      <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('memory.forgetAction')}</AppText>
+                    </MotionPressable>
+                  </View>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Pressable
-                    onPress={() => void saveEdit()}
-                    disabled={savingEdit}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.save')}
-                    style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai, opacity: savingEdit ? 0.6 : 1 }}
-                  >
-                    <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{savingEdit ? t('common.saving') : t('common.save')}</AppText>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setEditingId(null)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.cancel')}
-                    style={{ padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border }}
-                  >
-                    <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('common.cancel')}</AppText>
-                  </Pressable>
-                </View>
+                {editing ? (
+                  <View style={styles.editForm}>
+                    <TextInput
+                      value={draftText}
+                      onChangeText={setDraftText}
+                      multiline
+                      placeholder={t('memory.editPlaceholder')}
+                      placeholderTextColor={theme.textSecondary}
+                      style={[
+                        styles.editField,
+                        { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
+                      ]}
+                    />
+                    <View style={styles.chipRow}>
+                      {CATEGORIES.map((c) => (
+                        <Tag key={c} label={c.replace(/_/g, ' ')} selected={draftCategory === c} onPress={() => setDraftCategory(c)} />
+                      ))}
+                    </View>
+                    <View style={styles.editActions}>
+                      <Button
+                        label={savingEdit ? t('common.saving') : t('common.save')}
+                        variant="support"
+                        loading={savingEdit}
+                        small
+                        onPress={() => void saveEdit()}
+                        disabled={savingEdit}
+                        style={styles.flex}
+                      />
+                      <Button
+                        label={t('common.cancel')}
+                        variant="outline"
+                        small
+                        onPress={() => setEditingId(null)}
+                        style={styles.flex}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <AppText style={[typeScale.body, { color: theme.text }]}>
+                    {item.text ?? '(recalled) '}{item.recipeId ? `· recipe ${item.recipeId.slice(0, 8)}` : ''}
+                  </AppText>
+                )}
               </View>
-            ) : (
-              <AppText style={{ color: theme.text }}>{item.text ?? '(recalled) '}{item.recipeId ? `· recipe ${item.recipeId.slice(0, 8)}` : ''}</AppText>
-            )}
-          </View>
+            </Card>
+          </Reveal>
         );
       }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
@@ -373,4 +471,42 @@ const chip = { borderRadius: 999, borderWidth: 1, borderColor: theme.border, bac
   );
 }
 
-
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: spacing[4], paddingBottom: spacing[8], gap: spacing[3] },
+  header: { gap: spacing[6] },
+  heading: { gap: spacing[1] },
+  recallRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  recallField: { flex: 1 },
+  results: { gap: spacing[2] },
+  result: { padding: spacing[4], borderRadius: radius.card, borderWidth: 1, gap: spacing[2] },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  reasonChip: { paddingHorizontal: spacing[2], paddingVertical: 2, borderRadius: radius.control },
+  clear: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  section: { gap: spacing[3] },
+  toggleRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 56, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  errorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    padding: spacing[3], borderRadius: radius.control, borderWidth: 1,
+  },
+  stretch: { alignSelf: 'stretch' },
+  memoryCard: { marginBottom: spacing[2] },
+  memoryBody: { padding: spacing[4], gap: spacing[2] },
+  memoryHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  memoryKind: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], flex: 1 },
+  memoryActions: { flexDirection: 'row', gap: spacing[3] },
+  wordAction: { minHeight: 44, justifyContent: 'center' },
+  editForm: { gap: spacing[2] },
+  editField: {
+    minHeight: 72, borderWidth: 1, borderRadius: radius.control,
+    paddingHorizontal: spacing[3], paddingVertical: spacing[2], textAlignVertical: 'top',
+    ...typeScale.body,
+  },
+  editActions: { flexDirection: 'row', gap: spacing[2] },
+  flex: { flex: 1 },
+  skeleton: { gap: spacing[3] },
+  skeletonCard: { padding: spacing[4], gap: spacing[2] },
+});

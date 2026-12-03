@@ -109,9 +109,6 @@ importRoutes.get('/', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const tier = await resolveTier(db, user.id);
-  await consumeQuota(db, user.id, 'importsCount', PLANS[tier].socialImportsPerMonth, 'monthly', 'pro');
-
   const body = c.get('validated') as { kind: 'url' | 'text' | 'media'; url?: string; text?: string; mediaUploadId?: string; mediaDataUrl?: string };
 
   // PRD §11 ingestion-health tile: a share reached the API (dedupe outcome is
@@ -145,27 +142,12 @@ importRoutes.get('/', async (c) => {
     }
   }
 
-  // FR-1.3 needs-review gate: when the import would push the caller past their
-  // quota we still save the item but flag it for manual confirmation so nothing
-  // is silently dropped (docs/09 §6 acceptance).
-  const monthlyCap = PLANS[tier].socialImportsPerMonth;
-  if (monthlyCap !== -1) {
-    const used = await db.query.usageCounters.findFirst({
-      where: (u, { and, eq }) => and(eq(u.userId, user.id), eq(u.periodKind, 'monthly')),
-      columns: { importsCount: true },
-    });
-    if ((used?.importsCount ?? 0) >= monthlyCap) {
-      return c.json(
-        {
-          importId: null,
-          status: 'needs_review' as const,
-          reason: 'quota_exceeded',
-          details: { limit: monthlyCap, used: used?.importsCount ?? 0, upgradePlan: tier === 'free' ? 'pro' : 'ai_pro_plus' },
-        },
-        402,
-      );
-    }
-  }
+  // Charge the import quota only after dedupe (FR-1.4: a re-share must not
+  // burn a credit). consumeQuota atomically refuses at the cap with the
+  // standard 402 envelope — the old pre-check ran after the counter had
+  // already incremented, so the LAST allowed import was rejected too.
+  const tier = await resolveTier(db, user.id);
+  await consumeQuota(db, user.id, 'importsCount', PLANS[tier].socialImportsPerMonth, 'monthly', 'pro');
 
   const importId = crypto.randomUUID();
   await db.insert(s.imports).values({

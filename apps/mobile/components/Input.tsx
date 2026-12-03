@@ -22,11 +22,18 @@ export default function Input({
 }: InputProps) {
   const theme = useTheme();
   const borderColor = error ? theme.error : theme.border;
+  // `style` lands on the BOX, not on the text.
+  //
+  // It used to go to the inner TextInput, so `style={{ flex: 1 }}` — which is
+  // how every side-by-side field row asks for an equal column — sized the text
+  // inside an auto-width box instead of the box itself. Three fields then grew
+  // to their placeholder width and ran off the right edge of every phone.
+  // Layout belongs to the wrapper; typography stays on the input.
   const field = (
-    <View style={[styles.wrapper, { backgroundColor: theme.surfaceMuted, borderColor }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }]}>
+    <View style={[styles.wrapper, { backgroundColor: theme.surfaceMuted, borderColor }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }, style]}>
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       <TextInput
-        style={[styles.input, { color: theme.text }, style]}
+        style={[styles.input, { color: theme.text }]}
         placeholderTextColor={placeholderTextColor ?? theme.textSecondary}
         multiline={multiline}
         {...props}
@@ -47,7 +54,7 @@ export default function Input({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 48, borderRadius: radius.input, borderWidth: 1,
+    height: 48, borderRadius: radius.control, borderWidth: 1,
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: spacing[3], gap: spacing[2],
   },

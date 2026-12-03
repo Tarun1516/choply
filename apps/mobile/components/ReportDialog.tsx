@@ -76,7 +76,7 @@ export default function ReportDialog({
                   style={{
                     paddingHorizontal: 12,
                     paddingVertical: 8,
-                    borderRadius: 999,
+                    borderRadius: 10,
                     borderWidth: 1,
                     borderColor: selected ? theme.primary : theme.border,
                     backgroundColor: selected ? theme.primarySoft : theme.surface,
@@ -103,7 +103,7 @@ export default function ReportDialog({
             style={{
               borderWidth: 1,
               borderColor: theme.border,
-              borderRadius: 12,
+              borderRadius: 10,
               padding: 12,
               backgroundColor: theme.surfaceMuted,
               color: theme.text,

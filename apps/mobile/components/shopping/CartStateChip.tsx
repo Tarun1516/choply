@@ -46,7 +46,7 @@ export default function CartStateChip({ state }: { state: CartState }) {
     <View
       style={{
         alignSelf: 'flex-start',
-        borderRadius: 999,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: color,
         backgroundColor: theme.surfaceMuted,

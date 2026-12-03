@@ -25,11 +25,13 @@ export interface RateLimitOptions {
 export function rateLimit(opts: RateLimitOptions = {}): MiddlewareHandler<{ Bindings: Env }> {
   const stage = opts.stage ?? 'pre';
   return async (c, next) => {
-    // A missing KV binding is a deployment misconfiguration, not an abusive
-    // caller — shed the limiter (with a loud log) rather than 500 every
-    // request. Actual over-limit calls still fail closed below.
-    if (!c.env.RATE_LIMIT_KV) {
-      console.error('[rateLimit] RATE_LIMIT_KV binding missing — limiter disabled for this request');
+    // Cloudflare's native rate-limit binding is atomic at the edge and is the
+    // authoritative ceiling when configured. KV remains the per-plan counter
+    // (and the local/dev fallback). A missing binding is a deployment
+    // misconfiguration, not an abusive caller: use whichever limiter exists,
+    // and only shed the limiter when neither is present.
+    if (!c.env.RATE_LIMIT_KV && !c.env.RATE_LIMITER) {
+      console.error('[rateLimit] no RATE_LIMIT_KV or RATE_LIMITER binding — limiter disabled for this request');
       await next();
       return;
     }
@@ -52,10 +54,25 @@ export function rateLimit(opts: RateLimitOptions = {}): MiddlewareHandler<{ Bind
     const slot = Math.floor(now / window);
     const kvKey = `rl:${key}:${slot}`;
 
-    const count = Number((await c.env.RATE_LIMIT_KV.get(kvKey)) ?? 0);
-    const remaining = Math.max(0, rpm - count);
     const reset = (slot + 1) * window;
 
+    // Hard ceiling: one atomic edge decision even when several isolates handle
+    // the same key concurrently. The binding's configured limit is deployment
+    // policy; the per-plan KV counter below is the exact product limit.
+    if (c.env.RATE_LIMITER) {
+      const { success } = await c.env.RATE_LIMITER.limit({ key });
+      if (!success) {
+        const retryAfter = Math.max(1, reset - now);
+        c.header('X-RateLimit-Limit', String(rpm));
+        c.header('X-RateLimit-Remaining', '0');
+        c.header('X-RateLimit-Reset', String(reset));
+        c.header('Retry-After', String(retryAfter));
+        throw err.rateLimited(retryAfter);
+      }
+    }
+
+    const count = c.env.RATE_LIMIT_KV ? Number((await c.env.RATE_LIMIT_KV.get(kvKey)) ?? 0) : 0;
+    const remaining = Math.max(0, rpm - count);
     c.header('X-RateLimit-Limit', String(rpm));
     c.header('X-RateLimit-Remaining', String(remaining));
     c.header('X-RateLimit-Reset', String(reset));
@@ -69,7 +86,9 @@ export function rateLimit(opts: RateLimitOptions = {}): MiddlewareHandler<{ Bind
     // KV expiration must be ≥60s in the future (Cloudflare + Miniflare
     // enforce this): pad past the window edge. Key includes the slot so the
     // extra TTL never leaks counts across windows.
-    await c.env.RATE_LIMIT_KV.put(kvKey, String(count + 1), { expiration: reset + 60 });
+    if (c.env.RATE_LIMIT_KV) {
+      await c.env.RATE_LIMIT_KV.put(kvKey, String(count + 1), { expiration: reset + 60 });
+    }
     await next();
   };
 }

@@ -16,7 +16,6 @@
 import { storageGet, storageSet, storageDelete } from './storage';
 
 const CACHE_PREFIX = 'choply.offlineCache.';
-const LWW_PREFIX = 'choply.lww.';
 const LWW_QUEUE_KEY = 'choply.lww.queue';
 
 export interface CachedEntry<T> {

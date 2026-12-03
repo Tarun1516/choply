@@ -100,9 +100,6 @@ function buildApp(db: DbClient | null) {
 
 function baseEnv() {
   return {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon',
-    SUPABASE_JWT_SECRET: 'secret',
     R2_PUBLIC_BASE: 'https://r2.example',
     RATE_LIMIT_KV: kv(),
     IDEMPOTENCY_KV: kv(),
@@ -179,7 +176,10 @@ describe('invites lifecycle', () => {
     expect(invalid.status).toBe(400);
     const senderApp = buildApp(
       makeDb(
-        { workspaceMembers: q({ workspaceId: WS_ID, userId: USER, roleKey: 'owner' }) },
+        {
+          workspaceMembers: q({ workspaceId: WS_ID, userId: USER, roleKey: 'owner' }),
+          workspaces: q({ id: WS_ID, ownerId: USER }),
+        },
         { insert: [{ id: INVITE_ID, expiresAt: new Date() }] },
       ),
     );
@@ -190,6 +190,20 @@ describe('invites lifecycle', () => {
     );
     expect(res.status).toBe(201);
     expect(((await res.json()) as Record<string, any>).inviteId).toBe(INVITE_ID);
+  });
+
+  it('an admin cannot invite an owner (403 privilege escalation)', async () => {
+    const db = makeDb({
+      workspaceMembers: q({ workspaceId: WS_ID, userId: USER, roleKey: 'admin' }),
+      workspaces: q({ id: WS_ID, ownerId: OTHER }),
+    });
+    const app = buildApp(db);
+    const res = await app.request(
+      `/workspaces/${WS_ID}/invites`,
+      { ...json({ email: 'friend@x.com', role: 'owner' }), headers: { ...wsHeaders, 'Content-Type': 'application/json' } },
+      baseEnv(),
+    );
+    expect(res.status).toBe(403);
   });
 
   it('non-members cannot invite (403)', async () => {
@@ -231,6 +245,15 @@ describe('invites lifecycle', () => {
     expect(gone.status).toBe(204);
   });
 
+  it('resend/revoke require membership in the invite workspace', async () => {
+    const invite = { id: INVITE_ID, workspaceId: WS_ID, email: 'f@x.com', status: 'pending' };
+    const stranger = buildApp(makeDb({ workspaceInvites: q(invite), workspaceMembers: q(null) }));
+    const resend = await stranger.request(`/workspaces/invites/${INVITE_ID}/resend`, { method: 'POST' }, baseEnv());
+    expect(resend.status).toBe(403);
+    const revoke = await stranger.request(`/workspaces/invites/${INVITE_ID}`, { method: 'DELETE' }, baseEnv());
+    expect(revoke.status).toBe(403);
+  });
+
   it('revoke resolves pending invites with 204 and 409s resolved ones', async () => {
     const pending = buildApp(
       ownerDb({ workspaceInvites: q({ id: INVITE_ID, workspaceId: WS_ID, email: 'f@x.com', status: 'pending' }) } as Record<string, unknown>),
@@ -242,6 +265,25 @@ describe('invites lifecycle', () => {
     );
     const conflict = await done.request(`/workspaces/invites/${INVITE_ID}`, { method: 'DELETE', headers: { 'X-Workspace-Id': WS_ID } }, baseEnv());
     expect(conflict.status).toBe(409);
+  });
+});
+
+describe('join requests', () => {
+  const REQ_ID = '323e4567-e89b-42d3-a456-426614174000';
+
+  it('decline requires members.approve in the request workspace', async () => {
+    const req = { id: REQ_ID, workspaceId: WS_ID, requesterId: OTHER, status: 'pending' };
+    const stranger = buildApp(makeDb({ workspaceJoinRequests: q(req), workspaceMembers: q(null) }));
+    const denied = await stranger.request(`/workspaces/join-requests/${REQ_ID}/decline`, { method: 'POST' }, baseEnv());
+    expect(denied.status).toBe(403);
+
+    const owner = buildApp(makeDb({
+      workspaceJoinRequests: q(req),
+      workspaceMembers: q({ workspaceId: WS_ID, userId: USER, roleKey: 'owner' }),
+      workspaceRoles: q(null),
+    }));
+    const ok = await owner.request(`/workspaces/join-requests/${REQ_ID}/decline`, { method: 'POST' }, baseEnv());
+    expect(ok.status).toBe(204);
   });
 });
 

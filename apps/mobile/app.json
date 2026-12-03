@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#DDF4C6"
+      "backgroundColor": "#FFF6F6"
     },
     "assetBundlePatterns": [
       "assets/**/*"
@@ -36,7 +36,7 @@
       "package": "app.choply",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#DDF4C6"
+        "backgroundColor": "#DB1A1A"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -115,30 +115,26 @@
       "expo-image-picker",
       "expo-notifications",
       "expo-splash-screen",
-      "@clerk/expo"
+      "@clerk/expo",
+      "expo-video",
+      "./plugins/withCertPinning"
     ],
     "extra": {
       "router": {
         "origin": false
       },
-      "certPins": {
-        "api": {
-          "domain": "api.choply.app",
-          "pins": [
-            "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-            "sha256/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
-          ]
-        },
-        "powersync": {
-          "domain": "sync.choply.app",
-          "pins": [
-            "sha256/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC="
-          ]
-        },
-        "_howTo": "PLACEHOLDERS \u2014 do NOT invent SHA pins. After the prod domain/TLS cert is live, run scripts/extract-cert-pins.sh <domain> [port] (openssl s_client -> SPKI sha256) and replace each AAAA/BBBB/CCCC entry with the printed sha256/... lines (leaf = primary, intermediate = backup), per docs/CERT_PINS.md rotation procedure. Keep enforceInProdOnly until pins are verified on device."
-      },
       "revenuecat": {
         "apiKey": "M6_REVENUECAT_STUB_KEY"
+      },
+      "certPinning": {
+        "hosts": [],
+        "pins": [],
+        "expiration": "2027-01-09",
+        "cleartextHosts": [
+          "localhost",
+          "10.0.2.2"
+        ],
+        "enabled": false
       }
     },
     "web": {

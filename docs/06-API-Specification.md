@@ -1,7 +1,7 @@
 # Choply — API Specification
 
-> **Base URL:** `https://api.choply.app/v1` · **Deep links / public web:** `https://choply.app` (e.g. `https://choply.app/r/{token}`)
-> **Stack binding:** Hono on Cloudflare Workers in front of Supabase (Postgres + Auth + Realtime + Storage + pgvector). Long pipelines on Trigger.dev; fan-out on BullMQ. Live sessions over LiveKit + Gemini Live. See `03-Tech-Stack.md`.
+> **Base URL (local):** `http://localhost:8790/v1` · **Deep links / public web (local):** `http://localhost:8081` (e.g. `http://localhost:8081/r/{token}`)
+> **Stack binding:** Hono on Cloudflare Workers with Neon Postgres + pgvector, Clerk auth and R2 storage. Long pipelines on Trigger.dev; fan-out on BullMQ. Live sessions over LiveKit + Gemini Live. See `03-Tech-Stack.md`.
 > **Conventions:** every requirement traces to a PRD `FR-x.y` ID and every gate to PRD §9. Table names below are canonical snake_case plurals (pending `05-Data-Model.md`; if that file later diverges, `05` wins and this doc is updated).
 
 ---
@@ -40,7 +40,7 @@ IDs are `uuid` v7 rendered as strings. All timestamps are RFC 3339 UTC (`2026-07
 - Dates in query params are RFC 3339 or `YYYY-MM-DD` where stated.
 
 ### 1.2 Authentication
-- **JWT Bearer** on every endpoint except public ones (§2.9 public view, §4 webhooks): `Authorization: Bearer <access_token>`. _(Reconciled in `adr/0012-clerk-auth.md`: the deployed IdP is **Clerk**, not Supabase Auth — RS256 access tokens verified against Clerk JWKS; same bearer contract, same middleware.)_
+- **JWT Bearer** on every endpoint except public ones (§2.9 public view, §4 webhooks): `Authorization: Bearer <access_token>`. _(The deployed IdP is **Clerk** — RS256 access tokens verified against Clerk JWKS; same bearer contract, same middleware.)_
 - Tokens expire in 1h; clients refresh via `POST /auth/refresh` (Clerk client-SDK call; the API never proxies refresh tokens).
 - Webhook endpoints use provider signatures instead (§4), never user JWTs.
 - Downstream of the JWT boundary, the internal `profiles.id` UUID — never the raw Clerk `sub` — is what reaches SQL (`adr/0013-rls-session-variable.md`).
@@ -127,16 +127,12 @@ Field-table types: `string`, `uuid`, `int`, `number`, `bool`, `iso8601`, `enum{.
 
 ### 2.1 Auth & Profile
 
-#### POST /auth/refresh
-Supabase passthrough — exchanges a refresh token for a new access/refresh pair.
-| Auth: none | Gate: none |
+#### Auth refresh
 
-| Field | Type | Notes |
-|---|---|---|
-| `refreshToken` | string | Supabase refresh token |
-
-→ `200 { accessToken, refreshToken, expiresIn, user: { id, email } }` · Errors: `AUTH_INVALID_TOKEN`.
-*Notes:* thin proxy so mobile uses one base URL; all other Auth flows (OAuth, magic link, phone OTP) talk to the IdP directly from the client SDK. _(Reconciled: the SDK is **Clerk** — `@clerk/expo` / `@clerk/clerk-js`; see `adr/0012-clerk-auth.md`.)_
+There is no server-side refresh endpoint. `@clerk/expo` refreshes the Clerk
+session in the client SDK; the API only verifies the resulting RS256 access
+token. The legacy `/auth/refresh` proxy was deleted with the former auth
+provider.
 
 #### GET /me
 | Auth: user | Gate: none |
@@ -316,7 +312,7 @@ Manual complete/skip (FR-3.7 — ticks also arrive over LiveKit data channel; th
 |---|---|---|
 | `status` | enum{done,skipped,active} | |
 
-→ `200 SessionTask`. Broadcast to Supabase Realtime channel `partner:{sessionId}`.
+→ `200 SessionTask`. Visible via the authorised partner-session polling endpoints.
 
 #### GET /partner/sessions
 History (FR-3.11 cook history). `?from&to` + cursor. → `200 { data: [{ id, recipeId, title, startedAt, minutesUsed, status, rating? }] }`.
@@ -479,13 +475,13 @@ Explicit recheck (FR-5.3): quantity **and** quality/expiry per ingredient. → `
 | `expiresAt?` | iso8601 | |
 | `recipientPublicKey?` | string(b64) | When set, server stores the client-computed Curve25519 DEK box for E2E recipients (FR-6.3) |
 
-→ `201 { token, url: "https://choply.app/r/{token}", permission, expiresAt? }`. Errors: `ENTITLEMENT_LIMIT`, `VAULT_KEY_MISSING` (vault recipe without wrapped key).
+→ `201 { token, url: "http://localhost:8081/r/{token}", permission, expiresAt? }`. Errors: `ENTITLEMENT_LIMIT`, `VAULT_KEY_MISSING` (vault recipe without wrapped key).
 
 #### GET /share-links/:token — owner's management view → `200 { token, recipeId, permission, state: enum{active,revoked,expired}, createdAt, expiresAt? }`.
 #### DELETE /share-links/:token — revoke → `204` (subsequent fetches `410 LINK_REVOKED`).
 
 #### GET /public/r/:token
-**Public** (no auth) read-only web view backing `https://choply.app/r/{token}` (FR-6.1, web viewer in scope).
+**Public** (no auth) read-only web view backing `http://localhost:8081/r/{token}` locally (FR-6.1, web viewer in scope).
 → `200 { recipe: PublicRecipe, permission, cookTogetherAvailable: bool }`. Non-vault recipes render server-side; vault recipes return `{ encrypted: true, envelope }` and decryption happens client-side with the key fragment in the URL. Errors: `LINK_REVOKED`, `LINK_EXPIRED`, `NOT_FOUND`. Aggressively rate-limited (§5.3).
 
 #### POST /cook-together
@@ -498,7 +494,7 @@ Host a shared session (FR-6.2): host runs a Partner session; participants get li
 → `201 { id, sessionId, joinCode, realtimeChannel: "cook:{id}" }`.
 
 #### POST /cook-together/:id/join
-`{ joinCode }` (or valid share token) → `200 { realtimeChannel, supabaseRealtimeToken, state: { tasks, timers, currentPosition } }`. Errors: `NOT_FOUND`, `AUTH_FORBIDDEN`.
+`{ joinCode }` (or valid share token) → `200 { realtimeChannel, state: { tasks, timers, currentPosition } }`. Errors: `NOT_FOUND`, `AUTH_FORBIDDEN`. Clients poll `GET /cook-together/:id/state` with their Clerk token; there is no third-party realtime token.
 
 ---
 
@@ -631,8 +627,8 @@ Purchase add-on minutes/seats (store IAP via RevenueCat receipt or Razorpay orde
 
 Three transports; the app multiplexes all three.
 
-### 3.1 Supabase Realtime (Postgres CDC channels)
-Channel naming: `{domain}:{scopeId}` where scopeId = `user:{userId}` (personal) or `ws:{workspaceId}` (workspace). Auth via Supabase Realtime JWT; RLS applies to subscribed tables.
+### 3.1 Polling contracts
+Channel-like keys are `{domain}:{scopeId}` where scopeId = `user:{userId}` (personal) or `ws:{workspaceId}` (workspace). Clients poll the authorised REST endpoints with their Clerk token; RLS applies on every read. There is no third-party realtime provider.
 
 | Channel | Tables / events | Payload (camelCase) |
 |---|---|---|
@@ -685,7 +681,7 @@ Rules: signature verification **before** parsing; all deliveries logged to `bill
 
 ### 5.1 Middleware order (every authenticated route, Hono)
 ```
-requestId → rateLimit → authn (Supabase JWT)
+requestId → rateLimit → authn (Clerk JWT)
           → workspaceRole (X-Workspace-Id membership + permission)
           → entitlement (plan gate + usage counter, PRD §9)
           → idempotency (where required)
@@ -695,7 +691,7 @@ requestId → rateLimit → authn (Supabase JWT)
 Failure short-circuits with the §1.9 error model. Entitlement checks read the **same typed constants** as `GET /billing/entitlements` (`packages/shared/constants/plans.ts`) — single source of truth.
 
 ### 5.2 RLS reliance
-Supabase Row-Level Security is the **second** enforcement layer (defense in depth) on all user tables: owner-based policies on personal tables, membership-based on workspace tables (`workspace_members` join), role permissions for mutations. The API connects as the end user (JWT passthrough) so RLS always evaluates with real identity; a service role is used only inside workers/webhooks. Member-role users are blocked server-side even if the UI bugs out (F7 acceptance). Full policies in `packages/db/rls/`.
+Postgres Row-Level Security is the **second** enforcement layer (defense in depth) on all user tables: owner-based policies on personal tables, membership-based on workspace tables (`workspace_members` join), role permissions for mutations. The API connects as the end user (JWT passthrough) so RLS always evaluates with real identity; a service role is used only inside workers/webhooks. Member-role users are blocked server-side even if the UI bugs out (F7 acceptance). Full policies in `packages/db/rls/`.
 
 ### 5.3 Rate-limit table (edge token buckets)
 

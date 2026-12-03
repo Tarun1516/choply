@@ -2,6 +2,7 @@
 // Response shapes mirror apps/api route handlers.
 import type { RecipeInput } from '@choply/shared';
 import { api } from './client';
+import { newIdempotencyKey } from './idempotency';
 import { loadMigrationPayload, runVaultMigration } from './vaultMigration';
 
 // ── me / profile ──
@@ -51,7 +52,7 @@ export function listCollections() {
 
 /** FR-1.7 — create a folder/collection. */
 export function createCollection(name: string, coverUrl?: string) {
-  return api.post<{ id: string; name: string }>('/recipes/collections', { name, ...(coverUrl ? { coverUrl } : {}) }, `coll-${Date.now()}`);
+  return api.post<{ id: string; name: string }>('/recipes/collections', { name, ...(coverUrl ? { coverUrl } : {}) }, newIdempotencyKey());
 }
 
 /** FR-1.7 — delete a collection (recipes themselves are untouched). */
@@ -239,25 +240,52 @@ export function listImports(status?: ImportStatusFilter) {
 
 /** Re-enqueue a failed/not-a-recipe import after manual fix (FR-1.3). */
 export function retryImport(id: string) {
-  return api.post<{ importId: string; status: string }>(`/imports/${id}/retry`, {}, `${id}-retry-${Date.now()}`);
+  return api.post<{ importId: string; status: string }>(`/imports/${id}/retry`, {}, newIdempotencyKey());
 }
 
 /** FR-1.3 manual fallback: save a failed/not-a-recipe import as an editable bookmark recipe. */
 export function bookmarkImport(id: string, title: string) {
-  return api.post<{ recipeId: string }>(`/imports/${id}/bookmark`, { title }, `${id}-bookmark-${Date.now()}`);
+  return api.post<{ recipeId: string }>(`/imports/${id}/bookmark`, { title }, newIdempotencyKey());
 }
 
 /** FR-1.7 bulk actions: delete / add-to-collection / remove-from-collection. */
-export function bulkRecipes(ids: string[], op: 'delete' | 'addToCollection' | 'removeFromCollection', collectionId?: string) {
-  return api.post<{ op: string; applied: number; skipped: string[] }>('/recipes/bulk', { ids, op, collectionId }, `bulk-${op}-${Date.now()}`);
+export function bulkRecipes(
+  ids: string[],
+  op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'addTag' | 'removeTag' | 'export',
+  collectionId?: string,
+  tags?: string[],
+) {
+  // FR-1.7: bulk export returns a portable JSON archive in `export`.
+  return api.post<{ op: string; applied: number; skipped: string[]; export?: { format: string; exportedAt: string; recipes: unknown[] } }>(
+    '/recipes/bulk',
+    { ids, op, collectionId, tags },
+    newIdempotencyKey(),
+  );
+}
+
+// ── auto-buy (FR-4.2) ──
+export interface AutobuySettings {
+  enabled: boolean;
+  perTransactionCapInr: number;
+  requireConfirmation: boolean;
+  defaultPaymentMethodId: string | null;
+  upiMandateId: string | null;
+}
+
+export function getAutobuySettings() {
+  return api.get<AutobuySettings>('/me/autobuy');
+}
+
+export function updateAutobuySettings(input: { enabled?: boolean; perTransactionCapInr?: number; requireConfirm?: boolean }) {
+  return api.patch<{ ok: true }>('/me/autobuy', input);
 }
 
 // ── pantry ──
 export interface PantryItem {
   id: string;
   name: string;
-  quantity: number;
-  unit: string;
+  /** Wire shape from pantry.ts toView(): quantity is an object, not a number. */
+  quantity: { value: number; unit: string };
   status: string;
   expiryDate: string | null;
   location: string;
@@ -404,7 +432,7 @@ export function consumePantry(id: string, value: number, unit = 'g') {
   return api.post<{ data: PantryItem[] }>(
     '/pantry/consume',
     { items: [{ pantryItemId: id, quantity: { value, unit } }] },
-    `consume-${id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    newIdempotencyKey(),
   );
 }
 
@@ -537,7 +565,7 @@ export function listWorkspaces() {
 
 /** type must be one of home|cloud_kitchen|hotel|restaurant (API enum). */
 export function createWorkspace(input: { name: string; type: 'home' | 'cloud_kitchen' | 'hotel' | 'restaurant' }) {
-  return api.post<{ id: string; name: string; type: string; plan: string; seats: number; role: string }>('/workspaces', input, `ws-${Date.now()}`);
+  return api.post<{ id: string; name: string; type: string; plan: string; seats: number; role: string }>('/workspaces', input, newIdempotencyKey());
 }
 
 /** FR-7.4 join-request discovery: search workspaces by name (no member/content leak). */
@@ -549,7 +577,7 @@ export function searchWorkspaces(name: string) {
 
 /** FR-7.4 send a join request to a workspace. */
 export function requestJoinWorkspace(id: string, message?: string) {
-  return api.post<{ requestId: string }>(`/workspaces/${id}/join-requests`, message ? { message } : {}, `jr-${id}-${Date.now()}`);
+  return api.post<{ requestId: string }>(`/workspaces/${id}/join-requests`, message ? { message } : {}, newIdempotencyKey());
 }
 
 /** FR-7.6 delete a workspace (Owner + typed name confirmation, 7-day soft-delete). */
@@ -705,7 +733,7 @@ export function listAgents() {
 
 /** NF8 (new_features.md): start an agent run (202) and poll its result. */
 export function startAgentRun(type: string, input: Record<string, unknown>) {
-  return api.post<{ runId: string; status: string }>(`/agents/${type}/runs`, { input }, `agent-${type}-${Date.now()}`);
+  return api.post<{ runId: string; status: string }>(`/agents/${type}/runs`, { input }, newIdempotencyKey());
 }
 export interface AgentRunDetail {
   id: string;
@@ -735,6 +763,16 @@ export interface ChannelBrief {
   role: string | null;
 }
 
+/**
+ * Channel directory (GET /channels).
+ *
+ * `search` is sent as `?q=` and matched **server-side**, case-insensitively,
+ * over channel name + description. The API trims the term, ignores an
+ * empty/whitespace-only value (so the listing is unchanged), and clamps it to
+ * 80 characters. Visibility is decided by the API (public channels, your own,
+ * and ones you belong to) — a keyword can never reach another cook's private
+ * channel.
+ */
 export function listChannels(search?: string, mineOnly = false) {
   const q = new URLSearchParams();
   if (search) q.set('q', search);
@@ -743,7 +781,7 @@ export function listChannels(search?: string, mineOnly = false) {
 }
 
  export function createChannel(input: { name: string; description?: string; visibility: string; coverUrl?: string }) {
-  return api.post<{ id: string; name: string; description: string | null; coverUrl: string | null; visibility: string }>('/channels', input, `ch-${Date.now()}`);
+  return api.post<{ id: string; name: string; description: string | null; coverUrl: string | null; visibility: string }>('/channels', input, newIdempotencyKey());
 }
 
 export function joinChannel(id: string) {
@@ -766,7 +804,7 @@ export function reportContent(input: {
   reason: ReportReason;
   details?: string;
 }) {
-  return api.post<{ reportId: string }>('/reports', input, `report-${input.targetId}-${Date.now()}`);
+  return api.post<{ reportId: string }>('/reports', input, newIdempotencyKey());
 }
 
 export function blockUser(userId: string) {
@@ -844,7 +882,7 @@ export function startPartnerSession(input: {
   dietaryTweaks?: string;
   frameMode?: FrameMode;
 }) {
-  return api.post<PartnerSession>('/partner/sessions', input, `ps-${Date.now()}`);
+  return api.post<PartnerSession>('/partner/sessions', input, newIdempotencyKey());
 }
 
 export function fetchPartnerSession(id: string) {
@@ -884,7 +922,7 @@ export interface PhaseTickResult {
   frameMode: FrameMode;
 }
 export function tickPartnerPhase(id: string) {
-  return api.post<PhaseTickResult>(`/partner/sessions/${id}/phase`, {}, `phase-${id}-${Date.now()}`);
+  return api.post<PhaseTickResult>(`/partner/sessions/${id}/phase`, {}, newIdempotencyKey());
 }
 
 /** FR-3.11 summary card — composed server-side from durable state on end. */
@@ -953,7 +991,7 @@ export function saveDraftRecipe(draft: VoiceDraft, voiceNoteId?: string) {
       source: { type: 'voice' },
       ...(voiceNoteId ? { voiceNoteId } : {}),
     },
-    `draft-${Date.now()}`,
+    newIdempotencyKey(),
   );
 }
 
@@ -1030,7 +1068,7 @@ export interface SessionTimer {
 
 /** Set a named timer — server persists; the sweep fires it (FR-3.8). */
 export function setSessionTimer(id: string, label: string, durationSec: number) {
-  return api.post<SessionTimer>(`/partner/sessions/${id}/timers`, { label, durationSec }, `tmr-${id}-${Date.now()}`);
+  return api.post<SessionTimer>(`/partner/sessions/${id}/timers`, { label, durationSec }, newIdempotencyKey());
 }
 
 export function cancelSessionTimer(id: string, timerId: string) {
@@ -1060,7 +1098,7 @@ export function replanSession(
   }>(
     `/partner/sessions/${id}/replan`,
     substitution,
-    `replan-${id}-${Date.now()}`,
+    newIdempotencyKey(),
   );
 }
 
@@ -1069,7 +1107,7 @@ export function requestNextStep(id: string, input?: { userNote?: string; confirm
   return api.post<{ guess: string; confidence: number; reasoning?: string; askFirst: boolean; insertedTaskOrder: number | null }>(
     `/partner/sessions/${id}/next-step`,
     input ?? {},
-    `nextstep-${id}-${Date.now()}`,
+    newIdempotencyKey(),
   );
 }
 
@@ -1087,7 +1125,7 @@ export async function checkSessionFrame(id: string, frameBase64: string): Promis
 
 /** FR-10.1 serving prediction. */
 export function predictServings(recipeId: string) {
-  return api.post<{ serves: number; basis: string }>(`/recipes/${recipeId}/predict-servings`, {}, `pred-${recipeId}-${Date.now()}`);
+  return api.post<{ serves: number; basis: string }>(`/recipes/${recipeId}/predict-servings`, {}, newIdempotencyKey());
 }
 
 // ── cook-together chat (FR-6.2, B6.1) ──
@@ -1119,7 +1157,7 @@ export function listCookTogetherMessages(sessionId: string, opts?: { limit?: num
 
 /** Append a chat message (server stamps sender + createdAt). */
 export function postCookTogetherMessage(id: string, body: string) {
-  return api.post<CookTogetherMessage>(`/cook-together/${id}/messages`, { body }, `ctm-${id}-${Date.now()}`);
+  return api.post<CookTogetherMessage>(`/cook-together/${id}/messages`, { body }, newIdempotencyKey());
 }
 
 /** FR-6.2 shared live state: host's task list, timers and step position
@@ -1139,13 +1177,13 @@ export function startCookTogether(sessionId: string) {
   return api.post<{ id: string; sessionId: string; joinCode: string; realtimeChannel: string }>(
     '/cook-together',
     { sessionId },
-    `ct-${sessionId}-${Date.now()}`,
+    newIdempotencyKey(),
   );
 }
 
 /** FR-6.2 join a shared session with its id + join code. */
 export function joinCookTogether(id: string, joinCode: string) {
-  return api.post<{ realtimeChannel: string }>(`/cook-together/${id}/join`, { joinCode }, `ctj-${id}-${Date.now()}`);
+  return api.post<{ realtimeChannel: string }>(`/cook-together/${id}/join`, { joinCode }, newIdempotencyKey());
 }
 
 /** FR-7.6 ownership transfer (ADR-0008 password re-auth). */
@@ -1181,7 +1219,7 @@ export interface RazorpayOrder {
 export function createRazorpayOrder(planTier: 'pro' | 'ai_pro_plus' | 'team', term: 'monthly' | 'yearly') {
   // The API returns order details; checkout completes on Razorpay's hosted
   // page (payment.captured webhook then grants the subscription).
-  return api.post<RazorpayOrder>('/billing/razorpay/order', { planTier, term }, `rzp-${Date.now()}`);
+  return api.post<RazorpayOrder>('/billing/razorpay/order', { planTier, term }, newIdempotencyKey());
 }
 
 /** Recurring plan checkout (UPI AutoPay / card e-mandate): creates a Razorpay
@@ -1200,7 +1238,7 @@ export interface RazorpaySubscription {
 }
 
 export function createRazorpaySubscription(planTier: 'pro' | 'ai_pro_plus' | 'team', term: 'monthly' | 'yearly') {
-  return api.post<RazorpaySubscription>('/billing/razorpay/subscription', { planTier, term }, `rzps-${Date.now()}`);
+  return api.post<RazorpaySubscription>('/billing/razorpay/subscription', { planTier, term }, newIdempotencyKey());
 }
 
 export interface SubscriptionView {
@@ -1347,7 +1385,7 @@ export function requestVoicePlayback(noteId: string) {
 
 /** Absolute URL for an API-relative media path (expo-av needs a full origin). */
 export function resolveApiUrl(relative: string): string {
-  const base = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787/v1';
+  const base = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8790/v1';
   const origin = base.replace(/\/v1\/?$/, '');
   return relative.startsWith('http') ? relative : `${origin}${relative}`;
 }
@@ -1652,7 +1690,7 @@ export function listPostComments(postId: string) {
 
 /** FR-12.1 comment on a post (community.ts). */
 export function addComment(postId: string, text: string) {
-  return api.post<{ id: string }>(`/posts/${postId}/comments`, { text }, `comment-${postId}-${Date.now()}`);
+  return api.post<{ id: string }>(`/posts/${postId}/comments`, { text }, newIdempotencyKey());
 }
 
 /** FR-12.1 like/unlike — idempotent per user (community.ts:533/546). */
@@ -1671,7 +1709,7 @@ export function unlikePost(postId: string) {
  */
 export async function recipeFromVoice(uri: string, mimeType = 'audio/m4a') {
   // §1.5: from-voice is job-enqueueing, so it requires an Idempotency-Key.
-  const idempotencyKey = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const idempotencyKey = newIdempotencyKey();
   const res = await api.requestRaw('/recipes/from-voice', {
     method: 'POST',
     headers: { 'Content-Type': mimeType, 'Idempotency-Key': idempotencyKey },

@@ -35,6 +35,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -59,7 +60,7 @@ function sqlFile(path: string): string {
   return readFileSync(resolve(dbDir, path), 'utf8');
 }
 
-/** Strip statements stock Postgres can't run (pgvector lives only on Supabase). */
+/** Strip statements stock Postgres can't run (pgvector is enabled on managed Postgres). */
 function patchSql(sql: string): string {
   return sql
     .replace(/vector\(3072\)/g, 'text')
@@ -270,4 +271,19 @@ describe('FORCE RLS does not recurse through our own SECURITY DEFINER helpers', 
       c.release();
     }
   });
+
+  // The production deploy path runs scripts/apply-rls.mjs after drizzle-kit
+  // migrate. It must be safe to run repeatedly (every deploy) and must fail if
+  // an RLS-enabled table has no policy. Run it twice against this database.
+  it('production RLS apply script is idempotent and verifies coverage', () => {
+    if (!available) return;
+    for (let i = 0; i < 2; i++) {
+      const out = execFileSync(process.execPath, ['scripts/apply-rls.mjs'], {
+        cwd: dbDir,
+        env: { ...process.env, DATABASE_URL: SUPER_URL },
+        encoding: 'utf8',
+      });
+      expect(out).toContain('[rls] 4 RLS policy files');
+    }
+  }, 60_000);
 });

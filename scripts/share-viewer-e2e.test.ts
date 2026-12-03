@@ -8,7 +8,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 import { randomUUID, generateKeyPairSync } from 'crypto';
 import { createServer } from 'http';
 
-const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8787}`;
+const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8790}`;
 const CLERK_ISSUER = 'https://local-stack.clerk.test';
 
 const { privateKeyPem, jwksJson } = (() => {
@@ -50,7 +50,7 @@ async function main() {
   await new Promise<void>((res) => jwksServer!.listen(0, '127.0.0.1', res));
   CLERK_JWKS_URL = `http://127.0.0.1:${(jwksServer.address() as { port: number }).port}/.well-known/jwks.json`;
   const { spawn } = await import('child_process');
-  stack = spawn('pnpm', ['tsx', 'scripts/local-stack.ts'], {
+  stack = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/local-stack.ts'], {
     cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
     env: { ...process.env, CLERK_ISSUER, CLERK_JWKS_URL, DATABASE_URL: '' },
   });

@@ -47,7 +47,7 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
         alignItems: 'center',
         gap: 12,
         padding: 16,
-        borderRadius: 12,
+        borderRadius: 10,
         backgroundColor: theme.surface,
         borderWidth: 1,
         borderColor: status === 'active' ? theme.ai : theme.border,
@@ -59,7 +59,7 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
           <Icon name={done ? 'check' : 'minus'} size={20} color={done ? theme.success : theme.warningText} />
         </View>
       ) : (
-        <AppText style={{ ...typeScale.bodyLarge, fontWeight: '700', width: 24, textAlign: 'center', color: theme.ai }}>
+        <AppText style={{ ...typeScale.bodyLarge, fontWeight: '600', width: 24, textAlign: 'center', color: theme.ai }}>
           {order}
         </AppText>
       )}

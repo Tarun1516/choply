@@ -10,17 +10,19 @@
 //     production path. Acceptance of unsigned assertions exists ONLY for unit
 //     tests and is gated behind `ALLOW_UNSIGNED_SAML_FOR_TESTS=1`.
 //
-// What it explicitly does NOT do (honest stub boundary):
-//   - Full XML-DSig cryptographic verification (canonicalization +
-//     RSA/ECDSA verify against the IdP cert). That lands with customer IdP
-//     onboarding together with the `xml-crypto` dependency; until then the
-//     route surfaces `signaturePresent` and refuses to mint sessions on
-//     signature-only trust. No certificates are hardcoded here — the IdP cert
-//     arrives via `SAML_IDP_CERT` env (PEM) and a missing cert surfaces as
-//     `SAML_NOT_CONFIGURED` (PROVIDER_ERROR envelope) rather than a bypass.
+// XML-DSig verification is real: `verifySamlSignature` canonicalizes SignedInfo
+// and checks the referenced Assertion digest with `xml-crypto` against the PEM in
+// `SAML_IDP_CERT`. A missing cert surfaces as `SAML_NOT_CONFIGURED`
+// (PROVIDER_ERROR envelope) rather than accepting an unverified assertion.
+//
+// Dependency note: `@xmldom/xmldom` 0.9 requires an explicit mimeType on
+// `parseFromString`; xml-crypto 6.4.0 omits it, so this repo carries a small
+// pnpm patch (patches/xml-crypto@6.4.0.patch) adding "text/xml". The 1 MB cap
+// and DTD/ENTITY rejection mitigate
+// the known 0.8.x parser advisories; see docs/qa/SECURITY-AUDIT.md (O-03).
 import { inflateRawSync } from 'node:zlib';
 import { SignedXml } from 'xml-crypto';
-import { DOMParser } from '@xmldom/xmldom';
+import { DOMParser, XMLSerializer, type Element as XmlElement } from '@xmldom/xmldom';
 import { err } from '../middleware/errors';
 
 /** Real XML-DSig verification: canonicalize + RSA/ECDSA verify over
@@ -63,6 +65,8 @@ export interface SamlValidationResult {
   /** Earliest expiry seen on the assertion (Conditions / SubjectConfirmation). */
   notOnOrAfter?: string;
   sessionIndex?: string;
+  /** Assertion ID; one-time replay guard at the callback when present. */
+  assertionId?: string;
 }
 
 export interface SamlValidationOptions {
@@ -74,6 +78,8 @@ export interface SamlValidationOptions {
   now?: Date;
   /** Expected audience (SP entity id). When set, enforced when present. */
   expectedAudience?: string;
+  /** Expected IdP entity id. Defaults to `SAML_IDP_ENTITY_ID` when set. */
+  expectedIssuer?: string;
   /** Allowed clock skew in seconds (default 300). */
   maxClockSkewSec?: number;
 }
@@ -154,10 +160,35 @@ export function validateSamlAssertion(
   if (!org) throw err.validation('org is required');
   if (!samlResponseB64) throw err.validation('samlResponse is required');
 
-  const xml = decodeSamlResponse(samlResponseB64);
+  let xml = decodeSamlResponse(samlResponseB64);
+  if (xml.length > 1_000_000) throw err.validation('SAMLResponse is too large');
+  // XXE: never let the parser see a DTD/entity declaration.
+  if (/<!DOCTYPE/i.test(xml) || /<!ENTITY/i.test(xml)) {
+    throw err.validation('SAMLResponse must not contain a DTD');
+  }
 
-  if (!xml.includes('<saml:Assertion') && !xml.includes('<Assertion')) {
-    throw err.validation('SAMLResponse is missing an Assertion element');
+  // XML Signature Wrapping defence: exactly ONE Assertion may be present.
+  // The verifier finds "a signature anywhere" while the claim regexes read
+  // the first match anywhere, so an unsigned sibling Assertion prepended to
+  // a legitimately signed one yielded attacker-controlled email/org. Claims
+  // below are parsed from this one Assertion subtree only.
+  let assertionXml: string;
+  let assertionId: string | undefined;
+  try {
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    const assertions: XmlElement[] = [];
+    const all = doc.getElementsByTagName('*');
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (el && el.localName === 'Assertion') assertions.push(el);
+    }
+    if (assertions.length === 0) throw err.validation('SAMLResponse is missing an Assertion element');
+    if (assertions.length > 1) throw err.validation('SAMLResponse contains multiple Assertions');
+    assertionXml = new XMLSerializer().serializeToString(assertions[0]!);
+    assertionId = assertions[0]?.getAttribute('ID') ?? undefined;
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith('SAMLResponse')) throw e;
+    throw err.validation('SAMLResponse is not valid XML');
   }
 
   const signaturePresent = SIG_RE.test(xml);
@@ -187,10 +218,12 @@ export function validateSamlAssertion(
     throw err.validation('SAML assertion signature verification failed');
   }
 
+  const claimsXml = assertionXml;
+
   // ── Time windows (Conditions + SubjectConfirmationData) ──
   const nowMs = (opts.now ?? new Date()).getTime();
   const skewMs = (opts.maxClockSkewSec ?? CLOCK_SKEW_SEC) * 1000;
-  const conditionsTag = xml.match(/<saml:Conditions([^>]*)>/);
+  const conditionsTag = claimsXml.match(/<saml:Conditions([^>]*)>/);
   if (conditionsTag) {
     const attrs = conditionsTag[1] ?? '';
     const notBefore = parseInstant(/NotBefore="([^"]+)"/.exec(attrs)?.[1], 'Conditions NotBefore');
@@ -202,7 +235,7 @@ export function validateSamlAssertion(
       throw err.validation('SAML assertion is expired (Conditions NotOnOrAfter has passed)');
     }
   }
-  const scdTag = xml.match(/<saml:SubjectConfirmationData([^>]*)\/?>/);
+  const scdTag = claimsXml.match(/<saml:SubjectConfirmationData([^>]*)\/?>/);
   if (scdTag) {
     const attrs = scdTag[1] ?? '';
     const notOnOrAfter = parseInstant(
@@ -217,17 +250,17 @@ export function validateSamlAssertion(
       throw err.validation('SAML assertion Recipient does not match this service provider');
     }
   }
-  const audience = xml.match(/<saml:Audience[^>]*>([\s\S]*?)<\/saml:Audience>/)?.[1]?.trim();
+  const audience = claimsXml.match(/<saml:Audience[^>]*>([\s\S]*?)<\/saml:Audience>/)?.[1]?.trim();
   if (opts.expectedAudience && audience && audience !== opts.expectedAudience) {
     throw err.validation('SAML assertion Audience does not match this service provider');
   }
 
   // ── Email: explicit attribute first, NameID fallback ──
   const emailMatch =
-    xml.match(
+    claimsXml.match(
       /<saml:Attribute[^>]*Name="(email|mail|urn:oid:0\.9\.2342\.19200300\.100\.1\.3)"[^>]*>[\s\S]*?<saml:AttributeValue[^>]*>([\s\S]*?)<\/saml:AttributeValue>/i,
     ) ??
-    xml.match(
+    claimsXml.match(
       /<saml:NameID[^>]*Format="urn:oasis:names:tc:SAML:1\.1:nameid-format:emailAddress"[^>]*>([\s\S]*?)<\/saml:NameID>/i,
     );
   const rawEmail = (emailMatch?.[2] ?? emailMatch?.[1] ?? '').trim();
@@ -236,7 +269,7 @@ export function validateSamlAssertion(
   }
 
   const attributes: Record<string, string> = {};
-  for (const m of xml.matchAll(ATTR_RE)) {
+  for (const m of claimsXml.matchAll(ATTR_RE)) {
     const name = m[1];
     const block = m[2] ?? '';
     const valMatch = block.match(/<saml:AttributeValue[^>]*>([\s\S]*?)<\/saml:AttributeValue>/);
@@ -245,9 +278,13 @@ export function validateSamlAssertion(
     }
   }
 
-  const issuer = xml.match(TAG_RE('Issuer'))?.[1]?.trim();
-  const nameId = xml.match(/<saml:NameID[^>]*>([\s\S]*?)<\/saml:NameID>/i)?.[1]?.trim();
-  const sessionIndex = /SessionIndex="([^"]+)"/.exec(xml)?.[1];
+  const issuer = claimsXml.match(TAG_RE('Issuer'))?.[1]?.trim();
+  const expectedIssuer = opts.expectedIssuer ?? process.env.SAML_IDP_ENTITY_ID;
+  if (expectedIssuer && issuer !== expectedIssuer) {
+    throw err.validation('SAML assertion Issuer does not match the configured IdP');
+  }
+  const nameId = claimsXml.match(/<saml:NameID[^>]*>([\s\S]*?)<\/saml:NameID>/i)?.[1]?.trim();
+  const sessionIndex = /SessionIndex="([^"]+)"/.exec(claimsXml)?.[1];
   const notOnOrAfter =
     /NotOnOrAfter="([^"]+)"/.exec(conditionsTag?.[0] ?? '')?.[1] ??
     /NotOnOrAfter="([^"]+)"/.exec(scdTag?.[0] ?? '')?.[1];
@@ -264,5 +301,6 @@ export function validateSamlAssertion(
     signaturePresent,
     ...(notOnOrAfter ? { notOnOrAfter } : {}),
     ...(sessionIndex ? { sessionIndex } : {}),
+    ...(assertionId ? { assertionId } : {}),
   };
 }

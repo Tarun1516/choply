@@ -8,7 +8,7 @@
 // authoritative on the server via the RevenueCat webhook (docs/06 §2.12) — the
 // client only ever initiates, it never grants entitlements. Key source:
 // EXPO_PUBLIC_REVENUECAT_KEY runtime env wins first, then app.json
-// extra.revenuecat.apiKey (same pattern as certPins); documented placeholders
+// extra.revenuecat.apiKey; documented placeholders
 // (e.g. M6_REVENUECAT_STUB_KEY) are treated as "not configured".
 type PurchasesPackage = {
   identifier: string;

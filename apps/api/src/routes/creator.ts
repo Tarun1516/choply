@@ -262,7 +262,7 @@ creatorRoutes.post('/purchases/:id/confirm', idempotency(), validate(creatorPurc
     throw err.validation('Order id does not match this purchase');
   }
   const { verifyRazorpaySignature } = await import('../lib/razorpay');
-  if (!verifyRazorpaySignature(body.razorpayOrderId, body.razorpayPaymentId, body.razorpaySignature, keySecret)) {
+  if (!(await verifyRazorpaySignature(body.razorpayOrderId, body.razorpayPaymentId, body.razorpaySignature, keySecret))) {
     throw err.forbidden('Payment signature verification failed');
   }
 

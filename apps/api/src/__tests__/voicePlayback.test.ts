@@ -11,7 +11,7 @@ import { requestId } from '../middleware/requestId';
 import { signVoiceToken } from '../lib/mediaSign';
 
 const OWNER = 'owner-user';
-const NOTE_ID = '22222222-2222-2222-2222-222222222222';
+const NOTE_ID = '22222222-2222-4222-8222-222222222222';
 const SECRET = 'test-media-signing-secret';
 
 interface FakeNote {

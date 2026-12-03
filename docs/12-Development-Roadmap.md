@@ -11,7 +11,7 @@
 1. **Walking skeleton first.** In the first 6 weeks one thin path works end-to-end on a real phone: auth → save a recipe manually → library renders from PowerSync → ONE Cooking Partner voice session against that recipe → hit the minute cap → RevenueCat paywall. Everything else hangs off this spine.
 2. **AI-cost guardrails before scale.** Minute metering, per-plan hard caps, and per-session cost telemetry (PRD §10) ship **with** the first Partner session in M2 — not retrofitted. No "unlimited" anything reaches users before caps do.
 3. **India-first.** Phone OTP auth, EN+HI AI voice first, Razorpay rails, quick-commerce deep links, Indic ingredient localization from the first pantry build. App-store policy and DPDP are launch gates, not afterthoughts.
-4. **Buy the commodity, build the moat.** Auth/DB/sync/billing = Supabase/PowerSync/RevenueCat. Engineering depth goes only into: ingestion quality (F1), the Partner session runtime (F3), and agent tool layer (F4).
+4. **Buy the commodity, build the moat.** Auth/DB/sync/billing = Neon/PowerSync/RevenueCat. Engineering depth goes only into: ingestion quality (F1), the Partner session runtime (F3), and agent tool layer (F4).
 5. **Ship gated, not perfect.** Every feature lands behind a remote feature flag; closed-beta cohorts see it first (§5).
 6. **FR traceability.** Every PR title carries FR IDs; CI checks the pattern. The phase tables below are the single source of truth for "what ships when."
 
@@ -28,9 +28,9 @@ Legend: **FR-x.y** = PRD requirement ID · **Exit criteria** are testable · **S
 | Scope | Detail |
 |---|---|
 | Monorepo | Turborepo + pnpm per `07-File-Structure.md`; `apps/mobile`, `apps/api`, `packages/shared` (Zod schemas), `packages/ui` |
-| Backend | Supabase project (Mumbai region), first migrations (profiles, recipes — plaintext phase), RLS enabled from table #1 (CI check, see 10-Security §3.3) |
+| Backend | Neon project (Mumbai region), first migrations (profiles, recipes — plaintext phase), RLS enabled from table #1 (CI check, see 10-Security §3.3) |
 | Sync | PowerSync instance + sync rules for `recipes`; TanStack Query wired |
-| Auth shell | Clerk (reconciled from Supabase Auth — adr/0012): phone OTP + Google + Apple; JWT verification middleware in Hono API |
+| Auth shell | Clerk (reconciled from Clerk — adr/0012): phone OTP + Google + Apple; JWT verification middleware in Hono API |
 | Design system | Tokens + core components per `11-Design-System.md` (NativeWind), light/dark, Ember Saffron / Curry Leaf Teal |
 | CI/CD | GitHub Actions: typecheck, lint, unit tests, security gates (gitleaks/semgrep/audit, 10-Security §8.2); EAS Build + internal distribution; EAS Update channel strategy |
 | Observability | Sentry + PostHog + structured API logs; analytics event envelope per PRD §11 |
@@ -218,7 +218,7 @@ Each session = one focused Cursor/Claude Code run (2–6h human-supervised). Rep
 |---|---|---|
 | Unit | Vitest (shared/utils, scaling engine, task compiler, entitlement math) | Every PR, from M0 |
 | Schema/RLS | pgTAP + RLS penetration suite (user A cannot read user B / Member cannot write / removed member post-rotation) | Every migration; hard gate in M5 |
-| API integration | Hono test client + Supabase local (supabase CLI) | Every API PR |
+| API integration | Hono test client + Neon local (Neon CLI) | Every API PR |
 | AI golden sets | `09-AI-System-Design.md` evals: 50-item extraction set (FR-1.2 ≥90% field accuracy), 5-recipe guided-cook suite (FR-3), 100-prompt discovery set (FR-2.1 refusal rate), 50-recipe scaling QA (FR-10.2), memory-recall set (FR-11.2) | Nightly from the phase that introduces the feature; regression budget: no metric may drop >2pp |
 | E2E mobile | **Maestro** (primary; AI-codegen friendly) — Detox only if Maestro flakes on LiveKit flows | Core flows from M1; full regression pre-launch |
 | Voice/session soak | Scripted 30-min Partner sessions on device farm; reconnect/kill chaos | Weekly from M2 |
@@ -249,9 +249,9 @@ Quality gates per phase = the phase's PRD acceptance criteria (§2 tables) + cra
 
 | Scale | Monthly infra | Composition |
 |---|---|---|
-| MVP (→1K MAU) | **$100–150** | Supabase Pro $25 + PowerSync $49 + Upstash ~$10 + Trigger.dev free + R2 pennies + EAS ~$45 (tech stack §5) |
+| MVP (→1K MAU) | **$100–150** | Neon $25 + PowerSync $49 + Upstash ~$10 + Trigger.dev free + R2 pennies + EAS ~$45 (tech stack §5) |
 | Closed→open beta (10K MAU) | **$400–700** | + PowerSync scale tier, Trigger.dev paid, Upstash growth, R2 ~$15, LiveKit starter |
-| Launch (50K MAU) | **$1,500–2,500** | Supabase compute add-on + PITR, LiveKit scale, worker autoscale |
+| Launch (50K MAU) | **$1,500–2,500** | Neon compute add-on + PITR, LiveKit scale, worker autoscale |
 | 100K MAU | **$2,500–4,500** | + read replicas, R2 ~$60/TB, observability tiers; still ≤ ₹4/user/mo |
 
 ### 6.2 AI COGS ramp (per tech stack §2.3: ~$0.12–0.15 audio-only / $0.30–0.75 vision per 10-min session)

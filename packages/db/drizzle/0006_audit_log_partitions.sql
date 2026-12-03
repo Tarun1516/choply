@@ -8,8 +8,8 @@
 -- auditPartitionSweep.job.ts), which creates the next two months and drops
 -- partitions past the per-plan retention policy.
 --
--- PROD PITR MANUAL STEP (Supabase, required before Enterprise launch):
---   1. In the Supabase dashboard → Database → Backups, enable Point-in-Time
+-- PROD PITR MANUAL STEP (Neon, required before Enterprise launch):
+--   1. In the Neon console → Project → Backups, enable Point-in-Time
 --      Recovery (paid tier). Confirm the recovery window covers the longest
 --      workspace retention promise (up to 7 years on Enterprise — this may
 --      require scheduled logical dumps to cold storage in addition to PITR,

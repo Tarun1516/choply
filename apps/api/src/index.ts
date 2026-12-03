@@ -2,18 +2,19 @@
 // requestId → rateLimit → authn → workspaceRole → entitlement → idempotency
 // → validate → handler. Do not reorder.
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { logger } from 'hono/logger';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
+import { bodyLimit } from 'hono/body-limit';
 import type { Env } from './env';
 import { getDb } from './db';
 import { requestId } from './middleware/requestId';
 import { rateLimit } from './middleware/rateLimit';
-import { certPin } from './middleware/certPin';
 import { auth } from './middleware/auth';
 import { workspaceRole } from './middleware/workspaceRole';
 import { entitlement } from './middleware/entitlement';
 import { sendError, ApiError, err } from './middleware/errors';
-import { authRoutes } from './routes/auth';
 import { meRoutes } from './routes/me';
 import { recipeRoutes } from './routes/recipes';
 import { importRoutes } from './routes/imports';
@@ -22,6 +23,7 @@ import { discoveryRoutes } from './routes/discovery';
 import { partnerRoutes } from './routes/partner';
 import { agentRoutes } from './routes/agents';
 import { shoppingRoutes } from './routes/shopping';
+import { connectionsRoutes } from './routes/connections';
 import { pantryRoutes } from './routes/pantry';
 import { calendarRoutes } from './routes/calendar';
 import { sharingRoutes, publicRoutes } from './routes/sharing';
@@ -48,19 +50,30 @@ import { opsRoutes } from './routes/ops';
 import { cookingIqRoutes } from './routes/cookingIq';
 
 const app = new Hono<{ Bindings: Env }>();
+// Security headers apply to JSON API responses too (Nuclei baseline found none
+// in the local stack). CSP is deliberately off: this origin serves JSON, not
+// HTML. CORP stays cross-origin because the mobile/web clients are separate
+// origins; HSTS is harmless on HTTP locally and correct at the edge.
+app.use('*', secureHeaders({
+  crossOriginEmbedderPolicy: 'require-corp',
+  crossOriginResourcePolicy: 'cross-origin',
+  contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"] },
+  permissionsPolicy: { camera: [], microphone: [], geolocation: [], payment: [], usb: [] },
+  referrerPolicy: 'no-referrer',
+  strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+  xFrameOptions: 'DENY',
+  xContentTypeOptions: 'nosniff',
+}));
 
 // Global CORS (browser clients only). Native apps send no Origin and are
-// unaffected. Web (Expo web at http://localhost:PORT, and the packaged
-// choply.app site) needs allowlisted origins or the browser blocks every
-// request with "Failed to fetch". Anything else gets no CORS headers → the
-// browser blocks it.
+// unaffected. Local Expo web is the only allowed browser origin until a real
+// site is deployed; anything else gets no CORS headers and the browser blocks it.
 app.use('*', cors({
   origin: (origin) => {
     if (!origin) return origin; // non-browser caller — no Origin header
     try {
       const { hostname } = new URL(origin);
       if (hostname === 'localhost' || hostname === '127.0.0.1') return origin;
-      if (hostname === 'choply.app' || hostname.endsWith('.choply.app')) return origin;
     } catch {
       /* fall through to block */
     }
@@ -70,8 +83,28 @@ app.use('*', cors({
   maxAge: 86400,
 }));
 
-// Global: request-id + JSON body size guard (§1.1/§1.4)
-app.use('*', requestId, logger(), certPin());
+// Global: request-id + body-size guards (§1.1/§1.4). Raw audio/image
+// uploads use dedicated routes with their own 10/25 MB caps; everything else
+// is JSON, and a 8 MB JSON ceiling stops an oversized body from reaching Zod
+// (the zod 3.x constrained-collection advisory is otherwise reachable).
+const MAX_BODY_BYTES = 32 * 1024 * 1024;
+const MAX_JSON_BYTES = 8 * 1024 * 1024;
+const tooLarge = (c: Context) =>
+  c.json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body too large', requestId: c.get('requestId') ?? 'unknown' } }, 413);
+app.use('*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: tooLarge }));
+app.use('*', async (c, next) => {
+  const ct = c.req.header('content-type') ?? '';
+  const len = Number(c.req.header('content-length') ?? 0);
+  if (ct.includes('application/json') && Number.isFinite(len) && len > MAX_JSON_BYTES) {
+    return tooLarge(c);
+  }
+  await next();
+});
+// Never log query strings: public media URLs carry a signed `?token=` that is
+// the whole authorisation for the route. A log drain / APM breadcrumb would
+// otherwise be a working 15-minute audio credential.
+const redactLog = (line: string) => console.log(line.replace(/\?[^\s]*/g, ''));
+app.use('*', requestId, logger(redactLog));
 app.use('*', async (c, next) => {
   const db = getDb(c.env);
   c.set('db', db);
@@ -79,6 +112,15 @@ app.use('*', async (c, next) => {
 });
 
 // ── Public routes (no auth) ──
+// Every public mount gets its own IP bucket. These routes previously had no
+// limiter at all, so webhook/SAML/share/media endpoints were free DoS targets
+// (the authenticated tree has pre+post buckets).
+app.use('/v1/billing/*', rateLimit({ bucket: 'billing-public', perPlanRpm: { free: 120 } }));
+app.use('/v1/public/*', rateLimit({ bucket: 'public-media', perPlanRpm: { free: 600 } }));
+app.use('/v1/webhooks/*', rateLimit({ bucket: 'webhooks', perPlanRpm: { free: 120 } }));
+app.use('/v1/sso/*', rateLimit({ bucket: 'sso', perPlanRpm: { free: 30 } }));
+app.use('/v1/scim/*', rateLimit({ bucket: 'scim', perPlanRpm: { free: 120 } }));
+app.use('/v1/mcp/*', rateLimit({ bucket: 'mcp-public', perPlanRpm: { free: 60 } }));
 app.route('/v1/billing', billingPublicRoutes);
 app.route('/v1/public', publicRoutes);
 app.route('/v1/public', voicePublicRoutes);
@@ -118,6 +160,18 @@ api.use('*', auth);
 api.use('*', workspaceRole());
 api.use('*', entitlement());
 api.use('*', rateLimit({ stage: 'post' }));
+// Expensive / high-blast-radius authenticated surfaces get their own tighter
+// per-plan buckets in addition to the global post-auth bucket. Without these,
+// a single paid account could drive AI/voice/import workloads at the general
+// 600-1200 rpm ceiling and exhaust provider quota or storage.
+api.use('/v1/ai/*', rateLimit({ bucket: 'ai', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
+api.use('/v1/partner/*', rateLimit({ bucket: 'partner', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
+api.use('/v1/agents/*', rateLimit({ bucket: 'agents', stage: 'post', perPlanRpm: { free: 20, pro: 40, ai_pro_plus: 80, team: 80, enterprise: 80 } }));
+api.use('/v1/voice-notes/*', rateLimit({ bucket: 'voice', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
+api.use('/v1/imports/*', rateLimit({ bucket: 'imports', stage: 'post', perPlanRpm: { free: 10, pro: 20, ai_pro_plus: 40, team: 40, enterprise: 40 } }));
+api.use('/v1/admin/*', rateLimit({ bucket: 'admin', stage: 'post', perPlanRpm: { free: 30, pro: 30, ai_pro_plus: 30, team: 30, enterprise: 30 } }));
+api.use('/v1/ops/*', rateLimit({ bucket: 'ops', stage: 'post', perPlanRpm: { free: 60, pro: 60, ai_pro_plus: 60, team: 60, enterprise: 60 } }));
+api.use('/v1/billing/*', rateLimit({ bucket: 'billing-auth', stage: 'post', perPlanRpm: { free: 30, pro: 30, ai_pro_plus: 30, team: 30, enterprise: 30 } }));
 
 api.route('/me', meRoutes);
 api.route('/profile', profileRoutes);
@@ -128,6 +182,10 @@ api.route('/ai', discoveryRoutes);
 api.route('/partner', partnerRoutes);
 api.route('/agents', agentRoutes);
 api.route('/shopping', shoppingRoutes);
+// Consent-gated delivery provider connections (Zepto/Blinkit/Instamart/Swiggy/
+// Zomato). Mounted at '/connections' because its route paths are '/providers',
+// '/', '/:provider/authorize' — matching the mobile client's '/connections' base.
+api.route('/connections', connectionsRoutes);
 api.route('/pantry', pantryRoutes);
 api.route('/calendar', calendarRoutes);
 api.route('/', sharingRoutes);
@@ -161,7 +219,6 @@ api.route('/ops', opsRoutes);
 api.route('/cooking-iq', cookingIqRoutes);
 
 app.route('/v1', api);
-app.route('/v1', authRoutes);
 
 // ── Error envelope (RFC 9457, §1.9) ──
 // SQLSTATE codes for integrity violations. A duplicate slug / already-taken

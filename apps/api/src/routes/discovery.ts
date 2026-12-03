@@ -71,19 +71,53 @@ discoveryRoutes.get('/chats/:id/messages', async (c) => {
     where: (m, { eq }) => eq(m.chatId, chat.id),
     orderBy: (m, { asc }) => [asc(m.createdAt)],
   });
+  // FR-2.4: the proposal card is part of history. Without this join a reloaded
+  // chat lost every add/refine action the user could still take.
+  const proposals = await db.query.aiProposals.findMany({
+    where: (p, { and, eq, isNotNull }) => and(eq(p.chatId, chat.id), isNotNull(p.messageId)),
+  });
+  const byMessage = new Map(
+    proposals.filter((p) => p.messageId).map((p) => [p.messageId as string, p]),
+  );
+
   return c.json(
     pageEnvelope(
-      messages.map((m) => ({
-        id: m.id,
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-        sourceCards: (m.citations as unknown) ?? undefined,
-        createdAt: m.createdAt,
-      })),
+      messages.map((m) => {
+        const proposal = byMessage.get(m.id);
+        return {
+          id: m.id,
+          role: m.role as 'user' | 'assistant',
+          content: m.content,
+          sourceCards: (m.citations as unknown) ?? undefined,
+          createdAt: m.createdAt,
+          ...(proposal ? { proposal: proposalView(proposal, m.citations) } : {}),
+        };
+      }),
       null,
     ),
   );
 });
+
+/** Stable shape for a proposal card, including the FR-11.3 'why' reasons that
+ *  were captured when the draft was generated. */
+function proposalView(
+  p: { id: string; status: string; recipeDraft: unknown; acceptedRecipeId: string | null },
+  citations: unknown,
+) {
+  const draft = (p.recipeDraft ?? {}) as { title?: string; summary?: string; why?: string[] };
+  const reasons = Array.isArray(draft.why) ? draft.why.filter((r): r is string => typeof r === 'string') : [];
+  const cites = Array.isArray(citations) ? citations : [];
+  return {
+    id: p.id,
+    status: p.status,
+    recipe: { title: draft.title ?? 'Recipe', summary: draft.summary },
+    citations: cites,
+    aiCreated: cites.length === 0,
+    personalized: reasons.length > 0,
+    reasons,
+    acceptedRecipeId: p.acceptedRecipeId,
+  };
+}
 
 discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (c) => {
   const user = c.get('user');
@@ -164,7 +198,9 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
 
   // FR-2.5 personalization + FR-11.3 memory-in-context — consent-gated by
   // user_settings.memoryToggles (docs/10 §7.2). Built before streaming starts.
-  let systemSuffix = await buildDiscoveryContext(db, apiKey, user.id, body.content);
+  const discoveryContext = await buildDiscoveryContext(db, apiKey, user.id, body.content);
+  let systemSuffix = discoveryContext.text;
+  const whySuggested = [...discoveryContext.reasons];
 
   // FR-2.6: the context recipe (find-similar entry, or an explicit per-message
   // id) is injected into the model prompt — previously stored but never read.
@@ -181,6 +217,7 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
         limit: 30,
       });
       systemSuffix += `\nContext recipe ("Find similar" source): ${ctx.title ?? 'untitled'}${ctx.cuisine ? ` (${ctx.cuisine})` : ''}. Ingredients: ${lines.map((l) => `${l.quantity ?? ''} ${l.unit ?? ''} ${l.name ?? ''}`.trim()).join('; ').slice(0, 800) || 'n/a'}. Suggest similar dishes the user can cook at home.`;
+      whySuggested.push(`Similar to "${ctx.title ?? 'your recipe'}"`);
     }
   }
 
@@ -227,7 +264,7 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
           if (draft.title && Array.isArray(draft.steps) && draft.steps.length > 0) {
             const [row] = await db
               .insert(s.aiProposals)
-              .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: draft as never })
+              .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: { ...draft, why: whySuggested } as never })
               .returning({ id: s.aiProposals.id });
             proposalId = row?.id;
             // PRD §11 funnel tile (docs/12 §8 "Paywall funnel" + "AI retention"):
@@ -242,7 +279,8 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
                 // FR-2.2: uncited generations are honestly labeled AI-created.
                 aiCreated: sourceCards.length === 0,
                 // FR-2.5/11.3: user-visible "why I suggested this" signal.
-                personalized: systemSuffix.trim().length > 0,
+                personalized: whySuggested.length > 0,
+                reasons: whySuggested,
               },
             });
           }
@@ -429,10 +467,11 @@ discoveryRoutes.get('/proposals', async (c) => {
 
 // ── FR-2.5 / FR-11.3: consent-gated personalization + memory context ──
 
-async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, userId: string, query: string): Promise<string> {
+async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, userId: string, query: string): Promise<{ text: string; reasons: string[] }> {
   const settings = await db.query.userSettings.findFirst({ where: (us, { eq }) => eq(us.userId, userId) });
   const toggles = (settings?.memoryToggles ?? {}) as { pantryContext?: boolean; memoryPersonalization?: boolean };
   const parts: string[] = [];
+  const reasons: string[] = [];
 
   // Dietary/skill personalization — the pantry-context toggle gates it.
   if (apiKey && toggles.pantryContext !== false && settings?.dietaryPrefs) {
@@ -444,6 +483,9 @@ async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, u
     ];
     if (bits.length || settings.skillLevel !== 'beginner') {
       parts.push(`User profile (${[...bits, `skill: ${settings.skillLevel}`].join('; ')}). Personalize suggestions and show a brief "why I suggested this" note when relevant.`);
+      if (prefs?.diets?.length) reasons.push(`Matches your ${prefs.diets.join('/')} diet`);
+      if (prefs?.allergies?.length) reasons.push(`Avoids your allergies (${prefs.allergies.join(', ')})`);
+      if (settings.skillLevel && settings.skillLevel !== 'beginner') reasons.push(`Suited to your ${settings.skillLevel} skill level`);
     }
   }
 
@@ -456,6 +498,7 @@ async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, u
     });
     if (memories.length > 0) {
       parts.push(`Recent cooking memory:\n${memories.map((m) => `- ${m.content.slice(0, 140)}`).join('\n')}`);
+      reasons.push(`Based on ${memories.length} recent cook${memories.length === 1 ? '' : 's'}`);
     }
   }
 
@@ -474,6 +517,7 @@ async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, u
       if (stock.length > 0) {
         const names = stock.map((s) => `${s.customName ?? 'item'}${s.status === 'expiring_soon' ? ' (use soon)' : ''}`);
         parts.push(`Pantry on hand (${stock.length} items): ${names.slice(0, 20).join(', ')}. Prefer these; flag anything missing.`);
+        reasons.push(`Uses ingredients already in your pantry (${stock.length} items)`);
       }
     } catch {
       /* pantry context is optional enrichment */
@@ -528,7 +572,7 @@ async function buildDiscoveryContext(db: DbClient, apiKey: string | undefined, u
       /* search is optional */
     }
   }
-  return parts.join('\n\n');
+  return { text: parts.join('\n\n'), reasons };
 }
 
 function hostOf(url: string): string {
@@ -620,26 +664,81 @@ async function socialFetchTool(rawUrl: string): Promise<string | null> {
   return bits.length > 0 ? bits.join('\n') : null;
 }
 
-async function fetchRawHtml(rawUrl: string): Promise<string | null> {
+async function fetchPublicResponse(
+  rawUrl: string,
+  contentType: RegExp,
+): Promise<Response | null> {
   // SSRF pre-flight (docs/10 §6.4.2): reject cloud metadata, RFC1918, CGNAT,
   // loopback, ULA/link-local, IPv4-mapped IPv6, and internal hostnames BEFORE
-  // fetch. Fail-closed — a denied URL returns null (no page), never a fetch.
+  // fetch. Fail-closed — a denied URL returns null (no fetch), never a bypass.
   const u = assertPublicHttpUrl(rawUrl);
   if (!u) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const res = await fetch(u.toString(), { signal: controller.signal });
-    if (!res.ok) return null;
-    const ct = res.headers.get('content-type') ?? '';
-    if (!/text\/html/i.test(ct)) return null;
-    return (await res.text()).slice(0, 512_000);
+    // redirect:'manual' + revalidation of every Location. The default fetch
+    // follows up to 20 redirects, so an attacker host could 302 to
+    // http://169.254.169.254/ after the initial guard passed.
+    let current = u;
+    for (let hop = 0; hop < 4; hop++) {
+      const res = await fetch(current.toString(), { signal: controller.signal, redirect: 'manual' });
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location');
+        if (!location) return null;
+        const next = assertPublicHttpUrl(new URL(location, current).toString());
+        if (!next) return null;
+        current = next;
+        continue;
+      }
+      if (!res.ok) return null;
+      const ct = res.headers.get('content-type') ?? '';
+      if (!contentType.test(ct)) return null;
+      return res;
+    }
+    return null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Read at most `limit` bytes so a huge/chunked body cannot exhaust Worker memory. */
+async function readCapped(res: Response, limit = 512_000): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  // Independent body deadline: clearing the header timer on return left a slow
+  // or trickling body able to hold the request open indefinitely.
+  const bodyTimer = setTimeout(() => { void reader.cancel().catch(() => undefined); }, 8000);
+  try {
+    while (size < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        const take = value.subarray(0, limit - size);
+        chunks.push(take);
+        size += take.byteLength;
+      }
+    }
+  } finally {
+    clearTimeout(bodyTimer);
+  }
+  await reader.cancel().catch(() => undefined);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(out);
+}
+
+async function fetchRawHtml(rawUrl: string): Promise<string | null> {
+  const res = await fetchPublicResponse(rawUrl, /text\/html/i);
+  return res ? readCapped(res) : null;
 }
 
 async function fetchOgMetadata(rawUrl: string): Promise<Record<string, string> & { author?: string } | null> {
@@ -657,17 +756,10 @@ async function fetchOgMetadata(rawUrl: string): Promise<Record<string, string> &
  *  HTML/plain only. (The Workers runtime provides egress isolation; full
  *  DNS-pinning lives in apps/workers.) */
 async function fetchPageTool(rawUrl: string): Promise<string | null> {
-  const u = assertPublicHttpUrl(rawUrl);
-  if (!u) return null;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const res = await fetchPublicResponse(rawUrl, /text\/html|text\/plain|application\/xhtml/i);
+  if (!res) return null;
   try {
-    const res = await fetch(u.toString(), { signal: controller.signal });
-    if (!res.ok) return null;
-    const ct = res.headers.get('content-type') ?? '';
-    if (!/text\/html|text\/plain|application\/xhtml/i.test(ct)) return null;
-    const html = (await res.text()).slice(0, 512_000);
+    const html = await readCapped(res);
     // Strip tags/scripts → readable text.
     return html
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -679,8 +771,6 @@ async function fetchPageTool(rawUrl: string): Promise<string | null> {
       .slice(0, 12_000) || null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -699,7 +789,7 @@ async function fetchYoutubeTranscript(videoId: string, langs: string[] = ['en', 
         { signal: controller.signal },
       );
       if (!res.ok) continue;
-      const text = (await res.text()).slice(0, 100_000);
+      const text = await readCapped(res, 100_000);
       if (!text.trim() || (text.includes('<?xml') && !text.includes('<text'))) continue;
       const clean = text
         .replace(/<[^>]+>/g, ' ')

@@ -5,7 +5,7 @@
 #   scripts/extract-cert-pins.sh <domain> [port] [servername]
 #
 # Example:
-#   scripts/extract-cert-pins.sh api.choply.app 443 > /tmp/api-pins.txt
+#   scripts/extract-cert-pins.sh api.<your-domain> 443 > /tmp/api-pins.txt
 #
 # For each certificate the server presents (leaf + chain), prints one line:
 #   sha256/<base64-of-SPKI-sha256>

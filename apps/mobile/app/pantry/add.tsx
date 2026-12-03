@@ -3,8 +3,15 @@
 // structuring server-side); accepted items are POSTed individually so the plan
 // cap meters real additions, not dictation. Receipt-photo mode (ReceiptScanSheet)
 // posts /pantry/from-receipt and reuses the same review-and-confirm list.
+//
+// Presentation — "Paper & Ink". One form, three states of one idea: anything
+// that *writes* the pantry is a filled ink plate (save, dictate, add all) and
+// anything that merely switches the method is a rule or a quiet chip. Chip
+// selection is an ink fill with a tick, the same "selected" grammar as the dock,
+// so nothing about a chosen quality has to be read from a colour.
 import { useState } from 'react';
-import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Pressable, Alert, StyleSheet } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
@@ -12,9 +19,15 @@ import { addPantryItem, pantryFromVoice, type PantryInput } from '@/lib/endpoint
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation } from '@/lib/theme/surfaces';
 import ReceiptScanSheet from '@/components/ReceiptScanSheet';
+import Card from '@/components/Card';
+import Button from '@/components/Button';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import { Screen } from '@/components/ui';
+import { haptics } from '@/lib/haptics';
 
 interface DraftItem { name: string; quantity: number | null; unit: string | null }
 
@@ -184,38 +197,54 @@ export default function PantryAddScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.title,}}>{t('pantry.addItemsTitle')}</AppText>
-      <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
-        {(['manual', 'voice'] as const).map((k) => (
-          <Pressable
-            key={k}
-            onPress={() => setMode(k)}
-            accessibilityRole="button"
-            accessibilityLabel={t(`pantry.${k}` as const)}
-            accessibilityState={{ selected: mode === k }}
-            style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: mode === k ? theme.surface : 'transparent' }}
-          >
-            <AppText style={{ fontWeight: '600', textTransform: 'capitalize', color: mode === k ? theme.text : theme.textSecondary }}>{t(`pantry.${k}` as const)}</AppText>
-          </Pressable>
-        ))}
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <View style={styles.heading}>
+        <AppText variant="display">{t('pantry.addItemsTitle')}</AppText>
+      </View>
+
+      {/* Method switch. Kept as two pressables (not a SegmentedControl) so the
+          roles and labels the screen already announced stay identical. */}
+      <View style={[styles.switchTrack, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+        {(['manual', 'voice'] as const).map((k) => {
+          const on = mode === k;
+          return (
+            <Pressable
+              key={k}
+              onPress={() => { haptics.selection(); setMode(k); }}
+              accessibilityRole="button"
+              accessibilityLabel={t(`pantry.${k}` as const)}
+              accessibilityState={{ selected: on }}
+              style={[styles.switchItem, on && { backgroundColor: theme.ink }]}
+            >
+              <AppText
+                style={[
+                  typeScale.captionStrong,
+                  styles.capitalize,
+                  { color: on ? theme.onInverseSurface : theme.textSecondary },
+                ]}
+              >
+                {t(`pantry.${k}` as const)}
+              </AppText>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* FR-8.3 receipt-photo entry — sits beside the manual/voice switch */}
       <Pressable
-        onPress={() => setReceiptVisible(true)}
+        onPress={() => { haptics.selection(); setReceiptVisible(true); }}
         accessibilityRole="button"
         accessibilityLabel={t('pantry.scanReceipt')}
-        style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.primary, backgroundColor: theme.primarySoft }}
+        style={[styles.receiptPlate, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(1, theme, theme.mode)]}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          <Icon name="receipt-text" size={16} color={theme.primaryText} />
-          <AppText style={{ ...typeScale.body, color: theme.primaryText }}>{t('pantry.scanReceipt')}</AppText>
-        </View>
+        <Icon name="receipt-text" size={20} color={theme.ink} />
+        <AppText style={[typeScale.body, { color: theme.text }]}>{t('pantry.scanReceipt')}</AppText>
+        <Icon name="chevron-right" size={18} color={theme.textSecondary} />
       </Pressable>
 
       {mode === 'manual' ? (
-        <>
+        <View style={styles.form}>
           <Input
             label={t('pantry.itemNameLabel')}
             value={name}
@@ -226,8 +255,8 @@ export default function PantryAddScreen() {
             placeholder={t('pantry.itemNamePlaceholder')}
             error={errors.name}
           />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}>
+          <View style={styles.pair}>
+            <View style={styles.flex}>
               <Input
                 label={t('pantry.qtyLabel')}
                 value={quantity}
@@ -240,122 +269,165 @@ export default function PantryAddScreen() {
                 error={errors.quantity}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={styles.flex}>
               <Input label={t('pantry.unitLabel')} value={unit} onChangeText={setUnit} placeholder={t('pantry.unitPlaceholder')} />
             </View>
           </View>
           <Input label={t('pantry.expiryLabel')} value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryPlaceholder')} helperText={t('pantry.expiryHint')} />
-          {/* FR-8.1 quality — drives Herb/Ghee/Chili status semantics. */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {QUALITY_OPTIONS.map((opt) => {
-              const selected = quality === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setQuality(opt.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={t(opt.labelKey)}
-                  style={{
-                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: selected ? theme.warning : theme.border,
-                    backgroundColor: selected ? theme.surfaceMuted : theme.surface,
-                  }}
-                >
-                  <AppText style={{ color: selected ? theme.warningText : theme.text, ...typeScale.body }}>
-                    {t(opt.labelKey)}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+
+          {/* FR-8.1 quality — the selected chip is a filled ink plate with a tick. */}
+          <View style={styles.group}>
+            <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('pantry.quality')}</AppText>
+            <View style={styles.chipRow}>
+              {QUALITY_OPTIONS.map((opt) => {
+                const selected = quality === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => { haptics.selection(); setQuality(opt.value); }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={t(opt.labelKey)}
+                    style={[
+                      styles.chip,
+                      selected
+                        ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                        : { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                  >
+                    {selected ? <Icon name="check" size={14} color={theme.onInverseSurface} /> : null}
+                    <AppText style={[typeScale.captionStrong, { color: selected ? theme.onInverseSurface : theme.text }]}>
+                      {t(opt.labelKey)}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+
           {/* FR-8.1 storage location. */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {LOCATION_OPTIONS.map((opt) => {
-              const selected = location === opt.value;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => setLocation(opt.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={t(opt.labelKey)}
-                  style={{
-                    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: selected ? theme.ai : theme.border,
-                    backgroundColor: selected ? theme.aiSoft : theme.surface,
-                  }}
-                >
-                  <AppText style={{ color: selected ? theme.ai : theme.text, ...typeScale.body }}>
-                    {t(opt.labelKey)}
-                  </AppText>
-                </Pressable>
-              );
-            })}
+          <View style={styles.group}>
+            <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('pantry.location')}</AppText>
+            <View style={styles.chipRow}>
+              {LOCATION_OPTIONS.map((opt) => {
+                const selected = location === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => { haptics.selection(); setLocation(opt.value); }}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={t(opt.labelKey)}
+                    style={[
+                      styles.chip,
+                      selected
+                        ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                        : { backgroundColor: theme.surface, borderColor: theme.border },
+                    ]}
+                  >
+                    {selected ? <Icon name="check" size={14} color={theme.onInverseSurface} /> : null}
+                    <AppText style={[typeScale.captionStrong, { color: selected ? theme.onInverseSurface : theme.text }]}>
+                      {t(opt.labelKey)}
+                    </AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-          <TextInput value={mfgDate} onChangeText={setMfgDate} placeholder={t('pantry.mfgDatePlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
-          <TextInput value={brand} onChangeText={setBrand} placeholder={t('pantry.brandPlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
-          <TextInput value={purchasePrice} onChangeText={setPurchasePrice} placeholder={t('pantry.purchasePricePlaceholder')} keyboardType="decimal-pad" placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
-          <TextInput value={lowThreshold} onChangeText={setLowThreshold} placeholder={t('pantry.lowThresholdPlaceholder')} keyboardType="numeric" placeholderTextColor={theme.textSecondary} style={[input, { backgroundColor: theme.surface, color: theme.text, borderColor: theme.border }]} />
-          <Pressable
-            onPress={() => void save()}
+
+          <Input value={mfgDate} onChangeText={setMfgDate} placeholder={t('pantry.mfgDatePlaceholder')} accessibilityLabel={t('pantry.mfgDatePlaceholder')} />
+          <Input value={brand} onChangeText={setBrand} placeholder={t('pantry.brandPlaceholder')} accessibilityLabel={t('pantry.brandPlaceholder')} />
+          <Input value={purchasePrice} onChangeText={setPurchasePrice} placeholder={t('pantry.purchasePricePlaceholder')} keyboardType="decimal-pad" accessibilityLabel={t('pantry.purchasePricePlaceholder')} />
+          <Input value={lowThreshold} onChangeText={setLowThreshold} placeholder={t('pantry.lowThresholdPlaceholder')} keyboardType="numeric" accessibilityLabel={t('pantry.lowThresholdPlaceholder')} />
+
+          <Button
+            label={t('pantry.addToPantryAction')}
+            variant="action"
+            loading={busy}
             disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={t('pantry.addToPantryAction')}
-            style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}
-          >
-            {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addToPantryAction')}</AppText>}
-          </Pressable>
-        </>
+            onPress={() => void save()}
+            style={styles.stretch}
+          />
+        </View>
       ) : (
-        <>
-          <AppText style={{ color: theme.textSecondary }}>
+        <View style={styles.form}>
+          <AppText variant="body" tone="secondary">
             {t('pantry.voiceHintLong')}
           </AppText>
-          <Pressable
-            onPress={() => void startVoice()}
+          <Button
+            label={t('pantry.startDictating')}
+            variant="action"
+            loading={listening}
             disabled={listening}
-            accessibilityRole="button"
-            accessibilityLabel={t('pantry.startDictating')}
-            style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}
-          >
-            {listening ? <ActivityIndicator color={theme.onAi} /> : (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Icon name="mic" size={16} color={theme.onAi} />
-                <AppText style={{ ...typeScale.body, color: theme.onAi }}>{t('pantry.startDictating')}</AppText>
-              </View>
-            )}
-          </Pressable>
+            icon={<Icon name="mic" size={18} color={theme.onPrimary} />}
+            onPress={() => void startVoice()}
+            style={styles.stretch}
+          />
           {drafts ? (
-            <View style={{ gap: 8 }}>
-              <AppText style={{ fontWeight: '600', color: theme.text }}>{t('pantry.reviewCount', { count: drafts.length })}</AppText>
+            <View style={styles.group}>
+              <AppText variant="titleMedium">{t('pantry.reviewCount', { count: drafts.length })}</AppText>
               {drafts.map((d, i) => (
-                <View key={`${d.name}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-                  <AppText style={{ flex: 1, color: theme.text }}>{[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}</AppText>
-                  <Pressable onPress={() => setDrafts((prev) => prev!.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={t('pantry.remove')}>
-                    <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('pantry.remove')}</AppText>
+                <Card key={`${d.name}-${i}`} level={1} style={styles.draft}>
+                  <AppText style={[styles.flex, { color: theme.text }]} numberOfLines={2}>
+                    {[d.quantity, d.unit].filter(Boolean).join(' ')} {d.name}
+                  </AppText>
+                  <Pressable
+                    onPress={() => setDrafts((prev) => prev!.filter((_, j) => j !== i))}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('pantry.remove')}
+                    style={styles.draftRemove}
+                    hitSlop={8}
+                  >
+                    <Icon name="x" size={14} color={theme.error} />
+                    <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('pantry.remove')}</AppText>
                   </Pressable>
-                </View>
+                </Card>
               ))}
-              <Pressable
-                onPress={() => void confirmDrafts()}
+              <Button
+                label={t('pantry.addAll')}
+                variant="support"
+                loading={busy}
                 disabled={busy}
-                accessibilityRole="button"
-                accessibilityLabel={t('pantry.addAll')}
-                style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.success }}
-              >
-                {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('pantry.addAll')}</AppText>}
-              </Pressable>
+                onPress={() => void confirmDrafts()}
+                style={styles.stretch}
+              />
             </View>
           ) : null}
-        </>
+        </View>
       )}
 
       <ReceiptScanSheet visible={receiptVisible} onClose={() => setReceiptVisible(false)} onAccept={(items) => void acceptReceiptItems(items)} />
-    </ScrollView>
+    </Screen>
   );
 }
 
-const input = { borderWidth: 1, borderRadius: 12, padding: 12 };
+const styles = StyleSheet.create({
+  heading: { gap: spacing[1] },
+  switchTrack: {
+    flexDirection: 'row', padding: 4,
+    borderRadius: radius.control, borderWidth: 1,
+  },
+  switchItem: {
+    flex: 1, minHeight: 44, borderRadius: radius.control,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  capitalize: { textTransform: 'capitalize' },
+  receiptPlate: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingHorizontal: spacing[4], minHeight: 52,
+    borderRadius: radius.card, borderWidth: 1,
+  },
+  pair: { flexDirection: 'row', gap: spacing[2] },
+  flex: { flex: 1 },
+  group: { gap: spacing[2] },
+  form: { gap: spacing[3] },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    paddingHorizontal: spacing[3], height: 38,
+    borderRadius: radius.control, borderWidth: 1,
+  },
+  draft: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  draftRemove: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44 },
+  stretch: { alignSelf: 'stretch' },
+});

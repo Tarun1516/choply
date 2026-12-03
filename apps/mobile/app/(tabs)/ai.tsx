@@ -1,6 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Pressable, Linking } from 'react-native';
 import { router } from 'expo-router';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Tag from '@/components/Tag';
@@ -15,8 +23,13 @@ import {
 } from '@/lib/endpoints';
 import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { radius } from '@/lib/theme/tokens';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import { elevation } from '@/lib/theme/surfaces';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import { haptics } from '@/lib/haptics';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 const SUGGESTIONS = ['20-minute dinner', 'Use my expiring basil', 'Substitute eggs', 'Scale for six'];
 
@@ -154,62 +167,117 @@ export default function AiScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ChoplyTopBar />
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: theme.bg }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ChoplyTopBar showBack={false} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.heading}>
-          <View style={{ flex: 1, gap: 8 }}>
-            <AppText variant="display">Ask Choply</AppText>
-            <Meta>Recipe discovery, substitutions and cooking memory</Meta>
+        <Reveal>
+          <View style={styles.heading}>
+            <View style={{ flex: 1, gap: spacing[2] }}>
+              <View style={styles.titleRow}>
+                <AppText variant="display">Ask Choply</AppText>
+                <View style={[styles.aiBadge, { backgroundColor: theme.aiSoft }]}>
+                  <Icon name="sparkles" size={14} color={theme.ai} />
+                </View>
+              </View>
+              <Meta>Recipe discovery, substitutions and cooking memory</Meta>
+            </View>
+            <IconButton name="book-open" label="Chat history" onPress={() => router.push('/ai/history')} />
           </View>
-          <IconButton name="book-open" label="Chat history" onPress={() => router.push('/ai/history')} />
-        </View>
+        </Reveal>
 
         {history.error ? <LoadError message={history.error} onRetry={history.retry} /> : null}
         {history.loading ? <LoadingLine label="Loading conversations…" /> : null}
         {error ? <LoadError message={error} onRetry={() => setError(null)} /> : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions}>
-          {SUGGESTIONS.map((s) => <Tag key={s} label={s} onPress={() => send(s)} />)}
+          {SUGGESTIONS.map((s) => <Tag key={s} label={s} onPress={() => { haptics.selection(); void send(s); }} />)}
         </ScrollView>
 
         <View style={styles.chat}>
           {messages.length === 0 && !history.loading ? (
-            <View style={styles.welcome}>
-              <View style={[styles.aiMark, { backgroundColor: theme.aiSoft }]}>
-                <Icon name="brain" size={20} color={theme.ai} />
+            <Reveal index={1}>
+              <View style={styles.welcome}>
+                <View style={styles.markWrap}>
+                  <View pointerEvents="none" style={[styles.halo, { backgroundColor: theme.aiSoft }]} />
+                  <View style={[styles.aiMark, { backgroundColor: theme.ink }]}>
+                    <Icon name="sparkles" size={24} color={theme.onInverseSurface} />
+                  </View>
+                </View>
+                <AppText style={[typeScale.subtitle, { color: theme.text, textAlign: 'center' }]}>
+                  Ask about ingredients, recipes or technique
+                </AppText>
+                <AppText style={[typeScale.caption, { color: theme.textSecondary, textAlign: 'center', maxWidth: 280 }]}>
+                  Choply searches recipe sources and cites where a suggestion came from.
+                </AppText>
               </View>
-              <AppText variant="titleMedium">Ask about ingredients, recipes or technique</AppText>
-              <Meta>Choply searches recipe sources and cites where a suggestion came from.</Meta>
-            </View>
+            </Reveal>
           ) : null}
-          {messages.map((m) => (
-            <View key={m.id} style={[styles.bubble, m.role === 'user' ? styles.user : styles.ai, {
-              backgroundColor: m.role === 'user' ? theme.ink : theme.aiSoft,
-              borderColor: theme.border,
-            }]}>
-              {m.role === 'assistant' ? <Icon name="brain" size={14} color={theme.ai} /> : null}
-              <AppText style={[styles.message, { color: m.role === 'user' ? theme.onInverseSurface : theme.text }]}>{m.content}</AppText>
-            </View>
-          ))}
+
+          {messages.map((m, i) => {
+            const mine = m.role === 'user';
+            return (
+              <Reveal key={m.id} index={Math.min(i, 4)} distance={6}>
+                <View
+                  style={[
+                    styles.bubble,
+                    mine ? styles.bubbleUser : styles.bubbleAi,
+                    {
+                      backgroundColor: mine ? theme.ink : theme.surface,
+                      borderColor: mine ? 'transparent' : theme.border,
+                    },
+                    !mine && elevation(1, theme, theme.mode),
+                  ]}
+                >
+                  {!mine ? (
+                    <View style={styles.aiLabel}>
+                      <Icon name="sparkles" size={14} color={theme.ai} />
+                      <AppText style={[typeScale.caption, styles.aiLabelText, { color: theme.ai }]}>Choply</AppText>
+                    </View>
+                  ) : null}
+                  <AppText style={[styles.message, { color: mine ? theme.onInverseSurface : theme.text }]}>
+                    {m.content}
+                  </AppText>
+                </View>
+              </Reveal>
+            );
+          })}
+
+          {/* While the model is thinking there is no text yet — three dots say
+              "working" far better than an empty bubble. */}
+          {sending && !streaming ? <TypingDots color={theme.ai} background={theme.surface} border={theme.border} /> : null}
           {streaming ? (
-            <View style={[styles.bubble, styles.ai, { backgroundColor: theme.aiSoft, borderColor: theme.border }]}>
-              <AppText style={styles.message}>{streaming}</AppText>
+            <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.ai }]}>
+              <View style={styles.aiLabel}>
+                <Icon name="sparkles" size={14} color={theme.ai} />
+                <AppText style={[typeScale.caption, styles.aiLabelText, { color: theme.ai }]}>Choply</AppText>
+              </View>
+              <AppText style={[styles.message, { color: theme.text }]}>{streaming}</AppText>
             </View>
           ) : null}
 
           {/* FR-2.2: citation / source cards (title · site, tap opens the source) */}
           {sources.length > 0 ? (
             <View style={styles.sources}>
-              <Meta>Sources</Meta>
+              <AppText style={[typeScale.overline, styles.sourcesLabel, { color: theme.textSecondary }]}>Sources</AppText>
               {sources.slice(0, 4).map((s) => (
-                <Pressable key={`${s.url}-${s.title}`} onPress={() => void Linking.openURL(s.url).catch(() => undefined)} accessibilityRole="link" accessibilityLabel={`Source: ${s.title}`}>
+                <Pressable
+                  key={`${s.url}-${s.title}`}
+                  onPress={() => void Linking.openURL(s.url).catch(() => undefined)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Source: ${s.title}`}
+                >
                   <View style={[styles.sourceCard, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-                    <Icon name="link" size={14} color={theme.ai} />
-                    <View style={{ flex: 1 }}>
-                      <AppText variant="caption" numberOfLines={1} style={{ color: theme.text }}>{s.title}</AppText>
+                    <View style={[styles.sourceGlyph, { backgroundColor: theme.aiSoft }]}>
+                      <Icon name="link" size={14} color={theme.ai} />
+                    </View>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <AppText style={[typeScale.captionStrong, { color: theme.text }]} numberOfLines={1}>{s.title}</AppText>
                       <Meta>{s.site}</Meta>
                     </View>
+                    <Icon name="arrow-up-right" size={14} color={theme.textSecondary} />
                   </View>
                 </Pressable>
               ))}
@@ -218,53 +286,152 @@ export default function AiScreen() {
 
           {/* FR-2.3: proposal card — Add to your recipe list? / No thanks */}
           {proposal ? (
-            <View style={[styles.proposal, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Icon name="sparkles" size={16} color={theme.ai} />
-                <AppText variant="titleMedium" style={{ flex: 1 }} numberOfLines={2}>
+            <View style={[styles.proposal, { borderColor: theme.ai, backgroundColor: theme.surface }, elevation(2, theme, theme.mode)]}>
+              <View style={styles.proposalHead}>
+                <View style={[styles.sourceGlyph, { backgroundColor: theme.aiSoft }]}>
+                  <Icon name="sparkles" size={16} color={theme.ai} />
+                </View>
+                <AppText style={[typeScale.titleMedium, { flex: 1, color: theme.text }]} numberOfLines={2}>
                   {proposal.recipe?.title ?? 'Recipe proposal'}
                 </AppText>
               </View>
-              {proposal.recipe?.summary ? <AppText variant="body" tone="secondary" numberOfLines={3}>{proposal.recipe.summary}</AppText> : null}
+              {proposal.recipe?.summary ? (
+                <AppText style={[typeScale.body, { color: theme.textSecondary }]} numberOfLines={3}>
+                  {proposal.recipe.summary}
+                </AppText>
+              ) : null}
               {proposal.aiCreated ? <Meta>AI-created — no web source found</Meta> : null}
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                <Button label="Add to recipes" variant="ai" small loading={proposalBusy} onPress={() => { void resolveProposal(true); }} />
-                <Button label="No thanks" variant="quiet" small disabled={proposalBusy} onPress={() => { void resolveProposal(false); }} />
+              <View style={styles.proposalActions}>
+                <Button
+                  label="Add to recipes"
+                  variant="ai"
+                  small
+                  loading={proposalBusy}
+                  onPress={() => { void resolveProposal(true); }}
+                />
+                <Button
+                  label="No thanks"
+                  variant="quiet"
+                  small
+                  disabled={proposalBusy}
+                  onPress={() => { void resolveProposal(false); }}
+                />
               </View>
             </View>
           ) : null}
         </View>
 
-        <View style={styles.composer}>
-          <Input
-            placeholder="Ask about recipes or ingredients"
-            value={input}
-            onChangeText={setInput}
-            onSubmitEditing={() => send(input)}
-            returnKeyType="send"
-            accessibilityLabel="Message Choply"
-            icon={<Icon name="brain" size={18} color={theme.ai} />}
-          />
-          <Button label={sending ? 'Sending' : 'Send'} variant="ai" small loading={sending} onPress={() => send(input)} />
+        {/* The composer: a shell with the input inside and a round send disc,
+            so the primary action reads as one object rather than a row of two. */}
+        <View style={[styles.composer, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(1, theme, theme.mode)]}>
+          <View style={{ flex: 1 }}>
+            <Input
+              placeholder="Ask about recipes or ingredients"
+              value={input}
+              onChangeText={setInput}
+              onSubmitEditing={() => void send(input)}
+              returnKeyType="send"
+              accessibilityLabel="Message Choply"
+              icon={<Icon name="brain" size={18} color={theme.ai} />}
+            />
+          </View>
+          <MotionPressable
+            onPress={() => { haptics.impact(); void send(input); }}
+            disabled={sending || !input.trim()}
+            accessibilityRole="button"
+            accessibilityLabel={sending ? 'Sending' : 'Send'}
+            accessibilityState={{ disabled: sending || !input.trim() }}
+            style={[
+              styles.sendDisc,
+              { backgroundColor: theme.ink, opacity: sending || !input.trim() ? 0.45 : 1 },
+            ]}
+          >
+            <Icon name="arrow-up" size={20} color={theme.onInverseSurface} />
+          </MotionPressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
+/** Three dots that pulse while the assistant is thinking. */
+function TypingDots({ color, background, border }: { color: string; background: string; border: string }) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(0);
+
+  React.useEffect(() => {
+    if (reduceMotion) return;
+    progress.set(
+      withRepeat(
+        withSequence(withTiming(1, { duration: 600 }), withTiming(0, { duration: 600 })),
+        -1,
+        false,
+      ),
+    );
+  }, [progress, reduceMotion]);
+
+  return (
+    <View
+      style={[styles.bubble, styles.bubbleAi, styles.dotsBubble, { backgroundColor: background, borderColor: border }]}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Choply is thinking"
+    >
+      {[0, 1, 2].map((i) => (
+        <Dot key={i} index={i} progress={progress} color={color} />
+      ))}
+    </View>
+  );
+}
+
+function Dot({
+  index,
+  progress,
+  color,
+}: {
+  index: number;
+  progress: ReturnType<typeof useSharedValue<number>>;
+  color: string;
+}) {
+  const style = useAnimatedStyle(() => {
+    // The three dots light up in sequence, each offset by a third of the cycle.
+    const phase = (progress.get() + index / 3) % 1;
+    return { opacity: phase > 0.5 ? 1 : 0.35, transform: [{ translateY: phase > 0.5 ? -1 : 0 }] };
+  });
+  return <Animated.View style={[styles.dot, { backgroundColor: color }, style]} />;
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 110, gap: 20 },
-  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  suggestions: { gap: 8, paddingRight: 4 },
-  chat: { gap: 12 },
-  welcome: { gap: 8, paddingVertical: 24, alignItems: 'flex-start' },
-  aiMark: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  bubble: { maxWidth: '86%', padding: 14, borderRadius: radius.card, borderWidth: 1, gap: 8 },
-  user: { alignSelf: 'flex-end', borderWidth: 0 },
-  ai: { alignSelf: 'flex-start' },
+  content: { paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: 130, gap: spacing[5] },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  aiBadge: { width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  suggestions: { gap: spacing[2], paddingRight: spacing[1] },
+  chat: { gap: spacing[3] },
+  welcome: { gap: spacing[3], paddingVertical: spacing[6], alignItems: 'center' },
+  markWrap: { alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: 136, height: 136, borderRadius: radius.pill },
+  aiMark: { width: 60, height: 60, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '88%', padding: spacing[4], borderRadius: radius.card, borderWidth: 1, gap: spacing[2] },
+  // One squared corner on each side is what tells the eye who is speaking
+  // without needing an avatar column.
+  bubbleUser: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
+  bubbleAi: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
+  aiLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  aiLabelText: { fontWeight: '600' },
   message: { fontSize: 15, lineHeight: 22 },
-  sources: { gap: 8, alignSelf: 'flex-start', maxWidth: '86%' },
-  sourceCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: radius.md, borderWidth: 1 },
-  proposal: { padding: 14, borderRadius: radius.card, borderWidth: 1, gap: 8, alignSelf: 'stretch' },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dotsBubble: { flexDirection: 'row', gap: 5, paddingVertical: spacing[3], paddingHorizontal: spacing[4] },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  sources: { gap: spacing[2], alignSelf: 'flex-start', maxWidth: '88%', width: '88%' },
+  sourcesLabel: { textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: '600' },
+  sourceCard: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[3], borderRadius: radius.control, borderWidth: 1, minHeight: 48 },
+  sourceGlyph: { width: 30, height: 30, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  proposal: { padding: spacing[4], borderRadius: radius.card, borderWidth: 1, gap: spacing[3], alignSelf: 'stretch' },
+  proposalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  proposalActions: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[1] },
+  composer: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    paddingLeft: spacing[1], paddingRight: spacing[1], paddingVertical: spacing[1],
+    borderRadius: radius.card, borderWidth: 1,
+  },
+  sendDisc: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,6 +1,10 @@
-// AppLogo: the Choply brand lockup. Uses the real App_logo.png display icon
-// (assets/logo/App_logo.png master, bundled as assets/icon.png) next to a
-// typographic wordmark. Used in onboarding, login, and marketing surfaces.
+// AppLogo: the Choply brand lockup. The mark is the sliced-disc icon
+// (assets/logo/App_logo.png master, bundled as assets/icon.png): an ink tile
+// cut by a saffron blade. Next to it, a typographic wordmark.
+//
+// Type follows DESIGN.md: the scale caps at weight 600 and there are no
+// tracked display wordmarks, so the lockup is 600 with normal tracking. The
+// old 800-weight wordmark was the one documented anti-goal violation.
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { AppIcon } from '@/lib/illustrations';
@@ -13,9 +17,11 @@ export interface AppLogoProps {
 }
 
 const SIZE_MAP = {
-  sm: { mark: 32, font: 18, gap: 8, radius: 9 },
-  md: { mark: 48, font: 26, gap: 8, radius: 13 },
-  lg: { mark: 88, font: 38, gap: 12, radius: 22 },
+  // The mark already carries its own ink tile, so no background is painted
+  // behind it (the old theme.primarySoft square showed as a corner halo).
+  sm: { mark: 32, font: 18, gap: 8 },
+  md: { mark: 48, font: 26, gap: 8 },
+  lg: { mark: 88, font: 38, gap: 12 },
 } as const;
 
 export default function AppLogo({ size = 'md', showWordmark = true, style }: AppLogoProps) {
@@ -29,11 +35,11 @@ export default function AppLogo({ size = 'md', showWordmark = true, style }: App
     >
       <Image
         source={AppIcon.logo}
-        style={{ width: s.mark, height: s.mark, borderRadius: s.radius, backgroundColor: theme.primarySoft }}
+        style={{ width: s.mark, height: s.mark }}
         accessibilityIgnoresInvertColors
       />
       {showWordmark ? (
-        <AppText style={{ color: theme.text, fontSize: s.font, fontWeight: '800', letterSpacing: 0.5 }}>
+        <AppText style={{ color: theme.text, fontSize: s.font, fontWeight: '600' }}>
           Choply
         </AppText>
       ) : null}

@@ -97,7 +97,7 @@ sharingRoutes.post('/recipes/:id/share-links', validate(createShareLinkSchema), 
   return c.json(
     {
       token,
-      url: `https://choply.app/r/${token}`,
+      url: `${c.env.APP_BASE_URL ?? 'http://localhost:8081'}/r/${token}`,
       linkId: link!.id,
       permission: body.permission,
       expiresAt: body.expiresAt ?? null,
@@ -680,8 +680,8 @@ sharingRoutes.post('/cook-together', validate(cookTogetherSchema), async (c) => 
 
 /** POST /cook-together/:id/join — FR-6.2 + CONTEXT session state model:
  *  the link grants VIEW; JOINING requires a participants[] row granted here.
- *  The link never bypasses the participant list. Supabase Realtime auth
- *  reuses the caller's own Supabase JWT (RLS-scoped). */
+ *  The link never bypasses the participant list. Viewers poll the state
+ *  endpoint with their Clerk bearer token; no third-party realtime auth. */
 sharingRoutes.post('/cook-together/:id/join', validate(joinCookTogetherSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -711,8 +711,7 @@ sharingRoutes.post('/cook-together/:id/join', validate(joinCookTogetherSchema), 
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.cookTogetherJoined, { role: ct.hostUserId === user.id ? 'host' : 'participant' });
   return c.json({
     realtimeChannel: `cook:${ct.id}`,
-    // Subscribe with your existing Supabase access token (Realtime RLS).
-    realtimeAuth: 'supabase_jwt',
+    // Clients poll GET /cook-together/:id/state with their Clerk token.
     role: ct.hostUserId === user.id ? 'host' : 'participant',
     state: {
       hostUserId: ct.hostUserId,
@@ -743,7 +742,7 @@ sharingRoutes.post('/cook-together/:id/end', async (c) => {
 });
 
 /** GET /cook-together/:id/state — live task/timer/step snapshot for viewers
- *  (poll fallback when Supabase Realtime is unavailable). */
+ *  (the only realtime path; there is no third-party realtime provider). */
 sharingRoutes.get('/cook-together/:id/state', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -882,7 +881,7 @@ sharingRoutes.get('/cook-together/:id/messages', async (c) => {
 });
 
 /** POST /cook-together/:id/messages — append a chat message.
- *  The companion mobile session screen subscribes to `cook:{id}` via Supabase
+ *  The companion mobile session screen polls `cook:{id}` state
  *  Realtime for low-latency delivery; this endpoint is the durable backing
  *  store so chat history survives across reconnects.
  *  Server-side plaintext by design (CONTEXT §Sharing Agent: cook-together is

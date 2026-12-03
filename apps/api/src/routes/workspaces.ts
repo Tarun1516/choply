@@ -9,6 +9,7 @@ import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { workspaceRole, BUILTIN_ROLE_PERMISSIONS, BUILTIN_ROLE_PERMISSIONS_KEYS } from '../middleware/workspaceRole';
 import { audit, notifyInbox } from '../services/workspaceEvents';
+import { sendEmail, workspaceInviteEmail } from '../services/email';
 import { resolveTier } from '../middleware/entitlement';
 import { extraWorkspaceBalance, consumeExtraWorkspaceSlot } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
@@ -19,6 +20,55 @@ import {
 } from '@choply/shared';
 
 export const workspaceRoutes = new Hono<{ Bindings: Env }>();
+
+/** Resource-scoped permission check for routes whose path carries an invite /
+ * join-request id rather than a workspace id. The global workspaceRole()
+ * middleware only authorizes a workspace that is in scope (X-Workspace-Id or a
+ * :id param); without this, /invites/:id and /join-requests/:id were reachable
+ * by any authenticated user who knew the resource UUID. */
+async function assertWorkspacePermission(
+  db: import('@choply/db').DbClient,
+  userId: string,
+  workspaceId: string,
+  permission: string,
+): Promise<void> {
+  const member = await db.query.workspaceMembers.findFirst({
+    where: (m, { and, eq }) => and(eq(m.workspaceId, workspaceId), eq(m.userId, userId)),
+  });
+  if (!member) throw err.wsForbidden();
+  const builtin = BUILTIN_ROLE_PERMISSIONS[member.roleKey] as readonly string[] | undefined;
+  let perms: readonly string[] = builtin ?? [];
+  if (!builtin) {
+    const custom = await db.query.workspaceRoles.findFirst({
+      where: (r, { and, eq }) => and(eq(r.workspaceId, workspaceId), eq(r.key, member.roleKey)),
+    });
+    perms = (custom?.permissions as string[] | null) ?? [];
+  }
+  if (!perms.includes(permission)) throw err.wsRoleRequired(permission);
+}
+
+/** Role assignment guard shared by direct-add, invite-create and invite-accept.
+ *  `members.manage` is held by admins, so without this an admin could invite
+ *  or add an owner — a privilege escalation the PATCH role-change path
+ *  already blocks. Custom roles must also exist in the workspace. */
+async function assertRoleAssignable(
+  db: import('@choply/db').DbClient,
+  workspaceId: string,
+  workspaceOwnerId: string,
+  actorId: string,
+  role: string,
+): Promise<void> {
+  if (role === 'owner' && workspaceOwnerId !== actorId) {
+    throw err.forbidden('Only the owner can grant the owner role');
+  }
+  if (!BUILTIN_ROLE_PERMISSIONS[role]) {
+    const custom = await db.query.workspaceRoles.findFirst({
+      where: (r, { and, eq }) => and(eq(r.workspaceId, workspaceId), eq(r.key, role)),
+      columns: { key: true },
+    });
+    if (!custom) throw err.validation(`Unknown role '${role}' for this workspace`, { role: ['unknown'] });
+  }
+}
 
 /** POST /workspaces — plan-gated creation (§9.7). */
 workspaceRoutes.post('/', validate(createWorkspaceSchema), async (c) => {
@@ -185,6 +235,14 @@ workspaceRoutes.post('/:id/members', workspaceRole({ permission: 'members.manage
   });
   if (existing) throw new ApiError('MEMBER_EXISTS', 'User is already a member');
 
+  const roleWorkspace = await db.query.workspaces.findFirst({
+    where: (w, { and, eq }) => and(eq(w.id, wsId), isNull(w.deletedAt)),
+    columns: { ownerId: true },
+  });
+  if (!roleWorkspace) throw err.notFound('Workspace not found');
+  const assignedRole = body.role ?? 'member';
+  await assertRoleAssignable(db, wsId, roleWorkspace.ownerId, user.id, assignedRole);
+
   await db.transaction(async (tx) => {
     // Lock the seat counter source of record for the duration of the add.
     await tx.execute(sql`select id from workspaces where id = ${wsId}::uuid for update`);
@@ -207,10 +265,10 @@ workspaceRoutes.post('/:id/members', workspaceRole({ permission: 'members.manage
 
     const count = await tx.query.workspaceMembers.findMany({ where: (m, { eq }) => eq(m.workspaceId, wsId), columns: { userId: true } });
     if (count.length >= (ws?.seatsIncluded ?? 2)) throw new ApiError('WS_SEAT_LIMIT', 'Workspace seats exhausted (extra seats ₹149/mo)');
-    await tx.insert(s.workspaceMembers).values({ workspaceId: wsId, userId: targetId!, roleKey: body.role ?? 'member', invitedBy: user.id, joinedVia: 'direct' });
+    await tx.insert(s.workspaceMembers).values({ workspaceId: wsId, userId: targetId!, roleKey: assignedRole, invitedBy: user.id, joinedVia: 'direct' });
   });
 
-  await audit(db, { workspaceId: wsId, actorId: user.id, action: 'member.added', target: { memberId: targetId, role: body.role ?? 'member' } });
+  await audit(db, { workspaceId: wsId, actorId: user.id, action: 'member.added', target: { memberId: targetId, role: assignedRole } });
   await notifyInbox(db, [{ userId: targetId, type: 'ws_member_added', payload: { workspaceId: wsId } }]);
   return c.json({ ok: true }, 201);
 });
@@ -223,6 +281,12 @@ workspaceRoutes.post('/:id/invites', workspaceRole({ permission: 'members.invite
   const wsId = c.req.param('id');
 
   const body = c.get('validated') as { email: string; role: string };
+  const inviteWorkspace = await db.query.workspaces.findFirst({
+    where: (w, { and, eq }) => and(eq(w.id, wsId), isNull(w.deletedAt)),
+    columns: { ownerId: true },
+  });
+  if (!inviteWorkspace) throw err.notFound('Workspace not found');
+  await assertRoleAssignable(db, wsId, inviteWorkspace.ownerId, user.id, body.role);
   const [invite] = await db
     .insert(s.workspaceInvites)
     .values({
@@ -257,8 +321,28 @@ workspaceRoutes.post('/:id/invites', workspaceRole({ permission: 'members.invite
     });
   }
   await notifyInbox(db, inboxRows);
+
+  // FR-7.3: deliver the invitation by email (soft-fails when Resend is not
+  // configured — the in-app invite remains valid either way).
+  const [workspaceRow, inviter] = await Promise.all([
+    db.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, wsId), columns: { name: true } }),
+    db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, user.id), columns: { displayName: true, email: true } }),
+  ]);
+  const emailResult = await sendEmail(
+    c.env,
+    workspaceInviteEmail({
+      to: body.email,
+      workspaceName: workspaceRow?.name ?? 'a Choply workspace',
+      inviterName: inviter?.displayName ?? inviter?.email ?? 'A teammate',
+      role: body.role,
+      inviteId: invite!.id,
+      appBaseUrl: c.env.APP_BASE_URL ?? 'http://localhost:8081',
+    }),
+  );
+  if (!emailResult.sent) console.warn('[invite] email not delivered:', emailResult.reason);
+
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.wsInviteSent, { workspace_id: c.req.param('id') });
-  return c.json({ inviteId: invite!.id, expiresAt: invite!.expiresAt }, 201);
+  return c.json({ inviteId: invite!.id, expiresAt: invite!.expiresAt, emailSent: emailResult.sent }, 201);
 });
 
 /** GET /workspaces/:id/invites — Owner/Admin pending-invite list (FR-7.3). */
@@ -283,6 +367,7 @@ workspaceRoutes.post('/invites/:id/resend', workspaceRole({ permission: 'members
 
   const invite = await db.query.workspaceInvites.findFirst({ where: (i, { eq }) => eq(i.id, c.req.param('id')) });
   if (!invite) throw err.notFound('Invite not found');
+  await assertWorkspacePermission(db, user.id, invite.workspaceId, 'members.invite');
   if (invite.status !== 'pending') throw err.conflict('Invite already resolved');
 
   const expiresAt = new Date(Date.now() + LIMITS.inviteTtlDays * 86_400_000);
@@ -299,6 +384,7 @@ workspaceRoutes.delete('/invites/:id', workspaceRole({ permission: 'members.invi
 
   const invite = await db.query.workspaceInvites.findFirst({ where: (i, { eq }) => eq(i.id, c.req.param('id')) });
   if (!invite) throw err.notFound('Invite not found');
+  await assertWorkspacePermission(db, user.id, invite.workspaceId, 'members.invite');
   if (invite.status !== 'pending') throw err.conflict('Invite already resolved');
 
   await db.update(s.workspaceInvites).set({ status: 'revoked', resolvedAt: new Date(), resolvedBy: user.id }).where(eq(s.workspaceInvites.id, invite.id));
@@ -376,9 +462,19 @@ workspaceRoutes.post('/invites/:id/accept', async (c) => {
   // Same seat TOCTOU guard as the direct-add path (docs/10 §3.4).
   await db.transaction(async (tx) => {
     await tx.execute(sql`select id from workspaces where id = ${invite.workspaceId}::uuid for update`);
-    const ws = await tx.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, invite.workspaceId), columns: { seatsIncluded: true } });
+    const ws = await tx.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, invite.workspaceId), columns: { seatsIncluded: true, ownerId: true } });
+    if (!ws) throw err.notFound('Workspace not found');
+    // A pre-fix invite may carry role='owner'. Re-check at accept time so an
+    // admin-created invite cannot mint a second owner.
+    await assertRoleAssignable(
+      tx as unknown as import('@choply/db').DbClient,
+      invite.workspaceId,
+      ws.ownerId,
+      invite.invitedBy,
+      invite.roleKey,
+    );
     const count = await tx.query.workspaceMembers.findMany({ where: (m, { eq }) => eq(m.workspaceId, invite.workspaceId), columns: { userId: true } });
-    if (count.length >= (ws?.seatsIncluded ?? 2)) throw new ApiError('WS_SEAT_LIMIT', 'Workspace seats exhausted');
+    if (count.length >= (ws.seatsIncluded ?? 2)) throw new ApiError('WS_SEAT_LIMIT', 'Workspace seats exhausted');
     await tx.insert(s.workspaceMembers).values({ workspaceId: invite.workspaceId, userId: profile.id, roleKey: invite.roleKey, joinedVia: 'invite' });
     await tx.update(s.workspaceInvites).set({ status: 'accepted', resolvedAt: new Date(), resolvedBy: user.id }).where(eq(s.workspaceInvites.id, invite.id));
   });
@@ -498,6 +594,7 @@ workspaceRoutes.post('/join-requests/:id/decline', workspaceRole({ permission: '
   if (!db) throw err.provider('Database unavailable');
   const req = await db.query.workspaceJoinRequests.findFirst({ where: (j, { eq }) => eq(j.id, c.req.param('id')) });
   if (!req) throw err.notFound('Join request not found');
+  await assertWorkspacePermission(db, user.id, req.workspaceId, 'members.approve');
   if (req.status !== 'pending') throw err.conflict('Request already resolved');
   await db.update(s.workspaceJoinRequests).set({ status: 'declined' }).where(eq(s.workspaceJoinRequests.id, req.id));
 

@@ -6,16 +6,26 @@
 // once (tracked by the `choply.localeChosen` flag) and the choice is persisted.
 // Each language renders in its OWN script (nativeLabel) — a cook who cannot
 // read the current language cannot use a search-by-alphabet picker either.
-import { useMemo, useState } from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
+//
+// Presentation: this is the first screen anyone sees, so it gets the display
+// voice and one column of tall rows. Tapping a row commits immediately — the
+// tick is confirmation, not a selection to be saved later — so there is no
+// button competing with the list.
+import { useState } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, useAppLanguage } from '@/lib/i18n';
+import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, type LanguageCode } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { useSession } from '@/lib/session';
+import { getStartupDestination } from '@/lib/startupNavigation';
 import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation } from '@/lib/theme/surfaces';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import { Screen } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 /** Tamil first (shipped default), English second (fallback), then the rest. */
 const PRIMARY_FIRST = ['ta', 'en'] as const;
@@ -32,68 +42,71 @@ const ORDERED = (() => {
 
 export default function LanguageScreen() {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const current = useAppLanguage();
-  const [selected, setSelected] = useState(() => getLanguage());
+  const { user } = useSession();
+  const [selected, setSelected] = useState<LanguageCode>(() => getLanguage());
   const [saving, setSaving] = useState(false);
 
   const choose = async (code: string) => {
-    setSelected(code as typeof current);
+    setSelected(code as LanguageCode);
     setSaving(true);
     try {
       // Persist + apply RTL before navigating so the next screen renders in the
       // chosen language on its first frame rather than flipping afterwards.
-      await setLanguage(code as typeof current, { markChosen: true });
-      router.replace('/(auth)/welcome');
+      await setLanguage(code as LanguageCode, { markChosen: true });
+      router.replace(getStartupDestination({ isSignedIn: Boolean(user), hasChosenLanguage: true }));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        paddingHorizontal: spacing[4],
-        paddingTop: Math.max(insets.top, 12) + spacing[6],
-        paddingBottom: insets.bottom + spacing[6],
-        gap: spacing[4],
-      }}
-    >
-      <AppText style={[typeScale.title, { color: theme.text }]}>Choose your language</AppText>
-      <AppText style={[typeScale.body, { color: theme.textSecondary }]}>
-        The whole app — recipes, pantry, AI chat and the cooking partner's voice — follows this choice.
-      </AppText>
-      <View style={{ gap: 10, marginTop: spacing[2] }}>
-        {ORDERED.map((l) => {
+    <Screen>
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">Choose your language</AppText>
+          <AppText style={[typeScale.body, { color: theme.textSecondary }]}>
+            The whole app — recipes, pantry, AI chat and the cooking partner's voice — follows this choice.
+          </AppText>
+        </View>
+      </Reveal>
+
+      <View style={styles.list}>
+        {ORDERED.map((l, i) => {
           const active = selected === l.code;
           return (
-            <Pressable
-              key={l.code}
-              onPress={() => { if (!saving) void choose(l.code); }}
-              accessibilityRole="button"
-              accessibilityLabel={l.nativeLabel}
-              style={({ pressed }) => [
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  minHeight: 52,
-                  paddingHorizontal: spacing[4],
-                  borderRadius: radius.card,
-                  borderWidth: 1,
-                  borderColor: active ? theme.primary : theme.border,
-                  backgroundColor: active ? theme.primarySoft : pressed ? theme.surfaceMuted : theme.surface,
-                },
-              ]}
-            >
-              <AppText style={[typeScale.bodyLarge, { color: theme.text }]}>{l.nativeLabel}</AppText>
-              {active ? <Icon name="check" size={18} color={theme.primary} /> : null}
-            </Pressable>
+            <Reveal key={l.code} index={i} distance={8}>
+              <MotionPressable
+                onPress={() => { if (!saving) void choose(l.code); }}
+                accessibilityRole="button"
+                accessibilityLabel={l.nativeLabel}
+                accessibilityState={{ selected: active, busy: saving }}
+                style={[
+                  styles.row,
+                  {
+                    backgroundColor: active ? theme.surfaceMuted : theme.surface,
+                    borderColor: active ? theme.ink : theme.border,
+                    borderWidth: active ? 1.5 : 1,
+                  },
+                  elevation(active ? 2 : 1, theme, theme.mode),
+                ]}
+              >
+                <AppText style={[typeScale.bodyLarge, { color: theme.text, flex: 1 }]}>{l.nativeLabel}</AppText>
+                {active ? <Icon name="check" size={20} color={theme.ink} /> : <Icon name="chevron-right" size={18} color={theme.border} />}
+              </MotionPressable>
+            </Reveal>
           );
         })}
       </View>
-    </ScrollView>
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: spacing[2], marginBottom: spacing[2] },
+  list: { gap: spacing[2] },
+  row: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: spacing[3], minHeight: 56, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+    borderRadius: radius.card,
+  },
+});

@@ -69,7 +69,7 @@ export default function ReceiptRow({
           style={{
             width: 24,
             height: 24,
-            borderRadius: 12,
+            borderRadius: 10,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1,

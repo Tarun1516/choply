@@ -1,11 +1,13 @@
 // Chip: pill-shaped tag/filter with optional selected state. Filter chips gain
 // a check glyph when selected; status/ai/tag variants cover the remaining
 // design-system chip roles (docs/11 §6.2).
-import { Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { radius, typeScale } from '@choply/config';
+import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { radius } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import Icon, { type IconName } from './Icon';
 import AppText from '@/components/AppText';
+import MotionPressable from '@/lib/motion/MotionPressable';
 
 export type ChipVariant = 'filter' | 'status' | 'ai' | 'tag';
 export type ChipTone = 'success' | 'warning' | 'error';
@@ -42,7 +44,7 @@ export default function Chip({
   const styles = makeStyles(theme, variant, isSelected, tone, disabled);
   const leadingIcon = isSelected ? 'check' : (icon ?? (variant === 'ai' ? 'brain' : undefined));
   return (
-    <Pressable
+    <MotionPressable
       onPress={onPress}
       disabled={disabled || !onPress}
       style={[styles.chip, style]}
@@ -57,7 +59,7 @@ export default function Chip({
         <Icon name={leadingIcon} size={isSelected ? 14 : 16} color={styles.foreground} />
       ) : null}
       <AppText style={styles.text}>{label}</AppText>
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -79,7 +81,7 @@ function makeStyles(
   const colors: Record<ChipVariant, { bg: string; fg: string; border: string; borderWidth: number }> = {
     filter: selected
       ? { bg: theme.primary, fg: theme.onPrimary, border: 'transparent', borderWidth: 0 }
-      : { bg: theme.surfaceMuted, fg: theme.text, border: 'transparent', borderWidth: 0 },
+      : { bg: theme.surface, fg: theme.text, border: theme.border, borderWidth: 1 },
     status: { bg: 'transparent', fg: toneColor, border: 'transparent', borderWidth: 0 },
     ai: { bg: theme.aiSoft, fg: theme.ai, border: 'transparent', borderWidth: 0 },
     tag: { bg: 'transparent', fg: theme.text, border: theme.border, borderWidth: 1 },
@@ -89,7 +91,7 @@ function makeStyles(
     chip: {
       height: 32,
       paddingHorizontal: 12,
-      borderRadius: radius.chip,
+      borderRadius: radius.control,
       borderWidth: c.borderWidth,
       borderColor: c.border,
       backgroundColor: c.bg,

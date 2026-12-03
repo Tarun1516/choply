@@ -79,12 +79,31 @@ export default function ClerkAuthView({
             Sign-in is unavailable right now: the Clerk publishable key is missing in this build.
           </AppText>
           {__DEV__ ? (
-            <AppText style={[typeScale.caption, styles.center, { color: theme.textSecondary, marginTop: 12 }]}>
-              For local development: add EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY to apps/mobile/.env,
-              then restart the dev server.
-            </AppText>
+            <>
+              <AppText style={[typeScale.caption, styles.center, { color: theme.textSecondary, marginTop: 12 }]}>
+                apps/mobile/.env exists but EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is empty. Paste your
+                pk_test_ / pk_live_ key from dashboard.clerk.com → API keys, then restart the dev
+                server with `pnpm start --clear` so the bundle picks it up.
+              </AppText>
+              <Pressable
+                onPress={() => { if (onDismiss) onDismiss(); }}
+                accessibilityRole="button"
+                accessibilityLabel="Back to language choice"
+                style={({ pressed }) => ({
+                  marginTop: 20,
+                  paddingVertical: 12,
+                  paddingHorizontal: 24,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: pressed ? theme.surfaceMuted : 'transparent',
+                })}
+              >
+                <AppText style={[typeScale.titleMedium, { color: theme.text }]}>Back</AppText>
+              </Pressable>
+            </>
           ) : null}
-          {onDismiss ? (
+          {onDismiss && !__DEV__ ? (
             <Pressable
               onPress={onDismiss}
               accessibilityRole="button"
@@ -93,7 +112,7 @@ export default function ClerkAuthView({
                 marginTop: 24,
                 paddingVertical: 16,
                 paddingHorizontal: 32,
-                borderRadius: 999,
+                borderRadius: 10,
                 backgroundColor: pressed ? theme.primaryPressed : theme.primary,
               })}
             >

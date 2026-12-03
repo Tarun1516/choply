@@ -4,37 +4,77 @@ import {
   type ViewProps, type ScrollViewProps, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { gradientDirections, gradients } from '@/lib/theme/surfaces';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
+import { useLayout } from '@/lib/theme/layout';
 import AppText from './AppText';
 import Icon from './Icon';
 import { haptics } from '@/lib/haptics';
 
-/** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance. */
+/** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
+ *
+ *  `topInset` — pass `false` when a `<ChoplyTopBar />` is the first child.
+ *  The top bar pads the status bar itself; padding here as well pushed every
+ *  chrome screen ~44–47pt down on a notched device. */
 export function Screen({
-  children, scroll = true, contentStyle, style, ...props
-}: ViewProps & { scroll?: boolean; contentStyle?: StyleProp<ViewStyle> } & ScrollViewProps) {
+  children, scroll = true, contentStyle, style, topInset = true, ...props
+}: ViewProps & { scroll?: boolean; contentStyle?: StyleProp<ViewStyle>; topInset?: boolean } & ScrollViewProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const inner = (
-    <View style={[styles.screenInner, { paddingTop: Math.max(insets.top, 12) }, contentStyle]}>
+    <View
+      style={[
+        styles.screenInner,
+        {
+          paddingTop: topInset ? Math.max(insets.top, 12) : 0,
+          paddingHorizontal: layout.gutter,
+          // On a tablet the plate stops widening and centres; the page keeps
+          // its phone proportions instead of stretching to the bezel.
+          maxWidth: layout.contentMax,
+          alignSelf: 'center',
+          width: '100%',
+        },
+        contentStyle,
+      ]}
+    >
       {children}
       <View style={{ height: 92 }} />
     </View>
   );
+  // The wash sits behind the scroll, not inside it, so it stays put while the
+  // content moves — a gradient that scrolls with the page reads as a band.
+  const wash = (
+    <LinearGradient
+      colors={gradients(theme, theme.mode).page}
+      {...gradientDirections.toBottom}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+    />
+  );
   if (!scroll) {
-    return <View style={[styles.screen, { backgroundColor: theme.bg }, style]} {...props}>{inner}</View>;
+    return (
+      <View style={[styles.screen, { backgroundColor: theme.bg }, style]} {...props}>
+        {wash}
+        {inner}
+      </View>
+    );
   }
   return (
-    <ScrollView
-      style={[styles.screen, { backgroundColor: theme.bg }]}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      {...props}
-    >
-      {inner}
-    </ScrollView>
+    <View style={[styles.screen, { backgroundColor: theme.bg }, style]}>
+      {wash}
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        {...props}
+      >
+        {inner}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -47,8 +87,15 @@ export function SectionHeader({ title, action, onAction }: {
     <View style={styles.sectionHeader}>
       <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{title}</AppText>
       {action && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} hitSlop={8}>
-          <AppText style={[typeScale.captionStrong, { color: theme.primary }]}>{action}</AppText>
+        <Pressable
+          onPress={onAction}
+          accessibilityRole="button"
+          accessibilityLabel={action}
+          hitSlop={8}
+          style={styles.sectionAction}
+        >
+          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{action}</AppText>
+          <Icon name="chevron-right" size={14} color={theme.primary} />
         </Pressable>
       ) : null}
     </View>
@@ -78,7 +125,18 @@ export function IconButton({ name, label, onPress, tone = 'quiet', size = 20 }: 
   );
 }
 
-/** Status pill: icon + label, never color alone. */
+/**
+ * Status pill: icon + label, never colour alone — which in a monochrome system
+ * is the only way state can be read at all.
+ *
+ * Severity therefore maps to *value*, in the one order that stays honest
+ * without hue:
+ *   ok      quiet grey fill       — the default state, not worth ink
+ *   neutral absent/unknown        — an outline, because nothing is asserted
+ *   warn    tinted fill + rule    — raises its hand without shouting
+ *   bad     filled ink, white ink — the loudest thing a row can wear
+ *   ai      soft wash             — carries the `sparkles`/`brain` glyph
+ */
 export function StatusPill({ icon, label, tone = 'neutral' }: {
   icon: React.ComponentProps<typeof Icon>['name'];
   label: string;
@@ -86,17 +144,17 @@ export function StatusPill({ icon, label, tone = 'neutral' }: {
 }) {
   const theme = useTheme();
   const map = {
-    neutral: [theme.surfaceMuted, theme.textSecondary],
-    ok: [theme.successSoft, theme.success],
-    warn: [theme.warningSoft, theme.warning],
-    bad: [theme.errorSoft, theme.error],
-    ai: [theme.aiSoft, theme.ai],
+    neutral: { bg: 'transparent', color: theme.textSecondary, rule: theme.border },
+    ok: { bg: theme.surfaceMuted, color: theme.text, rule: 'transparent' },
+    warn: { bg: theme.inkSoft, color: theme.text, rule: theme.inkBorder },
+    bad: { bg: theme.ink, color: theme.onInverseSurface, rule: 'transparent' },
+    ai: { bg: theme.aiSoft, color: theme.text, rule: 'transparent' },
   } as const;
-  const [bg, color] = map[tone];
+  const t = map[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: bg }]}>
-      <Icon name={icon} size={12} color={color} />
-      <AppText style={[typeScale.captionStrong, { color }]}>{label}</AppText>
+    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: tone === 'neutral' || tone === 'warn' ? 1 : 0 }]}>
+      <Icon name={icon} size={12} color={t.color} />
+      <AppText style={[typeScale.captionStrong, { color: t.color }]}>{label}</AppText>
     </View>
   );
 }
@@ -117,8 +175,9 @@ const styles = StyleSheet.create({
   screenInner: { paddingHorizontal: spacing[4], gap: spacing[6] },
   sectionHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: 32, gap: spacing[3],
+    minHeight: 44, gap: spacing[3],
   },
+  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
   iconButton: {
     width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',

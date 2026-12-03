@@ -9,7 +9,7 @@
 //   • tool routing into the task engine (§4): getCurrentStep, markTaskComplete,
 //     setTimer, getSubstitutions, replanTasks, recallCooks
 //   • subtitles + control events published to the LiveKit data channel and
-//     mirrored into Supabase Realtime for cook-together viewers.
+//     mirrored to cook-together viewers via polling.
 //
 // Locale persona (FR-3.2 + FR-9.2):
 //   The partner speaks in the user's language via the @choply/ai persona

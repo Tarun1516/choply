@@ -10,7 +10,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 import { randomUUID, generateKeyPairSync } from 'crypto';
 import { createServer } from 'http';
 
-const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8787}`;
+const API_URL = `http://localhost:${process.env.LOCAL_STACK_PORT ?? 8790}`;
 const CLERK_ISSUER = 'https://local-stack.clerk.test';
 
 const { privateKeyPem, jwksJson } = (() => {
@@ -70,7 +70,7 @@ async function main() {
   console.log('🚀 Booting local stack...');
   await startJwksServer();
   const { spawn } = await import('child_process');
-  stack = spawn('pnpm', ['tsx', 'scripts/local-stack.ts'], {
+  stack = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/local-stack.ts'], {
     cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32',
     env: { ...process.env, CLERK_ISSUER, CLERK_JWKS_URL, DATABASE_URL: '' },
@@ -90,7 +90,29 @@ async function main() {
   const t1 = await mintToken(u1, 'a@example.com');
   const t2 = await mintToken(u2, 'b@example.com');
 
-  console.log('🧪 FR-1.5 recipe create → edit (PATCH) → delete');
+  console.log('🧪 FR-1.4 import quota: 10th succeeds, re-share is free, 11th → 402');
+  const usageImports = async (): Promise<number> => {
+    const usage = await call('/v1/billing/usage', t1);
+    return Number((usage.json?.counters ?? []).find((c: any) => c.key === 'imports')?.used ?? -1);
+  };
+  const importUrl = `https://example.com/e2e-recipe-${Date.now()}`;
+  const firstImport = await call('/v1/imports', t1, 'POST', { kind: 'url', url: importUrl });
+  check('first import 202', firstImport.status === 202, firstImport.json);
+  check('import counter increments to 1', (await usageImports()) === 1);
+  const duplicate = await call('/v1/imports', t1, 'POST', { kind: 'url', url: `${importUrl}?utm_source=reshare` });
+  check('canonical re-share dedupes', duplicate.status === 200 && duplicate.json?.duplicate === true, duplicate.json);
+  check('re-share does not burn a credit', (await usageImports()) === 1);
+  const remaining: number[] = [];
+  for (let i = 2; i <= 10; i += 1) {
+    const res = await call('/v1/imports', t1, 'POST', { kind: 'url', url: `https://example.com/e2e-${i}-${Date.now()}` });
+    remaining.push(res.status);
+  }
+  check('imports 2–10 all succeed (no off-by-one 402)', remaining.every((s) => s === 202), remaining);
+  check('import counter reaches the cap exactly', (await usageImports()) === 10, await usageImports());
+  const eleventh = await call('/v1/imports', t1, 'POST', { kind: 'url', url: `https://example.com/e2e-11-${Date.now()}` });
+  check('11th import → 402 entitlement', eleventh.status === 402 && eleventh.json?.error?.code === 'ENTITLEMENT_LIMIT', eleventh.json);
+
+  console.log('\n🧪 FR-1.5 recipe create → edit (PATCH) → delete');
   const created = await call('/v1/recipes', t1, 'POST', {
     title: 'E2E Paneer', servings: 2,
     ingredients: [{ name: 'paneer' }], steps: [{ position: 1, text: 'Fry it' }],

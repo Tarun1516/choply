@@ -127,7 +127,7 @@ export default function RecipeCard({
               gap: 4,
               height: 22,
               paddingHorizontal: 8,
-              borderRadius: radius.chip,
+              borderRadius: radius.control,
               backgroundColor: isAiSource ? theme.aiSoft : 'rgba(0,0,0,0.55)',
             }}
           >
@@ -148,7 +148,7 @@ export default function RecipeCard({
               gap: 4,
               height: 22,
               paddingHorizontal: 8,
-              borderRadius: radius.chip,
+              borderRadius: radius.control,
               backgroundColor: 'rgba(0,0,0,0.55)',
             }}
           >

@@ -31,7 +31,7 @@ export default function StepRenderer({
         flexDirection: 'row',
         gap: 12,
         padding: 12,
-        borderRadius: 12,
+        borderRadius: 10,
         backgroundColor: theme.surface,
         borderWidth: 1,
         borderColor: theme.border,
@@ -81,7 +81,7 @@ export default function StepRenderer({
                 accessibilityRole="button"
                 accessibilityLabel={t('partner.startTimer')}
               >
-                <AppText style={{ color: theme.primary, ...typeScale.captionStrong,}}>{t('partner.startTimer')}</AppText>
+                <AppText style={{ color: theme.primaryText, ...typeScale.captionStrong,}}>{t('partner.startTimer')}</AppText>
               </Pressable>
             ) : null}
           </View>

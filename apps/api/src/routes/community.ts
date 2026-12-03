@@ -32,32 +32,112 @@ function deriveBadges(cookedCount: number): CreatorBadge[] {
   return badges;
 }
 
-/** GET /channels — discovery. */
+/** Longest keyword the channel search will look at. Longer input is clamped,
+ *  never rejected: pasting a paragraph into the field should still search the
+ *  part that fits instead of failing the whole request. */
+const CHANNEL_SEARCH_MAX = 80;
+
+/** Normalize a raw `?q=` value: trim, collapse runs of whitespace, clamp to
+ *  CHANNEL_SEARCH_MAX, and treat empty/whitespace-only as "no query at all".
+ *  Without this, `?q=%20` searched for a literal space and `?q=` still ran an
+ *  ILIKE over every row. */
+function normalizeChannelQuery(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const collapsed = raw.replace(/\s+/g, ' ').trim();
+  if (!collapsed) return null;
+  return collapsed.slice(0, CHANNEL_SEARCH_MAX);
+}
+
+/** Case-insensitive keyword match over name + description.
+ *
+ *  The database already does this with ILIKE (and matches the name branch of
+ *  GET /recipes); this in-memory mirror keeps the semantics honest when the
+ *  query layer is stubbed (contract tests) and makes "case-insensitive" a
+ *  property of the route rather than of the column's collation. */
+function channelMatchesQuery(
+  ch: { name: string; description: string | null },
+  needle: string,
+): boolean {
+  const q = needle.toLowerCase();
+  return ch.name.toLowerCase().includes(q) || (ch.description ?? '').toLowerCase().includes(q);
+}
+
+/** Discovery visibility — the app-level mirror of the `channels_select_public`
+ *  RLS policy (packages/db/rls/personal.sql): public channels, the caller's own
+ *  channels, and channels the caller belongs to. Soft-deleted rows never
+ *  appear.
+ *
+ *  RLS is the authority (every API request runs in a transaction bound to
+ *  `app.user_id` via bindRlsUser), so this cannot widen anything; stating it
+ *  here as well is what keeps a private channel out of the listing *and* out of
+ *  keyword search even if a query path ever ran without a bound identity. */
+function canDiscoverChannel(
+  ch: { id: string; ownerId: string; visibility: string; deletedAt: Date | null },
+  userId: string,
+  memberChannelIds: ReadonlySet<string>,
+): boolean {
+  if (ch.deletedAt) return false;
+  return ch.visibility === 'public' || ch.ownerId === userId || memberChannelIds.has(ch.id);
+}
+
+/** GET /channels — discovery, with optional keyword search.
+ *
+ *  Query params:
+ *    q / search  keyword over name + description (trimmed, clamped to 80 chars,
+ *                empty or whitespace-only means "no filter")
+ *    mine=true   only channels the caller belongs to
+ *
+ *  Response: { data: ChannelBrief[] } — unchanged shape; a no-`q` call returns
+ *  the same listing as before, and search only ever narrows it. */
 communityRoutes.get('/channels', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const q = c.req.query('q');
+  // `q` is the documented parameter; `search` is accepted as an alias so a
+  // client that guessed the other name still works.
+  const q = normalizeChannelQuery(c.req.query('q') ?? c.req.query('search'));
   const mine = c.req.query('mine') === 'true';
 
-  const myMemberships = mine
-    ? await db.query.channelMembers.findMany({ where: (m, { eq }) => eq(m.userId, user.id), columns: { channelId: true } })
-    : [];
+  // Membership is needed for both `mine` and the visibility predicate, so it is
+  // read once and reused instead of twice.
+  const myMemberships = await db.query.channelMembers.findMany({
+    where: (m, { eq }) => eq(m.userId, user.id),
+    columns: { channelId: true },
+  });
+  const myChannelIds = new Set(myMemberships.map((m) => m.channelId));
+
+  // `mine=true` with no memberships means "no channels", not "every channel"
+  // (it previously returned the whole directory).
+  if (mine && myChannelIds.size === 0) return c.json({ data: [] });
 
   const rows = await db.query.channels.findMany({
-    where: (ch, { and, eq, or, ilike }) => {
+    where: (ch, { and, eq, or, ilike, inArray }) => {
       const conds = [isNull(ch.deletedAt)];
-      if (q) conds.push(ilike(ch.name, `%${q}%`));
-      if (mine && myMemberships.length > 0) conds.push(or(...myMemberships.map((m) => eq(ch.id, m.channelId)))!);
+      // Visibility (mirrors channels_select_public — see canDiscoverChannel).
+      const visible = [eq(ch.visibility, 'public'), eq(ch.ownerId, user.id)];
+      if (myChannelIds.size > 0) visible.push(inArray(ch.id, [...myChannelIds]) as never);
+      conds.push(or(...visible)!);
+      if (mine) conds.push(inArray(ch.id, [...myChannelIds]) as never);
+      if (q) conds.push(or(ilike(ch.name, `%${q}%`), ilike(ch.description ?? '', `%${q}%`))!);
       return and(...conds);
     },
-    orderBy: (ch, { desc }) => [desc(ch.createdAt)],
+    // Deterministic: newest first, then name, then id, so two channels created
+    // in the same tick can never swap places between identical requests. A
+    // no-`q` listing keeps its original single-key ordering untouched.
+    orderBy: (ch, { asc, desc }) => (q ? [desc(ch.createdAt), asc(ch.name), asc(ch.id)] : [desc(ch.createdAt)]),
     limit: 25,
   });
 
+  // Belt-and-braces re-filter (same guard GET /recipes applies): the DB already
+  // filtered, but this keeps visibility + keyword semantics identical under a
+  // stubbed query layer and on databases whose text collation ignores case.
+  const matched = rows.filter(
+    (ch) => canDiscoverChannel(ch, user.id, myChannelIds) && (!q || channelMatchesQuery(ch, q)),
+  );
+
   const data = await Promise.all(
-    rows.map(async (ch) => {
+    matched.map(async (ch) => {
       const members = await db.query.channelMembers.findMany({ where: (m, { eq }) => eq(m.channelId, ch.id), columns: { userId: true } });
       const membership = await db.query.channelMembers.findFirst({
         where: (m, { and, eq }) => and(eq(m.channelId, ch.id), eq(m.userId, user.id)),
@@ -77,21 +157,49 @@ communityRoutes.get('/channels', async (c) => {
   return c.json({ data });
 });
 
-/** POST /channels — creator becomes owner/moderator (FR-12.2). */
+/** `channels.slug` is UNIQUE while `name` is not: two cooks may both want to
+ *  create "Dal lovers" (private channels exist precisely so people can).
+ *
+ *  Deriving the slug straight from the name meant the second create hit the
+ *  unique index, which app.onError maps to 409 "Resource already exists" — the
+ *  create screen could never make the channel it was asked to. Suffix the slug
+ *  until it is free so channel creation succeeds every time. */
+async function uniqueChannelSlug(db: DbClient, name: string): Promise<string> {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'channel';
+  const taken = await db.query.channels.findMany({
+    where: (ch, { like }) => like(ch.slug, `${base}%`),
+    columns: { slug: true },
+    limit: 100,
+  });
+  const takenSlugs = new Set(taken.map((r) => r.slug));
+  if (!takenSlugs.has(base)) return base;
+  let n = 2;
+  while (takenSlugs.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+}
+
+/** POST /channels — creator becomes owner/moderator (FR-12.2).
+ *
+ *  Request  (createChannelSchema): { name, description?, coverUrl?, visibility: 'public'|'private' }
+ *  Response 201: { id, name, description, coverUrl, visibility } — the id is
+ *  what the create screen navigates to. */
 communityRoutes.post('/channels', validate(createChannelSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
   const body = c.get('validated') as { name: string; description?: string; coverUrl?: string; visibility: string };
-  const slug = body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const name = body.name.trim();
+  if (!name) throw err.validation('Channel name is required', { name: ['required'] });
+  const description = body.description?.trim() || null;
+  const slug = await uniqueChannelSlug(db, name);
   const [row] = await db
     .insert(s.channels)
     .values({
       ownerId: user.id,
-      name: body.name,
+      name,
       slug,
-      description: body.description ?? null,
+      description,
       coverUrl: body.coverUrl ?? null,
       visibility: body.visibility,
     })
@@ -237,9 +345,9 @@ async function assertCanViewChannel(db: DbClient, channelId: string, userId: str
   if (ch.visibility === 'public' || ch.ownerId === userId) return true;
   const member = await db.query.channelMembers.findFirst({
     where: (m, { and, eq }) => and(eq(m.channelId, channelId), eq(m.userId, userId)),
-    columns: { userId: true },
+    columns: { role: true },
   });
-  return Boolean(member);
+  return Boolean(member && member.role !== 'pending');
 }
 
 /** GET /channels/:id/posts — feed. */
@@ -789,6 +897,17 @@ async function requireModerator(db: DbClient, channelId: string, userId: string)
   if (!me || !['owner', 'moderator'].includes(me.role)) throw err.forbidden('Moderator access required');
 }
 
+/** A moderator may not sanction the channel owner (rank check). */
+async function assertCanSanction(db: DbClient, channelId: string, actorId: string, targetId: string): Promise<void> {
+  const target = await db.query.channelMembers.findFirst({
+    where: (m, { and, eq }) => and(eq(m.channelId, channelId), eq(m.userId, targetId)),
+    columns: { role: true },
+  });
+  if (target?.role === 'owner' && targetId !== actorId) {
+    throw err.forbidden('The channel owner cannot be sanctioned by a moderator');
+  }
+}
+
 communityRoutes.post('/posts/:id/pin', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -820,6 +939,7 @@ communityRoutes.post('/channels/:id/ban', validate(channelBanSchema), async (c) 
   const body = c.get('validated') as { userId: string; reason?: string };
   if (!body?.userId) throw err.validation('userId required', { userId: ['required'] });
   await requireModerator(db, c.req.param('id'), user.id);
+  await assertCanSanction(db, c.req.param('id'), user.id, body.userId);
 
   const wsMember = body.userId;
   await db.insert(s.channelBans).values({ channelId: c.req.param('id'), userId: wsMember, bannedBy: user.id, reason: body.reason ?? null }).onConflictDoNothing();

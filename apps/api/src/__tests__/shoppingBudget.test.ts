@@ -14,10 +14,6 @@ const CART_ID = '123e4567-e89b-42d3-a456-426614174000';
 const RUN_ID = '223e4567-e89b-42d3-a456-426614174000';
 const IDEM = '323e4567-e89b-42d3-a456-426614174000';
 
-// Credential vault (docs/10 §5.2) is fail-closed without its KEK — the
-// contract suite provisions a test-only key (never production).
-process.env.LINKED_ACCOUNT_KEK ??= 'ab'.repeat(32);
-
 function kv(): KVNamespace {
   const store = new Map<string, string>();
   return {
@@ -90,13 +86,11 @@ function buildApp(db: DbClient | null) {
 
 function baseEnv() {
   return {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon',
-    SUPABASE_JWT_SECRET: 'secret',
     R2_PUBLIC_BASE: 'https://r2.example',
     RATE_LIMIT_KV: kv(),
     IDEMPOTENCY_KV: kv(),
     MEDIA_BUCKET: {} as R2Bucket,
+    LINKED_ACCOUNT_KEK: 'ab'.repeat(32),
   } as unknown as Env;
 }
 
@@ -262,6 +256,17 @@ describe('linked accounts', () => {
     const app = buildApp(makeDb());
     const res = await app.request('/shopping/linked-accounts', json({ platform: 'blinkit' }), baseEnv());
     expect(res.status).toBe(400);
+  });
+
+  it('fails closed with 502 when the runtime KEK is absent', async () => {
+    const app = buildApp(makeDb());
+    const res = await app.request(
+      '/shopping/linked-accounts',
+      json({ platform: 'blinkit', authCode: 'code-1' }),
+      { ...baseEnv(), LINKED_ACCOUNT_KEK: '' },
+    );
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as Record<string, any>).error.code).toBe('PROVIDER_ERROR');
   });
 
   it('links with 201, lists with 200, unlinks with 204', async () => {

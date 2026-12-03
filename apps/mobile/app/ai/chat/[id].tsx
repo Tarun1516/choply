@@ -1,9 +1,17 @@
 // Discovery chat (FR-2.1..2.6): SSE streaming, SourceCards, ProposalCards.
 // Contract: POST /ai/chats/:id/messages → text/event-stream {token,sources,proposal,done}
+//
+// "Paper & Ink": the two speakers are told apart by MATERIAL, not hue — the
+// assistant is a white plate with a hairline, the cook is a block of ink with
+// paper type. Each keeps one squared corner as its tail. The only filled
+// control is the send disc; everything else is rule or quiet.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, TextInput, Pressable, FlatList, ActivityIndicator, Alert } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, TextInput, FlatList, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Icon from '@/components/Icon';
+import Button from '@/components/Button';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
+import AppText from '@/components/AppText';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
@@ -12,10 +20,15 @@ import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import AppText from '@/components/AppText';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
+import { haptics } from '@/lib/haptics';
 
-interface Msg { id: string; role: 'user' | 'assistant'; content: string; sourceCards?: { title: string; site: string; url: string }[]; proposalId?: string }
-interface Proposal { id: string; recipe: { title: string; summary?: string }; citations: { title: string; site: string; url: string }[]; aiCreated?: boolean; personalized?: boolean }
+interface Msg { id: string; role: 'user' | 'assistant'; content: string; sourceCards?: { title: string; site: string; url: string }[]; proposalId?: string; proposal?: Proposal }
+interface Proposal { id: string; recipe: { title: string; summary?: string }; citations: { title: string; site: string; url: string }[]; aiCreated?: boolean; personalized?: boolean; reasons?: string[] }
 
 export default function ChatScreen() {
   const theme = useTheme();
@@ -40,6 +53,11 @@ export default function ChatScreen() {
     try {
       const res = await api.get<{ data: Msg[] }>(`/ai/chats/${id}/messages`);
       setMsgs(res.data);
+      // FR-2.4: restore the most recent proposal card on reload. The server
+      // now returns proposals with their messages; without this the add /
+      // refine controls vanished after leaving the chat.
+      const restored = [...res.data].reverse().find((m) => m.proposal)?.proposal;
+      if (restored) setProposal((current) => current ?? restored);
     } catch { /* ignore */ }
   }, [id]);
 
@@ -174,88 +192,187 @@ export default function ChatScreen() {
     } catch { /* discard is best-effort; the card is already dismissed */ }
   }, [proposal]);
 
+  const sendDisabled = busy || !input.trim();
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={styles.root}>
+      <LinearGradient
+        colors={gradients(theme, theme.mode).page}
+        {...gradientDirections.toBottom}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+      <ChoplyTopBar />
       <FlatList
         ref={listRef}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, gap: 12 }}
+        style={styles.root}
+        contentContainerStyle={styles.list}
         data={msgs}
         keyExtractor={m => m.id}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-        renderItem={({ item }) => (
-          <View style={{ alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', padding: 12, borderRadius: 16, backgroundColor: item.role==='user' ? theme.primary : theme.aiSoft, borderTopRightRadius: item.role==='user'?4:16, borderTopLeftRadius: item.role==='assistant'?4:16 }}>
-            <AppText style={{ color: item.role==='user'?theme.onPrimary:theme.text }}>{item.content || (item.sourceCards ? t('ai.proposal.sources') : '')}</AppText>
-            {item.sourceCards ? item.sourceCards.map((s: { title: string; site: string; url: string }) => (
-              <CitationChip key={s.url} citation={s} />
-            )) : null}
-          </View>
-        )}
+        renderItem={({ item, index }) => {
+          const mine = item.role === 'user';
+          return (
+            <Reveal index={Math.min(index, 8)} distance={6}>
+              <View
+                style={[
+                  styles.bubble,
+                  mine ? styles.bubbleUser : styles.bubbleAi,
+                  // Material, not hue: paper plate for the assistant, ink plate
+                  // for the cook. The squared corner is the tail.
+                  mine
+                    ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                    : { backgroundColor: theme.surface, borderColor: theme.border },
+                  !mine ? elevation(1, theme, theme.mode) : null,
+                ]}
+              >
+                {!mine ? (
+                  <View style={styles.aiLabel}>
+                    <Icon name="sparkles" size={14} color={theme.textSecondary} />
+                    <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
+                  </View>
+                ) : null}
+                <AppText style={[typeScale.body, { color: mine ? theme.onInverseSurface : theme.text }]}>
+                  {item.content || (item.sourceCards ? t('ai.proposal.sources') : '')}
+                </AppText>
+                {item.sourceCards ? item.sourceCards.map((s: { title: string; site: string; url: string }) => (
+                  <CitationChip key={s.url} citation={s} />
+                )) : null}
+              </View>
+            </Reveal>
+          );
+        }}
         ListEmptyComponent={<EmptyState image={Illustrations.stories} title={t('ai.emptyChatHint')} />}
       />
       {proposal ? (
-        <View style={{ margin: 12, padding: 12, borderRadius: 16, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border, gap: 8 }}>
-          <AppText style={{ ...typeScale.bodyLarge, fontWeight: '700' }}>{proposal.recipe.title}</AppText>
-          {proposal.aiCreated ? <AppText style={{ color:theme.warningText, ...typeScale.caption }}>{t('ai.proposal.aiCreated')}</AppText> : null}
-          {proposal.personalized ? <AppText style={{ color:theme.ai, ...typeScale.caption }}>{t('ai.proposal.whySuggested')}</AppText> : null}
+        <View style={[styles.proposal, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(2, theme, theme.mode)]}>
+          <View style={styles.proposalHead}>
+            <View style={[styles.proposalGlyph, { backgroundColor: theme.surfaceMuted }]}>
+              <Icon name="sparkles" size={18} color={theme.text} />
+            </View>
+            <AppText style={[typeScale.titleMedium, styles.proposalTitle, { color: theme.text }]} numberOfLines={2}>
+              {proposal.recipe.title}
+            </AppText>
+          </View>
+          {proposal.aiCreated ? (
+            <View style={styles.tagRow}>
+              <Icon name="info" size={14} color={theme.textSecondary} />
+              <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{t('ai.proposal.aiCreated')}</AppText>
+            </View>
+          ) : null}
+          {proposal.personalized ? (
+            <View style={styles.tagRow}>
+              <Icon name="sparkles" size={14} color={theme.textSecondary} />
+              <AppText style={[typeScale.caption, styles.proposalTitle, { color: theme.textSecondary }]}>{t('ai.proposal.whySuggested')}</AppText>
+            </View>
+          ) : null}
+          {(proposal.reasons ?? []).slice(0, 3).map((reason) => (
+            <AppText key={reason} style={[typeScale.caption, { color: theme.textSecondary }]}>{`· ${reason}`}</AppText>
+          ))}
           {proposal.citations.slice(0,3).map(c => <CitationChip key={c.url} citation={c} />)}
-          <View style={{ flexDirection:'row', gap:8 }}>
-            <Pressable onPress={acceptProposal} accessibilityRole="button" accessibilityLabel={t('ai.proposal.add')} style={{ flex:1, padding:12, borderRadius:999, alignItems:'center', backgroundColor:theme.ai }}>
-              <AppText style={{ color: theme.onAi, fontWeight:'600' }}>{t('ai.proposal.add')}</AppText>
-            </Pressable>
-            <Pressable onPress={dismissProposal} accessibilityRole="button" accessibilityLabel={t('ai.dismissProposal')} style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.surfaceMuted }}>
-              <AppText style={{ color:theme.textSecondary, fontWeight:'600' }}>{t('ai.proposal.dismiss')}</AppText>
-            </Pressable>
+          <View style={styles.proposalActions}>
+            <Button label={t('ai.proposal.add')} variant="support" small hitSlop={4} onPress={acceptProposal} />
+            <Button label={t('ai.proposal.dismiss')} accessibilityLabel={t('ai.dismissProposal')} variant="quiet" small hitSlop={4} onPress={dismissProposal} />
             {/* FR-2.3 — refine this proposal instead of only accepting or
                 dropping it. */}
-            <Pressable
+            <Button
+              label={t('ai.proposal.variant')}
+              variant="outline"
+              small
+              hitSlop={4}
               onPress={() => setVariantOpen((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel={t('ai.proposal.variant')}
-              style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.aiSoft }}
-            >
-              <AppText style={{ color:theme.ai, fontWeight:'600' }}>{t('ai.proposal.variant')}</AppText>
-            </Pressable>
+            />
           </View>
           {variantPending ? (
-            <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{t('ai.proposal.variantPending')}</AppText>
+            <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{t('ai.proposal.variantPending')}</AppText>
           ) : null}
           {variantOpen ? (
-            <View style={{ flexDirection:'row', gap:8 }}>
+            <View style={styles.variantRow}>
               <TextInput
                 value={variantText}
                 onChangeText={setVariantText}
                 placeholder={t('ai.proposal.variantPlaceholder')}
+                placeholderTextColor={theme.textSecondary}
                 accessibilityLabel={t('ai.proposal.variantPlaceholder')}
-                style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:16, paddingVertical:8, backgroundColor:theme.surfaceMuted }}
+                style={[styles.field, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
                 onSubmitEditing={() => void requestVariant()}
               />
-              <Pressable
-                onPress={() => void requestVariant()}
+              <Button
+                label={t('ai.proposal.variantSubmit')}
+                variant="support"
+                small
+                hitSlop={4}
+                loading={variantBusy}
                 disabled={variantBusy || !variantText.trim()}
-                accessibilityRole="button"
-                accessibilityLabel={t('ai.proposal.variantSubmit')}
-                style={{ padding:12, borderRadius:999, paddingHorizontal:16, backgroundColor:theme.ai, opacity: variantBusy || !variantText.trim() ? 0.5 : 1 }}
-              >
-                <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('ai.proposal.variantSubmit')}</AppText>
-              </Pressable>
+                onPress={() => void requestVariant()}
+              />
             </View>
           ) : null}
         </View>
       ) : null}
-      <View style={{ flexDirection:'row', gap:8, padding:12, borderTopWidth:1, borderTopColor:theme.border, backgroundColor: theme.surface }}>
-        <TextInput aria-label={t('ai.askChoply')} value={input} onChangeText={setInput} placeholder={t('ai.askChoply')} style={{ flex:1, borderWidth:1, borderColor:theme.border, borderRadius:999, paddingHorizontal:16, paddingVertical:12, backgroundColor:theme.surfaceMuted }} onSubmitEditing={send} />
-        <Pressable
-          onPress={send}
-          disabled={busy || !input.trim()}
+      <View style={[styles.composer, { borderTopColor: theme.border, backgroundColor: theme.surface }]}>
+        <TextInput
+          aria-label={t('ai.askChoply')}
+          value={input}
+          onChangeText={setInput}
+          placeholder={t('ai.askChoply')}
+          placeholderTextColor={theme.textSecondary}
+          style={[styles.field, styles.composerField, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
+          onSubmitEditing={send}
+        />
+        {/* The one filled control on this screen. */}
+        <MotionPressable
+          onPress={() => { haptics.impact(); send(); }}
+          disabled={sendDisabled}
           accessibilityRole="button"
           accessibilityLabel={t('ai.sendMessage')}
           accessibilityHint={t('ai.sendMessageHint')}
-          style={{ width:44, height:44, borderRadius:999, alignItems:'center', justifyContent:'center', backgroundColor:theme.ai, opacity: busy||!input.trim()?0.5:1 }}
+          accessibilityState={{ disabled: sendDisabled, busy }}
+          style={[styles.sendDisc, { backgroundColor: theme.ink, opacity: sendDisabled ? 0.45 : 1 }]}
         >
-          {busy ? <ActivityIndicator color={theme.onAi} /> : <Icon name="arrow-up" size={20} color={theme.onAi} />}
-        </Pressable>
+          {busy
+            ? <ActivityIndicator color={theme.onInverseSurface} />
+            : <Icon name="arrow-up" size={20} color={theme.onInverseSurface} />}
+        </MotionPressable>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  list: { paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[4], gap: spacing[3] },
+  // One squared (top) corner per side is the tail — the geometry this screen
+  // already used — and it tells the eye who is speaking without an avatar.
+  bubble: {
+    maxWidth: '88%', padding: spacing[4],
+    borderRadius: radius.card, borderWidth: 1, gap: spacing[2],
+  },
+  bubbleUser: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
+  bubbleAi: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
+  aiLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  proposal: {
+    margin: spacing[3], padding: spacing[4],
+    borderRadius: radius.card, borderWidth: 1, gap: spacing[3],
+  },
+  proposalHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  proposalGlyph: { width: 32, height: 32, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  proposalTitle: { flex: 1 },
+  proposalActions: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
+  tagRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[1] },
+  variantRow: { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
+  field: {
+    flex: 1, minHeight: 44,
+    borderRadius: radius.control, borderWidth: 1,
+    paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  composer: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    padding: spacing[3], borderTopWidth: 1,
+  },
+  composerField: { minHeight: 48 },
+  sendDisc: {
+    width: 44, height: 44, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+});

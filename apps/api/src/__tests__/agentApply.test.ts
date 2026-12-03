@@ -90,7 +90,7 @@ function makeDb(opts: {
     },
     insert: () => ({
       values: (v: Partial<AgentRun>) => ({
-        returning: async () => [{ id: v.id ?? '11111111-1111-1111-1111-111111111111', ...v } as AgentRun],
+        returning: async () => [{ id: v.id ?? '11111111-1111-4111-8111-111111111111', ...v } as AgentRun],
       }),
     }),
     update: () => {
@@ -124,9 +124,6 @@ function buildApp(opts: { user: { id: string; role: string; email: string }; db:
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
   R2_PUBLIC_BASE: 'https://r2.example',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),
@@ -134,7 +131,7 @@ const ENV = {
 } as unknown as Env;
 
 describe('agent runs — confirm/apply/cancel', () => {
-  const RUN_ID = '00000000-0000-0000-0000-000000000001';
+  const RUN_ID = '00000000-0000-4000-8000-000000000001';
   const USER_ID = 'user-1';
 
   it('rejects /confirm on a run not awaiting confirmation', async () => {
@@ -152,7 +149,7 @@ describe('agent runs — confirm/apply/cancel', () => {
     const app = buildApp({ user: { id: USER_ID, role: 'authenticated', email: 'u@x' }, db });
     const res = await app.request(`/agents/runs/${RUN_ID}/apply`, {
       method: 'POST',
-      headers: { 'Idempotency-Key': 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' },
+      headers: { 'Idempotency-Key': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
       body: JSON.stringify({}),
     }, ENV);
     expect(res.status).toBe(409);

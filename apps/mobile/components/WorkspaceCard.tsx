@@ -53,7 +53,7 @@ export default function WorkspaceCard({
         style={{
           width: 44,
           height: 44,
-          borderRadius: 12,
+          borderRadius: 10,
           backgroundColor: theme.surfaceMuted,
           alignItems: 'center',
           justifyContent: 'center',

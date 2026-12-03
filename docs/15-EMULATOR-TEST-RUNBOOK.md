@@ -17,10 +17,10 @@ Before running this runbook, you need:
 | An Expo account | https://expo.dev | ✅ |
 | LiveKit Cloud project | https://cloud.livekit.io | ✅ |
 | Gemini API key with **Live API access** | https://aistudio.google.com | ✅ |
-| A Choply user account on the **Pro** or **AI Pro+** plan (partner sessions are gated) | Create via the app or Supabase studio | ✅ |
+| A Choply user account on the **Pro** or **AI Pro+** plan (partner sessions are gated) | Create via the app or Neon console | ✅ |
 | Environment file with `EXPO_PUBLIC_*` + server secrets in place | See `.env.example` | ✅ |
 
-> **Note:** Cert pinning (`app.json:extra.certPins`) currently uses **placeholder pins**. For local emulator testing, set the kill-switch by replacing the pin array with an empty one — otherwise the app will reject your local API at TLS. Documented in `docs/CERT_PINS.md`.
+> **Note:** Certificate pinning is **not implemented**. The previous header allowlist and placeholder pins were removed (they were security theatre); the app trusts the OS store. See `docs/CERT_PINS.md`.
 
 ---
 
@@ -31,8 +31,8 @@ In one terminal:
 ```bash
 # from repo root
 cd apps/api
-npx wrangler dev --port 8787
-# expect: "Your worker has deployed to http://127.0.0.1:8787"
+npx wrangler dev --port 8790
+# expect: "Your worker has deployed to http://127.0.0.1:8790"
 ```
 
 In a second terminal, the workers (Trigger.dev + BullMQ):
@@ -43,7 +43,7 @@ npm run dev
 # expect: bullmq worker connects, trigger dev server listens
 ```
 
-If your dev environment uses a remote Supabase + dev-mode migrations instead, skip these and point `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_API_BASE_URL` at the staging project.
+If your dev environment uses a remote database + dev-mode migrations instead, skip these and point `EXPO_PUBLIC_API_BASE_URL` at that API.
 
 ## 2. Build a dev client + install on the emulator
 
@@ -78,7 +78,7 @@ The arch override drops the first build from tens of minutes to ~3–4 minutes; 
 
 1. Open the app, sign in with your test account.
 2. **Settings → Privacy & Vault → Set up secure backup** (the non-skippable vault step). Confirm three groups of the recovery phrase.
-3. Upgrade the account to AI Pro+ via **Settings → Plan & usage → Manage subscription** (or via Supabase studio: set `subscriptions.plan_tier = 'ai_pro_plus'` and `subscriptions.status = 'active'`).
+3. Upgrade the account to AI Pro+ via **Settings → Plan & usage → Manage subscription** (or via Neon console: set `subscriptions.plan_tier = 'ai_pro_plus'` and `subscriptions.status = 'active'`).
 4. Restart the app to pick up the new entitlement.
 
 ## 4. Open a recipe → start a partner session
@@ -142,8 +142,11 @@ If both the mobile and worker logs match the expected lines above, **A2 is close
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `EXPO_PUBLIC_SUPABASE_URL` rejected | Wrong env at build time | Rebuild with the correct `.env`. |
-| Cert pinning rejects the local API | Placeholder pins in `app.json` | Per `docs/CERT_PINS.md`, temporarily empty the pin arrays. |
+| Sign-in shows "Verify you are human" (Cloudflare Turnstile) and never completes | Clerk **bot protection** is enabled on this instance | In Clerk → *Attack protection* / *Bot protection*, turn it off for the dev instance. Re-enable it on the production instance before launch. Cloudflare is not an SSO provider in Clerk — it is a bot-protection layer, so it will not appear under SSO providers. |
+| "the Clerk publishable key is missing in this build" | `apps/mobile/.env` has no `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, or was copied from the root `.env` (Expo ignores non-`EXPO_PUBLIC_*` vars) | `cp apps/mobile/.env.example apps/mobile/.env`, paste the `pk_test_…` key, and `pnpm start --clear`. Confirm with `pnpm exec expo config --type public` (it should list `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`). |
+| API returns 500 on **every** route, `/v1/health` included | `.env` value is an inline comment read as data (e.g. `DATABASE_URL=   # postgres://…` → `TypeError: Invalid URL` in the postgres driver) | Values go after the `=`, comments on their own line. Move inline comments up a line, or leave `DATABASE_URL=` empty to use embedded Postgres. |
+| `EXPO_PUBLIC_API_BASE_URL` rejected | Wrong env at build time | Rebuild with the correct `.env`. |
+| Cert-pin rejection | No pinning is implemented; the fake header check was removed | Nothing to disable. See `docs/CERT_PINS.md`. |
 | `frame-bridge` doesn't subscribe | LiveKit token missing `roomJoin: true` + `canPublishData: true` | Update `apps/api/src/lib/livekit.ts` token grant. |
 | Gemini Live rejects video | API key lacks Live API access | Request access from Google AI Studio; check `GEMINI_LIVE_MODEL` env. |
 | No `vision_flag` events | Vision entitlement missing on the user | Verify the user's plan is AI Pro+ and minutes_balance > 0. |

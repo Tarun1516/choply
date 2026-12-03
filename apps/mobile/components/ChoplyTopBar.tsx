@@ -3,10 +3,14 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import { SvgBackArrow, SvgChatBubble, SvgCalendarIcon, SvgProfileIcon } from './SvgIcons';
+import Icon from './Icon';
+import ProfileAvatar from './ProfileAvatar';
+import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { palette } from '@/lib/theme/tokens';
+import { radius } from '@/lib/theme/tokens';
+import { elevation } from '@/lib/theme/surfaces';
+import MotionPressable from '@/lib/motion/MotionPressable';
 
 interface ChoplyTopBarProps {
   onBack?: () => void;
@@ -17,8 +21,10 @@ interface ChoplyTopBarProps {
 export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const isDark = theme.mode === 'dark';
-  const iconColor = palette.ink;
+  const { user } = useSession();
+  // Every glyph in the chrome is full ink: it is the only value with enough
+  // contrast against both the glass pill and the page wash.
+  const iconColor = theme.ink;
 
   const handleBack = () => {
     haptics.selection();
@@ -31,20 +37,26 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
       <View style={styles.leftContainer}>
         {showBack ? (
-          <Pressable
+          <MotionPressable
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            style={({ pressed }) => [styles.backButton, { backgroundColor: theme.glassFill, borderColor: theme.glassBorder, opacity: pressed ? 0.7 : 1 }]}
+            accessibilityHint="Returns to the previous screen"
+            hitSlop={6}
+            style={[
+              styles.backButton,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+              elevation(2, theme, theme.mode),
+            ]}
           >
-            <SvgBackArrow size={18} color={iconColor} />
-          </Pressable>
+            <Icon name="chevron-left" size={22} color={iconColor} />
+          </MotionPressable>
         ) : <View style={{ width: 38 }} />}
       </View>
 
       <View style={styles.rightContainer}>
         <View style={[styles.pillWrapper, { borderColor: theme.glassBorder, backgroundColor: theme.glassFill }]}>
-          <BlurView intensity={isDark ? 40 : 24} tint={isDark ? 'dark' : 'light'} style={styles.pillBlur}>
+          <BlurView intensity={24} tint="light" style={styles.pillBlur}>
             <View style={styles.pillInner}>
               <Pressable
                 onPress={() => { haptics.selection(); router.push('/(tabs)/ai'); }}
@@ -52,7 +64,7 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
                 accessibilityLabel="Ask Choply"
                 style={({ pressed }) => [styles.pillIconBtn, pressed && styles.pressed]}
               >
-                <SvgChatBubble size={20} color={iconColor} />
+                <Icon name="message-circle" size={20} color={iconColor} />
               </Pressable>
               <View style={[styles.pillDivider, { backgroundColor: theme.glassBorder }]} />
               <Pressable
@@ -61,7 +73,7 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
                 accessibilityLabel="Meal calendar"
                 style={({ pressed }) => [styles.pillIconBtn, pressed && styles.pressed]}
               >
-                <SvgCalendarIcon size={20} color={iconColor} />
+                <Icon name="calendar-days" size={20} color={iconColor} />
               </Pressable>
             </View>
           </BlurView>
@@ -73,7 +85,7 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
           accessibilityLabel="Profile and settings"
           style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
         >
-          <SvgProfileIcon size={36} color={iconColor} />
+          <ProfileAvatar uri={user?.avatarUrl} size={36} name={user?.displayName} />
         </Pressable>
       </View>
     </View>
@@ -87,17 +99,23 @@ const styles = StyleSheet.create({
   },
   leftContainer: { alignItems: 'flex-start' },
   rightContainer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // A solid plate, not glass. The previous version was 80%-transparent white
+  // over a #F7EDE9 page — a 1.06:1 difference, which is why nobody could see
+  // it. An opaque surface with an opaque border reads as a control at any
+  // scroll position and over any content behind it.
   backButton: {
-    width: 37, height: 38, borderRadius: 18.5,
+    width: 44, height: 44, borderRadius: radius.control,
     borderWidth: 1, alignItems: 'center', justifyContent: 'center',
   },
   pillWrapper: {
-    height: 40, borderRadius: 20, overflow: 'hidden', borderWidth: 1,
+    height: 44, borderRadius: 22, overflow: 'hidden', borderWidth: 1,
   },
   pillBlur: { height: '100%', justifyContent: 'center' },
-  pillInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 6 },
-  pillIconBtn: { width: 34, height: 36, alignItems: 'center', justifyContent: 'center' },
+  pillInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
+  pillIconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pillDivider: { width: 1, height: 18 },
-  avatarButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  avatarButton: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+  },
   pressed: { opacity: 0.6 },
 });

@@ -26,9 +26,6 @@ function buildApp(db: DbClient | null, env: Record<string, string> = {}) {
 
 function baseEnv(extra: Record<string, string> = {}) {
   return {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon',
-    SUPABASE_JWT_SECRET: 'secret',
     R2_PUBLIC_BASE: 'https://r2.example',
     CHOPLY_GSTIN: '29ABCDE1234F1Z5',
     CHOPLY_SELLER_STATE: '29',

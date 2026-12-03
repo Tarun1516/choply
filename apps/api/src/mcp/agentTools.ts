@@ -20,7 +20,7 @@ export const agentRunSchema = z.object({
     'memory',
     'replan',
   ]),
-  input: z.record(z.unknown()).default({}),
+  input: z.record(z.string(), z.unknown()).default({}),
 });
 export type AgentRunInput = z.infer<typeof agentRunSchema>;
 

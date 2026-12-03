@@ -3,9 +3,11 @@
 // delivery rides inbox_items → pushDispatch (Expo Push API); this module makes
 // the DEVICE reachable and keeps local badges sane.
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { api } from './client';
 import { t } from './i18n';
+import { safeNotificationRoute } from './safeRoute';
 
 let configured = false;
 
@@ -29,7 +31,7 @@ async function ensureAndroidChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync('reminders', {
     name: t('notifications.channelReminders'),
     importance: Notifications.AndroidImportance.HIGH,
-    lightColor: '#E85D04',
+    lightColor: '#141414',
   }).catch(() => undefined);
 }
 
@@ -49,16 +51,22 @@ export async function registerForPush(): Promise<string | null> {
 
     await ensureAndroidChannel();
 
-    // Project id is read from app config (expo.extra.eas.projectId) by the
-    // installed SDK version — no explicit arg needed.
-    const token = await Notifications.getDevicePushTokenAsync();
+    // pushDispatch sends through the Expo Push API, which needs an Expo token
+    // (ExponentPushToken[...]), never a raw FCM/APNs token. getExpoPushTokenAsync
+    // also needs an EAS project id; without one there is nothing valid to
+    // register, so degrade to no push instead of storing an unusable token.
+    const projectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+      (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+    if (!projectId) return null;
+    const token = await Notifications.getExpoPushTokenAsync({ projectId });
     if (!token?.data) return null;
 
-    // POST /devices — the API spec §1.8 registration endpoint.
-    await api.post('/devices', {
+    // The route is mounted under /inbox (index.ts) — POST /v1/inbox/devices.
+    await api.post('/inbox/devices', {
       expoPushToken: token.data,
-      platform: Platform.OS,
-      appVersion: '1.0.0',
+      platform: Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web',
+      deviceName: Platform.OS === 'web' ? 'web' : undefined,
     });
     return token.data;
   } catch {
@@ -78,7 +86,8 @@ export function addNotificationResponseListener(handler: (response: { notificati
  *  specific destination; the caller stays put. */
 export function routeFromNotification(data?: Record<string, unknown> | null): string | null {
   if (!data) return null;
-  if (typeof data.route === 'string' && data.route) return data.route;
+  const explicit = safeNotificationRoute(data.route);
+  if (explicit) return explicit;
   const kind = typeof data.kind === 'string' ? data.kind : typeof data.type === 'string' ? data.type : '';
   switch (kind) {
     case 'meal_reminder': return data.entryId ? `/calendar/entry/${String(data.entryId)}` : '/calendar';

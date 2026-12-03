@@ -9,7 +9,7 @@ import { applyRazorpayEvent } from '../services/billingService';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
 
-const USER = '11111111-1111-1111-1111-111111111111';
+const USER = '11111111-1111-4111-8111-111111111111';
 
 function fakeDb(opts: { profile?: { id: string } | null; sub?: any | null } = {}) {
   const updates: Array<{ table: unknown; set: any }> = [];
@@ -238,10 +238,12 @@ function buildApp(db: DbClient | null) {
 const env = {
   RAZORPAY_KEY_ID: 'rzp_test_key',
   RAZORPAY_KEY_SECRET: 'rzp_test_secret',
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
 } as unknown as Env;
+
+// A subscription that is still inside its paid period, anchored to "now" so
+// the fixture cannot rot into a past date as the clock advances.
+const PERIOD_END = new Date(Date.now() + 14 * 86_400_000);
+const PERIOD_END_ISO = PERIOD_END.toISOString();
 
 function activeSub(over: Record<string, unknown> = {}) {
   return {
@@ -252,9 +254,9 @@ function activeSub(over: Record<string, unknown> = {}) {
     railSubscriptionId: 'rzp_sub_1',
     status: 'active',
     term: 'monthly',
-    currentPeriodEnd: new Date('2026-12-01T00:00:00Z'),
+    currentPeriodEnd: PERIOD_END,
     cancelAtPeriodEnd: false,
-    createdAt: new Date('2026-11-01T00:00:00Z'),
+    createdAt: new Date(Date.now() - 30 * 86_400_000),
     ...over,
   };
 }
@@ -268,7 +270,7 @@ describe('GET /billing/subscription', () => {
     const body = (await res.json()) as any;
     expect(body.plan).toBe('pro');
     expect(body.subscription.id).toBe('sub-row-1');
-    expect(body.subscription.nextChargeAt).toBe('2026-12-01T00:00:00.000Z');
+    expect(body.subscription.nextChargeAt).toBe(PERIOD_END_ISO);
     expect(body.subscription.cancelAtPeriodEnd).toBe(false);
   });
 
@@ -438,9 +440,6 @@ describe('POST /billing/razorpay/subscription', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { db } = fakeDb();
     const noKeys = {
-      SUPABASE_URL: 'https://example.supabase.co',
-      SUPABASE_ANON_KEY: 'anon',
-      SUPABASE_JWT_SECRET: 'secret',
     } as unknown as Env;
 
     const res = await buildApp(db)('/billing/razorpay/subscription', post({ planTier: 'pro', term: 'monthly' }), noKeys);

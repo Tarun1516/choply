@@ -43,7 +43,7 @@ describe('audit partitioning (M6)', () => {
 
   it('documents the prod PITR manual step', () => {
     expect(m6).toMatch(/PITR/i);
-    expect(m6).toMatch(/supabase/i);
+    expect(m6).toMatch(/neon/i);
   });
 
   it('drizzle schema stays compatible (workspace_audit_log table intact)', () => {

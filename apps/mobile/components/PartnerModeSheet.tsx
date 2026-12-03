@@ -103,7 +103,7 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
                 <AppText
                   style={{
                     color: opt.id === 'continuous' ? theme.secondaryText : opt.id === 'phase_auto' ? theme.primaryText : theme.ai,
-                    fontWeight: '700',
+                    fontWeight: '600',
                     fontVariant: ['tabular-nums'],
                   }}
                 >

@@ -1,6 +1,6 @@
 # Choply — Data Model & Database Schema
 
-> **Canonical schema** for the Choply platform. PostgreSQL 16 on **Neon** (pooled `DATABASE_URL`; reconciled from Supabase-hosted — `adr/0013-rls-session-variable.md`), Drizzle ORM migrations, **RLS on every table**. _(Drift note — reconciled: this document's `###` table sections cover 52 relations; the implemented schema carries **86** `pgTable` definitions (re-counted 2026-11-28). The extras are additive features named in prose in this handbook, `docs/adr/`, or shipped product modules (budget_entries, budget_settings, calendar_exceptions, channel_bans, co_edit_proposals, collection_recipes, cook_along_events, cook_together_messages, cook_together_participants, eval_history, follows, likes, reports, shopping_cart_items, team_tasks, user_blocks, workspace_dek_envelopes, workspace_key_rotation_log, creator_profiles, creator_products, creator_purchases, creator_earnings, heirloom_recordings, dietary_profiles, dish_cost_snapshots, savings_snapshots, technique_stats, session_compliance, substitutions, substitution_votes, organizations, organization_members, organization_outlets, recipe_vault_archives). All 86 are RLS-covered — `packages/db/__tests__/rls.test.ts` fails if any table lacks ENABLE ROW LEVEL SECURITY + policies.)_ Table names here are binding: `06-API-Specification.md` §0 maps API resources to these tables; `04-Architecture.md`, `09-AI-System-Design.md`, and `10-Security-RBAC-E2E.md` reference them. Schema changes require updating `06-API-Specification.md` §0 in the same PR.
+> **Canonical schema** for the Choply platform. PostgreSQL 16 on **Neon** (pooled `DATABASE_URL`; reconciled from Neon-hosted — `adr/0013-rls-session-variable.md`), Drizzle ORM migrations, **RLS on every table**. _(Drift note — reconciled: this document's `###` table sections cover 52 relations; the implemented schema carries **86** `pgTable` definitions (re-counted 2026-11-28). The extras are additive features named in prose in this handbook, `docs/adr/`, or shipped product modules (budget_entries, budget_settings, calendar_exceptions, channel_bans, co_edit_proposals, collection_recipes, cook_along_events, cook_together_messages, cook_together_participants, eval_history, follows, likes, reports, shopping_cart_items, team_tasks, user_blocks, workspace_dek_envelopes, workspace_key_rotation_log, creator_profiles, creator_products, creator_purchases, creator_earnings, heirloom_recordings, dietary_profiles, dish_cost_snapshots, savings_snapshots, technique_stats, session_compliance, substitutions, substitution_votes, organizations, organization_members, organization_outlets, recipe_vault_archives). All 86 are RLS-covered — `packages/db/__tests__/rls.test.ts` fails if any table lacks ENABLE ROW LEVEL SECURITY + policies.)_ Table names here are binding: `06-API-Specification.md` §0 maps API resources to these tables; `04-Architecture.md`, `09-AI-System-Design.md`, and `10-Security-RBAC-E2E.md` reference them. Schema changes require updating `06-API-Specification.md` §0 in the same PR.
 >
 > **Vault key naming reconciliation:** the security doc's concrete crypto tables — `user_public_keys`, `user_key_backups`, `recipe_key_envelopes` — are canonical. The API spec's §0 grouping labels `user_keys` / `vault_keys` refer to these three tables.
 
@@ -14,7 +14,7 @@
 - **Soft delete:** tables marked ⌫ have `deleted_at timestamptz` — queries filter `deleted_at is null` (enforced in views + RLS).
 - **JSON:** `jsonb` for payloads, never `json`. All unstructured AI payloads validated by zod at the edge before insert.
 - **Money:** integer minor units (paise) + `currency char(3) default 'INR'`.
-- **RLS intent notation:** `S/I/U/D` = select/insert/update/delete; `self` = `owner_id = auth.uid()` (intent; the executable policies in `packages/db/rls/*.sql` use `app_current_user_id()` per `adr/0013-rls-session-variable.md`); `ws(role)` = member of `workspace_id` with at least that role; `svc` = service role only (workers/webhooks), no client access.
+- **RLS intent notation:** `S/I/U/D` = select/insert/update/delete; `self` = `owner_id = app_current_user_id()` (intent; the executable policies in `packages/db/rls/*.sql` use `app_current_user_id()` per `adr/0013-rls-session-variable.md`); `ws(role)` = member of `workspace_id` with at least that role; `svc` = service role only (workers/webhooks), no client access.
 - Drizzle schema files live in `packages/db/schema/<domain>.ts`, one file per domain below; RLS in `packages/db/rls/*.sql` applied after each migration.
 
 ## 0.1 Domain map
@@ -124,7 +124,7 @@ erDiagram
 ## 2. Identity domain
 
 ### `profiles`
-1:1 with the IdP user. _(Reconciled: IdP is Clerk — `profiles.clerk_id text unique` is the mapping column, provisioned JIT by the API auth middleware on first request, not by a DB trigger; `adr/0012-clerk-auth.md`. `auth.uid()`-style identity is replaced by `app_current_user_id()` bound from this row's `id`; `adr/0013-rls-session-variable.md`.)_
+1:1 with the IdP user. _(Reconciled: IdP is Clerk — `profiles.clerk_id text unique` is the mapping column, provisioned JIT by the API auth middleware on first request, not by a DB trigger; `adr/0012-clerk-auth.md`. `app_current_user_id()`-style identity is replaced by `app_current_user_id()` bound from this row's `id`; `adr/0013-rls-session-variable.md`.)_
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -536,13 +536,13 @@ create type unit_system        as enum ('metric','imperial');
 
 ## 19. PowerSync sync rules (sketch)
 
-> **Reconciled:** the sketch's `auth.uid()` becomes `app_current_user_id()` in the deployed sync rules, and the table list below is the **minimum set** — the normative lists are `OFFLINE_SYNCED_TABLES` / `SERVER_ONLY_TABLES` in `packages/shared/src/constants/syncTables.ts` (guarded by shared tests; a bucket that would leak a server-only table fails CI).
+> **Reconciled:** the sketch's `app_current_user_id()` becomes `app_current_user_id()` in the deployed sync rules, and the table list below is the **minimum set** — the normative lists are `OFFLINE_SYNCED_TABLES` / `SERVER_ONLY_TABLES` in `packages/shared/src/constants/syncTables.ts` (guarded by shared tests; a bucket that would leak a server-only table fails CI).
 
 ```yaml
 # Sync to device (offline-first, FR-1.8)
 bucket_definitions:
   user_data:
-    parameters: SELECT auth.uid() AS user_id
+    parameters: SELECT app_current_user_id() AS user_id
     data:
       - SELECT * FROM profiles WHERE id = bucket.user_id
       - SELECT * FROM user_settings WHERE user_id = bucket.user_id
@@ -559,7 +559,7 @@ bucket_definitions:
       - SELECT * FROM memories WHERE owner_id = bucket.user_id AND (expires_at IS NULL OR expires_at > now())
       - SELECT * FROM notification_preferences WHERE user_id = bucket.user_id
   workspace_data:
-    parameters: SELECT workspace_id FROM workspace_members WHERE user_id = auth.uid()
+    parameters: SELECT workspace_id FROM workspace_members WHERE user_id = app_current_user_id()
     data:
       - SELECT * FROM recipes WHERE workspace_id = bucket.workspace_id
       - SELECT * FROM pantry_items WHERE workspace_id = bucket.workspace_id
@@ -591,7 +591,7 @@ Vault-encrypted recipe bodies sync as ciphertext; decryption happens on-device a
 
 ## 21. Migrations & seeds
 
-1. **Flow:** edit `packages/db/schema/*.ts` → `drizzle-kit generate` → review SQL → apply via `supabase db push` (or migration runner in CI) → apply matching `packages/db/rls/*.sql` → run `check-handbook-sync.ts` (drift guard vs 06 §0 and PRD §9).
+1. **Flow:** edit `packages/db/schema/*.ts` → `drizzle-kit generate` → review SQL → apply via `Neon db push` (or migration runner in CI) → apply matching `packages/db/rls/*.sql` → run `check-handbook-sync.ts` (drift guard vs 06 §0 and PRD §9).
 2. **Seeds** (`packages/db/seed/`): `plans` (§16 exact values); `ingredients` ~500 canonical with `ingredient_names` in **en, hi, ta, te, bn, mr, kn, ml, gu, pa** (curated CSV, reviewed); builtin `workspace_roles` template; 20 demo recipes for staging.
 3. **Extensions:** `pgcrypto`, `pg_trgm`, `vector`, `citext`, `uuid-ossp`.
 4. **Indexes for hot paths** are listed per-table above; add partial indexes for soft-deleted tables (`where deleted_at is null`) in production migration 0003.

@@ -37,7 +37,7 @@ export function LoadingLine({ label = 'Loading…' }: { label?: string }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  mark: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 40, height: 40, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 4 },
   loading: { gap: 8, paddingVertical: 12 },
   skeleton: { height: 72, borderRadius: radius.card },

@@ -38,7 +38,7 @@ interface FakeSessionRow {
   updatedAt: Date;
 }
 
-const SESSION_ID = '11111111-1111-1111-1111-111111111111';
+const SESSION_ID = '11111111-1111-4111-8111-111111111111';
 
 function makeDb(opts: { hostUserId?: string; withParticipant?: { userId: string } } = {}): DbClient {
   const hostId = opts.hostUserId ?? 'host-user';
@@ -89,9 +89,6 @@ function buildApp(db: DbClient) {
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
   R2_PUBLIC_BASE: 'https://r2.example',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),

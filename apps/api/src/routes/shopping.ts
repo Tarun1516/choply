@@ -396,7 +396,7 @@ shoppingRoutes.post('/linked-accounts', validate(linkedAccountAuthSchema), async
   let sealed: string;
   try {
     const { encryptLinkedSecret } = await import('../lib/secrets');
-    sealed = encryptLinkedSecret(body.authCode);
+    sealed = encryptLinkedSecret(body.authCode, c.env.LINKED_ACCOUNT_KEK);
   } catch {
     throw err.provider('Credential vault is not configured — set LINKED_ACCOUNT_KEK');
   }

@@ -31,7 +31,7 @@ export default function SettingsRow({ label, description, badge, onPress, right,
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: 16,
-        borderRadius: 12,
+        borderRadius: 10,
         backgroundColor: theme.surface,
         borderWidth: 1,
         borderColor: theme.border,
@@ -42,7 +42,7 @@ export default function SettingsRow({ label, description, badge, onPress, right,
         {description ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{description}</AppText> : null}
       </Wrap>
       {badge ? (
-        <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.primarySoft, marginRight: 8 }}>
+        <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, backgroundColor: theme.primarySoft, marginRight: 8 }}>
           <AppText style={{ color: theme.primaryText, ...typeScale.captionStrong,}}>{badge}</AppText>
         </View>
       ) : null}

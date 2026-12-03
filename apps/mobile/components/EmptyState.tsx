@@ -4,7 +4,9 @@ import Icon from './Icon';
 import AppText from './AppText';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@/lib/theme/type';
+import { radius, spacing } from '@/lib/theme/tokens';
 import Button from './Button';
+import Reveal from '@/lib/motion/Reveal';
 
 interface EmptyStateProps {
   title: string;
@@ -16,28 +18,48 @@ interface EmptyStateProps {
   onAction?: () => void;
 }
 
+/**
+ * Empty is a designed state, not a missing one.
+ *
+ * The mark is a disc sitting in a soft ember halo — the same two-light treatment
+ * as the home hero, so an empty screen still belongs to the product. It rises
+ * into place, which reads as "this finished loading and there is nothing here"
+ * rather than as a static apology.
+ */
 export default function EmptyState({ title, body, icon = 'chef-hat', image, actionLabel, onAction }: EmptyStateProps) {
   const theme = useTheme();
   return (
-    <View style={styles.container}>
-      {image ? (
-        <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors />
-      ) : (
-        <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
-          <Icon name={icon} size={26} color={theme.primary} />
+    <Reveal>
+      <View style={styles.container}>
+        {image ? (
+          <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={styles.markWrap}>
+            <View pointerEvents="none" style={[styles.halo, { backgroundColor: theme.secondarySoft }]} />
+            <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
+              <Icon name={icon} size={32} color={theme.primary} />
+            </View>
+          </View>
+        )}
+        <View style={styles.copy}>
+          <AppText style={[typeScale.title, styles.title, { color: theme.text }]}>{title}</AppText>
+          {body ? (
+            <AppText style={[typeScale.body, styles.body, { color: theme.textSecondary }]}>{body}</AppText>
+          ) : null}
         </View>
-      )}
-      <AppText variant="title" style={[typeScale.title, styles.title]}>{title}</AppText>
-      {body ? <AppText variant="body" tone="secondary" style={styles.body}>{body}</AppText> : null}
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} small /> : null}
-    </View>
+        {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}
+      </View>
+    </Reveal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: 32, alignItems: 'center', gap: 12 },
-  mark: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  image: { width: 220, height: 150, borderRadius: 14 },
+  container: { paddingVertical: spacing[8], alignItems: 'center', gap: spacing[4] },
+  markWrap: { alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: 152, height: 152, borderRadius: radius.pill },
+  mark: { width: 72, height: 72, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  image: { width: 220, height: 150, borderRadius: radius.card },
+  copy: { alignItems: 'center', gap: spacing[2], maxWidth: 320 },
   title: { textAlign: 'center' },
-  body: { textAlign: 'center', maxWidth: 300 },
+  body: { textAlign: 'center' },
 });

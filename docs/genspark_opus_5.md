@@ -212,7 +212,7 @@ This is the single most important cost and quality decision in the product.
 
 **Datastore.** **PostgreSQL 16** as the single primary store: relational core + `pgvector` (memory & semantic recipe search) + `tsvector` FTS + `pg_trgm` (fuzzy ingredient matching) + JSONB for recipe bodies. **Do not add a separate vector DB before 5M embeddings.**
 
-**Platform for MVP.** **Supabase** (managed Postgres + Auth + Storage + Realtime + RLS) in the `ap-south-1`/Mumbai region for data residency. Exit path documented: everything is plain Postgres + S3-compatible storage + JWT, so migration to RDS + Cognito/Ory is mechanical.
+**Platform for MVP.** **Neon** (managed Postgres + Auth + Storage + Realtime + RLS) in the `ap-south-1`/Mumbai region for data residency. Exit path documented: everything is plain Postgres + S3-compatible storage + JWT, so migration to RDS + Cognito/Ory is mechanical.
 
 **Queue/workflow.** **BullMQ (Redis)** for short jobs (import, thumbnailing, push fan-out). **Temporal** for long-horizon, money-touching, retryable workflows: shopping auto-buy, subscription lifecycle, enterprise data export. Introduce Temporal at Milestone 4, not before.
 
@@ -356,8 +356,8 @@ core_api:
   framework: NestJS 11 on Fastify, TypeScript strict
   validation: zod + nestjs-zod (contracts generated from packages/contracts)
   orm: Drizzle ORM (same schema objects reused by mobile SQLite where shapes align)
-  auth: Supabase Auth (JWT, RS256) verified by a Nest guard; workspace claims injected server-side
-  api_style: REST + OpenAPI 3.1 (generated) ; WebSocket via Supabase Realtime for presence/sync
+  auth: Clerk (JWT, RS256) verified by a Nest guard; workspace claims injected server-side
+  api_style: REST + OpenAPI 3.1 (generated) ; WebSocket via polling for presence/sync
   jobs: BullMQ (Redis 7)
   files: Cloudflare R2 (S3 API) + signed URLs; images via Cloudflare Images
 
@@ -369,7 +369,7 @@ ai_services:                       # Python 3.12, uv, ruff, mypy strict
   gateway:     LiteLLM proxy (model routing, budgets, retries, fallback, key vaulting)
 
 data:
-  primary: PostgreSQL 16 (Supabase, ap-south-1 Mumbai)
+  primary: PostgreSQL 16 (Neon, ap-south-1 Mumbai)
     extensions: pgvector, pg_trgm, uuid-ossp, pgcrypto, pg_partman (usage_events), pg_cron
   cache/queue: Redis 7 (Upstash or ElastiCache)
   object: Cloudflare R2
@@ -707,7 +707,7 @@ graph TB
 
   subgraph Core["Core Platform (AWS ap-south-1)"]
     API[NestJS Core API]
-    RT[Supabase Realtime<br/>presence · sync]
+    RT[polling<br/>presence · sync]
     Q[(Redis · BullMQ)]
     TMP[Temporal<br/>money workflows]
   end
@@ -1824,7 +1824,7 @@ Also: your ₹99 for 60 extra minutes = ₹1.65/min, **below your marginal cost*
 
 | Milestone | Weeks | Scope | Exit criteria |
 |---|---|---|---|
-| **M0 Foundation** | 1–3 | Monorepo, CI, Terraform dev, Supabase, auth, design system, contracts pipeline, empty app shell with tabs + i18n scaffolding | `pnpm dev` runs everything; a signed-in user sees an empty library; one E2E test green |
+| **M0 Foundation** | 1–3 | Monorepo, CI, Terraform dev, Neon, auth, design system, contracts pipeline, empty app shell with tabs + i18n scaffolding | `pnpm dev` runs everything; a signed-in user sees an empty library; one E2E test green |
 | **M1 Capture** | 4–8 | Share extension (iOS+Android), inbox, importer rungs 1–4, ontology v1 (1,500 ingredients × 8 languages), manual create, review sheet, library + search, offline cache | Import a recipe from a blog, YouTube and Reddit in <10 s with ≥90% field accuracy |
 | **M2 Kitchen Core** | 9–13 | Inventory (incl. barcode), meal calendar, notifications, scaling, serving prediction, voice notes, entitlements + RevenueCat, cost dashboard | Plan a week, see what's missing, get reminded |
 | **M3 Cooking Partner** ⭐ | 14–22 | DAG compiler + scheduler + validator, LiveKit, live-agent, Gemini Live, Glance Protocol, subtitles, timers, safety layer, adaptation engine, session summary → memory | 50 beta users complete 200 sessions; p95 latency <1.8 s; CSAT ≥4.2 |

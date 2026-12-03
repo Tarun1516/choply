@@ -8,8 +8,23 @@ import { createDbClient, type DbClient } from '@choply/db';
 import type { Env } from './env';
 
 export function getDb(env: Env): DbClient | null {
-  if (!env.DATABASE_URL) return null;
-  return createDbClient(env.DATABASE_URL);
+  const url = env.DATABASE_URL?.trim();
+  if (!url) return null;
+  // Guard the confusing failure mode: a parser that kept a trailing `# comment`
+  // hands us a string starting with '#', and `postgres()` then throws
+  // `TypeError: Invalid URL` from deep inside the driver on EVERY request
+  // (including /health), where it reads as a generic 500. Fail with the fix.
+  try {
+    const parsed = new URL(url);
+    if (!/^postgres(ql)?:$/.test(parsed.protocol)) throw new Error(`unexpected scheme "${parsed.protocol}"`);
+  } catch {
+    throw new Error(
+      'DATABASE_URL is not a valid postgres:// URL. If it starts with "#", the value ' +
+        'is an inline comment from .env being read as data — leave DATABASE_URL= empty ' +
+        'to use the embedded local Postgres, or paste the real connection string.',
+    );
+  }
+  return createDbClient(url);
 }
 
 /**

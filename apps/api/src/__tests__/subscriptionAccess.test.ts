@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hasSubscriptionAccess, subscriptionGraceEnd } from '../services/subscriptionAccess';
+import { hasSubscriptionAccess, subscriptionGraceEnd, RECONCILIATION_GRACE_MS } from '../services/subscriptionAccess';
 
 const now = new Date('2026-06-15T12:00:00Z');
 
@@ -43,5 +43,28 @@ describe('subscriptionGraceEnd', () => {
 
   it('does not create a grace window for non-past_due states', () => {
     expect(subscriptionGraceEnd('active', new Date('2026-06-20T00:00:00Z'), now)).toBeNull();
+  });
+});
+
+describe('renewal reconciliation grace', () => {
+  it('keeps a paying customer briefly after the period end while the renewal lands', () => {
+    const justEnded = new Date(now.getTime() - 60_000);
+    expect(hasSubscriptionAccess({ status: 'active', currentPeriodEnd: justEnded }, now)).toBe(true);
+  });
+
+  it('does not extend that window forever', () => {
+    const longAgo = new Date(now.getTime() - RECONCILIATION_GRACE_MS - 60_000);
+    expect(hasSubscriptionAccess({ status: 'active', currentPeriodEnd: longAgo }, now)).toBe(false);
+  });
+
+  it('lets a scheduled cancellation lapse at its period end', () => {
+    const justEnded = new Date(now.getTime() - 60_000);
+    expect(hasSubscriptionAccess({ status: 'active', currentPeriodEnd: justEnded, cancelAtPeriodEnd: true }, now)).toBe(false);
+  });
+
+  it('a scheduled cancellation keeps access before its period end', () => {
+    expect(
+      hasSubscriptionAccess({ status: 'active', currentPeriodEnd: new Date('2026-07-01T00:00:00Z'), cancelAtPeriodEnd: true }, now),
+    ).toBe(true);
   });
 });

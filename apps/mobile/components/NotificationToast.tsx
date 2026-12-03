@@ -59,7 +59,7 @@ export default function NotificationToast({
         right: 16,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 12,
+        borderRadius: 10,
         backgroundColor: bg,
         opacity,
       }}

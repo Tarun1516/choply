@@ -1,17 +1,25 @@
 // Language & units (F9): writes /me/settings. This is the single language
 // switcher — settings/appearance.tsx stays theme-only.
+//
+// Presentation: 36 languages cannot be a paragraph of text, but they also must
+// not become a wall of identical grey chips. So they are filters in the same
+// grammar as the recipe library: a wrapped rail where the chosen one is an ink
+// plate carrying a tick. Units are a short radio pair below, and Save is the
+// screen's one filled plate.
 import { useState } from 'react';
-import { View, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { updateMeSettings } from '@/lib/endpoints';
-import { SUPPORTED_LANGUAGES, setLanguage, getLanguage } from '@/lib/i18n';
-import { t } from '@/lib/i18n';
-import { useTheme } from '@/lib/theme/ThemeProvider';
+import { SUPPORTED_LANGUAGES, setLanguage, getLanguage, t } from '@/lib/i18n';
+import { spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Tag from '@/components/Tag';
+import { Meta, Screen, SectionHeader } from '@/components/ui';
+import Reveal from '@/lib/motion/Reveal';
 
 export default function LanguageScreen() {
-  const theme = useTheme();
   const [language, setLang] = useState<string>(() => getLanguage());
   const [units, setUnits] = useState<'metric' | 'us'>('metric');
   const [busy, setBusy] = useState(false);
@@ -40,27 +48,64 @@ export default function LanguageScreen() {
   };
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: theme.bg }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.languageUnits')}</AppText>
-      <AppText style={[label, { color: theme.text }]}>{t('settings.languageTitle')}</AppText>
-      {SUPPORTED_LANGUAGES.map((l) => (
-        <Pressable key={l.code} onPress={() => setLang(l.code)} style={[chip(theme), language === l.code && chipActive(theme)]}>
-          <AppText style={language === l.code ? { color: theme.onAi, fontWeight: '600' } : { color: theme.text }}>{l.label}</AppText>
-        </Pressable>
-      ))}
-      <AppText style={[label, { color: theme.text }]}>{t('onboarding.unitsLabel')}</AppText>
-      {(['metric', 'us'] as const).map((u) => (
-        <Pressable key={u} onPress={() => setUnits(u)} style={[chip(theme), units === u && chipActive(theme)]}>
-          <AppText style={units === u ? { color: theme.onAi, fontWeight: '600' } : { color: theme.text }}>{u === 'metric' ? t('onboarding.metric') : t('onboarding.us')}</AppText>
-        </Pressable>
-      ))}
-      <Pressable onPress={save} disabled={busy} style={{ marginTop: 8, padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.save')}</AppText>}
-      </Pressable>
-    </View>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.header}>
+          <AppText variant="display">{t('settings.languageUnits')}</AppText>
+          <Meta>{t('settings.languageDesc')}</Meta>
+        </View>
+      </Reveal>
+
+      <Reveal index={1}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.languageTitle')} />
+          <View style={styles.chipRail}>
+            {SUPPORTED_LANGUAGES.map((l) => (
+              <Tag
+                key={l.code}
+                label={l.label}
+                selected={language === l.code}
+                onPress={() => setLang(l.code)}
+              />
+            ))}
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('settings.unitsTitle')} />
+          <View style={styles.chipRail}>
+            {(['metric', 'us'] as const).map((u) => (
+              <Tag
+                key={u}
+                label={u === 'metric' ? t('onboarding.metric') : t('onboarding.us')}
+                selected={units === u}
+                onPress={() => setUnits(u)}
+              />
+            ))}
+          </View>
+          <Meta>{t('settings.unitsDesc')}</Meta>
+        </View>
+      </Reveal>
+
+      <Reveal index={3}>
+        <Button
+          label={t('common.save')}
+          loading={busy}
+          onPress={() => void save()}
+          disabled={busy}
+          style={styles.save}
+        />
+      </Reveal>
+    </Screen>
   );
 }
 
-const label = { ...typeScale.titleMedium, marginTop: 8 } as const;
-const chip = (theme: { border: string; surface: string }) => ({ alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 8 } as const);
-const chipActive = (theme: { ai: string }) => ({ backgroundColor: theme.ai, borderColor: theme.ai } as const);
+const styles = StyleSheet.create({
+  header: { gap: spacing[1] },
+  section: { gap: spacing[3] },
+  chipRail: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
+  save: { alignSelf: 'stretch' },
+});

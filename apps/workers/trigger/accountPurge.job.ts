@@ -1,7 +1,7 @@
 // DPDP/GDPR account purge (PRD §10, docs/10 §4): DELETE /me stamps
 // profiles.purge_at = now()+30d; this daily sweep hard-deletes everything the
 // user owns once the window elapses, anonymizes residual references, and
-// removes the legacy auth user when SERVICE_ROLE_KEY is configured.
+// Clerk owns the identity record; this job deletes application data only.
 // DB: Neon via DATABASE_URL (workers are RLS-exempt service paths).
 import { schedules } from '@trigger.dev/sdk/v3';
 import { eq, lte, sql } from 'drizzle-orm';
@@ -38,6 +38,31 @@ export const accountPurge = schedules.task({
 });
 
 async function purgeUser(d: ReturnType<typeof db>, userId: string) {
+  // Identity is owned by Clerk. Delete it first, idempotently, so a retry
+  // after a partial DB purge cannot leave an orphaned login. A 404 means the
+  // identity is already gone.
+  const identity = await d
+    .select({ clerkId: profiles.clerkId })
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1);
+  const clerkId = identity[0]?.clerkId;
+  const clerkSecret = process.env.CLERK_SECRET_KEY;
+  if (clerkId && clerkSecret) {
+    const res = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(clerkId)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${clerkSecret}` },
+    }).catch((e) => {
+      console.error('clerk user delete failed', e);
+      return null;
+    });
+    if (!res || (!res.ok && res.status !== 404)) {
+      throw new Error(`clerk user delete failed for ${clerkId}: HTTP ${res?.status ?? 'network'}`);
+    }
+  } else if (clerkId) {
+    console.error('CLERK_SECRET_KEY is unset; Clerk identity', clerkId, 'was not deleted');
+  }
+
   // Children first (FK order), scoped by owner. Soft-deleted rows included.
   const ownedRecipes = d.select({ id: recipes.id }).from(recipes).where(eq(recipes.ownerId, userId));
 
@@ -95,14 +120,4 @@ async function purgeUser(d: ReturnType<typeof db>, userId: string) {
 
   await d.delete(profiles).where(eq(profiles.id, userId));
 
-  // Delete the legacy auth user (cascades sessions/refresh tokens) when the
-  // service-role key is available to this worker.
-  const serviceKey = process.env.SERVICE_ROLE_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL;
-  if (serviceKey && supabaseUrl) {
-    await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
-    }).catch((e) => console.error('auth user delete failed', e));
-  }
 }

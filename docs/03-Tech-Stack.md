@@ -14,9 +14,9 @@
 | Share-into-app | **expo-share-intent** (prod-proven) / `expo-sharing` when stable |
 | Live AI (Cooking Partner) | **Gemini Live API** (native audio + 1 FPS video) — primary; **OpenAI Realtime API** — fallback |
 | Live transport | **LiveKit** (RN SDK + LiveKit Agents server) |
-| Backend API | **Hono** (TypeScript, edge-first) behind Supabase |
-| Database / Auth / Realtime / Storage | **Supabase Pro** (Postgres 16, RLS, Realtime, Auth, Storage) |
-| Vector memory | **pgvector** inside Supabase (HNSW) |
+| Backend API | **Hono** (TypeScript, edge-first) on Cloudflare Workers |
+| Database / Auth / Realtime / Storage | **Neon Postgres** (RLS, pgvector) + **Clerk** auth + **Cloudflare R2**; polling for state |
+| Vector memory | **pgvector** inside Neon (HNSW) |
 | Background jobs | **Trigger.dev** (long AI pipelines) + **BullMQ + Upstash Redis** (fan-out, notifications) |
 | Agent orchestration | **Mastra** (TS agent framework) + Vercel AI SDK primitives; tools exposed as **MCP servers** |
 | Structuring/extraction LLM | **Gemini 2.5/3.x Flash** (video understanding direct → schema.org/Recipe) |
@@ -104,16 +104,16 @@
 
 | Component | Decision | Rationale / cost | Sources |
 |---|---|---|---|
-| BaaS | **Supabase Pro $25/mo** | Postgres + Auth + RLS + Realtime + Storage + Edge Functions + pgvector in one; 30–50% cheaper than Firebase at mid-scale; MAU 100K incl. | [supabase.com/pricing](https://supabase.com/pricing), [comparison](https://toolradar.com/blog/supabase-pricing-2026) |
+| Managed Postgres | **Neon** | Serverless Postgres with branching, PITR and pgvector; RLS stays in our migrations. Auth is Clerk, storage is R2. | [neon.tech/pricing](https://neon.tech/pricing) |
 | API layer | **Hono** (TS) | ~70–80K req/s, edge-native, Zod validation, tiny; Mastra mounts as Hono routes | [encore.dev comparison](https://encore.dev/articles/nestjs-vs-fastify-vs-hono) |
-| Offline sync | **PowerSync** (Pro from $49/mo) | Postgres→SQLite sync rules, production-tested RN support, pairs natively with Supabase; conflicts via our API | [comparison](https://trybuildpilot.com/648-electric-sql-vs-powersync-vs-zero-2026) (Zero is web-only — disqualified; ElectricSQL maturing) |
+| Offline sync | **PowerSync** (Pro from $49/mo) | Postgres→SQLite sync rules, production-tested RN support, pairs natively with Postgres; conflicts via our API | [comparison](https://trybuildpilot.com/648-electric-sql-vs-powersync-vs-zero-2026) (Zero is web-only — disqualified; ElectricSQL maturing) |
 | Jobs — long AI pipelines | **Trigger.dev** | No timeouts, generous free tier; recipe-extraction + agent runs | [cost analysis](https://hassanjaved.work/blog/background-jobs-nodejs-2026-bullmq-trigger-inngest) |
 | Jobs — fan-out/notifications | **BullMQ + Upstash Redis** | Proven standard, $20–50/mo at 10K jobs/day | same |
 | Media storage | **Cloudflare R2** | $0.015/GB/mo + **zero egress** vs S3 $0.023 + $0.09/GB — saves ~$891/mo per 10TB served | [R2 vs S3](https://apiscout.dev/guides/aws-s3-vs-cloudflare-r2-api-2026) |
-| Vector store | **pgvector (in Supabase)** | $0 incremental; HNSW handles millions of vectors; per-user memory = thousands of vectors — migrate to Qdrant only past ~10M | [comparison](https://gemilab.net/en/articles/gemini-api/gemini-api-vector-database-complete-comparison) |
+| Vector store | **pgvector (in Neon)** | $0 incremental; HNSW handles millions of vectors; per-user memory = thousands of vectors — migrate to Qdrant only past ~10M | [comparison](https://gemilab.net/en/articles/gemini-api/gemini-api-vector-database-complete-comparison) |
 | Embeddings | OpenAI text-embedding-3-large $0.13/1M (memory/recall) · Google gemini-embedding $0.15/1M | [pricing](https://ai.google.dev/gemini-api/docs/pricing) |
 
-**MVP infra burn: ≈ $100–150/mo** (Supabase Pro $25 + PowerSync $49 + Upstash ~$10 + Trigger.dev free tier + R2 pennies + EAS Production $45 usage-based).
+**MVP infra burn: ≈ $100–150/mo** (Neon usage-based + PowerSync $49 + Upstash ~$10 + Trigger.dev free tier + R2 pennies + EAS Production $45 usage-based).
 
 ---
 
@@ -177,7 +177,7 @@ Phased per research (`02-Market-Research.md` §5):
 | Crypto | react-native-libsodium |
 | Notifications | expo-notifications |
 | Sharing in | expo-share-intent |
-| Sharing out | expo-sharing (links), Branch/Expo universal links for `choply.app/r/{token}` |
+| Sharing out | expo-sharing (links), Branch/Expo universal links for the share path (local viewer: `http://localhost:8081/r/{token}`) |
 
 ---
 
@@ -188,7 +188,7 @@ Phased per research (`02-Market-Research.md` §5):
 | D1 | Expo RN, not Flutter/native | §1 — AI ecosystem + OTA + one codebase |
 | D2 | Gemini Live primary | §2 — only native camera frames, 3–4× cheaper, Indic languages |
 | D3 | Session compression+resumption from day 1 | §2.1 — 2-min video cap otherwise kills F3 |
-| D4 | Supabase + PowerSync | §5 — offline-first pantry/recipes with least custom sync code |
+| D4 | Neon + PowerSync | §5 — offline-first pantry/recipes with least custom sync code |
 | D5 | Hono + Mastra + MCP tools | §5/§6 — one TS tool layer shared by Live + agents |
 | D6 | Direct Gemini video understanding for extraction | §4 — collapses pipeline, higher accuracy on captioned-less reels |
 | D7 | Sarvam for Indic STT/TTS | §3 — order-of-magnitude cheaper, purpose-built |

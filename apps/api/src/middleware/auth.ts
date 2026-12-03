@@ -12,6 +12,8 @@ export interface AuthUser {
   id: string;
   email: string | null;
   role: string;
+  /** Clerk `email_verified` claim; the email admin allowlist requires it. */
+  emailVerified?: boolean;
   clerkSub?: string;
 }
 declare module 'hono' {
@@ -55,15 +57,17 @@ export const auth: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   const sub = payload.sub!;
   const claimedEmail = payload.email ?? payload.primary_email;
   const email = typeof claimedEmail === 'string' ? claimedEmail : null;
+  const emailVerified =
+    payload.email_verified === true || payload.primary_email_address_verified === true;
   const role = typeof payload.role === 'string' ? payload.role : 'authenticated';
   const db = c.get('db') as DbClient | null | undefined;
   if (!db) {
     // No-DB contract harness; routes requiring storage independently deny.
-    c.set('user', { id: sub, email, role, clerkSub: sub });
+    c.set('user', { id: sub, email, emailVerified, role, clerkSub: sub });
     return next();
   }
   const internalId = await resolveInternalUserId(db, sub, email);
-  c.set('user', { id: internalId, email, role, clerkSub: sub });
+  c.set('user', { id: internalId, email, emailVerified, role, clerkSub: sub });
   await db.transaction(async (tx) => {
     await bindRlsUser(tx as unknown as DbClient, internalId);
     c.set('db', tx as unknown as DbClient);

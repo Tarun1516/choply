@@ -23,8 +23,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useColorScheme } from 'react-native';
-import { light, dark, type Theme } from './tokens';
+import { light, type Theme } from './tokens';
 import { storageGet, storageSet } from '../storage';
 import { useOptionalSession } from '../session';
 import { useAccessibilityPrefs } from './useAccessibilityPrefs';
@@ -65,14 +64,12 @@ const isPreference = (v: unknown): v is ThemePreference =>
   v === 'light' || v === 'dark' || v === 'system';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const systemScheme = useColorScheme();
   const { highTextContrast } = useAccessibilityPrefs();
   // ThemeProvider is mounted inside SessionProvider in app/_layout.tsx,
   // but handles standalone / test mounts gracefully.
   const session = useOptionalSession();
   const signedIn = Boolean(session && !session.loading && session.user);
   const [preference, setPreference] = useState<ThemePreference>('light');
-  const [transient, setTransient] = useState<'light' | 'dark' | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Read the persisted choice back on mount. The root layout already gates the
@@ -103,20 +100,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void storageSet(THEME_KEY, m).catch(() => undefined);
   }, []);
 
-  // A transient override wins while it is held, but never becomes the stored
-  // preference — so leaving the Partner session restores the user's own choice.
-  const resolved: 'light' | 'dark' =
-    preference === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : preference;
-  // C6: pre-auth lock. Signed out -> always light, regardless of the stored
-  // preference or the OS scheme. Once signed in, the user's own choice applies.
-  // A transient screen override (the live cooking session) always wins,
-  // including in demo/pre-auth sessions — the session is dark by contract.
-  const mode: 'light' | 'dark' = transient ?? (signedIn ? resolved : 'light');
+  // v5: there is one theme. Paper.
+  //
+  // The dark theme is gone by product decision — its palette never settled and
+  // it was the source of every "this is invisible" report. `mode` stays in the
+  // context because ~40 call sites read it for `elevation()` and press states,
+  // and because the live cooking session still needs a *dark stage* for the
+  // camera (that is a screen treatment, not a theme). It is now always 'light'.
+  const mode = 'light' as const;
 
-  const setTransientMode = useCallback((m: 'light' | 'dark' | null) => setTransient(m), []);
+  const setTransientMode = useCallback((_m: 'light' | 'dark' | null) => {
+    // Kept for API compatibility; a transient dark screen is handled by the
+    // session screen's own scrim, not by swapping the token set.
+  }, []);
 
   const value = useMemo<ThemeContextValue>(() => {
-    const tokens: Theme = mode === 'dark' ? dark : light;
+    // One token set. `dark` is still exported for the tests that assert the
+    // two worlds cannot silently diverge, but nothing renders from it.
+    const tokens: Theme = light;
     // §9: High Text Contrast — the muted secondary text is the one token that
     // is deliberately lower contrast. Under the OS setting, promote it to the
     // full-contrast primary text (castIron in light, near-white in dark).

@@ -28,7 +28,7 @@ export default function FeatureHint({
       style={[
         {
           backgroundColor: theme.aiSoft,
-          borderRadius: 12,
+          borderRadius: 10,
           padding: 12,
           flexDirection: 'row',
           alignItems: 'flex-start',

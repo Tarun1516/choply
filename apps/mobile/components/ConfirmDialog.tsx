@@ -83,7 +83,7 @@ export default function ConfirmDialog({
                 style={{
                   borderWidth: 1,
                   borderColor: theme.border,
-                  borderRadius: 12,
+                  borderRadius: 10,
                   paddingHorizontal: 12,
                   paddingVertical: 12,
                   backgroundColor: theme.surfaceMuted,

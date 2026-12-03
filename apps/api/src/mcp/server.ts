@@ -32,7 +32,7 @@ export const mcpServer = new Hono<{ Bindings: Env }>();
 const TOOL_REQUEST = z.object({
   id: z.string(),
   tool: z.string(),
-  args: z.record(z.unknown()).default({}),
+  args: z.record(z.string(), z.unknown()).default({}),
 });
 
 const SCHEMA_BY_TOOL = {

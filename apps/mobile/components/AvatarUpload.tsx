@@ -43,18 +43,18 @@ export default function AvatarUpload({ uri, name, size = 96, onPress }: AvatarUp
         }}
       >
         {uri ? (
-          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
+          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '600' }}>
             {/* Image would be rendered here; we fall back to initials if no loader */}
             {initials}
           </AppText>
         ) : (
-          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '700' }}>
+          <AppText style={{ color: theme.primaryText, fontSize: size * 0.3, fontWeight: '600' }}>
             {initials}
           </AppText>
         )}
       </Pressable>
       <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button">
-        <AppText style={{ color: theme.primary, ...typeScale.captionStrong,}}>
+        <AppText style={{ color: theme.primaryText, ...typeScale.captionStrong,}}>
           {uri ? t('pantry.retakePhoto') : t('pantry.takePhoto')}
         </AppText>
       </Pressable>

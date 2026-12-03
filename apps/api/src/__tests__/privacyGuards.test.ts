@@ -23,9 +23,9 @@ const CH = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
 const POST = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
 const CT = 'cccccccc-3333-4333-8333-cccccccccccc';
 
-const env = { SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'y', SUPABASE_JWT_SECRET: 'z' } as unknown as Env;
 
- 
+const env = {} as unknown as Env;
+
 type Row = Record<string, any>;
 
 function communityDb(o: {

@@ -1,0 +1,338 @@
+<title>Choply Completeness Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --cream:#FFFBF7; --card:#FFFFFF; --line:#E7E0D8; --muted:#F5EDE6;
+  --ink:#1C1917; --ink-2:#57534E; --ink-3:#8A7F76;
+  --saffron:#E85D04; --saffron-deep:#BB4D00; --paprika:#FFF0E6;
+  --teal:#0F766E; --teal-soft:#E6F4F1;
+  --herb:#16A34A; --ghee:#D97706; --chili:#DC2626; --steam:#0284C7;
+  --shadow:0 1px 2px rgba(28,25,23,.05),0 8px 24px -12px rgba(28,25,23,.12);
+  --radius:14px;
+  --font-display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --font-body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --cream:#0C0A09; --card:#171412; --line:#33302C; --muted:#211D1A;
+  --ink:#FAFAF9; --ink-2:#A8A29E; --ink-3:#7C7570;
+  --saffron:#FB923C; --saffron-deep:#F97316; --paprika:#2A1B10;
+  --teal:#2DD4BF; --teal-soft:#0F2E2B;
+  --herb:#4ADE80; --ghee:#FBBF24; --chili:#F87171; --steam:#38BDF8;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.6);
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --cream:#0C0A09; --card:#171412; --line:#33302C; --muted:#211D1A;
+  --ink:#FAFAF9; --ink-2:#A8A29E; --ink-3:#7C7570;
+  --saffron:#FB923C; --saffron-deep:#F97316; --paprika:#2A1B10;
+  --teal:#2DD4BF; --teal-soft:#0F2E2B;
+  --herb:#4ADE80; --ghee:#FBBF24; --chili:#F87171; --steam:#38BDF8;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--cream); color:var(--ink);
+  font-family:var(--font-body); line-height:1.6; margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:900px; margin-inline:auto; padding-block:48px 72px}
+h1,h2,h3{font-family:var(--font-display); font-weight:400; line-height:1.1; text-wrap:balance; margin:0}
+h1{font-size:clamp(2.6rem,7vw,4.2rem); letter-spacing:-.02em}
+h2{font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.01em; margin-top:8px}
+h3{font-size:1.32rem; font-family:var(--font-body); font-weight:600; letter-spacing:-.01em}
+p{margin:0}
+a{color:var(--saffron-deep); text-underline-offset:3px}
+
+/* hero */
+.hero{position:relative; padding-block:8px 32px; border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--saffron-deep); font-weight:500}
+.lede{font-size:1.12rem; color:var(--ink-2); max-width:62ch; margin-top:18px}
+.meta-row{display:flex; flex-wrap:wrap; gap:10px 26px; margin-top:22px; font-size:.82rem; color:var(--ink-3); font-family:var(--font-mono)}
+.meta-row b{color:var(--ink); font-weight:500}
+
+/* headline metrics */
+.metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-top:34px}
+.metric{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow); position:relative; overflow:hidden}
+.metric::before{content:""; position:absolute; inset:0 auto 0 0; width:3px; background:var(--accent,var(--saffron))}
+.metric .num{font-family:var(--font-display); font-size:2.6rem; line-height:1; letter-spacing:-.02em}
+.metric .lbl{font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-3); margin-top:8px; font-weight:600}
+.metric .sub{font-size:.82rem; color:var(--ink-2); margin-top:6px}
+
+section{margin-top:54px}
+.section-head{display:flex; align-items:baseline; gap:12px; border-bottom:1px solid var(--line); padding-bottom:12px}
+.section-head .kicker{font-family:var(--font-mono); font-size:.72rem; color:var(--teal); letter-spacing:.1em; padding-bottom:4px}
+.section-body{margin-top:22px}
+
+/* score table */
+table{width:100%; border-collapse:collapse; font-size:.9rem}
+.scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:12px; border:1px solid var(--line); background:var(--card)}
+th{text-align:left; font-family:var(--font-mono); font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-3); font-weight:500; padding:12px 14px; border-bottom:1px solid var(--line); background:var(--muted); white-space:nowrap}
+td{padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.feature{font-weight:600; min-width:200px}
+td.frac{font-family:var(--font-mono); font-variant-numeric:tabular-nums; white-space:nowrap}
+.bar{height:7px; border-radius:99px; background:var(--muted); overflow:hidden; min-width:90px}
+.bar>span{display:block; height:100%; border-radius:99px}
+.pct{font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:.82rem; font-weight:500}
+.tag{display:inline-block; font-family:var(--font-mono); font-size:.66rem; letter-spacing:.05em; padding:2px 7px; border-radius:6px; font-weight:500; white-space:nowrap}
+.t-ok{background:var(--teal-soft); color:var(--teal)}
+.t-part{background:rgba(217,119,6,.12); color:var(--ghee)}
+.t-bad{background:rgba(220,38,38,.1); color:var(--chili)}
+.t-dead{background:var(--muted); color:var(--ink-2)}
+
+.callout{background:var(--paprika); border:1px solid rgba(232,93,4,.28); border-radius:var(--radius); padding:20px 22px}
+.callout.teal{background:var(--teal-soft); border-color:rgba(15,118,110,.24)}
+.callout h4{margin:0 0 8px; font-family:var(--font-body); font-size:.98rem; font-weight:600}
+.callout p{font-size:.92rem; color:var(--ink-2)}
+
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+
+.defect{display:flex; gap:12px; padding:14px 0; border-bottom:1px solid var(--line)}
+.defect:last-child{border-bottom:none}
+.defect .sev{flex:0 0 auto; width:9px; height:9px; border-radius:50%; margin-top:8px}
+.dot-p0{background:var(--chili)} .dot-p1{background:var(--ghee)} .dot-p2{background:var(--ink-3)}
+.defect .body{min-width:0}
+.defect .t{font-weight:600; font-size:.94rem}
+.defect .d{font-size:.87rem; color:var(--ink-2); margin-top:2px}
+.defect code{font-family:var(--font-mono); font-size:.78rem; background:var(--muted); padding:1px 5px; border-radius:4px; color:var(--ink); overflow-wrap:anywhere}
+
+.legend{display:flex; flex-wrap:wrap; gap:16px; font-size:.8rem; color:var(--ink-2); margin-top:14px}
+.legend span{display:inline-flex; align-items:center; gap:6px}
+.legend i{width:9px; height:9px; border-radius:50%; display:inline-block}
+
+footer{margin-top:64px; padding-top:20px; border-top:1px solid var(--line); font-size:.8rem; color:var(--ink-3); font-family:var(--font-mono)}
+.small{font-size:.84rem; color:var(--ink-3)}
+ul.clean{margin:0; padding-left:18px; font-size:.92rem; color:var(--ink-2)}
+ul.clean li{margin:7px 0}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Feature completeness · re-derived from source</div>
+  <h1>Choply</h1>
+  <p class="lede">An independent audit of the Choply repo against its own requirements and spec: every functional requirement scored 0–1, every claim tied to a file and line. The repo's existing status report was ignored and every number here re-derived.</p>
+  <div class="meta-row">
+    <span><b>Date</b> 2026-12-02</span>
+    <span><b>Scope</b> 75 FRs · 12 features · 9 cross-cutting areas</span>
+    <span><b>Method</b> 24-agent audit + adversarial verify</span>
+  </div>
+
+  <div class="metrics">
+    <div class="metric" style="--accent:var(--saffron)">
+      <div class="num" id="m-written">—</div>
+      <div class="lbl">Code written</div>
+      <div class="sub">Of 75 specified requirements</div>
+    </div>
+    <div class="metric" style="--accent:var(--teal)">
+      <div class="num" id="m-deploy">—</div>
+      <div class="lbl">Deployable today</div>
+      <div class="sub">Gated by migration & wiring</div>
+    </div>
+    <div class="metric" style="--accent:var(--herb)">
+      <div class="num" id="m-fr">—</div>
+      <div class="lbl">FRs fully met</div>
+      <div class="sub">Scored 1.0 end-to-end</div>
+    </div>
+    <div class="metric" style="--accent:var(--chili)">
+      <div class="num" id="m-p0">—</div>
+      <div class="lbl">P0 blockers</div>
+      <div class="sub">Verified, feature-stopping</div>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="section-head"><span class="kicker">01</span><h2>The two numbers</h2></div>
+  <div class="section-body">
+    <div class="callout">
+      <h4>Roughly half the product is written. Much less of it works end-to-end.</h4>
+      <p id="two-numbers">—</p>
+    </div>
+    <p class="small" style="margin-top:16px">"Code written" counts each of the 75 FRs at 1.0 / 0.5 / 0.25 / 0.0 for implemented / partial / impaired / absent. "Deployable today" multiplies that by the cross-cutting delivery gates below — migrations, security, CI, offline — because a feature that is written but sits behind a broken deploy or an unreachable entry point is not shippable.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><span class="kicker">02</span><h2>Feature by feature</h2></div>
+  <div class="section-body">
+    <div class="scroll">
+      <table id="feature-table">
+        <thead><tr><th>Feature</th><th>FRs</th><th>Score</th><th style="width:34%">Completeness</th><th>Headline shortfall</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--herb)"></i> ≥80% implemented</span>
+      <span><i style="background:var(--ghee)"></i> 45–80% partial</span>
+      <span><i style="background:var(--chili)"></i> &lt;45% impaired</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><span class="kicker">03</span><h2>Delivery gates</h2></div>
+  <div class="section-body">
+    <p class="lede" style="font-size:1rem;margin-bottom:20px">These aren't features. They're why ~half the written product yields far less of a working app.</p>
+    <div class="scroll">
+      <table id="gate-table">
+        <thead><tr><th>Area</th><th>Score</th><th style="width:34%">Readiness</th><th>Finding</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><span class="kicker">04</span><h2>Blocking defects</h2></div>
+  <div class="section-body">
+    <p class="lede" style="font-size:1rem;margin-bottom:6px">Each one is verified against source. These are the ones that turn a fully-written feature into something a user can't reach.</p>
+    <div class="legend" style="margin-bottom:10px">
+      <span><i class="dot-p0" style="border-radius:50%"></i> P0 · feature unreachable</span>
+      <span><i class="dot-p1" style="border-radius:50%"></i> P1 · data loss / bypass</span>
+    </div>
+    <div id="defects"></div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><span class="kicker">05</span><h2>What this means, plainly</h2></div>
+  <div class="section-body">
+    <div class="grid2">
+      <div class="callout">
+        <h4>Written but not reachable</h4>
+        <p>The most complete subsystems are the ones a user can't get to. The Cooking Partner has real Gemini Live, real replanning and a real task engine — but the app opens it at <code>/undefined</code> and the voice worker is never started. Social import has a real yt-dlp/Apify pipeline — but the Android share button never fires. Workspaces has a full RBAC server — but creation fails under enforced RLS. Community has every route — but creators 404.</p>
+      </div>
+      <div class="callout teal">
+        <h4>Built carefully, under-wired</h4>
+        <p>This isn't a mock-up with a fake shell. RLS is real on 86 tables with a penetration suite, pricing matches the PRD to the rupee, 36 locales are at parity, memory is real pgvector. The failures are integration joints — a field renamed on one side, a route on the wrong path, a worker with no launcher — not missing architecture. That's the more fixable kind of gap.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><span class="kicker">06</span><h2>What's genuinely finished</h2></div>
+  <div class="section-body">
+    <div class="callout teal">
+      <h4>The good news is real, and it isn't a thin veneer.</h4>
+      <ul class="clean" id="finished"></ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span id="footer-line">Choply completeness audit · 2026-12-02 · generated from source, not from the repo's own status reports</span>
+  <p class="small" style="margin-top:10px; font-family:var(--font-body); color:var(--ink-3)">Method: each of the 75 FRs scored 1.0 / 0.5 / 0.25 / 0.0 (implemented / partial / impaired / absent) from a line-by-line read of the route, screen, worker and schema; F1, F2, F3, F5, F8 and the delivery gates were then re-checked by an independent adversarial pass that refuted several auditor claims in both directions (F1 up, F2 down, F8 up). Prior status documents in the repo were deliberately ignored and every figure re-derived. Runtime correctness is not claimed — no vendor credentials, device or production database were available.</p>
+</footer>
+
+</div>
+
+<script>
+const FEATURES = [
+  ["F1","Social import, manual recipes, voice notes",8,3.75,"Share target dead (Android action double-prefixed); voice screen loses its transcript"],
+  ["F2","AI recipe discovery",6,3.25,"\"Tools\" are pre-fetch heuristics; accepted proposal saves an empty recipe; refusal renders as a parse error"],
+  ["F3","Cooking Partner (flagship)",13,6.45,"Session opens at /undefined; the live voice worker is never launched"],
+  ["F4","Agent hub (7 agents)",9,4.0,"Voice transcript dropped; auto-buy never charges; paywall absent"],
+  ["F5","Meal calendar & reminders",5,2.25,"Recurring meals silently dropped; reminders fire at the wrong time"],
+  ["F6","Sharing, cook together, E2E vault",5,3.0,"Cook-together blocked by RLS; per-collection DEK doesn't exist"],
+  ["F7","Workspaces & RBAC",7,3.25,"Join-request 403s for non-members; workspace create fails under RLS"],
+  ["F8","Pantry inventory",6,3.4,"Quantity wire shape is consistent; workspace write role unenforced on create; voice/receipt contract-broken"],
+  ["F9","Multilingual",4,2.75,"UI + ingredients localized well; AI ignores the chosen language (partner hardcodes 'en') and discovery never passes locale"],
+  ["F10","Serving prediction & scaling",3,1.0,"Prediction written but never shown; UI ignores unit-aware scaling"],
+  ["F11","Long-term AI memory",4,2.5,"pgvector branch reads the wrong result shape → recall returns nothing when enabled; delete 204 breaks the client"],
+  ["F12","Community & channels",5,2.25,"Creators calls hit a wrong path (404); adds file an empty recipe"],
+];
+
+const GATES = [
+  ["DB migrations / fresh deploy",58,"Historical blockers fixed, but rls/*.sql is applied by no migration or deploy step"],
+  ["Analytics & telemetry",78,"All KPI events emitted — but PostHog keys are empty, so zero data is transmitted"],
+  ["Security & E2E crypto",72,"Strong RS256 auth and 293 RLS policies; SCIM bypasses RLS, cert pinning is inert"],
+  ["CI / CD / E2E",48,"API tests mostly mocked, zero mobile render tests, E2E not runnable"],
+  ["Offline / sync",45,"PowerSync is a stub; only pantry edits queue offline"],
+  ["i18n & localization",88,"36 locales at full parity; ingredient names wired; AI ignores the user's chosen language"],
+  ["Pricing & entitlements",94,"Plans, add-ons and caps match the PRD; a few caps unenforced server-side"],
+];
+
+const DEFECTS = [
+  ["p0","Cooking Partner opens at /partner/session/undefined","The setup screen reads <code>session.id</code>, but the API returns <code>{ sessionId }</code>. Every session screen's first GET 404s. <code>setup.tsx:62</code> vs <code>partner.ts:231</code>."],
+  ["p0","The live voice worker is never started","<code>agentWorker.ts</code> — the process that bridges mic/camera to Gemini Live — is not launched by any script, CI job or deploy config. Speech-to-speech, barge-in, live subtitles and compaction never run. <code>workers/package.json:9</code>."],
+  ["p0","Android share target can never fire","The generated manifest contains <code>android.intent.action.android.intent.action.SEND</code> — the action is double-prefixed. Sharing a reel to Choply does nothing. <code>AndroidManifest.xml:45</code>."],
+  ["p0","Workspace creation fails under enforced RLS","Creating a workspace inserts the creator's member row, but the only INSERT policy requires a <code>members.invite</code> permission the creator can't hold yet. <code>workspaces.ts:65</code> vs <code>rls/workspaces.sql:38</code>."],
+  ["p0","Join-request flow 403s for the people it's for","<code>POST /workspaces/:id/join-requests</code> is gated on membership, so a non-member who searches a workspace and asks to join is rejected. <code>workspaces.ts:438</code>."],
+  ["p1","SCIM bypasses row-level security entirely","<code>/v1/scim</code> mounts outside the RLS-binding middleware and reads every tenant's profiles and memberships through one global bearer secret. <code>index.ts:88</code>, <code>scim.ts:242</code>."],
+  ["p1","Recipe edits erase every step photo","<code>PATCH /recipes/:id</code> rebuilds steps without <code>mediaUrl</code>; saving an edit deletes the photos <code>POST</code> wrote. <code>recipes.ts:487-495</code>."],
+  ["p1","Import quota is charged before the duplicate check","Re-sharing a URL you already have still burns a monthly import. <code>imports.ts:113</code> before <code>:134</code>."],
+  ["p1","The CI migration-integrity gate would fail today","<code>verify-journal-integrity.ts</code> hardcodes 35 entries; the journal has 36 (<code>0035_recipe_search_tsv</code> missing). Wired into <code>ci.yml</code>."],
+  ["p1","Auto-buy never charges anything","Checkout never verifies a linked account; <code>defaultPaymentMethodId</code> is hardcoded null. The 'linked account + payment' requirement is unenforced. <code>me.ts:185</code>."],
+  ["p1","Consume-after-cook bypasses the Pro gate on two paths","<code>/pantry/consume</code> checks the plan; the calendar <code>/cooked</code> and partner decrement routes don't, so Free plans decrement stock. <code>calendar.ts:486</code>."],
+  ["p1","Vault seals but can't be reopened in-app","<code>vaultRead.ts</code> is imported by no screen, so E2E-sealed recipes render <code>[encrypted]</code> with no ingredients. <code>vaultRead.ts:76</code>."],
+  ["p1","Timers fire but the AI never resumes","Timer expiry flips the row to 'fired' and completes the task; nothing prompts the partner to speak again. <code>sessionSweep.job.ts:24-58</code>."],
+  ["p1","Community creators 404 everywhere","The client calls <code>/channels/creators</code>; the server serves <code>/creators</code>. Creator profiles, the directory and follow all fail. <code>communityApi.ts:63</code> vs <code>community.ts:692</code>."],
+];
+
+function pct(x,n){return Math.round((x/n)*1000)/10}
+function color(p){return p>=80?"var(--herb)":p>=45?"var(--ghee)":"var(--chili)"}
+
+let totalScore=0,totalFr=0,fully=0;
+const tb=document.querySelector('#feature-table tbody');
+for(const [id,name,n,score,gap] of FEATURES){
+  const tr=document.createElement('tr');
+  if(score===null){
+    tr.innerHTML=`<td class="feature">${name}</td><td class="frac">${n}</td><td class="frac">—</td><td><span class="tag t-dead">pending</span></td><td class="small">${gap}</td>`;
+  } else {
+    totalScore+=score; totalFr+=n; if(score===n) fully+=n;
+    const p=pct(score,n);
+    tr.innerHTML=`<td class="feature">${name}</td><td class="frac">${n}</td><td class="frac">${score.toFixed(2)}</td>
+      <td><div style="display:flex;align-items:center;gap:10px"><div class="bar"><span style="width:${p}%;background:${color(p)}"></span></div><span class="pct">${p}%</span></div></td>
+      <td class="small">${gap}</td>`;
+  }
+  tb.appendChild(tr);
+}
+const gb=document.querySelector('#gate-table tbody');
+for(const [name,score,finding] of GATES){
+  const tr=document.createElement('tr');
+  if(score===null){
+    tr.innerHTML=`<td class="feature">${name}</td><td class="frac">—</td><td><span class="tag t-dead">pending</span></td><td class="small">${finding}</td>`;
+  } else {
+    tr.innerHTML=`<td class="feature">${name}</td><td class="frac">${score}%</td>
+      <td><div class="bar"><span style="width:${score}%;background:${color(score)}"></span></div></td><td class="small">${finding}</td>`;
+  }
+  gb.appendChild(tr);
+}
+
+const db=document.querySelector('#defects');
+for(const [sev,t,d] of DEFECTS){
+  const el=document.createElement('div'); el.className='defect';
+  el.innerHTML=`<span class="sev ${sev==='p0'?'dot-p0':'dot-p1'}"></span><div class="body"><div class="t">${t}</div><div class="d">${d}</div></div>`;
+  db.appendChild(el);
+}
+
+document.querySelector('#finished').innerHTML=[
+  "Gemini Live video-in is genuinely native — frames ride the same socket as audio.",
+  "Substitution replanning is the strongest subsystem: ratio, technique, DAG re-resolution and timer invalidation, server-enforced.",
+  "Memory retrieval is real pgvector cosine with the spec's exact 0.55/0.25/0.15/0.05 weights.",
+  "Social import server side is real: yt-dlp, Apify, Gemini Files, image and text paths.",
+  "RLS is enabled and forced on 86 tables with a BYPASSRLS definer role and a real penetration suite.",
+  "Pricing, all five plans, all five add-ons, and the entitlement caps match the PRD exactly.",
+  "36 locales at full key parity (1,452 keys), Arabic/Urdu RTL wired.",
+  "The mobile app has zero mock arrays and zero TODO/'coming soon' strings — every screen calls the real API.",
+].map(x=>`<li>${x}</li>`).join('');
+
+const written=Math.round((totalScore/totalFr)*1000)/10;
+document.querySelector('#m-written').textContent=written+'%';
+document.querySelector('#m-fr').textContent=fully;
+document.querySelector('#m-p0').textContent=DEFECTS.filter(d=>d[0]==='p0').length;
+
+const gateMean=Math.round(GATES.reduce((a,g)=>a+g[1],0)/GATES.length);
+const deployable=Math.round((totalScore/totalFr)*(gateMean/100)*1000)/10;
+document.querySelector('#m-deploy').textContent=deployable+'%';
+document.querySelector('#two-numbers').textContent=
+  `${written}% of the specified product is written — ${totalScore.toFixed(2)} of ${totalFr} requirement-points. But the delivery gates average ${gateMean}%, and several headline features (the Cooking Partner, social import, workspaces, community) are unreachable from the app because of wiring defects while a fresh deploy doesn't reproduce the schema the code expects. Multiply the two and roughly ${deployable}% of the product actually works end-to-end today.`;
+</script>

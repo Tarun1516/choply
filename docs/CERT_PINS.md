@@ -1,39 +1,45 @@
-# Cert Pinning Configuration (docs/10 §6.1, C9 of missing.md)
-#
-# Mobile app ships with a TLS pin set for the API + PowerSync endpoints.
-# This file documents the algorithm + the rotation procedure. The actual pin
-# values are bundled in apps/mobile/app.json (under `extra.certPins`) and
-# loaded by an Expo config plugin at native-build time.
-#
-# Algorithm: SHA-256 of the SubjectPublicKeyInfo (SPKI) — the same value
-# most browsers use for HPKP. We pin the API domain + PowerSync domain.
-#
-# Rotation procedure:
-#   1. Add the new pin alongside the old (both in the `pins` array).
-#   2. Ship a release; ≥80% of clients must update before rotating.
-#   3. Remove the old pin; new release ships with the new pin only.
-#   4. Operational: monitor pin-validation failures; the kill-switch is the
-#      `extra.certPins.killSwitch: true` flag in app.json — the next OTA
-#      update disables pinning entirely (degraded trust, not blocked).
-#
-# Test plan: see scripts/cert-pin.test.sh (to be added by SRE) — runs a
-# connection that fails pinning and verifies the app surfaces a clear
-# "secure connection failed" UI.
+# Certificate pinning — current state
 
-api:
-  domain: api.choply.app
-  pins:
-    - sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=  # primary
-    - sha256/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=  # backup
-  enforceInProdOnly: true
-  allowUserOverride: false  # do not let users disable pinning in v1
+## Not enabled: there is no API domain yet
 
-powersync:
-  domain: ps.choply.app
-  pins:
-    - sha256/CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC=
-  enforceInProdOnly: true
+The application is development-only. No custom domain is purchased or routed,
+and the local API runs on `http://localhost:8790/v1`. Pinning is therefore
+prepared but disabled: there is no stable production certificate to pin.
 
-# Operational contacts:
-#   • security@choply.app — report pin-related incidents
-#   • release rotation cadence: every 12 months, or on key compromise
+## Ready to enable
+
+- `apps/mobile/plugins/withCertPinning.js` is a real Expo config plugin. It
+  writes Android `network_security_config.xml`, sets
+  `android:networkSecurityConfig` in the manifest, rejects cleartext by
+  default, and allows only `localhost`/`10.0.2.2` for local development.
+- `app.json → extra.certPinning` has `enabled: false`, empty hosts/pins, and a
+  documented shape. The plugin is a no-op unless `enabled === true`.
+- `scripts/check-cert-pins.mjs <host>` derives the live chain SPKI hashes and
+  compares them with the committed pins. Exit 1 means the chain changed.
+- `apps/mobile/__tests__/certPinningConfig.test.ts` guards that the config
+  cannot accidentally ship enabled-but-unpinned.
+
+## Enabling steps (after you own and route a domain)
+
+1. Confirm `getent hosts api.<your-domain>` points at Cloudflare, and
+   `curl -i https://api.<your-domain>/v1/health` returns the Hono health JSON.
+2. Run `node scripts/check-cert-pins.mjs api.<your-domain>`; copy the leaf and
+   intermediate hashes into `app.json` and set `enabled: true`.
+3. Set an `expiration` (YYYY-MM-DD) before the leaf certificate expires. Android stops
+   enforcing the pin-set after that time rather than failing open forever.
+4. Rebuild: `npx expo prebuild --platform android --no-install`, then
+   `./gradlew assembleRelease`.
+5. On a real device (or an emulator with a proxy) verify a deliberately wrong
+   pin fails closed. A pin config that never rejects is worse than none.
+
+## iOS
+
+There is no Info.plist equivalent to Android SPKI pinning. Real iOS pinning
+needs a native `URLSessionDelegate` (or TrustKit) and a device test. It is not
+faked here.
+
+## Removed earlier fake implementation
+
+The old `X-Cert-Pin` request header checked against `CERT_PIN_ALLOWLIST` was
+security theatre: any client can send a header, and the values were
+placeholders. It was removed.

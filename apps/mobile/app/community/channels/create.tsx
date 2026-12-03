@@ -1,15 +1,28 @@
 // Create channel form (FR-12.2) — name, description, cover image (optional),
 // public/private visibility toggle.
+//
+// Presentation — "Paper & Ink". A short form: two fields, an optional cover
+// plate, a two-way visibility choice (icon + word, ink fill when chosen) and one
+// filled action. Private vs public never rests on a colour — the lock glyph
+// carries it.
 import { useState } from 'react';
-import { View, TextInput, Pressable, Alert, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { View, Pressable, Alert, StyleSheet, Image } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { createChannel } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { t } from '@/lib/i18n';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { elevation } from '@/lib/theme/surfaces';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
+import Button from '@/components/Button';
+import Input from '@/components/Input';
+import { Meta, Screen } from '@/components/ui';
+import { haptics } from '@/lib/haptics';
+import { t } from '@/lib/i18n';
 
 export default function CreateChannelScreen() {
   const theme = useTheme();
@@ -50,67 +63,102 @@ export default function CreateChannelScreen() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('channel.createChannelTitle')}</AppText>
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder={t('channel.channelNamePlaceholder')}
-        placeholderTextColor={theme.textSecondary}
-        style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
-      />
-      <TextInput
-        value={description}
-        onChangeText={setDescription}
-        placeholder={t('channel.channelDescPlaceholder')}
-        placeholderTextColor={theme.textSecondary}
-        multiline
-        style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text, minHeight: 80, textAlignVertical: 'top' }}
-      />
-
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('channel.coverImage')}</AppText>
-        <Pressable
-          onPress={pickCover}
-          accessibilityRole="button"
-          accessibilityLabel={t('channel.coverPickerLabel')}
-          style={{ padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}
-        >
-          {coverUri ? (
-            <Image source={{ uri: coverUri }} style={{ width: '100%', height: 120, borderRadius: 8 }} resizeMode="cover" />
-          ) : (
-            <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{t('channel.coverPickerCTA')}</AppText>
-          )}
-        </Pressable>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <View style={styles.heading}>
+        <AppText variant="display">{t('channel.createChannelTitle')}</AppText>
+        <Meta>{t('channel.visibilityPrefix', { value: visibility })}</Meta>
       </View>
 
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('channel.visibility')}</AppText>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {(['public', 'private'] as const).map((v) => (
-            <Pressable
-              key={v}
-              onPress={() => setVisibility(v)}
-              accessibilityRole="button"
-              accessibilityLabel={t('channel.visibilityPrefix', { value: v })}
-              accessibilityState={{ selected: visibility === v }}
-              style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: visibility === v ? theme.ai : theme.surface, borderWidth: 1, borderColor: visibility === v ? theme.ai : theme.border }}
-            >
-              <AppText style={{ color: visibility === v ? theme.onAi : theme.text, fontWeight: '600', textTransform: 'capitalize' }}>{v}</AppText>
-            </Pressable>
-          ))}
+      <View style={styles.form}>
+        <Input
+          value={name}
+          onChangeText={setName}
+          placeholder={t('channel.channelNamePlaceholder')}
+          accessibilityLabel={t('channel.channelNamePlaceholder')}
+        />
+        <Input
+          value={description}
+          onChangeText={setDescription}
+          placeholder={t('channel.channelDescPlaceholder')}
+          accessibilityLabel={t('channel.channelDescPlaceholder')}
+          multiline
+        />
+
+        <View style={styles.group}>
+          <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('channel.coverImage')}</AppText>
+          <Pressable
+            onPress={() => { haptics.selection(); void pickCover(); }}
+            accessibilityRole="button"
+            accessibilityLabel={t('channel.coverPickerLabel')}
+            style={[styles.coverPlate, { borderColor: theme.border, backgroundColor: theme.surface }, elevation(1, theme, theme.mode)]}
+          >
+            {coverUri ? (
+              <Image source={{ uri: coverUri }} style={styles.cover} resizeMode="cover" />
+            ) : (
+              <View style={styles.coverEmpty}>
+                <Icon name="image" size={20} color={theme.textSecondary} />
+                <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('channel.coverPickerCTA')}</AppText>
+              </View>
+            )}
+          </Pressable>
+        </View>
+
+        <View style={styles.group}>
+          <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('channel.visibility')}</AppText>
+          <View style={styles.visibilityRow}>
+            {(['public', 'private'] as const).map((v) => {
+              const on = visibility === v;
+              return (
+                <Pressable
+                  key={v}
+                  onPress={() => { haptics.selection(); setVisibility(v); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('channel.visibilityPrefix', { value: v })}
+                  accessibilityState={{ selected: on }}
+                  style={[
+                    styles.visibilityOption,
+                    on
+                      ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                      : { backgroundColor: theme.surface, borderColor: theme.border },
+                  ]}
+                >
+                  <Icon name={v === 'private' ? 'lock' : 'users'} size={14} color={on ? theme.onInverseSurface : theme.textSecondary} />
+                  <AppText style={[typeScale.captionStrong, styles.capitalize, { color: on ? theme.onInverseSurface : theme.text }]}>{v}</AppText>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
 
-      <Pressable
-        onPress={submit}
+      <Button
+        label={t('channel.createChannelAction')}
+        variant="action"
+        loading={busy}
         disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel={t('channel.createChannelTitle')}
-        style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary, opacity: busy ? 0.6 : 1 }}
-      >
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('channel.createChannelAction')}</AppText>}
-      </Pressable>
-    </ScrollView>
+        onPress={() => void submit()}
+        style={styles.stretch}
+      />
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: spacing[1] },
+  form: { gap: spacing[3] },
+  group: { gap: spacing[2] },
+  coverPlate: {
+    borderRadius: radius.card, borderWidth: 1,
+    minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
+  },
+  cover: { width: '100%', height: 160 },
+  coverEmpty: { alignItems: 'center', justifyContent: 'center', gap: spacing[2], paddingVertical: spacing[6] },
+  visibilityRow: { flexDirection: 'row', gap: spacing[2] },
+  visibilityOption: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2],
+    minHeight: 48, borderRadius: radius.control, borderWidth: 1,
+  },
+  capitalize: { textTransform: 'capitalize' },
+  stretch: { alignSelf: 'stretch' },
+});

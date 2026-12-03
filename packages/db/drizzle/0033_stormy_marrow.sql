@@ -183,9 +183,9 @@ CREATE TABLE IF NOT EXISTS "heirloom_recordings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "partner_sessions" ADD COLUMN "dietary_context" jsonb;--> statement-breakpoint
-ALTER TABLE "usage_counters" ADD COLUMN "substitution_lookups_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "usage_counters" ADD COLUMN "heirloom_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "partner_sessions" ADD COLUMN IF NOT EXISTS "dietary_context" jsonb;--> statement-breakpoint
+ALTER TABLE "usage_counters" ADD COLUMN IF NOT EXISTS "substitution_lookups_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "usage_counters" ADD COLUMN IF NOT EXISTS "heirloom_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 DO $$ BEGIN
  ALTER TABLE "savings_snapshots" ADD CONSTRAINT "savings_snapshots_user_id_profiles_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE no action ON UPDATE no action;
 EXCEPTION

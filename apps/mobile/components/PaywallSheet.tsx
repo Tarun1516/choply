@@ -116,7 +116,7 @@ export default function PaywallSheet({
           <AppText style={{ ...typeScale.title, color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
           <AppText style={{ color: theme.textSecondary }}>{t('paywall.features')}</AppText>
 
-          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 4 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 10, padding: 4 }}>
             {(['monthly', 'yearly'] as const).map((tm) => (
               <Pressable key={tm} onPress={() => setTerm(tm)} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10, backgroundColor: term === tm ? theme.surface : 'transparent' }}>
                 <AppText style={{ fontWeight: '600', color: theme.text }}>{tm === 'monthly' ? t('billing.monthly') : t('paywall.yearlyDiscount', { pct: 25 })}</AppText>
@@ -144,12 +144,12 @@ export default function PaywallSheet({
                   <Pressable
                     onPress={() => void choose(p)}
                     disabled={purchasing !== null}
-                    style={{ marginTop: 12, padding: 12, borderRadius: 12, alignItems: 'center', backgroundColor: p.id === 'ai_pro_plus' ? theme.primary : theme.ai }}
+                    style={{ marginTop: 12, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: p.id === 'ai_pro_plus' ? theme.primary : theme.ai }}
                   >
                     {purchasing === p.id ? (
                       <ActivityIndicator color={theme.onPrimary} />
                     ) : (
-                      <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</AppText>
+                      <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</AppText>
                     )}
                   </Pressable>
                 </View>

@@ -28,7 +28,7 @@ export default function ExpiringBadge({ daysLeft, size = 'md' }: ExpiringBadgePr
         style={{
           color: theme.onSecondary,
           fontSize: size === 'sm' ? 10 : 11,
-          fontWeight: '700',
+          fontWeight: '600',
         }}
       >
         {label}

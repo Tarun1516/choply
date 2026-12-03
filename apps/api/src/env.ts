@@ -5,6 +5,12 @@
 
 export interface Env {
   DATABASE_URL?: string;
+  /** Transactional email (FR-7.3 workspace invites). Resend HTTP API; when
+   *  unset the invite still exists in-app and the route reports emailSent:false. */
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  /** Public web/app origin used in transactional links. */
+  APP_BASE_URL?: string;
   /** Clerk secret key for Backend SDK (re-auth gates, account purge). */
   CLERK_SECRET_KEY?: string;
   /** Clerk JWT issuer (e.g. https://<your-clerk-domain>). Missing → CLERK_NOT_CONFIGURED (fail-closed). */
@@ -18,6 +24,10 @@ export interface Env {
    *  Unset → POST /voice-notes/:id/playback returns PROVIDER_ERROR; audio is
    *  never served unsigned. Tokens are ≤15 min, so rotation is safe. */
   MEDIA_SIGNING_SECRET?: string;
+  /** AES-256-GCM key (64 hex chars) sealing linked grocery credentials.
+   *  Runtime secrets arrive on c.env on Workers, never process.env; unset →
+   *  linking fails closed rather than storing plaintext. */
+  LINKED_ACCOUNT_KEK?: string;
   SENTRY_DSN?: string;
   /** Server-side analytics (PRD §11): with host + server key set, trackEvent
    *  POSTs to PostHog /capture/; without them it emits structured log lines. */
@@ -65,8 +75,8 @@ export interface Env {
   TRIGGER_SECRET_KEY?: string;
   /** Trust & safety console secret (moderation queue access, FR-12.4). */
   MODERATION_API_KEY?: string;
-  /** Enterprise SSO shared secret — used by SAML callback HMAC + SCIM
-   *  bearer-token check. When unset, both surfaces fail closed. */
+  /** Enterprise SSO shared secret — SAML callback HMAC only. SCIM has its
+   *  own tenant-bound bearer secret (`SCIM_TOKEN`). */
   SSO_SECRET?: string;
   /** M6 SAML — IdP signing cert (PEM) for assertion trust. When unset, the
    *  callback fails closed with `SAML_NOT_CONFIGURED`. Never hardcoded. */
@@ -83,18 +93,28 @@ export interface Env {
   CHOPLY_GSTIN?: string;
   /** M6 invoicing — seller state code for CGST/SGST vs IGST (default 29/Karnataka). */
   CHOPLY_SELLER_STATE?: string;
-  /** Comma-separated SPKI pin allowlist for the X-Cert-Pin header check
-   *  (docs/CERT_PINS.md). Unset in dev → soft-log only (never blocks).
-   *  Set + production → mismatch/missing fails closed with CERT_PIN_FAILED. */
-  CERT_PIN_ALLOWLIST?: string;
+  /** Comma-separated platform-admin identities for /v1/admin. A paid Team /
+   *  Enterprise subscription is a customer entitlement, not platform staff. */
+  PLATFORM_ADMIN_USER_IDS?: string;
+  PLATFORM_ADMIN_EMAILS?: string;
+  /** SCIM is disabled unless this is exactly "true". Provisioning mutates
+   *  tenant membership, so it is opt-in per deployment. */
+  SCIM_ENABLED?: string;
+  /** The single workspace this SCIM deployment is allowed to manage. SCIM
+   *  tokens are tenant-bound, not global: all reads/writes are forced to this
+   *  workspace, and cross-workspace ids are rejected. */
+  SCIM_WORKSPACE_ID?: string;
+  /** SCIM bearer token (separate from SAML's SSO_SECRET). Rotate per tenant. */
+  SCIM_TOKEN?: string;
   /** Optional IP allowlist (comma-separated) for the SCIM surface. */
   SCIM_ALLOWED_IPS?: string;
-  /** Supabase project URL for direct client creation (admin console, workspace invites). */
-  SUPABASE_URL?: string;
-  /** Supabase anon key for client-side operations. */
-  SUPABASE_ANON_KEY?: string;
-
   RATE_LIMIT_KV: KVNamespace;
+  /** Cloudflare native Rate Limiting binding (atomic, edge-enforced). Optional;
+   *  when present it is the hard per-key ceiling and KV remains the per-plan
+   *  counter. See wrangler.toml. */
+  RATE_LIMITER?: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
   IDEMPOTENCY_KV: KVNamespace;
   MEDIA_BUCKET: R2Bucket;
 }

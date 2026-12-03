@@ -86,6 +86,36 @@ describe('validateSamlAssertion', () => {
     expect(result.email).toBe('chef@acme.example');
   });
 
+  it('rejects XML Signature Wrapping: more than one Assertion', () => {
+    const evil = SAMPLE_XML.replace(
+      '<saml:Assertion>',
+      '<saml:Assertion><saml:Subject><saml:NameID>admin@victim.example</saml:NameID></saml:Subject></saml:Assertion><saml:Assertion>',
+    );
+    expect(() => validateSamlAssertion('acme', b64(evil))).toThrow(/multiple Assertions/);
+  });
+
+  it('reads claims only from the single Assertion, never a NameID outside it', () => {
+    const xml = SAMPLE_XML
+      .replace(/<saml:Attribute Name="email">[\s\S]*?<\/saml:Attribute>/, '')
+      .replace(
+        '<saml:Assertion>',
+        '<saml:NameID>admin@victim.example</saml:NameID><saml:Assertion>',
+      );
+    const result = validateSamlAssertion('acme', b64(xml));
+    expect(result.email).toBe('chef@acme.example');
+    expect(result.nameId).toBe('chef@acme.example');
+  });
+
+  it('rejects a DTD/entity declaration (XXE)', () => {
+    expect(() => validateSamlAssertion('acme', b64('<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>' + SAMPLE_XML)))
+      .toThrow(/must not contain a DTD/);
+  });
+
+  it('enforces the configured IdP entity id', () => {
+    expect(() => validateSamlAssertion('acme', b64(SAMPLE_XML), { expectedIssuer: 'https://other.example' }))
+      .toThrow(/Issuer does not match/);
+  });
+
   it('rejects an empty payload', () => {
     expect(() => validateSamlAssertion('acme', '')).toThrow(/samlResponse is required/);
   });
@@ -206,9 +236,6 @@ describe('samlRoutes callback/initiate (prod path honesty)', () => {
     app.route('/v1/sso', samlRoutes);
     app.onError((e, c) => (e instanceof ApiError ? sendError(c, e) : sendError(c, err.internal())));
     const fullEnv = {
-      SUPABASE_URL: 'https://example.supabase.co',
-      SUPABASE_ANON_KEY: 'anon',
-      SUPABASE_JWT_SECRET: 'secret',
       R2_PUBLIC_BASE: 'https://r2.example',
       ...env,
     } as unknown as Env;
@@ -266,6 +293,27 @@ describe('samlRoutes callback/initiate (prod path honesty)', () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.email).toBe('chef@acme.example');
     expect(body.signatureVerified).toBe(false);
+  });
+
+  it('callback rejects a replayed signed assertion (one-time ID guard)', async () => {
+    const signedXml = readFileSync(join(__dirname, 'fixtures', 'signed-assertion.xml'), 'utf8');
+    const certPem = readFileSync(join(__dirname, 'fixtures', 'cert.pem'), 'utf8');
+    const store = new Map<string, string>();
+    const kv = {
+      async get(key: string) { return store.get(key) ?? null; },
+      async put(key: string, value: string) { store.set(key, value); },
+    };
+    const { app, fullEnv } = buildApp({ SAML_IDP_CERT: certPem, IDEMPOTENCY_KV: kv as never });
+    const body = JSON.stringify({ SAMLResponse: b64(signedXml), org: 'acme' });
+    const first = await app.request('/v1/sso/saml/callback', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+    }, fullEnv);
+    expect(first.status).toBe(200);
+    const second = await app.request('/v1/sso/saml/callback', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+    }, fullEnv);
+    expect(second.status).toBe(400);
+    expect(((await second.json()) as Record<string, any>).error.message).toContain('already been used');
   });
 
   it('callback returns SAML_NOT_CONFIGURED for signed assertions without a cert', async () => {

@@ -6,7 +6,8 @@
 // the UI by the actor's own role, then enforced again server-side — the client
 // only hides controls it cannot legally use, it never grants anything.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, FlatList, TextInput, Alert, ActivityIndicator, ScrollView, Modal } from 'react-native';
+import { View, Pressable, TextInput, Alert, ActivityIndicator, ScrollView, Modal } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -136,156 +137,159 @@ export default function WorkspaceMembersScreen() {
   }, [id, transferTarget, password, load]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.membersTitle')}</AppText>
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+        <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.membersTitle')}</AppText>
 
-      {members.length === 0 ? (
-        <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
-      ) : (
-        members.map((item) => {
-          const self = item.userId === meId;
-          const isTargetOwner = item.role === 'owner';
-          return (
-            <View key={item.userId} style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flex: 1 }}>
-                  <AppText style={{ fontWeight: '600', color: theme.text }}>
-                    {item.displayName ?? item.userId.slice(0, 8)}{self ? ` (${t('workspaces.you')})` : ''}
-                  </AppText>
-                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(item.joinedAt).toLocaleDateString()}</AppText>
+        {members.length === 0 ? (
+          <AppText style={{ color: theme.textSecondary }}>{t('common.loading')}</AppText>
+        ) : (
+          members.map((item) => {
+            const self = item.userId === meId;
+            const isTargetOwner = item.role === 'owner';
+            return (
+              <View key={item.userId} style={{ padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 10 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flex: 1 }}>
+                    <AppText style={{ fontWeight: '600', color: theme.text }}>
+                      {item.displayName ?? item.userId.slice(0, 8)}{self ? ` (${t('workspaces.you')})` : ''}
+                    </AppText>
+                    <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{new Date(item.joinedAt).toLocaleDateString()}</AppText>
+                  </View>
+                  <View style={{ backgroundColor: theme.surfaceMuted, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}>
+                    <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{item.role}</AppText>
+                  </View>
                 </View>
-                <View style={{ backgroundColor: theme.surfaceMuted, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 }}>
-                  <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>{item.role}</AppText>
-                </View>
+
+                {busy === item.userId ? <ActivityIndicator color={theme.primary} /> : null}
+                {!isTargetOwner || canManage ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {/* FR-7.2 — change role (members.manage). */}
+                    {canManage && !isTargetOwner ? (
+                      <Pressable
+                        onPress={() => setRoleTarget(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('workspaces.changeRole')}
+                        style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
+                      >
+                        <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.changeRole')}</AppText>
+                      </Pressable>
+                    ) : null}
+                    {/* FR-7.6 — transfer ownership (owner only, to a non-owner). */}
+                    {isOwner && !isTargetOwner && !self ? (
+                      <Pressable
+                        onPress={() => setTransferTarget(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('workspaces.makeOwner')}
+                        style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
+                      >
+                        <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.makeOwner')}</AppText>
+                      </Pressable>
+                    ) : null}
+                    {/* FR-7.6 — remove (manage) or leave (self, never the owner). */}
+                    {(!isTargetOwner && (canManage || self)) ? (
+                      <Pressable
+                        onPress={() => remove(item, self)}
+                        accessibilityRole="button"
+                        accessibilityLabel={self ? t('workspaces.leave') : t('common.remove')}
+                        style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.error, backgroundColor: theme.bg }}
+                      >
+                        <AppText style={{ color: theme.error, fontWeight: '600' }}>{self ? t('workspaces.leave') : t('common.remove')}</AppText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
+            );
+          })
+        )}
 
-              {busy === item.userId ? <ActivityIndicator color={theme.primary} /> : null}
-              {!isTargetOwner || canManage ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  {/* FR-7.2 — change role (members.manage). */}
-                  {canManage && !isTargetOwner ? (
-                    <Pressable
-                      onPress={() => setRoleTarget(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('workspaces.changeRole')}
-                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
-                    >
-                      <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.changeRole')}</AppText>
-                    </Pressable>
-                  ) : null}
-                  {/* FR-7.6 — transfer ownership (owner only, to a non-owner). */}
-                  {isOwner && !isTargetOwner && !self ? (
-                    <Pressable
-                      onPress={() => setTransferTarget(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('workspaces.makeOwner')}
-                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
-                    >
-                      <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.makeOwner')}</AppText>
-                    </Pressable>
-                  ) : null}
-                  {/* FR-7.6 — remove (manage) or leave (self, never the owner). */}
-                  {(!isTargetOwner && (canManage || self)) ? (
-                    <Pressable
-                      onPress={() => remove(item, self)}
-                      accessibilityRole="button"
-                      accessibilityLabel={self ? t('workspaces.leave') : t('common.remove')}
-                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.error, backgroundColor: theme.bg }}
-                    >
-                      <AppText style={{ color: theme.error, fontWeight: '600' }}>{self ? t('workspaces.leave') : t('common.remove')}</AppText>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          );
-        })
-      )}
-
-      {canManage ? (
-        <>
-          <AppText style={{ fontWeight: '600', marginTop: 8, color: theme.text }}>{t('workspaces.inviteByEmailLabel')}</AppText>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder={t('workspaces.invitePlaceholder')}
-            placeholderTextColor={theme.textSecondary}
-            keyboardType="email-address"
-            accessibilityLabel={t('workspaces.inviteByEmailLabel')}
-            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.surface, color: theme.text }}
-          />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {ASSIGNABLE_ROLES.map((r) => (
-              <Pressable
-                key={r}
-                onPress={() => setRole(r)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: role === r }}
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: role === r ? theme.ai : theme.surface, borderWidth: 1, borderColor: role === r ? theme.ai : theme.border }}
-              >
-                <AppText style={{ color: role === r ? theme.onAi : theme.textSecondary, fontWeight: '600' }}>{r}</AppText>
-              </Pressable>
-            ))}
-            {roles.filter((x) => !(ASSIGNABLE_ROLES as readonly string[]).includes(x.key)).map((x) => (
-              <Pressable
-                key={x.key}
-                onPress={() => setRole(x.key)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: role === x.key }}
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: role === x.key ? theme.ai : theme.surface, borderWidth: 1, borderColor: role === x.key ? theme.ai : theme.border }}
-              >
-                <AppText style={{ color: role === x.key ? theme.onAi : theme.textSecondary, fontWeight: '600' }}>{x.name}</AppText>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable onPress={invite} accessibilityRole="button" accessibilityLabel={t('workspaces.sendInvite')} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.ai }}>
-            <AppText style={{ color: theme.onAi, fontWeight: '700' }}>{t('workspaces.sendInvite')}</AppText>
-          </Pressable>
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.inviteFootnote')}</AppText>
-        </>
-      ) : null}
-
-      {/* FR-7.2 — role picker sheet. */}
-      <Modal visible={roleTarget !== null} transparent animationType="slide" onRequestClose={() => setRoleTarget(null)}>
-        <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setRoleTarget(null)}>
-          <Pressable style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10, borderWidth: 1, borderColor: theme.border }} onPress={(e) => e.stopPropagation()}>
-            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.changeRole')}</AppText>
-            {[...ASSIGNABLE_ROLES, ...roles.filter((x) => !(ASSIGNABLE_ROLES as readonly string[]).includes(x.key)).map((x) => x.key)].map((r) => (
-              <Pressable
-                key={r}
-                onPress={() => roleTarget && void applyRole(roleTarget, r)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: roleTarget?.role === r }}
-                style={{ padding: 14, borderRadius: 12, borderWidth: 1, borderColor: roleTarget?.role === r ? theme.ai : theme.border, backgroundColor: roleTarget?.role === r ? theme.aiSoft : theme.bg }}
-              >
-                <AppText style={{ color: theme.text, fontWeight: '600' }}>{r}</AppText>
-              </Pressable>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* FR-7.6 — ownership transfer sheet (password re-auth). */}
-      <Modal visible={transferTarget !== null} transparent animationType="slide" onRequestClose={() => setTransferTarget(null)}>
-        <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setTransferTarget(null)}>
-          <Pressable style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: theme.border }} onPress={(e) => e.stopPropagation()}>
-            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.makeOwner')}</AppText>
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.transferBody', { name: transferTarget?.displayName ?? '' })}</AppText>
+        {canManage ? (
+          <>
+            <AppText style={{ fontWeight: '600', marginTop: 8, color: theme.text }}>{t('workspaces.inviteByEmailLabel')}</AppText>
             <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder={t('workspaces.passwordPlaceholder')}
+              value={email}
+              onChangeText={setEmail}
+              placeholder={t('workspaces.invitePlaceholder')}
               placeholderTextColor={theme.textSecondary}
-              secureTextEntry
-              accessibilityLabel={t('workspaces.passwordPlaceholder')}
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, backgroundColor: theme.bg, color: theme.text }}
+              keyboardType="email-address"
+              accessibilityLabel={t('workspaces.inviteByEmailLabel')}
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, backgroundColor: theme.surface, color: theme.text }}
             />
-            <Pressable onPress={() => void doTransfer()} disabled={!password.trim()} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: password.trim() ? theme.primary : theme.surfaceMuted }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('workspaces.transferConfirm')}</AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {ASSIGNABLE_ROLES.map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => setRole(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: role === r }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: role === r ? theme.ai : theme.surface, borderWidth: 1, borderColor: role === r ? theme.ai : theme.border }}
+                >
+                  <AppText style={{ color: role === r ? theme.onAi : theme.textSecondary, fontWeight: '600' }}>{r}</AppText>
+                </Pressable>
+              ))}
+              {roles.filter((x) => !(ASSIGNABLE_ROLES as readonly string[]).includes(x.key)).map((x) => (
+                <Pressable
+                  key={x.key}
+                  onPress={() => setRole(x.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: role === x.key }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: role === x.key ? theme.ai : theme.surface, borderWidth: 1, borderColor: role === x.key ? theme.ai : theme.border }}
+                >
+                  <AppText style={{ color: role === x.key ? theme.onAi : theme.textSecondary, fontWeight: '600' }}>{x.name}</AppText>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable onPress={invite} accessibilityRole="button" accessibilityLabel={t('workspaces.sendInvite')} style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai }}>
+              <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('workspaces.sendInvite')}</AppText>
+            </Pressable>
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.inviteFootnote')}</AppText>
+          </>
+        ) : null}
+
+        {/* FR-7.2 — role picker sheet. */}
+        <Modal visible={roleTarget !== null} transparent animationType="slide" onRequestClose={() => setRoleTarget(null)}>
+          <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setRoleTarget(null)}>
+            <Pressable style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 10, borderWidth: 1, borderColor: theme.border }} onPress={(e) => e.stopPropagation()}>
+              <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.changeRole')}</AppText>
+              {[...ASSIGNABLE_ROLES, ...roles.filter((x) => !(ASSIGNABLE_ROLES as readonly string[]).includes(x.key)).map((x) => x.key)].map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => roleTarget && void applyRole(roleTarget, r)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: roleTarget?.role === r }}
+                  style={{ padding: 14, borderRadius: 10, borderWidth: 1, borderColor: roleTarget?.role === r ? theme.ai : theme.border, backgroundColor: roleTarget?.role === r ? theme.aiSoft : theme.bg }}
+                >
+                  <AppText style={{ color: theme.text, fontWeight: '600' }}>{r}</AppText>
+                </Pressable>
+              ))}
             </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
-    </ScrollView>
+        </Modal>
+
+        {/* FR-7.6 — ownership transfer sheet (password re-auth). */}
+        <Modal visible={transferTarget !== null} transparent animationType="slide" onRequestClose={() => setTransferTarget(null)}>
+          <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setTransferTarget(null)}>
+            <Pressable style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: theme.border }} onPress={(e) => e.stopPropagation()}>
+              <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.makeOwner')}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.transferBody', { name: transferTarget?.displayName ?? '' })}</AppText>
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder={t('workspaces.passwordPlaceholder')}
+                placeholderTextColor={theme.textSecondary}
+                secureTextEntry
+                accessibilityLabel={t('workspaces.passwordPlaceholder')}
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, backgroundColor: theme.bg, color: theme.text }}
+              />
+              <Pressable onPress={() => void doTransfer()} disabled={!password.trim()} style={{ padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: password.trim() ? theme.primary : theme.surfaceMuted }}>
+                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('workspaces.transferConfirm')}</AppText>
+              </Pressable>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      </ScrollView>
+    </View>
   );
 }

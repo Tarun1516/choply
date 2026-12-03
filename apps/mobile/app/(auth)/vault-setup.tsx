@@ -6,7 +6,7 @@
 // On success the UMK persists ONLY under this account's scoped SecureStore key
 // so the migration loop can resolve it (no globals).
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, TextInput, View } from 'react-native';
+import { Alert, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from '@/lib/crypto';
 import { api } from '@/lib/client';

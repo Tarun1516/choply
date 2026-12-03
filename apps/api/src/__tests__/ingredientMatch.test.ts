@@ -18,9 +18,9 @@ import type { DbClient } from '@choply/db';
 
 const PORT = 55511;
 const DIR = '/tmp/choply_ingredient_match';
-const ONION = 'aaaaaaaa-0000-0000-0000-000000000001';
-const CHICKEN = 'aaaaaaaa-0000-0000-0000-000000000002';
-const CHILLI = 'aaaaaaaa-0000-0000-0000-000000000003';
+const ONION = 'aaaaaaaa-0000-4000-8000-000000000001';
+const CHICKEN = 'aaaaaaaa-0000-4000-8000-000000000002';
+const CHILLI = 'aaaaaaaa-0000-4000-8000-000000000003';
 
 let pool: Pool | null = null;
 let db: DbClient | null = null;
@@ -130,7 +130,7 @@ describe('resolveIngredientId against real data', () => {
 });
 
 describe('attachIngredientId — the pantry write path', () => {
-  const USER = '00000000-0000-0000-0000-0000000000ff';
+  const USER = '00000000-0000-4000-8000-0000000000ff';
 
   it('keeps a caller-supplied id without re-resolving', maybe(async () => {
     await expect(attachIngredientId(db!, CHICKEN, 'totally different', USER)).resolves.toBe(CHICKEN);
@@ -165,7 +165,7 @@ describe('attachIngredientId — the pantry write path', () => {
   }));
 
   it('is idempotent — re-adding the same alias does not duplicate', maybe(async () => {
-    const bare = '00000000-0000-0000-0000-0000000000ee';
+    const bare = '00000000-0000-4000-8000-0000000000ee';
     await pool!.query(`insert into user_settings (user_id, ui_locale) values ($1,'hi') on conflict do nothing`, [bare]);
     await attachIngredientId(db!, null, 'Green Chilli', bare);
     await attachIngredientId(db!, null, 'Green Chilli', bare);
@@ -176,7 +176,7 @@ describe('attachIngredientId — the pantry write path', () => {
   }));
 
   it('defaults the alias locale to English when the user has no settings row', maybe(async () => {
-    const bare = '00000000-0000-0000-0000-0000000000dd';
+    const bare = '00000000-0000-4000-8000-0000000000dd';
     await pool!.query(`delete from user_settings where user_id = $1`, [bare]);
     await attachIngredientId(db!, null, 'चिकन', bare);
     const row = await pool!.query(

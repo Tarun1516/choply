@@ -28,7 +28,7 @@ function tierDb(planTier: string | null): DbClient {
   return {
     query: {
       subscriptions: {
-        findFirst: async () => (planTier ? { planTier, rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date('2026-12-01T00:00:00Z') } : null),
+        findFirst: async () => (planTier ? { planTier, rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } : null),
       },
       // No counter rows this period → used 0 across the board.
       usageCounters: { findFirst: async () => null, findMany: async () => [] },
@@ -37,9 +37,6 @@ function tierDb(planTier: string | null): DbClient {
 }
 
 const env = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
 } as unknown as Env;
 
 async function partnerMinutesLimit(planTier: string | null): Promise<number> {
@@ -72,7 +69,7 @@ describe('GET /billing/usage — the partner-minute ladder per tier (changes.md 
   it('appends the add-on minute balance as its own counter', async () => {
     const db = {
       query: {
-        subscriptions: { findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date('2026-12-01T00:00:00Z') }) },
+        subscriptions: { findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) }) },
         usageCounters: {
           findFirst: async () => ({ addonMinutesBalance: '300' }),
           findMany: async () => [],

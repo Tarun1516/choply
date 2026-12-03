@@ -1,6 +1,6 @@
 // Shared E2E harness for the local stack (real RLS, real Postgres).
 import { SignJWT } from 'jose';
-export const BASE = 'http://localhost:8787/v1';
+export const BASE = 'http://localhost:8790/v1';
 export const SECRET = 'test-secret-32-chars-minimum!!';
 export const ISSUER = 'https://local-stack.clerk.test';
 export const CLERK_SUB = '11111111-1111-4111-8111-111111111111';

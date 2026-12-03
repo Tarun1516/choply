@@ -75,7 +75,25 @@ samlRoutes.post('/saml/callback', validate(samlAssertionSchema), async (c) => {
     allowUnsigned:
       (envOf(c as never, 'ALLOW_UNSIGNED_SAML_FOR_TESTS') ?? process.env.ALLOW_UNSIGNED_SAML_FOR_TESTS) === '1',
     expectedAudience: envOf(c as never, 'SAML_SP_ENTITY_ID') ?? undefined,
+    expectedIssuer: envOf(c as never, 'SAML_IDP_ENTITY_ID') ?? undefined,
   });
+
+  // Replay guard: a signed assertion is a bearer credential until it expires.
+  // KV is the available shared store; it is not a compare-and-swap, so this
+  // narrows (not eliminates) a concurrent replay window. Without a KV binding
+  // (unit/local without the binding) the callback still proceeds, and the
+  // deploy checklist requires IDEMPOTENCY_KV in production.
+  const replayKv = c.env.IDEMPOTENCY_KV;
+  if (result.assertionId && replayKv) {
+    if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(result.assertionId)) {
+      throw err.validation('SAML assertion ID is malformed');
+    }
+    const replayKey = `saml:assertion:${result.issuer ?? org}:${result.assertionId}`;
+    if (await replayKv.get(replayKey)) {
+      throw err.validation('SAML assertion has already been used');
+    }
+    await replayKv.put(replayKey, '1', { expirationTtl: 900 });
+  }
 
   // Provision / sign the user in. The verified claims are handed to the
   // `saml-assertion` worker, which upserts the profile, issues the enterprise
@@ -151,8 +169,10 @@ samlRoutes.post('/saml/slo', validate(samlLogoutSchema), async (c) => {
       relayState: body.RelayState ?? null,
       // Stateless sessions: acknowledge the logout and instruct the SP-side
       // client (Clerk session) to sign out — the mobile/web client clears its
-      // session on receipt of this response.
-      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true },
+      // session on receipt of this response. This endpoint cannot revoke a
+      // Clerk session by itself; `serverSessionRevoked` is explicit so callers
+      // do not treat the SAML status as server-side revocation.
+      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true, serverSessionRevoked: false },
     });
   }
 
@@ -165,7 +185,7 @@ samlRoutes.post('/saml/slo', validate(samlLogoutSchema), async (c) => {
       sessionIndex: body.sessionIndex,
       nameId: body.nameId,
       reason: body.reason ?? 'user',
-      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true },
+      logoutResponse: { status: 'urn:oasis:names:tc:SAML:2.0:status:Success', instructClientSignOut: true, serverSessionRevoked: false },
     });
   }
 

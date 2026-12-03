@@ -225,7 +225,7 @@ sequenceDiagram
     participant APP as Choply app (RN)
     participant LK as LiveKit Agent worker
     participant VD as Vision-diff worker
-    participant DB as Supabase
+    participant DB as Neon
 
     APP->>LK: Start session { recipeId }
     LK->>DB: Compile recipe → task list\n(prep / ingredient-add / process / timers)
@@ -262,7 +262,7 @@ sequenceDiagram
     participant U as User
     participant AG as Shopping Agent (Mastra)
     participant T as MCP tools\npantryTools / catalogTools / cartTools
-    participant DB as Supabase
+    participant DB as Neon
     participant QC as Quick-commerce / ONDC
 
     U->>AG: "Order what I'm missing for\nthis week's saved recipes"
@@ -320,7 +320,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Recipe → Share] --> B[Create link choply.app/r/token<br/>permissions: view / cook-together FR-6.4<br/>expiry optional; Free: 3 active links]
+    A[Recipe → Share] --> B[Create local link localhost:8081/r/token<br/>permissions: view / cook-together FR-6.4<br/>expiry optional; Free: 3 active links]
     B --> C[Sharer device: encrypt recipe DEK<br/>to recipient's public key — see 9b]
     C --> D{Recipient opens link}
     D -->|Web, no account| E[Read-only web view FR-6.1<br/>if link permits anonymous view]
@@ -336,7 +336,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant S as Sharer device
-    participant API as Hono API / Supabase\n(ciphertext only)
+    participant API as Hono API / Neon\n(ciphertext only)
     participant R as Recipient device
 
     Note over S: Vault: recipe body encrypted with\ncollection DEK (XChaCha20-Poly1305),\nDEK wrapped by user's KEK (Argon2id)
@@ -366,7 +366,7 @@ These are **legally-important product promises**: both parties are always notifi
 ```mermaid
 sequenceDiagram
     participant O as Owner
-    participant API as API / Supabase RLS
+    participant API as API / Neon RLS
     participant N as Notify (push + inbox)
     participant I as Invitee
 
@@ -394,7 +394,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant U as User (requester)
-    participant API as API / Supabase RLS
+    participant API as API / Neon RLS
     participant N as Notify (push + inbox)
     participant O as Owner / Admin\n(members.approve)
 
@@ -477,7 +477,7 @@ sequenceDiagram
     participant U as User
     participant APP as App / AI chat
     participant API as Memory API
-    participant DB as Supabase + pgvector
+    participant DB as Neon + pgvector
 
     U->>APP: Voice: "that spinach paneer thing\nfrom 2 years ago… I fried the paneer first"
     APP->>API: STT → recall query\n(locale-aware, Sarvam for Indic)

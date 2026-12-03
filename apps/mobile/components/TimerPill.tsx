@@ -44,7 +44,7 @@ export default function TimerPill({ label, endsAt, status, onCancel }: Props) {
         gap: 8,
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 999,
+        borderRadius: 10,
         backgroundColor: theme.surfaceMuted,
         borderWidth: 1,
         borderColor: fired ? theme.success : theme.border,

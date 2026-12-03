@@ -254,11 +254,16 @@ export async function creditAddon(
   // provider reference is the natural key; the partial unique index added in
   // 0021 is the backstop for concurrent replays.
   if (providerReference) {
+    // GLOBAL (not per-user) dedupe: a captured Razorpay payment id was
+    // reusable by every other account, and by the same account for a
+    // different addon, because the lookup included userId+addon in the key.
     const seen = await db.query.addonPurchases.findFirst({
-      where: (a, { and, eq }) =>
-        and(eq(a.userId, userId), eq(a.addon, addonId), eq(a.providerReference, providerReference)),
+      where: (a, { eq }) => eq(a.providerReference, providerReference),
     });
-    if (seen) return creditResult(seen.id, seen.addon as AddonType, seen.createdAt, true);
+    if (seen) {
+      if (seen.userId !== userId) throw err.conflict('Payment reference is already in use');
+      return creditResult(seen.id, seen.addon as AddonType, seen.createdAt, true);
+    }
   }
 
   const inserted = await db

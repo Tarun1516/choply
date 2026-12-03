@@ -1,9 +1,18 @@
 // Unified inbox (FR-7.3/7.4): invites, join requests, alerts. Accept/decline
 // for invite + join-request kinds.
+//
+// Presentation: an inbox row has to say three things at a glance — what kind of
+// thing this is, when it arrived, and whether it still wants an answer. The kind
+// carries a glyph (invite, join request, pantry, cart, reminder, agent), unread
+// rows sit on a lifted plate while read rows drop to the muted fill, and the two
+// verbs are a strong secondary plus an outline so nothing competes with them.
 import { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native';
+
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
 import { listInbox, markInboxRead, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
@@ -11,12 +20,17 @@ import { inboxAction, isActionable, inboxLabelKey, actionTargetId } from '@/lib/
 import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Icon, { type IconName } from '@/components/Icon';
+import { Meta } from '@/components/ui';
 
 export default function InboxScreen() {
   const theme = useTheme();
   const [items, setItems] = useState<InboxItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -25,6 +39,8 @@ export default function InboxScreen() {
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('library.failedToLoad'));
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -67,54 +83,74 @@ export default function InboxScreen() {
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
+      contentContainerStyle={[styles.page, { paddingTop: spacing[4] }]}
       data={items}
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
-        <View style={{ gap: 8 }}>
-          <AppText style={{ ...typeScale.title,}}>{t('inbox.title')}</AppText>
+        <View style={styles.header}>
+      <ChoplyTopBar />
+          <View style={styles.heading}>
+            <AppText variant="display">{t('inbox.title')}</AppText>
+            <Meta tabular>{items.length}</Meta>
+          </View>
           {error ? (
-            <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel={t('common.retry')}>
-              <AppText style={{ color: theme.error }}>{`${error} — ${t('library.tapToRetry')}`}</AppText>
-            </Pressable>
+            <View style={[styles.errorRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Icon name="triangle-alert" size={18} color={theme.error} />
+              <Meta>{`${error} — ${t('library.tapToRetry')}`}</Meta>
+            </View>
           ) : null}
         </View>
       }
-      ListEmptyComponent={<EmptyState image={Illustrations.celebration} title={t('inbox.allCaughtUp')} />}
-      renderItem={({ item }) => (
-        <View style={{ padding: 16, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8, opacity: item.readAt ? 0.6 : 1 }}>
-          <AppText style={{ fontWeight: '600' }}>{kindLabel(item.kind)}</AppText>
-          <AppText style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleString()}</AppText>
-          {isActionable(item.kind) ? (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Pressable
-                onPress={() => void respond(item, 'accept')}
-                accessibilityRole="button"
-                accessibilityLabel={t('inbox.accept')}
-                style={{ backgroundColor: theme.success, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
-              >
-                <AppText style={{ color: theme.text, fontWeight: '700' }}>{t('inbox.accept')}</AppText>
-              </Pressable>
-              <Pressable
-                onPress={() => void respond(item, 'decline')}
-                accessibilityRole="button"
-                accessibilityLabel={t('inbox.decline')}
-                style={{ borderWidth: 1, borderColor: theme.error, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
-              >
-                <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('inbox.decline')}</AppText>
-              </Pressable>
+      ListEmptyComponent={
+        loading ? null : <EmptyState image={Illustrations.celebration} title={t('inbox.allCaughtUp')} />
+      }
+      renderItem={({ item }) => {
+        const unread = !item.readAt;
+        return (
+          <Card
+            level={unread ? 1 : 0}
+            padded={false}
+            style={[styles.card, { backgroundColor: unread ? theme.surface : theme.surfaceMuted }]}
+          >
+            <View style={styles.row}>
+              <View style={[styles.mark, { backgroundColor: unread ? theme.ink : theme.border }]}>
+                <Icon name={kindIcon(item.kind)} size={18} color={unread ? theme.onInverseSurface : theme.text} />
+              </View>
+              <View style={styles.rowCopy}>
+                <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{kindLabel(item.kind)}</AppText>
+                <Meta>{new Date(item.createdAt).toLocaleString()}</Meta>
+              </View>
             </View>
-          ) : (
-            <Pressable
-              onPress={() => void markInboxRead(item.id)}
-              accessibilityRole="button"
-              accessibilityLabel={t('inbox.markRead')}
-            >
-              <AppText style={{ color: theme.ai, fontWeight: '600' }}>{t('inbox.markRead')}</AppText>
-            </Pressable>
-          )}
-        </View>
-      )}
+            <View style={[styles.footer, { borderTopColor: theme.border }]}>
+              {isActionable(item.kind) ? (
+                <View style={styles.actions}>
+                  <Button
+                    label={t('inbox.accept')}
+                    variant="support"
+                    small
+                    onPress={() => void respond(item, 'accept')}
+                    style={styles.flex}
+                  />
+                  <Button
+                    label={t('inbox.decline')}
+                    variant="outline"
+                    small
+                    onPress={() => void respond(item, 'decline')}
+                    style={styles.flex}
+                  />
+                </View>
+              ) : (
+                <Button
+                  label={t('inbox.markRead')}
+                  variant="quiet"
+                  small
+                  onPress={() => void markInboxRead(item.id)}
+                />
+              )}
+            </View>
+          </Card>
+        );
+      }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
     />
   );
@@ -131,3 +167,35 @@ function kindLabel(kind: string): string {
     return kind.replace(/_/g, ' ');
   }
 }
+
+/** The glyph carries the kind, so the row never depends on a tint to read. */
+function kindIcon(kind: string): IconName {
+  switch (kind) {
+    case 'ws_invite':
+    case 'workspace_invite': return 'mail';
+    case 'join_request': return 'users';
+    case 'pantry_expiring': return 'refrigerator';
+    case 'meal_reminder': return 'clock';
+    case 'import_done': return 'download';
+    case 'cart_ready': return 'shopping-cart';
+    case 'agent_confirmation': return 'bot';
+    default: return 'inbox';
+  }
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: spacing[4], paddingBottom: spacing[8], gap: spacing[3] },
+  header: { gap: spacing[6] },
+  heading: { gap: spacing[1] },
+  errorRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    padding: spacing[3], borderRadius: radius.control, borderWidth: 1,
+  },
+  card: { gap: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[4] },
+  mark: { width: 40, height: 40, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  rowCopy: { flex: 1, gap: 2 },
+  footer: { paddingHorizontal: spacing[4], paddingBottom: spacing[4], borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing[3] },
+  actions: { flexDirection: 'row', gap: spacing[2] },
+  flex: { flex: 1 },
+});

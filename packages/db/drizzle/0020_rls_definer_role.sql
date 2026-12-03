@@ -29,7 +29,7 @@
 -- be owned by a role with BYPASSRLS, so their inner queries are not
 -- re-checked against the policies that call them. This also stops the helpers
 -- from silently depending on "whoever owns the tables happens to bypass RLS",
--- which differs between Supabase, Neon and a plain self-hosted Postgres.
+-- which differs between managed Neon and a plain self-hosted Postgres.
 --
 -- The helpers stay caller-bound via app_current_user_id(), so bypassing RLS
 -- grants them no extra reach: they can only ever answer "what does the current
@@ -38,7 +38,7 @@
 -- ── 1. Dedicated definer role ──────────────────────────────────────────────
 -- NOLOGIN: nothing connects as this role; it exists purely to own functions.
 -- BYPASSRLS: required, that is the entire point. CREATE ROLE needs an elevated
--- connection (CI applies migrations as the owner; Supabase/Neon allow it). If
+-- connection (CI applies migrations as the owner; Neon allows it). If
 -- it cannot be created we fail loudly rather than leave FORCE in place with
 -- recursing helpers.
 do $$

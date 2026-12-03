@@ -1,172 +1,217 @@
+// The app's only icon set.
+//
+// Each glyph is imported from its own module rather than from the package
+// barrel: Metro does not tree-shake, so a barrel import pulls every one of
+// Phosphor's ~1500 icons into the dev bundle and stalls the first paint.
+//
+// v4 moved every glyph in the product — every screen, every component, every
+// state — onto Phosphor, one family with real optical weights, because Lucide's
+// uniform hairline drew a chef's hat and a settings gear at the same visual
+// weight and half the metaphors were borrowed rather than drawn for cooking.
+// Cooking has first-class glyphs here: CookingPot, BowlSteam, ForkKnife,
+// Carrot, Basket, ChefHat.
+//
+// The navigation bar is the one exception: it is not drawn from an icon set at
+// all. `iPhone 17.svg` draws its five glyphs, and `components/DockGlyphs.tsx`
+// carries them verbatim. That is deliberate — the bar is the reference artwork.
+//
+// Sizes are restricted to a scale, because 15 ad-hoc sizes read as noise:
+//   14  inline with small text (status pill, chip glyph)
+//   18  row leading icon, secondary action
+//   20  the standard action icon
+//   24  primary action
+//   32  the hero / empty-state glyph
+//
+// Weight tracks size: a 14pt glyph at `regular` reads the same as a 24pt glyph
+// at `bold`, which is how an icon family is meant to be used.
 import React from 'react';
-import {
-  Apple,
-  CreditCard,
-  Download,
-  Inbox,
-  LayoutGrid,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowUpRight,
-  Bell,
-  CircleMinus,
-  Hourglass,
-  Languages,
-  Moon,
-  Sun,
-  BookOpen,
-  Bot,
-  Brain,
-  CalendarDays,
-  Camera,
-  Check,
-  CheckSquare2,
-  ChefHat,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  Clock,
-  CookingPot,
-  Cookie,
-  CornerDownRight,
-  Croissant,
-  Flame,
-  Heart,
-  House,
-  Image,
-  Info,
-  Lightbulb,
-  Link,
-  Loader2,
-  Lock,
-  Mail,
-  MessageCircle,
-  Mic,
-  MicOff,
-  Minus,
-  MoreHorizontal,
-  OctagonAlert,
-  Pause,
-  PartyPopper,
-  Pin,
-  Play,
-  Plus,
-  ReceiptText,
-  Refrigerator,
-  Salad,
-  Search,
-  Settings,
-  Share2,
-  ShoppingCart,
-  SlidersHorizontal,
-  Soup,
-  Sparkles,
-  Square,
-  Star,
-  TriangleAlert,
-  Users,
-  UtensilsCrossed,
-  Volume2,
-  VolumeX,
-  Wallet,
-  X,
-  CircleCheck,
-  Video,
-} from 'lucide-react-native';
+import { AppleLogo } from 'phosphor-react-native/src/icons/AppleLogo';
+import { ArrowBendDownRight } from 'phosphor-react-native/src/icons/ArrowBendDownRight';
+import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
+import { ArrowUp } from 'phosphor-react-native/src/icons/ArrowUp';
+import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
+import { X } from 'phosphor-react-native/src/icons/X';
+import { ArrowsDownUp } from 'phosphor-react-native/src/icons/ArrowsDownUp';
+import { Basket } from 'phosphor-react-native/src/icons/Basket';
+import { Bell } from 'phosphor-react-native/src/icons/Bell';
+import { BookOpen } from 'phosphor-react-native/src/icons/BookOpen';
+import { BowlFood } from 'phosphor-react-native/src/icons/BowlFood';
+import { BowlSteam } from 'phosphor-react-native/src/icons/BowlSteam';
+import { Brain } from 'phosphor-react-native/src/icons/Brain';
+import { Bread } from 'phosphor-react-native/src/icons/Bread';
+import { CalendarDots } from 'phosphor-react-native/src/icons/CalendarDots';
+import { Camera } from 'phosphor-react-native/src/icons/Camera';
+import { CaretDown } from 'phosphor-react-native/src/icons/CaretDown';
+import { CaretLeft } from 'phosphor-react-native/src/icons/CaretLeft';
+import { CaretRight } from 'phosphor-react-native/src/icons/CaretRight';
+import { ChatCircle } from 'phosphor-react-native/src/icons/ChatCircle';
+import { Check } from 'phosphor-react-native/src/icons/Check';
+import { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
+import { ArrowsClockwise } from 'phosphor-react-native/src/icons/ArrowsClockwise';
+import { ShieldCheck } from 'phosphor-react-native/src/icons/ShieldCheck';
+import { ChefHat } from 'phosphor-react-native/src/icons/ChefHat';
+import { CircleDashed } from 'phosphor-react-native/src/icons/CircleDashed';
+import { Clock } from 'phosphor-react-native/src/icons/Clock';
+import { Confetti } from 'phosphor-react-native/src/icons/Confetti';
+import { Cookie } from 'phosphor-react-native/src/icons/Cookie';
+import { CookingPot } from 'phosphor-react-native/src/icons/CookingPot';
+import { CreditCard } from 'phosphor-react-native/src/icons/CreditCard';
+import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
+import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
+import { Envelope } from 'phosphor-react-native/src/icons/Envelope';
+import { Flame } from 'phosphor-react-native/src/icons/Flame';
+import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
+import { Gear } from 'phosphor-react-native/src/icons/Gear';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { Image as ImageIcon } from 'phosphor-react-native/src/icons/Image';
+import { Hourglass } from 'phosphor-react-native/src/icons/Hourglass';
+import { House } from 'phosphor-react-native/src/icons/House';
+import { Info } from 'phosphor-react-native/src/icons/Info';
+import { Lightbulb } from 'phosphor-react-native/src/icons/Lightbulb';
+import { Link } from 'phosphor-react-native/src/icons/Link';
+import { Lock } from 'phosphor-react-native/src/icons/Lock';
+import { MagnifyingGlass } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { Microphone } from 'phosphor-react-native/src/icons/Microphone';
+import { MicrophoneSlash } from 'phosphor-react-native/src/icons/MicrophoneSlash';
+import { Minus } from 'phosphor-react-native/src/icons/Minus';
+import { MinusCircle } from 'phosphor-react-native/src/icons/MinusCircle';
+import { Moon } from 'phosphor-react-native/src/icons/Moon';
+import { Pause } from 'phosphor-react-native/src/icons/Pause';
+import { Play } from 'phosphor-react-native/src/icons/Play';
+import { Plus } from 'phosphor-react-native/src/icons/Plus';
+import { PushPin } from 'phosphor-react-native/src/icons/PushPin';
+import { Receipt } from 'phosphor-react-native/src/icons/Receipt';
+import { Robot } from 'phosphor-react-native/src/icons/Robot';
+import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { Sliders } from 'phosphor-react-native/src/icons/Sliders';
+import { Snowflake } from 'phosphor-react-native/src/icons/Snowflake';
+import { Sparkle } from 'phosphor-react-native/src/icons/Sparkle';
+import { SpeakerHigh } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { SpeakerSlash } from 'phosphor-react-native/src/icons/SpeakerSlash';
+import { Square } from 'phosphor-react-native/src/icons/Square';
+import { Star } from 'phosphor-react-native/src/icons/Star';
+import { Sun } from 'phosphor-react-native/src/icons/Sun';
+import { Translate } from 'phosphor-react-native/src/icons/Translate';
+import { Tray } from 'phosphor-react-native/src/icons/Tray';
+import { Users } from 'phosphor-react-native/src/icons/Users';
+import { VideoCamera } from 'phosphor-react-native/src/icons/VideoCamera';
+import { Wallet } from 'phosphor-react-native/src/icons/Wallet';
+import { Warning } from 'phosphor-react-native/src/icons/Warning';
+import { WarningOctagon } from 'phosphor-react-native/src/icons/WarningOctagon';
 
+export const ICON_STROKE = 1.75;
+
+/** `filled` is Phosphor's `fill` weight; otherwise weight follows size. */
 const ICONS = {
-  'alert-triangle': TriangleAlert,
-  'triangle-alert': TriangleAlert,
-  'circle-check': CircleCheck,
-  video: Video,
-  apple: Apple,
+  'alert-triangle': WarningOctagon,
+  'triangle-alert': WarningOctagon,
   'arrow-right': ArrowRight,
   'arrow-up': ArrowUp,
-  'arrow-up-down': ArrowUpDown,
+  'arrow-up-down': ArrowsDownUp,
   'arrow-up-right': ArrowUpRight,
+  apple: AppleLogo,
+  basket: Basket,
+  bell: Bell,
   'book-open': BookOpen,
-  bot: Bot,
+  'bowl-food': BowlFood,
+  'bowl-steam': BowlSteam,
   brain: Brain,
-  'calendar-days': CalendarDays,
+  bread: Bread,
+  'calendar-days': CalendarDots,
   camera: Camera,
   check: Check,
-  'check-square': CheckSquare2,
-  'sun': Sun,
-  'moon': Moon,
-  'languages': Languages,
-  'hourglass': Hourglass,
-  'circle-minus': CircleMinus,
-  'bell': Bell,
-  'chevron-down': ChevronDown,
+  'check-square': CheckCircle,
   'chef-hat': ChefHat,
-  'chevron-left': ChevronLeft,
-  'chevron-right': ChevronRight,
-  circle: Circle,
+  'chevron-down': CaretDown,
+  'chevron-left': CaretLeft,
+  'chevron-right': CaretRight,
+  circle: CircleDashed,
+  'circle-check': CheckCircle,
+  'check-circle': CheckCircle,
+  'arrows-clockwise': ArrowsClockwise,
+  'shield-check': ShieldCheck,
+  'circle-minus': MinusCircle,
   clock: Clock,
-  'cooking-pot': CookingPot,
   cookie: Cookie,
-  'corner-down-right': CornerDownRight,
-  croissant: Croissant,
+  croissant: Bread,
+  bot: Robot,
+  'cooking-pot': CookingPot,
+  'corner-down-right': ArrowBendDownRight,
+  'credit-card': CreditCard,
+  'dots-three': DotsThree,
+  download: DownloadSimple,
+  envelope: Envelope,
   flame: Flame,
+  'fork-knife': ForkKnife,
+  gear: Gear,
   heart: Heart,
   house: House,
-  image: Image,
+  hourglass: Hourglass,
+  image: ImageIcon,
+  inbox: Tray,
   info: Info,
+  languages: Translate,
+  'layout-grid': Square,
   lightbulb: Lightbulb,
   link: Link,
-  'loader-2': Loader2,
+  'loader-2': Hourglass,
   lock: Lock,
-  mail: Mail,
-  'message-circle': MessageCircle,
-  mic: Mic,
-  'mic-off': MicOff,
+  mail: Envelope,
+  'message-circle': ChatCircle,
+  mic: Microphone,
+  'mic-off': MicrophoneSlash,
   minus: Minus,
-  'more-horizontal': MoreHorizontal,
-  'octagon-alert': OctagonAlert,
+  moon: Moon,
+  'more-horizontal': DotsThree,
+  'octagon-alert': WarningOctagon,
   pause: Pause,
-  'party-popper': PartyPopper,
-  pin: Pin,
+  'party-popper': Confetti,
+  pin: PushPin,
   play: Play,
   plus: Plus,
-  'receipt-text': ReceiptText,
-  refrigerator: Refrigerator,
-  salad: Salad,
-  search: Search,
-  settings: Settings,
-  share: Share2,
-  'shopping-cart': ShoppingCart,
-  'credit-card': CreditCard,
-  'layout-grid': LayoutGrid,
-  inbox: Inbox,
-  download: Download,
-  'sliders-horizontal': SlidersHorizontal,
-  soup: Soup,
-  sparkles: Sparkles,
+  'receipt-text': Receipt,
+  refrigerator: Snowflake,
+  salad: BowlFood,
+  search: MagnifyingGlass,
+  settings: Gear,
+  share: ShareNetwork,
+  'shopping-bag': Basket,
+  'shopping-cart': Tray,
+  'sliders-horizontal': Sliders,
+  soup: BowlSteam,
+  sparkles: Sparkle,
   square: Square,
   star: Star,
+  sun: Sun,
+  triangle: Warning,
   users: Users,
-  'utensils-crossed': UtensilsCrossed,
-  'volume-2': Volume2,
-  'volume-x': VolumeX,
+  'utensils-crossed': ForkKnife,
+  video: VideoCamera,
+  'volume-2': SpeakerHigh,
+  'volume-x': SpeakerSlash,
   wallet: Wallet,
   x: X,
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
+/** The five legal sizes. Anything else is a mistake — snap it to the nearest. */
+const SIZES = [14, 18, 20, 24, 32] as const;
+
 interface Props {
   name: IconName;
   size?: number;
   color?: string;
-  /** Legacy hint for filled glyphs (heart/check). Filled variants fall back
-   *  to the same lucide glyph — acceptable visual difference, kept so the
-   *  restored screens compile unchanged. */
   filled?: boolean;
+  /** Kept for call-site compatibility; Phosphor expresses weight by name. */
+  stroke?: number;
 }
 
-export default function Icon({ name, size = 20, color = '#170249', filled = false }: Props) {
-  const IconComponent = ICONS[name] ?? Sparkles;
-  return <IconComponent size={size} color={color} strokeWidth={filled ? 2.5 : 2} fill={filled ? color : 'none'} />;
+export default function Icon({ name, size = 20, color = '#14100F', filled = false, stroke }: Props) {
+  const IconComponent = ICONS[name] ?? Sparkle;
+  const snapped = SIZES.reduce((best, s) => (Math.abs(s - size) < Math.abs(best - size) ? s : best), SIZES[0]);
+  // Weight tracks optical size, and an explicit `stroke` request or `filled`
+  // still wins so existing screens keep their intended emphasis.
+  const weight = filled ? 'fill' : stroke && stroke >= 2.2 ? 'bold' : snapped >= 24 ? 'bold' : snapped <= 14 ? 'fill' : 'regular';
+  return <IconComponent size={snapped} color={color} weight={weight} />;
 }

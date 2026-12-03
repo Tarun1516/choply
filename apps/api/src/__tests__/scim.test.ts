@@ -10,6 +10,8 @@ import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
 
 const SECRET = 'scim-shared-secret';
+const W1_ID = '11111111-1111-4111-8111-111111111111';
+const W9_ID = '99999999-9999-4999-8999-999999999999';
 
 function buildApp(db: DbClient | null, secret: string | null = SECRET) {
   const app = new Hono<{ Bindings: Env }>();
@@ -21,11 +23,10 @@ function buildApp(db: DbClient | null, secret: string | null = SECRET) {
   app.route('/scim', scimRoutes);
   app.onError((e, c) => (e instanceof ApiError ? sendError(c, e) : sendError(c, err.internal())));
   const env = {
-    SUPABASE_URL: 'https://example.supabase.co',
-    SUPABASE_ANON_KEY: 'anon',
-    SUPABASE_JWT_SECRET: 'secret',
     R2_PUBLIC_BASE: 'https://r2.example',
-    ...(secret === null ? {} : { SSO_SECRET: secret }),
+    ...(secret === null ? {} : { SCIM_TOKEN: secret }),
+    SCIM_ENABLED: 'true',
+    SCIM_WORKSPACE_ID: W1_ID,
   } as unknown as Env;
   return { app, env };
 }
@@ -71,11 +72,11 @@ function q(first: any = null, many: any[] = []) {
 
 const P1 = { id: 'u-1', email: 'chef@acme.example', displayName: 'Chef Acme' };
 const P2 = { id: 'u-2', email: 'sous@acme.example', displayName: 'Sous Chef' };
-const M1 = { workspaceId: 'w-1', userId: 'u-1', roleKey: 'owner' };
-const M2 = { workspaceId: 'w-1', userId: 'u-2', roleKey: 'member' };
-const W1 = { id: 'w-1', name: 'Acme Kitchen', deletedAt: null };
+const M1 = { workspaceId: W1_ID, userId: 'u-1', roleKey: 'owner' };
+const M2 = { workspaceId: W1_ID, userId: 'u-2', roleKey: 'member' };
+const W1 = { id: W1_ID, name: 'Acme Kitchen', deletedAt: null, ownerId: 'u-1' };
 
-describe('SCIM auth (shared secret, fail-closed)', () => {
+describe('SCIM auth (tenant-bound secret, fail-closed)', () => {
   it('missing Authorization header → 401', async () => {
     const { app, env } = buildApp(makeDb());
     const res = await app.request('/scim/v2/Users', {}, env);
@@ -88,13 +89,25 @@ describe('SCIM auth (shared secret, fail-closed)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('unconfigured SSO_SECRET fails closed', async () => {
+  it('unconfigured SCIM_TOKEN fails closed', async () => {
     const { app, env } = buildApp(makeDb(), null);
     const res = await app.request('/scim/v2/Users', { headers: auth }, env);
     expect(res.status).toBe(502);
   });
 });
 
+  it('SCIM disabled is rejected even with a valid token', async () => {
+    const { app, env } = buildApp(makeDb());
+    (env as { SCIM_ENABLED?: string }).SCIM_ENABLED = 'false';
+    const res = await app.request('/scim/v2/Users', { headers: auth }, env);
+    expect(res.status).toBe(502);
+  });
+
+  it('an unknown token is rejected', async () => {
+    const { app, env } = buildApp(makeDb());
+    const res = await app.request('/scim/v2/Users', { headers: { Authorization: 'Bearer nope' } }, env);
+    expect(res.status).toBe(401);
+  });
 describe('SCIM Users list (RFC 7644 filter + pagination)', () => {
   function usersDb() {
     return makeDb({ profiles: q(null, [P1, P2]), workspaceMembers: q(null, [M1, M2]) });
@@ -132,14 +145,10 @@ describe('SCIM Users list (RFC 7644 filter + pagination)', () => {
     expect(body.Resources[0].id).toBe('u-2');
   });
 
-  it('scopes listing to workspaceId when given', async () => {
-    const other = { workspaceId: 'w-9', userId: 'u-2', roleKey: 'member' };
-    const db = makeDb({ profiles: q(null, [P1, P2]), workspaceMembers: q(null, [M1, other]) });
-    const { app, env } = buildApp(db);
-    const res = await app.request('/scim/v2/Users?workspaceId=w-9', { headers: auth }, env);
-    const body = (await res.json()) as Record<string, any>;
-    expect(body.totalResults).toBe(1);
-    expect(body.Resources[0].id).toBe('u-2');
+  it('rejects a workspaceId outside the token binding', async () => {
+    const { app, env } = buildApp(makeDb());
+    const res = await app.request(`/scim/v2/Users?workspaceId=${W9_ID}`, { headers: auth }, env);
+    expect(res.status).toBe(403);
   });
 
   it('GET one user resolves role from membership', async () => {
@@ -148,6 +157,13 @@ describe('SCIM Users list (RFC 7644 filter + pagination)', () => {
     const res = await app.request('/scim/v2/Users/u-1', { headers: auth }, env);
     expect(res.status).toBe(200);
     expect(((await res.json()) as Record<string, any>).roles[0].value).toBe('owner');
+  });
+
+  it('GET a user who is not a member of the bound workspace → 404', async () => {
+    const db = makeDb({ profiles: q(P2), workspaceMembers: q(null, [M1]) });
+    const { app, env } = buildApp(db);
+    const res = await app.request('/scim/v2/Users/u-2', { headers: auth }, env);
+    expect(res.status).toBe(404);
   });
 
   it('GET unknown user → 404', async () => {
@@ -185,7 +201,7 @@ describe('SCIM Users provision/update/deprovision', () => {
         body: JSON.stringify({
           userName: 'new@acme.example',
           name: { givenName: 'New', familyName: 'Cook' },
-          'urn:choply:workspaceId': '123e4567-e89b-42d3-a456-426614174000',
+          'urn:choply:workspaceId': W1_ID,
         }),
       },
       env,
@@ -227,7 +243,7 @@ describe('SCIM Users provision/update/deprovision', () => {
   });
 
   it('DELETE deprovisions → 204', async () => {
-    const { app, env } = buildApp(makeDb());
+    const { app, env } = buildApp(makeDb({ profiles: q(P1), workspaceMembers: q(null, [M1]) }));
     const res = await app.request('/scim/v2/Users/u-1', { method: 'DELETE', headers: auth }, env);
     expect(res.status).toBe(204);
   });
@@ -262,15 +278,21 @@ describe('SCIM Groups (workspaces)', () => {
     expect(((await res.json()) as Record<string, any>).totalResults).toBe(1);
   });
 
+  it('GET a different workspace is forbidden', async () => {
+    const { app, env } = buildApp(groupsDb());
+    const res = await app.request(`/scim/v2/Groups/${W9_ID}`, { headers: auth }, env);
+    expect(res.status).toBe(403);
+  });
+
   it('GET one group resolves member display names', async () => {
     const { app, env } = buildApp(groupsDb());
-    const res = await app.request('/scim/v2/Groups/w-1', { headers: auth }, env);
+    const res = await app.request(`/scim/v2/Groups/${W1_ID}`, { headers: auth }, env);
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
     expect(body.members[0].display).toBe('Chef Acme');
   });
 
-  it('POST requires at least one member (owner)', async () => {
+  it('POST workspace creation is denied even without members', async () => {
     const { app, env } = buildApp(groupsDb());
     const res = await app.request(
       '/scim/v2/Groups',
@@ -281,10 +303,10 @@ describe('SCIM Groups (workspaces)', () => {
       },
       env,
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
   });
 
-  it('POST rejects unknown member ids (provision Users first)', async () => {
+  it('POST workspace creation is denied before member lookup', async () => {
     const { app, env } = buildApp(groupsDb());
     const res = await app.request(
       '/scim/v2/Groups',
@@ -295,10 +317,10 @@ describe('SCIM Groups (workspaces)', () => {
       },
       env,
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
   });
 
-  it('POST provisions a workspace with owner + member (201)', async () => {
+  it('POST workspace creation is rejected for a tenant token', async () => {
     const ownerId = '123e4567-e89b-42d3-a456-426614174000';
     const memberId = '223e4567-e89b-42d3-a456-426614174000';
     const db = makeDb({
@@ -319,14 +341,13 @@ describe('SCIM Groups (workspaces)', () => {
       },
       env,
     );
-    expect(res.status).toBe(201);
-    expect(((await res.json()) as Record<string, any>).displayName).toBe('Outlet 2');
+    expect(res.status).toBe(403);
   });
 
-  it('DELETE soft-deletes → 204', async () => {
+  it('DELETE is rejected for a tenant token', async () => {
     const { app, env } = buildApp(groupsDb());
-    const res = await app.request('/scim/v2/Groups/w-1', { method: 'DELETE', headers: auth }, env);
-    expect(res.status).toBe(204);
+    const res = await app.request(`/scim/v2/Groups/${W1_ID}`, { method: 'DELETE', headers: auth }, env);
+    expect(res.status).toBe(403);
   });
 });
 

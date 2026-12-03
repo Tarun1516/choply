@@ -50,7 +50,7 @@ export default function IngredientPicker({
         style={{
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 12,
+          borderRadius: 10,
           paddingHorizontal: 16,
           paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
@@ -65,7 +65,7 @@ export default function IngredientPicker({
           style={{
             borderWidth: 1,
             borderColor: theme.border,
-            borderRadius: 12,
+            borderRadius: 10,
             backgroundColor: theme.surface,
             overflow: 'hidden',
           }}

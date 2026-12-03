@@ -35,7 +35,7 @@ export default function ImagePicker({
       style={{
         width,
         height,
-        borderRadius: 12,
+        borderRadius: 10,
         backgroundColor: theme.surfaceMuted,
         borderWidth: 1,
         borderColor: theme.border,

@@ -321,17 +321,16 @@ meRoutes.delete('/autobuy/mandate', async (c) => {
   return c.body(null, 204);
 });
 
-/** POST /me/sso — M6 SSO/SAML place: hands off to Supabase Auth signInWithSSO
- *  for Enterprise orgs that have configured an IdP. */
+/** POST /me/sso — M6 SSO/SAML compatibility endpoint. Enterprise IdPs are
+ *  handled by Clerk's SAML integration; this returns the app callback URL. */
 meRoutes.post('/sso', validate(ssoStartSchema), async (c) => {
   const body = c.get('validated') as { organizationId: string; providerId: string };
   if (!body?.organizationId || !body?.providerId) {
     throw err.validation('organizationId and providerId are required');
   }
-  // Real call: the Supabase client handles the sso handshake when
-  // signInWithSSO({ domain, options: { redirectTo } }) is invoked on-device;
-  // server just returns a redirect URL the client should navigate to.
-  const redirectTo = `${process.env.WEB_BASE_URL ?? 'https://choply.app'}/auth/sso/callback`;
+  // The server returns a redirect URL the client navigates to; the SAML
+  // assertion is validated by /v1/sso/* before a Clerk session is issued.
+  const redirectTo = `${c.env.APP_BASE_URL ?? 'http://localhost:8081'}/auth/sso/callback`;
   return c.json({ redirectTo, organizationId: body.organizationId, providerId: body.providerId });
 });
 

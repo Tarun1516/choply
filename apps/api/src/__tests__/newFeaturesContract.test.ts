@@ -141,7 +141,7 @@ const json = (body: unknown, method = 'POST'): RequestInit => ({
   headers: {
     'Content-Type': 'application/json',
     // idempotency() requires a uuid key on job-enqueueing POSTs.
-    'Idempotency-Key': '11111111-2222-3333-4444-555555555555',
+    'Idempotency-Key': '11111111-2222-4333-8444-555555555555',
   },
 });
 
@@ -252,7 +252,7 @@ describe('NF6 creator routes', () => {
     // creator resolves to → forbidden.
     const db = makeDb({ tables: { creatorProfiles: { first: null } } });
     const { app, env } = buildApp(creatorRoutes, '/creator', db);
-    const res = await app.request('/creator/products', json({ type: 'collection', title: 'Thali nights', priceInr: 99, collectionId: '11111111-1111-1111-1111-111111111111' }), env);
+    const res = await app.request('/creator/products', json({ type: 'collection', title: 'Thali nights', priceInr: 99, collectionId: '11111111-1111-4111-8111-111111111111' }), env);
     expect(res.status).toBe(403);
   });
 

@@ -43,7 +43,7 @@ export default function Header({ title, onBack, right, bordered = true, style }:
           hitSlop={8}
           style={{ padding: 8 }}
         >
-          <AppText style={{ color: theme.primary, ...typeScale.titleMedium,}}>{'<'}</AppText>
+          <AppText style={{ color: theme.primaryText, ...typeScale.titleMedium,}}>{'<'}</AppText>
         </Pressable>
       ) : (
         <View style={{ width: 8 }} />

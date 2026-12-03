@@ -1,0 +1,8 @@
+# Never upload local secrets or build caches to EAS.
+# Expo injects EXPO_PUBLIC_* at build time; everything else in .env is a
+# backend secret and must not travel with the mobile project.
+.env
+.env.*
+!.env.example
+.expo/
+local-stack.log

@@ -129,9 +129,9 @@ describe('creditAddon — extra_workspace actually credits (0021)', () => {
 
 describe('creditAddon — returns the row uuid, not the add-on string', () => {
   it('addonPurchaseId is the inserted row id so GET /billing/invoice/:runId can find it', async () => {
-    const { db } = fakeDb({ inserted: [{ id: '11111111-2222-3333-4444-555555555555' }] });
+    const { db } = fakeDb({ inserted: [{ id: '11111111-2222-4333-8444-555555555555' }] });
     const res = await call(db, 'extra_workspace');
-    expect(res.addonPurchaseId).toBe('11111111-2222-3333-4444-555555555555');
+    expect(res.addonPurchaseId).toBe('11111111-2222-4333-8444-555555555555');
     // Not the string that used to be returned.
     expect(res.addonPurchaseId).not.toBe('extra_workspace');
   });
@@ -148,7 +148,7 @@ describe('creditAddon — idempotency', () => {
   it('a replayed purchase with the same provider reference does not re-credit', async () => {
     // Existing row for this (user, addon, reference) -> short-circuit.
     const { db, inserts } = fakeDb({
-      existing: [{ id: 'already-credited', addon: 'extra_workspace', createdAt: new Date() }],
+      existing: [{ id: 'already-credited', userId: USER, addon: 'extra_workspace', createdAt: new Date() }],
     });
     const res = await call(db, 'extra_workspace', 'rc-ref-1');
 
@@ -156,6 +156,13 @@ describe('creditAddon — idempotency', () => {
     expect(res.addonPurchaseId).toBe('already-credited');
     // No balance write, so the slot is not granted twice.
     expect(inserts.filter((i) => i.table === s.usageCounters)).toHaveLength(0);
+  });
+
+  it('refuses a provider reference already credited to another account', async () => {
+    const { db } = fakeDb({
+      existing: [{ id: 'other-account-credit', userId: 'user-2', addon: 'partner_min_300', createdAt: new Date() }],
+    });
+    await expect(call(db, 'partner_min_300', 'pay_shared')).rejects.toThrow(/already in use/);
   });
 
   it('a fresh provider reference credits normally', async () => {

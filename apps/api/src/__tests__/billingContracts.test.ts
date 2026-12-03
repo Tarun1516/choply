@@ -38,7 +38,7 @@ function mockDb(over: Record<string, any> = {}): DbClient {
   return {
     query: {
       subscriptions: {
-        findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date('2026-12-01T00:00:00Z') }),
+        findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) }),
         findMany: async () => [
           {
             id: 's1',
@@ -68,9 +68,6 @@ function mockDb(over: Record<string, any> = {}): DbClient {
 }
 
 const env = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
 } as unknown as Env;
 
 describe('GET /billing/plans contract', () => {
@@ -201,7 +198,7 @@ describe('POST /billing/addons — RevenueCat verification', () => {
     return {
       query: {
         subscriptions: {
-          findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date('2026-12-01T00:00:00Z') }),
+          findFirst: async () => ({ planTier: 'pro', rail: 'razorpay', status: 'active', term: 'monthly', currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) }),
         },
         addonPurchases: { findFirst: async () => null },
         usageCounters: { findFirst: async () => null },

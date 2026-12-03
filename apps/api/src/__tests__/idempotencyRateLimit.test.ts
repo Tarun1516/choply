@@ -156,6 +156,24 @@ describe('per-plan rate buckets (§5.3)', () => {
     expect(Number(second.headers.get('X-RateLimit-Limit'))).toBe(100);
   });
 
+  it('Cloudflare native limiter rejects atomically when KV is absent', async () => {
+    const app = bucketApp({ free: 100 }, 'free');
+    let calls = 0;
+    const env = {
+      RATE_LIMITER: {
+        async limit() {
+          calls += 1;
+          return { success: calls < 2 };
+        },
+      },
+    } as unknown as Env;
+    expect((await app.request('/edge/ping', {}, env)).status).toBe(200);
+    const limited = await app.request('/edge/ping', {}, env);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBeTruthy();
+    expect(calls).toBe(2);
+  });
+
   it('buckets are namespaced per bucket prefix', async () => {
     const app = new Hono<{ Bindings: Env }>();
     app.use('*', requestId);

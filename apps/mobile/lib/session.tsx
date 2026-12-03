@@ -50,6 +50,8 @@ export interface SessionUser {
   avatarUrl: string | null;
   plan: string;
   workspaceMemberships: WorkspaceMembership[];
+  /** /v1/me includes the stored settings blob; analytics consent lives here. */
+  settings?: { memoryToggles?: Record<string, boolean> | null } | null;
 }
 
 interface SessionState {
@@ -208,7 +210,10 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
 
   const refreshMe = useCallback(async () => {
     const me = await loadMe();
-    setUser(me);
+    const providerAvatar = getClerkApisSnapshot()?.profile?.avatarUrl ?? null;
+    // A Choply avatar is preferred, but social sign-in images (including
+    // Google) remain available until the cook chooses a custom avatar.
+    setUser({ ...me, avatarUrl: me.avatarUrl ?? providerAvatar });
   }, []);
 
   const syncSignedIn = useCallback(async () => {
@@ -227,7 +232,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       // the verified Clerk identity; refreshMe() retries on next screen.
       if (c.profile) setUser(fallbackUser(c.profile));
     }
-    const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8787/v1';
+    const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8790/v1';
     // FR-1.1: replay any OS shares cached while signed out.
     void flushOfflineShares(baseUrl, () => Promise.resolve(getSessionTokenSnapshot())).catch(() => undefined);
     // FR-1.8: replay offline queued edits (field-level LWW) now that we have
@@ -270,6 +275,19 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     } catch {
       /* best-effort */
     }
+    // Everything else account-scoped: generic API snapshots, PowerSync row
+    // cache, LWW edits, offline share/import queues, analytics queue and the
+    // active workspace id. Without this the next account on a shared device
+    // could read A's cached pantry/library AND replay A's queued writes under
+    // B's bearer token.
+    try {
+      const { clearAccountScopedStorage } = await import('./storage');
+      const { clearQueuedAnalytics } = await import('./analytics');
+      await clearAccountScopedStorage();
+      clearQueuedAnalytics();
+    } catch {
+      /* best-effort */
+    }
     setUser(null);
   }, []);
 
@@ -283,7 +301,9 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   // to before.
   useEffect(() => {
     if (!clerkAvailableRef.current) {
-      const devToken = process.env.EXPO_PUBLIC_DEV_TOKEN ?? '';
+      // __DEV__ makes this impossible to enable in a store/production bundle
+      // even if EXPO_PUBLIC_DEV_TOKEN leaks into the build environment.
+      const devToken = __DEV__ ? (process.env.EXPO_PUBLIC_DEV_TOKEN ?? '') : '';
       if (devToken) {
         let cancelled = false;
         void (async () => {
@@ -319,7 +339,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     didInitRef.current = true;
     lastSessionRef.current = c.isSignedIn ? c.sessionId : null;
     lastProfileRef.current = c.isSignedIn ? c.profile?.id ?? null : null;
-    // Drop any Supabase-era cached token: Clerk's tokenCache is the only
+    // Drop any legacy cached token: Clerk's tokenCache is the only
     // session store now and nothing reads this key anymore.
     void SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
     if (c.isSignedIn) {

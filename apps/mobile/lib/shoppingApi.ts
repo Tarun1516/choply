@@ -4,6 +4,7 @@
 // verbatim (trust the route code: budget/summary returns totalMinor +
 // topLabels, NOT an entries[] array, and checkout returns { handoff }).
 import { api } from './client';
+import { newIdempotencyKey } from './idempotency';
 
 // ── types ──
 
@@ -187,17 +188,7 @@ export function isAgentConfirmationError(e: unknown): boolean {
 
 // ── money formatting ──
 
-/**
- * Hermes has no global crypto.randomUUID (see lib/powersync.ts) and the
- * idempotency middleware validates a UUID-shaped key, so mint a v4-format
- * hex string client-side.
- */
-export function newIdempotencyKey(): string {
-  const hex = (n: number): string =>
-    Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-  const variant = (8 + Math.floor(Math.random() * 4)).toString(16); // 8|9|a|b
-  return `${hex(8)}-${hex(4)}-4${hex(3)}-${variant}${hex(3)}-${hex(12)}`;
-}
+export { newIdempotencyKey };
 
 /** ₹ amount from a RUPEE value (the list endpoint already divides by 100).
  *  Manual lakh grouping — Intl.toLocaleString availability varies on Hermes. */

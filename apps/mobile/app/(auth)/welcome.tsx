@@ -1,7 +1,7 @@
 // Welcome: sign-in/sign-up entry when signed out.
 // Logo-free by design: the surface leads with the product name and a one-line
 // promise, then the two auth actions. Safe-area padded, width-capped column.
-import { View, ScrollView, useWindowDimensions } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
@@ -15,7 +15,6 @@ const MAX_CONTENT_WIDTH = 420;
 export default function WelcomeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const gutter = 24;
 
   return (
@@ -32,7 +31,7 @@ export default function WelcomeScreen() {
     >
       <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignItems: 'center', gap: 16 }}>
         <View style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText style={[typeScale.title, { color: theme.primary }]}>C</AppText>
+          <AppText style={[typeScale.title, { color: theme.primaryText }]}>C</AppText>
         </View>
         <AppText style={[typeScale.display, { color: theme.text, textAlign: 'center' }]}>
           {t('auth.welcomeTitle')}

@@ -1,5 +1,5 @@
 // Realtime message types — docs/06-API-Specification.md §3.
-// LiveKit data channel (choply.control) + Supabase Realtime payloads.
+// LiveKit data channel (choply.control) + realtime polling payloads.
 
 // ── LiveKit data channel: server → client ──
 export type ServerToClientMsg =
@@ -19,7 +19,7 @@ export type ClientToServerMsg =
   | { type: 'barge_in' }
   | { type: 'glance'; taskId: string; ts: number; jpegB64: string; w: number; h: number; trigger: 'AUTO' | 'REQUESTED' | 'USER' };
 
-// ── Supabase Realtime channel payloads (camelCase) ──
+// ── Realtime channel payloads (camelCase) ──
 export type RealtimeChannel =
   | `pantry:${string}`
   | `calendar:${string}`

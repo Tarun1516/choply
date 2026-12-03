@@ -1,3 +1,7 @@
+// Voice note → recipe (FR-1.6). "Paper & Ink": the recorder is one material at
+// a time — a hairline plate when idle, a solid ink disc while it listens — so
+// the state is readable without a hue. One filled plate on the screen: Turn
+// into recipe.
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
@@ -12,6 +16,9 @@ import { LoadError } from '@/components/LoadError';
 import { recipeFromVoice } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
+import { typeScale } from '@/lib/theme/type';
+import Reveal from '@/lib/motion/Reveal';
 
 export default function VoiceRecipeScreen() {
   const theme = useTheme();
@@ -59,42 +66,60 @@ export default function VoiceRecipeScreen() {
   };
 
   return (
-    <Screen>
+    <Screen topInset={false}>
       <ChoplyTopBar />
-      <View style={styles.heading}>
-        <AppText variant="display">Voice note</AppText>
-        <Meta>Say your ingredients and method — Choply writes them down</Meta>
-      </View>
+      <Reveal>
+        <View style={styles.heading}>
+          <AppText variant="display">Voice note</AppText>
+          <Meta>Say your ingredients and method — Choply writes them down</Meta>
+        </View>
+      </Reveal>
 
       {error ? <LoadError message={error} onRetry={() => setError(null)} /> : null}
       {note ? (
-        <View style={[styles.note, { backgroundColor: theme.successSoft }]}>
-          <Icon name="circle-check" size={16} color={theme.success} />
-          <AppText tone="secondary" variant="caption">{note}</AppText>
+        <View style={[styles.note, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+          <Icon name="circle-check" size={14} color={theme.text} />
+          <AppText tone="secondary" variant="caption" style={styles.noteText}>{note}</AppText>
         </View>
       ) : null}
 
-      <View style={styles.recorder}>
-        <View style={[styles.mic, { backgroundColor: recording ? theme.ai : theme.surface, borderColor: recording ? theme.ai : theme.border }]}>
-          <Icon name={recording ? 'mic' : 'mic-off'} size={32} color={recording ? theme.onAi : theme.textSecondary} />
+      <Reveal index={1}>
+        <View style={styles.recorder}>
+          {/* Idle is a hairline plate; listening is a block of ink. */}
+          <View
+            style={[
+              styles.mic,
+              recording
+                ? { backgroundColor: theme.ink, borderColor: theme.ink }
+                : { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <Icon
+              name={recording ? 'mic' : 'mic-off'}
+              size={32}
+              color={recording ? theme.onInverseSurface : theme.textSecondary}
+            />
+          </View>
+          <AppText style={[typeScale.titleMedium, { color: theme.text }]}>
+            {recording ? 'Listening…' : recordedUri ? 'Recording ready' : 'Ready when you are'}
+          </AppText>
+          <Button
+            label={recording ? 'Stop' : recordedUri ? 'Record again' : 'Start recording'}
+            variant={recording ? 'support' : 'outline'}
+            onPress={recording ? stop : start}
+          />
         </View>
-        <AppText variant="titleMedium">
-          {recording ? 'Listening…' : recordedUri ? 'Recording ready' : 'Ready when you are'}
-        </AppText>
-        <Button
-          label={recording ? 'Stop' : recordedUri ? 'Record again' : 'Start recording'}
-          variant={recording ? 'danger' : 'ink'}
-          small
-          onPress={recording ? stop : start}
-        />
-      </View>
+      </Reveal>
 
       {recordedUri ? (
-        <Card>
-          <Meta>Your recording will be transcribed and turned into a recipe draft.</Meta>
-        </Card>
+        <Reveal index={2}>
+          <Card>
+            <Meta>Your recording will be transcribed and turned into a recipe draft.</Meta>
+          </Card>
+        </Reveal>
       ) : null}
 
+      {/* The screen's one filled plate. */}
       <Button
         label={busy ? 'Converting…' : 'Turn into recipe'}
         variant="action"
@@ -107,8 +132,9 @@ export default function VoiceRecipeScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: 8 },
-  recorder: { alignItems: 'center', gap: 12, paddingVertical: 20 },
-  mic: { width: 88, height: 88, borderRadius: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  note: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10 },
+  heading: { gap: spacing[2] },
+  recorder: { alignItems: 'center', gap: spacing[3], paddingVertical: spacing[5] },
+  mic: { width: 88, height: 88, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, borderWidth: 1 },
+  noteText: { flex: 1 },
 });

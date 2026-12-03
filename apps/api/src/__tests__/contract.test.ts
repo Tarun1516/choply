@@ -10,6 +10,7 @@
 // accept.
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
 import { SignJWT, generateKeyPair } from 'jose';
 import { z } from 'zod';
 import type { Env } from '../env';
@@ -83,6 +84,16 @@ async function sign(payload: Record<string, unknown>, opts: { subject?: string; 
 // Chain under test — order mirrors index.ts §5.1
 function buildApp() {
   const app = new Hono<{ Bindings: Env }>();
+  app.use('*', secureHeaders({
+    crossOriginEmbedderPolicy: 'require-corp',
+    crossOriginResourcePolicy: 'cross-origin',
+    contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"] },
+    permissionsPolicy: { camera: [], microphone: [], geolocation: [], payment: [], usb: [] },
+    referrerPolicy: 'no-referrer',
+    strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+    xFrameOptions: 'DENY',
+    xContentTypeOptions: 'nosniff',
+  }));
   app.use('*', requestId);
   app.use('*', rateLimit());
   app.use('/secure/*', auth);
@@ -95,6 +106,20 @@ function buildApp() {
   app.notFound((c) => sendError(c, new ApiError('NOT_FOUND', `No route matches ${c.req.path}`)));
   return app;
 }
+
+describe('security headers', () => {
+  it('sets the API hardening headers on every response', async () => {
+    const res = await buildApp().request('/ping', {}, makeEnv());
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=31536000');
+    expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+    expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
+    expect(res.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
+  });
+});
 
 describe('§1.9 error envelope', () => {
   const app = buildApp();
@@ -163,7 +188,7 @@ describe('§1.2 Clerk JWT authn', () => {
     }, makeEnv());
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
-    expect(body.user).toEqual({ id: 'user-abc', email: 'chef@choply.app', role: 'authenticated', clerkSub: 'user-abc' });
+    expect(body.user).toEqual({ id: 'user-abc', email: 'chef@choply.app', emailVerified: false, role: 'authenticated', clerkSub: 'user-abc' });
   });
 
   it('missing Clerk issuer → 500 CLERK_NOT_CONFIGURED (fail-closed)', async () => {

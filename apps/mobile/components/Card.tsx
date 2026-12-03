@@ -1,40 +1,49 @@
 import React from 'react';
-import { View, StyleSheet, type ViewProps } from 'react-native';
+import { StyleSheet, type ViewProps } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius } from '@/lib/theme/tokens';
+import { elevation, type ElevationLevel } from '@/lib/theme/surfaces';
 
 interface CardProps extends ViewProps {
+  /** Kept for call sites that predate the ramp; maps to level 2. */
   elevated?: boolean;
   padded?: boolean;
+  /**
+   * Where the card sits in the depth ramp: 0 flush (a ruled ledger row),
+   * 1 the ordinary resting card, 2 a floating one.
+   */
+  level?: ElevationLevel;
 }
 
-/** Flat plate with a hairline rule — no stacked drop shadows. */
-export default function Card({ style, elevated = false, padded = true, children, ...props }: CardProps) {
+/**
+ * The surface plate.
+ *
+ * v2 gives it a real shadow ramp. Before this, a card and the page were the same
+ * flat value separated by a hairline, which is why every screen read as a
+ * wireframe. The hairline stays: it is what keeps the edge legible on the dark
+ * stage, where shadows are nearly invisible.
+ */
+export default function Card({ style, elevated = false, padded = true, level, children, ...props }: CardProps) {
   const theme = useTheme();
+  const resolved: ElevationLevel = level ?? (elevated ? 2 : 1);
   return (
-    <View
+    <Animated.View
       style={[
         styles.card,
-        {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          // Elevated is a surface step, never a colored halo.
-          ...(elevated ? { backgroundColor: theme.surfaceMuted } : {}),
-        },
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        resolved > 0 ? elevation(resolved, theme, theme.mode) : null,
         padded && styles.padded,
         style,
       ]}
       {...props}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radius.card,
-    borderWidth: 1,
-  },
+  card: { borderRadius: radius.card, borderWidth: 1 },
   padded: { padding: 16 },
 });

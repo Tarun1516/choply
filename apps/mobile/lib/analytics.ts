@@ -28,6 +28,14 @@ export function setAnalyticsConsent(aiSurfaces: boolean) {
   consentForAiSurfaces = aiSurfaces;
 }
 
+/** Sign-out boundary: queued events belong to the outgoing account and must
+ *  never be flushed under the next account's identity. */
+export function clearQueuedAnalytics() {
+  fallbackQueue.length = 0;
+  provider = null;
+  initPromise = null;
+}
+
 async function persistQueue() {
   try {
     const SecureStore = await import('expo-secure-store').catch(() => null);

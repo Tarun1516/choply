@@ -79,6 +79,14 @@ async function scopedItem(db: DbClient, id: string, userId: string, wsId: string
   return existing;
 }
 
+/** Workspace writes require pantry.write; members are read-only. The POST
+ *  routes only checked membership, so a read-only member could add items. */
+function assertPantryWrite(c: import('hono').Context): void {
+  if (c.get('workspaceId') && !(c.get('workspacePermissions') ?? []).includes('pantry.write')) {
+    throw err.wsRoleRequired('pantry.write');
+  }
+}
+
 pantryRoutes.get('/items', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -123,6 +131,7 @@ async function localizedNames(db: DbClient, ingredientIds: string[], locale: str
 
 pantryRoutes.post('/items', validate(pantryItemInputSchema), async (c) => {
   const user = c.get('user');
+  assertPantryWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
@@ -190,6 +199,7 @@ pantryRoutes.post('/items', validate(pantryItemInputSchema), async (c) => {
  */
 pantryRoutes.post('/items/from-recipe', validate(pantryFromRecipeSchema), async (c) => {
   const user = c.get('user');
+  assertPantryWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const body = c.get('validated') as {
@@ -459,6 +469,7 @@ pantryRoutes.get('/views/:view', async (c) => {
 
 pantryRoutes.post('/from-voice', idempotency(), async (c) => {
   const user = c.get('user');
+  assertPantryWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   if (!c.env.SARVAM_API_KEY) throw err.provider('Speech-to-text is not configured');
@@ -548,6 +559,7 @@ pantryRoutes.post('/from-voice', idempotency(), async (c) => {
  */
 pantryRoutes.post('/from-receipt', idempotency(), async (c) => {
   const user = c.get('user');
+  assertPantryWrite(c);
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   if (!c.env.GEMINI_API_KEY) throw err.provider('Receipt scanning is not configured on this deployment');

@@ -9,13 +9,13 @@
 Choply is a mobile-first, AI-native system with four runtime planes:
 
 1. **Client plane** — one React Native + Expo codebase (D1) for iOS + Android, offline-first via PowerSync→SQLite, with native share extensions, camera/mic, and background audio.
-2. **API plane** — Hono on Cloudflare Workers in front of **Neon Postgres 16 + pgvector** (pooled connection string; migrated from Supabase-hosted Postgres per `adr/0013`), with **Clerk** as the identity provider (`adr/0012`), Cloudflare R2 for media, and Supabase retained for transient client uploads/Realtime where used. Stateless, edge-deployed, entitlement-enforcing.
+2. **API plane** — Hono on Cloudflare Workers in front of **Neon Postgres 16 + pgvector** (pooled connection string; stock Postgres + pgvector per `adr/0013`), with **Clerk** as the identity provider (`adr/0012`) and Cloudflare R2 for media. Realtime state is delivered by authorised polling. Stateless, edge-deployed, entitlement-enforcing.
 3. **Async plane** — Trigger.dev for long AI pipelines (recipe extraction, agent runs, session summaries), BullMQ + Upstash Redis for fan-out (push notifications, reminders, sweeps). Media in Cloudflare R2 (zero egress, D12).
 4. **Live plane** — LiveKit Cloud transport bridging the mobile client to Gemini Live (primary, D2) or OpenAI Realtime (fallback), with ephemeral tokens so media never transits our API.
 
 **Architectural principles (normative):**
 
-- **Offline-first.** Recipes, pantry, and calendar must work in airplane mode (FR-1.8). PowerSync syncs Postgres→SQLite; writes queue locally and reconcile through the API. Supabase Realtime channels carry *collaboration hints* (live ticks, inbox badges), not the source of truth (06 §3.1).
+- **Offline-first.** Recipes, pantry, and calendar must work in airplane mode (FR-1.8). PowerSync syncs Postgres→SQLite; writes queue locally and reconcile through the API. polling channels carry *collaboration hints* (live ticks, inbox badges), not the source of truth (06 §3.1).
 - **Media doesn't hairpin through our API (PRD §10).** Live session audio/video flows app ↔ LiveKit ↔ Gemini over DTLS-SRTP, authorized by short-lived ephemeral tokens minted server-side after entitlement checks. The API meters and authorizes; it never terminates media. Camera frames are process-only, never persisted (FR-3.13).
 - **One MCP tool layer (D5).** All Choply capabilities — recipe search, pantry, cart, calendar, memory, import — are authored once as MCP servers in `packages/ai`. Gemini Live function-calling (in-session tools) and Mastra agents (async Agent Hub) consume the *same* tool layer, so a tool bug is fixed once and behavior is consistent between the live partner and background agents.
 - **Cost-guardrailed AI (PRD §10).** Every AI-spending route passes the entitlement middleware backed by `usage_counters`; per-plan hard caps, per-session cost ceilings, model routing (Gemini Flash for structuring, frontier models only for high-stakes reasoning), and fair-use soft caps on "unlimited*" tiers. Fail closed: over-cap → typed `402` errors the client turns into paywalls, never silent cutoffs.
@@ -34,7 +34,7 @@ flowchart LR
 
     subgraph Choply["Choply platform"]
         API["Hono API<br/>Cloudflare Workers"]
-        SB[("Neon Postgres 16 + pgvector<br/>(pooled; migrated from Supabase,<br/>adr/0013) · Supabase Storage<br/>transient uploads · Realtime")]
+        SB[("Neon Postgres 16 + pgvector<br/>(pooled; stock Postgres,<br/>adr/0013) · R2 uploads<br/>· polling")]
         CL["Clerk (IdP)<br/>OTP · Google · Apple · SAML<br/>(adr/0012)"]
         PS["PowerSync service<br/>(Postgres→SQLite sync)"]
         TRIG["Trigger.dev<br/>long AI pipelines"]
@@ -61,7 +61,7 @@ flowchart LR
         OBS["Sentry + PostHog<br/>crash & product analytics"]
     end
 
-    APP -- "REST/JSON · Supabase JWT" --> API
+    APP -- "REST/JSON · Clerk JWT" --> API
     APP -- "sync rules" --> PS
     APP -- "Realtime channels" --> SB
     APP -- "auth: OTP / OAuth / SAML" --> CL
@@ -121,11 +121,11 @@ flowchart TB
         MOB --> AI
     end
 
-    subgraph Data["Supabase Pro (Mumbai region)"]
+    subgraph Data["Neon (Mumbai region)"]
         PG[("Postgres 16<br/>+ pgvector (HNSW)<br/>RLS on every table")]
         AUTH["Clerk (IdP)<br/>phone OTP · Google · Apple · SAML (Ent.)<br/>adr/0012-clerk-auth.md"]
-        RT["Supabase Realtime<br/>CDC channels"]
-        STOR["Supabase Storage<br/>transient uploads"]
+        RT["polling<br/>CDC channels"]
+        STOR["R2<br/>transient uploads"]
         SUPA["Supavisor<br/>connection pooling"]
         PG --- SUPA
     end
@@ -164,11 +164,11 @@ sequenceDiagram
     participant EXT as Share extension<br/>(iOS/Android)
     participant APP as Mobile app
     participant API as Hono API (Workers)
-    participant DB as Supabase Postgres
+    participant DB as Neon Postgres
     participant TD as Trigger.dev<br/>extractRecipe.job
     participant F as Fetcher chain<br/>oEmbed/og → yt-dlp → Apify<br/>(SSRF-guarded pool)
     participant G as Gemini Flash<br/>video understanding
-    participant RT as Supabase Realtime
+    participant RT as polling
     participant PUSH as BullMQ → Expo Push
 
     EXT->>APP: shared URL/text/media (expo-share-intent)
@@ -217,12 +217,12 @@ sequenceDiagram
     autonumber
     participant APP as Mobile app
     participant API as Hono API
-    participant DB as Supabase Postgres
+    participant DB as Neon Postgres
     participant LK as LiveKit Cloud
     participant AGT as LiveKit Agents host<br/>(session bridge + MCP client)
     participant GL as Gemini Live<br/>(OpenAI Realtime = fallback)
     participant VD as Vision-diff worker<br/>(Trigger.dev, Gemini Flash)
-    participant RT as Supabase Realtime<br/>channel partner:{sessionId}
+    participant RT as polling<br/>channel partner:{sessionId}
 
     APP->>API: POST /partner/sessions {recipeId, camera, language} + Idempotency-Key
     API->>API: entitlement: minutes balance > 0 · vision gate (§9.3) · language gate
@@ -271,7 +271,7 @@ sequenceDiagram
     autonumber
     participant APP as Mobile app
     participant API as Hono API
-    participant DB as Supabase Postgres
+    participant DB as Neon Postgres
     participant TD as Trigger.dev<br/>Mastra agent runtime
     participant MCP as MCP tools<br/>recipeTools · pantryTools · cartTools
     participant PR as Price/product search<br/>(quick-commerce data APIs)
@@ -313,9 +313,9 @@ sequenceDiagram
     autonumber
     participant OWN as Owner app
     participant API as Hono API
-    participant DB as Supabase Postgres
+    participant DB as Neon Postgres
     participant BMQ as BullMQ notify job
-    participant RT as Supabase Realtime<br/>inbox:{userId}
+    participant RT as polling<br/>inbox:{userId}
     participant PUSH as Expo Push
     participant INV as Invitee app
 
@@ -352,11 +352,11 @@ sequenceDiagram
 
 ### 5.1 Environments
 
-| Env | Mobile | API | Supabase | Jobs | LiveKit | Purpose |
+| Env | Mobile | API | Database | Jobs | LiveKit | Purpose |
 |---|---|---|---|---|---|---|
-| **dev** | Expo dev client, local PowerSync | `wrangler dev` / local Hono | Supabase CLI local stack (Docker) | Trigger.dev `dev` CLI, local Redis | LiveKit dev project | Inner loop; seeded fixtures (~500 ingredients, demo workspace) |
-| **staging** | EAS internal distribution build | Workers `staging` env (`api-staging.choply.app`) | Staging Supabase project (Mumbai), PITR off | Trigger.dev staging, Upstash dev DB | LiveKit staging project | PR-preview deploys, QA, restore drills, RLS regression suite |
-| **prod** | EAS Build → App Store / Play | Workers `production` (`api.choply.app`) | Supabase Pro (Mumbai), PITR on (pre-M5), daily backups | Trigger.dev prod, Upstash prod | LiveKit Cloud prod | Real traffic; canary via Workers gradual deployments |
+| **dev** | Expo dev client, local PowerSync | `wrangler dev` / local Hono | local embedded Postgres | Trigger.dev `dev` CLI, local Redis | LiveKit dev project | Inner loop; seeded fixtures (~500 ingredients, demo workspace) |
+| **staging** | EAS internal distribution build | Workers `staging` env (`http://localhost:8790/v1`) | Neon staging branch (Mumbai), PITR off | Trigger.dev staging, Upstash dev DB | LiveKit staging project | PR-preview deploys, QA, restore drills, RLS regression suite |
+| **prod** | EAS Build → App Store / Play | Workers `production` (`http://localhost:8790/v1`) | Neon (Mumbai), PITR on (pre-M5), daily backups | Trigger.dev prod, Upstash prod | LiveKit Cloud prod | Real traffic; canary via Workers gradual deployments |
 
 Promotions: PR → staging auto-deploy → tag → prod. Database migrations (Drizzle) apply via CI to staging first, then prod in the same release pipeline; RLS files in `packages/db/rls/` apply with the same migration run. EAS Update ships JS-only hotfixes (prompt/logic iteration) without store review; native changes go through full EAS Build/Submit.
 
@@ -366,14 +366,12 @@ Promotions: PR → staging auto-deploy → tag → prod. Database migrations (Dr
 - **apps/api**: `wrangler deploy` per environment; secrets via Workers secrets.
 - **apps/workers**: Trigger.dev deploy per environment; BullMQ workers on a small container host (Fly.io-class) with Upstash Redis.
 - **apps/mobile**: EAS Build/Submit per release train; EAS Update channels `staging`/`production`.
-- **Web viewer** (`choply.app/r/{token}`): static page on Cloudflare Pages with the hardened CSP from `10-Security-RBAC-E2E.md` §6.7; libsodium-wasm decrypts client-side from the URL fragment.
+- **Web viewer** (`http://localhost:8081/r/{token}` locally; a custom domain later): static page with the hardened CSP from `10-Security-RBAC-E2E.md` §6.7; libsodium-wasm decrypts client-side from the URL fragment.
 
 ### 5.3 Secrets summary (mirror of security doc §8.1)
 
 | Secret | Location | Purpose |
 |---|---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | Workers API + job workers only | Server-side writes (bypasses RLS — guarded) |
-| `SUPABASE_JWT_SECRET` / JWKS URL | API | User JWT verification |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY` | LiveKit Agents host | Live sessions + Flash extraction (never client) |
 | `SARVAM_API_KEY` | workers | Indic STT/TTS |
 | `APIFY_API_TOKEN` | workers | Social ingestion |
@@ -383,7 +381,7 @@ Promotions: PR → staging auto-deploy → tag → prod. Database migrations (Dr
 | `LINKED_ACCOUNT_KEK` | API + workers | AES-256-GCM wrap of grocery tokens (`linked_accounts`) |
 | `SENTRY_DSN`, `POSTHOG_KEY` | API/workers | Observability |
 
-Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The app ships only the Supabase anon key, RevenueCat public SDK key, and PostHog public key.
+Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The app ships only the no backend secret, RevenueCat public SDK key, and PostHog public key.
 
 ---
 
@@ -398,7 +396,7 @@ Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The ap
 | **Vector memory** | pgvector **HNSW** index (`vector_cosine_ops`) on `memory_embeddings`; per-user memory is thousands of vectors → millions of rows total is comfortable; Qdrant migration path documented at ~10M vectors (D10). |
 | **Media** | R2 zero egress (D12): recipe images/thumbnails served via signed URLs and CDN cache; no egress bill growth with MAU. |
 | **Offline sync** | PowerSync buckets partition sync load: per-user buckets for personal data, per-workspace buckets for shared data — a workspace member never downloads another user's personal bucket; server-only tables (billing, vault recipient keys) never sync. |
-| **Realtime** | Supabase Realtime channels are scoped (`partner:{sessionId}`, `inbox:{userId}`, `cook:{id}`) — no broadcast storms; collaboration hints are small JSON deltas, source of truth stays in Postgres/PowerSync. |
+| **Realtime** | polling channels are scoped (`partner:{sessionId}`, `inbox:{userId}`, `cook:{id}`) — no broadcast storms; collaboration hints are small JSON deltas, source of truth stays in Postgres/PowerSync. |
 | **Headroom** | MVP infra (≈$100–150/mo) carries 100K MAU per PRD §10; the first scale ceilings expected are LiveKit concurrent-participant minutes and Gemini Live quota — both contractual, not architectural. |
 
 ---
@@ -411,7 +409,7 @@ Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The ap
 - **Live session resilience (D3, FR-3.10).** Gemini Live caps — ~2-min video / ~15-min audio without compression, ~10-min per WebSocket — are engineered around from day 1: sliding-window **context compression** keeps sessions unbounded; **session-resumption tokens** (2h validity, rotated over the data channel) survive drops; `GoAway` handling triggers transparent reconnect; task-list state is in Postgres/PowerSync so a killed app offers "Resume session?" with exact position. OpenAI Realtime fallback covers provider-level outages (audio-only degradation).
 - **Offline conflicts.** Single-owner records, **last-writer-wins per field** (PRD §10 NFR) — no conflict dialogs for single-device edits. Pantry quantity deltas are applied as `pantry_transactions` (append-only deltas) so concurrent decrements commute; shared-workspace records attribute every change (`updated_by`) and rely on RLS + version columns for detection of cross-user races.
 - **Minutes metering integrity.** Session heartbeats decrement server-side (client tampering can only lose the user's own minutes); settlement on `end` reconciles reserved vs used.
-- **Data durability.** Supabase PITR (RPO ≤5 min, RTO ≤4h) with quarterly restore drills into staging; R2 versioning + lifecycle; backups contain vault ciphertext + opaque key blobs only, so a backup leak is not a recipe-IP leak.
+- **Data durability.** Neon PITR (RPO ≤5 min, RTO ≤4h) with quarterly restore drills into staging; R2 versioning + lifecycle; backups contain vault ciphertext + opaque key blobs only, so a backup leak is not a recipe-IP leak.
 - **Graceful degradation ladder.** Gemini Live → OpenAI Realtime → voice-only async coaching; video extractor → audio-only STT → vision OCR of screenshots → manual entry; product search APIs down → shopping list export instead of cart draft.
 
 ---
@@ -425,9 +423,9 @@ Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The ap
 - **Trade-offs accepted:** Gemini's session caps (2-min video/15-min audio/10-min WebSocket) force real engineering — sliding-window context compression, resumption tokens, `GoAway` handling (D3) — in exchange for the *only* API with native continuous camera input, 3–4× lower audio cost (~$0.12–0.14 per 10-min session vs ~$0.50), and native Indic-language audio. Fallback sessions lose continuous vision (frames injected as images) — documented degradation, acceptable because audio guidance is the core loop.
 - **Rejected:** Pipecat/Daily as primary transport (fine docs, smaller RN ecosystem); ASR→LLM→TTS pipelines (latency cannot hit p50 ≤1.2s round-trip, PRD §3).
 
-### ADR-002 — Supabase + PowerSync + Hono edge API (D4)
-- **Decision:** Supabase Pro (Postgres 16, Auth, RLS, Realtime, Storage, pgvector, Supavisor, Mumbai region) as the system of record; PowerSync for offline-first SQLite sync; Hono on Cloudflare Workers as the only write path. _(Reconciled: Postgres now runs on **Neon** and the IdP is **Clerk** — `adr/0012-clerk-auth.md`, `adr/0013-rls-session-variable.md`; RLS, PowerSync and the Workers write path are unchanged from this decision.)_
-- **Trade-offs accepted:** Two realtime-ish systems (PowerSync sync + Supabase Realtime) must be kept conceptually separate — PowerSync = source-of-truth sync, Realtime = collaboration hints. PowerSync adds $49+/mo and sync-rule maintenance. In exchange: offline pantry/recipes/calendar with near-zero custom sync code, RLS as a real second enforcement layer, and an API that scales to zero.
+### ADR-002 — Neon + PowerSync + Hono edge API (D4)
+- **Decision:** Neon (Postgres 16, RLS, pgvector, pooled connections) + Clerk auth + R2 storage as the system of record; PowerSync for offline-first SQLite sync; Hono on Cloudflare Workers as the only write path. _(Reconciled: Postgres now runs on **Neon** and the IdP is **Clerk** — `adr/0012-clerk-auth.md`, `adr/0013-rls-session-variable.md`; RLS, PowerSync and the Workers write path are unchanged from this decision.)_
+- **Trade-offs accepted:** Two realtime-ish systems (PowerSync sync + polling) must be kept conceptually separate — PowerSync = source-of-truth sync, Realtime = collaboration hints. PowerSync adds $49+/mo and sync-rule maintenance. In exchange: offline pantry/recipes/calendar with near-zero custom sync code, RLS as a real second enforcement layer, and an API that scales to zero.
 - **Rejected:** ElectricSQL (maturing), Zero (web-only — disqualified), Firebase (30–50% costlier at mid-scale, weaker relational/RLS model).
 
 ### ADR-003 — One MCP tool layer for Live function-calling and Mastra agents (D5)

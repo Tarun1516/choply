@@ -42,7 +42,7 @@ export const heirloomProcess = task({
     let costUsd = 0;
     try {
       // 1) Fetch the audio via the API's token-authenticated streamer.
-      const base = process.env.API_BASE_URL ?? 'http://localhost:8787';
+      const base = process.env.API_BASE_URL ?? 'http://localhost:8790';
       const res = await fetch(`${base}${payload.audioPath}?token=${encodeURIComponent(payload.token)}`);
       if (!res.ok) throw new Error(`audio fetch failed ${res.status} (token expired? reprocess)`);
       const bytes = new Uint8Array(await res.arrayBuffer());

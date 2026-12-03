@@ -81,9 +81,6 @@ function q(first: any = null, many: any[] = []) {
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),
 } as unknown as Env;

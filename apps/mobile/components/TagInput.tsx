@@ -53,7 +53,7 @@ export default function TagInput({
               gap: 4,
               paddingHorizontal: 12,
               paddingVertical: 4,
-              borderRadius: 999,
+              borderRadius: 10,
               backgroundColor: theme.primarySoft,
               borderWidth: 1,
               borderColor: theme.primary,
@@ -66,7 +66,7 @@ export default function TagInput({
               accessibilityRole="button"
               accessibilityLabel={`Remove tag ${tag}`}
             >
-              <AppText style={{ color: theme.primaryText, fontWeight: '700' }}>×</AppText>
+              <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>×</AppText>
             </Pressable>
           </View>
         ))}
@@ -82,7 +82,7 @@ export default function TagInput({
         style={{
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 12,
+          borderRadius: 10,
           paddingHorizontal: 16,
           paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
@@ -105,7 +105,7 @@ export default function TagInput({
                 style={{
                   paddingHorizontal: 12,
                   paddingVertical: 4,
-                  borderRadius: 999,
+                  borderRadius: 10,
                   backgroundColor: theme.surfaceMuted,
                   borderWidth: 1,
                   borderColor: theme.border,

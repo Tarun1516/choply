@@ -14,32 +14,32 @@ import { PLANS } from '@choply/shared';
 
 export const adminRoutes = new Hono<{ Bindings: Env }>();
 
-async function assertAdmin(db: DbClient | null, _user: { id: string; role?: string }) {
-  // Admin console authz is DB-verified ONLY. The JWT `role` claim is
-  // client-influenceable and MUST NOT grant admin (it previously short-circuited
-  // here as a "universal bypass"). Authorization is proven by an active
-  // Team/Enterprise subscription row; with no DB, we fail closed.
-  if (!db) throw err.forbidden('Admin endpoints require a Team or Enterprise plan');
-  try {
-    const sub = await db
-      .select({ planTier: s.subscriptions.planTier })
-      .from(s.subscriptions)
-      .where(and(eq(s.subscriptions.userId, _user.id), inArray(s.subscriptions.status, ['active', 'trialing'])))
-      .orderBy(desc(s.subscriptions.createdAt))
-      .limit(1);
-    const tier = (sub[0]?.planTier ?? 'free') as keyof typeof PLANS;
-    if (tier === 'enterprise' || tier === 'team') return;
-  } catch {
-    /* fall through */
+async function assertAdmin(
+  _db: DbClient | null,
+  user: { id: string; email?: string | null; emailVerified?: boolean },
+  env: Env,
+) {
+  // Platform-admin allowlist, not a paid-plan check. A Team subscription is a
+  // customer entitlement; treating it as platform admin let any Team customer
+  // list every user/workspace and suspend arbitrary profiles (cross-tenant).
+  // The JWT `role` claim is client-influenceable and is never consulted.
+  const ids = (env.PLATFORM_ADMIN_USER_IDS ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+  const emails = (env.PLATFORM_ADMIN_EMAILS ?? '').split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
+  if (ids.length === 0 && emails.length === 0) {
+    throw err.forbidden('Platform admin is not configured (PLATFORM_ADMIN_USER_IDS/EMAILS missing)');
   }
-  throw err.forbidden('Admin endpoints require a Team or Enterprise plan');
+  if (ids.includes(user.id)) return;
+  // An unverified Clerk email must never grant platform admin: a user could
+  // otherwise set an address matching the allowlist before verifying it.
+  if (user.emailVerified === true && user.email && emails.includes(user.email.toLowerCase())) return;
+  throw err.forbidden('Platform admin access required');
 }
 
 /** GET /admin/metrics — KPI snapshot for the admin console. */
 adminRoutes.get('/metrics', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
-  await assertAdmin(db, user);
+  await assertAdmin(db, user, c.env);
   if (!db) throw err.provider('Database unavailable');
 
   const totalUsers = await db.execute(sql`select count(*) as n from profiles`);
@@ -64,7 +64,7 @@ adminRoutes.get('/workspaces', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  await assertAdmin(db, user);
+  await assertAdmin(db, user, c.env);
   const limit = Math.max(1, Math.min(200, Number(c.req.query('limit') ?? 50)));
   const offset = Math.max(0, Number(c.req.query('offset') ?? 0));
   const rows = await db
@@ -81,7 +81,7 @@ adminRoutes.get('/users', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  await assertAdmin(db, user);
+  await assertAdmin(db, user, c.env);
   const limit = Math.max(1, Math.min(200, Number(c.req.query('limit') ?? 50)));
   const offset = Math.max(0, Number(c.req.query('offset') ?? 0));
   const rows = await db
@@ -97,7 +97,7 @@ adminRoutes.get('/users', async (c) => {
 adminRoutes.post('/users/:id/suspend', idempotency(), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
-  await assertAdmin(db, user);
+  await assertAdmin(db, user, c.env);
   if (!db) throw err.provider('Database unavailable');
   const targetId = c.req.param('id');
   // Verify the target exists before mutating — a missing profile is a 404, not a silent no-op.
@@ -120,7 +120,7 @@ adminRoutes.get('/audit', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  await assertAdmin(db, user);
+  await assertAdmin(db, user, c.env);
   const limit = Math.max(1, Math.min(500, Number(c.req.query('limit') ?? 100)));
   const rows = await db.execute(sql`
     select id, workspace_id, actor_id, action, target, ip, created_at

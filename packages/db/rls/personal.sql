@@ -131,6 +131,7 @@ create policy imports_insert on imports for insert with check (owner_id = app_cu
 create policy imports_delete on imports for delete using (owner_id = app_current_user_id());
 -- UPDATE policies (0034): without one, FORCE RLS silently zeroes every
 -- user-scoped .update() — found by live E2E on share-link revoke.
+drop policy if exists imports_update on imports;
 create policy imports_update on imports for update using (owner_id = app_current_user_id());
 
 alter table import_jobs enable row level security;
@@ -308,6 +309,27 @@ create policy linked_accounts_insert on linked_accounts for insert with check (o
 create policy linked_accounts_update on linked_accounts for update using (owner_id = app_current_user_id());
 create policy linked_accounts_delete on linked_accounts for delete using (owner_id = app_current_user_id());
 
+-- Consent-gated provider connections (0037). The consent rows are the legal
+-- audit trail of what the user agreed to, so there is deliberately NO delete
+-- policy on provider_consents: a granted/denied decision stays recorded after
+-- the connection is revoked. Decisions arrive as an UPDATE (granted/decided_at),
+-- so that policy is required for the flow to work at all under FORCE RLS.
+alter table provider_connections enable row level security;
+create policy provider_connections_select on provider_connections for select using (owner_id = app_current_user_id());
+create policy provider_connections_insert on provider_connections for insert with check (owner_id = app_current_user_id());
+create policy provider_connections_update on provider_connections for update using (owner_id = app_current_user_id());
+create policy provider_connections_delete on provider_connections for delete using (owner_id = app_current_user_id());
+
+alter table provider_consents enable row level security;
+create policy provider_consents_select on provider_consents for select using (owner_id = app_current_user_id());
+create policy provider_consents_insert on provider_consents for insert with check (owner_id = app_current_user_id());
+create policy provider_consents_update on provider_consents for update using (owner_id = app_current_user_id());
+
+alter table provider_syncs enable row level security;
+create policy provider_syncs_select on provider_syncs for select using (owner_id = app_current_user_id());
+create policy provider_syncs_insert on provider_syncs for insert with check (owner_id = app_current_user_id());
+create policy provider_syncs_update on provider_syncs for update using (owner_id = app_current_user_id());
+
 alter table shopping_carts enable row level security;
 create policy shopping_carts_insert on shopping_carts for insert with check (
   (owner_id = app_current_user_id() and owner_id is not null)
@@ -390,8 +412,6 @@ create policy channels_delete on channels for delete using (owner_id = app_curre
 
 alter table channel_members enable row level security;
 create policy channel_members_select on channel_members for select using (user_id = app_current_user_id() or can_view_channel(channel_id));
-create policy channel_members_insert on channel_members for insert with check (user_id = app_current_user_id());
-
 alter table posts enable row level security;
 create policy posts_select on posts for select using (can_view_channel(channel_id));
 create policy posts_insert on posts for insert with check (author_id = app_current_user_id() and can_view_channel(channel_id));
@@ -449,6 +469,7 @@ alter table share_links enable row level security;
 create policy share_links_select on share_links for select using (created_by = app_current_user_id());
 create policy share_links_insert on share_links for insert with check (created_by = app_current_user_id());
 create policy share_links_delete on share_links for delete using (created_by = app_current_user_id());
+drop policy if exists share_links_update on share_links;
 create policy share_links_update on share_links for update using (created_by = app_current_user_id());
 
 alter table cook_together_sessions enable row level security;
@@ -521,3 +542,54 @@ alter table substitution_votes enable row level security;
 create policy substitution_votes_select on substitution_votes for select using (user_id = app_current_user_id());
 create policy substitution_votes_insert_self on substitution_votes for insert with check (user_id = app_current_user_id());
 create policy substitution_votes_delete_self on substitution_votes for delete using (user_id = app_current_user_id());
+
+-- ── Community hardening (security audit) ────────────────────────────────────
+-- A self-service `pending` join request must not unlock a private channel,
+-- and a banned user must not retain read/post access until they are removed
+-- from channel_members. can_view_channel is the single visibility helper for
+-- channels/posts/comments/likes, so both checks belong here.
+create or replace function is_channel_moderator(ch_id uuid)
+returns boolean language sql stable security definer set search_path = public as
+$$ select exists (
+  select 1 from channel_members m
+  where m.channel_id = ch_id
+    and m.user_id = app_current_user_id()
+    and m.role in ('owner','moderator')
+) $$;
+
+create or replace function can_view_channel(ch_id uuid)
+returns boolean language sql stable security definer set search_path = public as
+$$ select (
+  exists (
+    select 1 from channels c
+    where c.id = ch_id
+      and c.deleted_at is null
+      and (c.visibility = 'public' or c.owner_id = app_current_user_id())
+  )
+  or exists (
+    select 1 from channel_members m
+    where m.channel_id = ch_id
+      and m.user_id = app_current_user_id()
+      and m.role <> 'pending'
+  )
+)
+and not exists (
+  select 1 from channel_bans b
+  where b.channel_id = ch_id and b.user_id = app_current_user_id()
+) $$;
+
+-- channel_members previously had select/insert/update but no DELETE policy, so
+-- leave/ban/decline silently removed 0 rows under FORCE RLS. Self-leave and
+-- moderator removal are the only two legitimate deletes.
+drop policy if exists channel_members_delete on channel_members;
+create policy channel_members_delete on channel_members for delete using (
+  user_id = app_current_user_id() or is_channel_moderator(channel_id)
+);
+
+-- A self-insert may only request member/pending; moderator/owner grants go
+-- through a moderator.
+drop policy if exists channel_members_insert on channel_members;
+create policy channel_members_insert on channel_members for insert with check (
+  (user_id = app_current_user_id() and role in ('member','pending'))
+  or is_channel_moderator(channel_id)
+);

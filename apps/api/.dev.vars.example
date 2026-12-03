@@ -1,0 +1,116 @@
+# BACKEND LOCAL TEMPLATE — `wrangler dev` / local Workers
+#
+# Copy to apps/api/.dev.vars (gitignored):
+#   cp apps/api/.dev.vars.example apps/api/.dev.vars
+#
+# `scripts/local-stack.ts` reads the repo-root .env instead. Both files are
+# backend-only: NEVER put any of these in apps/mobile/.env.
+#
+# Database: Neon Postgres ONLY. There is no legacy auth-provider configuration.
+# Auth: Clerk. Files/storage: R2 or the local-stack media directory.
+# For a real Worker deployment, set every non-empty secret with
+#   pnpm exec wrangler secret put <NAME>
+# and put non-secret [vars] in wrangler.toml.
+
+# ── Neon Postgres (required for a real API) ────────────────────────────────
+# Neon pooled connection string:
+# postgres://USER:PASSWORD@ep-xxx-pooler.REGION.aws.neon.tech/DB?sslmode=require
+# Leave empty for the embedded local Postgres used by scripts/local-stack.ts.
+DATABASE_URL=
+
+# ── Clerk (required for authenticated requests) ────────────────────────────
+CLERK_SECRET_KEY=
+CLERK_ISSUER=
+CLERK_JWKS_URL=
+CLERK_AUDIENCE=
+
+# ── Public URL configuration (local only until you have a domain) ──────────
+API_BASE_URL=http://localhost:8790/v1
+WEB_BASE_URL=http://localhost:8081
+
+# ── Media / storage ────────────────────────────────────────────────────────
+# R2 is optional locally: the local stack serves ./apps/api/.local-media.
+R2_BUCKET=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_PUBLIC_BASE=
+# Required to mint short-lived voice/playback URLs. 32+ random chars.
+MEDIA_SIGNING_SECRET=
+# KEK for linked-account token encryption.
+LINKED_ACCOUNT_KEK=
+
+# ── Cloudflare KV namespace ids (for a real deployment) ────────────────────
+RATE_LIMIT_KV_NAMESPACE=
+IDEMPOTENCY_KV_NAMESPACE=
+
+# ── Admin / tenancy ────────────────────────────────────────────────────────
+PLATFORM_ADMIN_USER_IDS=
+PLATFORM_ADMIN_EMAILS=
+SCIM_ENABLED=false
+SCIM_WORKSPACE_ID=
+SCIM_TOKEN=
+SCIM_ALLOWED_IPS=
+SSO_SECRET=
+SAML_IDP_CERT=
+SAML_IDP_SSO_URL=
+SAML_SP_ENTITY_ID=
+# Must remain false/empty outside disposable test environments.
+ALLOW_UNSIGNED_SAML_FOR_TESTS=false
+
+# ── AI / media providers ──────────────────────────────────────────────────
+GEMINI_API_KEY=
+GEMINI_LIVE_MODEL=
+GEMINI_EXTRACT_MODEL=
+GEMINI_EPHEMERAL_URL=
+PGVECTOR_ENABLED=
+OPENAI_API_KEY=
+OPENAI_REALTIME_MODEL=
+LIVEKIT_URL=
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+LIVEKIT_AGENTS_API_KEY=
+GOOGLE_APPLICATION_CREDENTIALS=
+DEEPGRAM_API_KEY=
+SARVAM_API_KEY=
+ELEVENLABS_API_KEY=
+ELEVENLABS_VOICE_ID=
+SERP_API_KEY=
+BRAVE_API_KEY=
+APIFY_TOKEN=
+YTDLP_COOKIES_B64=
+MODERATION_API_KEY=
+
+# ── Background jobs / queues ───────────────────────────────────────────────
+TRIGGER_SECRET_KEY=
+TRIGGER_API_URL=
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+POWERSYNC_TOKEN=
+
+# ── Billing / commerce ────────────────────────────────────────────────────
+REVENUECAT_WEBHOOK_SECRET=
+REVENUECAT_WEBHOOK_AUTH=
+REVENUECAT_API_KEY=
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+RAZORPAY_PLAN_PRO_MONTHLY=
+RAZORPAY_PLAN_PRO_YEARLY=
+RAZORPAY_PLAN_AI_PRO_PLUS_MONTHLY=
+RAZORPAY_PLAN_AI_PRO_PLUS_YEARLY=
+RAZORPAY_PLAN_TEAM_MONTHLY=
+RAZORPAY_PLAN_TEAM_YEARLY=
+ONDC_SUBSCRIBER_ID=
+ONDC_SIGNING_PRIVATE_KEY=
+ONDC_REGISTRY_LOOKUP_URL=
+ONDC_WEBHOOK_SECRET=
+GROCERY_DATA_API_KEY=
+CHOPLY_GSTIN=
+CHOPLY_SELLER_STATE=
+
+# ── Email / observability ─────────────────────────────────────────────────
+RESEND_API_KEY=
+SENTRY_DSN=
+POSTHOG_HOST=
+POSTHOG_SERVER_KEY=
+OTEL_EXPORTER_OTLP_ENDPOINT=

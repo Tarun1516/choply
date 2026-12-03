@@ -1,0 +1,309 @@
+<title>Choply UI Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#FBF8F4; --surface:#FFFDF9; --muted:#F4EDE4; --hairline:#E4D9CD;
+  --fg:#201B17; --fg2:#6E6158;
+  --ink:#170249; --saffron:#E85D04; --teal:#0F766E;
+  --good:#177A43; --warn:#B4680C; --bad:#B93A2C;
+  --good-soft:#E0F2E8; --warn-soft:#F9EBD5; --bad-soft:#F9DDD9;
+  --display:"Fraunces",ui-serif,Georgia,serif;
+  --body:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16110C; --surface:#241C14; --muted:#30261B; --hairline:#443629;
+  --fg:#F3EBE1; --fg2:#B9A995;
+  --ink:#B7A6F0; --saffron:#F58F3E; --teal:#38D4BE;
+  --good:#6FD39A; --warn:#F2B25E; --bad:#F19A8C;
+  --good-soft:#0D2C1B; --warn-soft:#3A2605; --bad-soft:#3A100C;
+  color-scheme: dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#16110C; --surface:#241C14; --muted:#30261B; --hairline:#443629;
+  --fg:#F3EBE1; --fg2:#B9A995;
+  --ink:#B7A6F0; --saffron:#F58F3E; --teal:#38D4BE;
+  --good:#6FD39A; --warn:#F2B25E; --bad:#F19A8C;
+  --good-soft:#0D2C1B; --warn-soft:#3A2605; --bad-soft:#3A100C;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:var(--body); font-size:16px; line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1040px;margin:0 auto;padding-block:56px 96px}
+h1,h2,h3{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.04;letter-spacing:-.02em}
+h2{font-size:clamp(1.35rem,2.6vw,1.85rem);line-height:1.15;letter-spacing:-.01em}
+h3{font-size:1.06rem;line-height:1.3;letter-spacing:0}
+p{margin:0}
+a{color:inherit}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;color:var(--fg2);text-transform:lowercase}
+.lede{font-size:clamp(1rem,1.8vw,1.16rem);color:var(--fg2);max-width:62ch;line-height:1.55}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* hero */
+header.hero{border-bottom:1px solid var(--hairline);padding-bottom:40px;margin-bottom:8px}
+.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:end}
+@media(max-width:760px){.hero-grid{grid-template-columns:1fr;gap:28px}}
+.grade{display:flex;flex-direction:column;gap:6px}
+.grade .n{font-family:var(--display);font-size:clamp(4.6rem,15vw,8rem);line-height:.82;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.grade .lab{font-family:var(--mono);font-size:.78rem;color:var(--fg2)}
+.band{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.75rem;padding:5px 10px;border-radius:999px;border:1px solid currentColor;width:max-content}
+.band.b-warn{color:var(--warn);background:var(--warn-soft)}
+.band.b-bad{color:var(--bad);background:var(--bad-soft)}
+
+/* verdict bar */
+.verdict{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--hairline);border:1px solid var(--hairline);border-radius:14px;overflow:hidden;margin-block:40px 8px}
+.verdict div{background:var(--surface);padding:16px 18px}
+.verdict .k{font-family:var(--mono);font-size:.68rem;color:var(--fg2);letter-spacing:.04em}
+.verdict .v{font-size:1.25rem;font-weight:600;margin-top:2px}
+@media(max-width:620px){.verdict{grid-template-columns:1fr 1fr}}
+
+/* scoring table */
+section{margin-top:56px;scroll-margin-top:24px}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:1px solid var(--hairline);padding-bottom:12px;margin-bottom:22px}
+.sec-head .num{font-family:var(--mono);font-size:.74rem;color:var(--fg2)}
+.pillars{display:grid;gap:0;border:1px solid var(--hairline);border-radius:14px;overflow:hidden;background:var(--surface)}
+.pillar{display:grid;grid-template-columns:140px 1fr 76px;gap:16px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--hairline)}
+.pillar:last-child{border-bottom:0}
+.pillar .name{font-weight:500}
+.pillar .bar{height:8px;background:var(--muted);border-radius:4px;overflow:hidden}
+.pillar .fill{height:100%;border-radius:4px}
+.pillar .score{text-align:right;font-family:var(--mono);font-size:.95rem;font-variant-numeric:tabular-nums}
+.pillar.total{background:var(--muted);font-weight:600}
+@media(max-width:600px){.pillar{grid-template-columns:1fr 60px;gap:8px}.pillar .bar{grid-column:1/-1;order:3}}
+
+.findings{display:flex;flex-direction:column;gap:0;border:1px solid var(--hairline);border-radius:14px;overflow:hidden;background:var(--surface)}
+.finding{display:grid;grid-template-columns:88px 1fr;gap:18px;padding:16px 18px;border-bottom:1px solid var(--hairline)}
+.finding:last-child{border-bottom:0}
+.sev{font-family:var(--mono);font-size:.66rem;letter-spacing:.05em;padding:3px 7px;border-radius:6px;height:max-content;width:max-content}
+.sev.crit{background:var(--bad);color:#fff}
+.sev.major{background:var(--warn);color:#fff}
+.sev.minor{background:var(--muted);color:var(--fg2);border:1px solid var(--hairline)}
+.finding h3{margin-bottom:4px}
+.finding .where{font-family:var(--mono);font-size:.74rem;color:var(--fg2);word-break:break-word}
+.finding .fix{margin-top:8px;color:var(--fg2);font-size:.93rem}
+.finding .fix b{color:var(--fg);font-weight:500}
+@media(max-width:560px){.finding{grid-template-columns:1fr;gap:8px}}
+
+table{width:100%;border-collapse:collapse;font-size:.9rem;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;overflow:hidden}
+.tablewrap{overflow-x:auto;border-radius:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--hairline)}
+th{font-family:var(--mono);font-size:.7rem;font-weight:500;color:var(--fg2);letter-spacing:.03em;background:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.pass{color:var(--good);font-family:var(--mono);font-size:.8rem}
+.fail{color:var(--bad);font-family:var(--mono);font-size:.8rem;font-weight:500}
+.large{color:var(--warn);font-family:var(--mono);font-size:.8rem}
+
+.fixlist{display:flex;flex-direction:column;gap:12px;counter-reset:f}
+.fixitem{display:grid;grid-template-columns:36px 1fr;gap:14px;padding:16px;background:var(--surface);border:1px solid var(--hairline);border-radius:12px}
+.fixitem .idx{font-family:var(--mono);font-size:.8rem;color:var(--fg2);padding-top:2px}
+.fixitem h3{font-family:var(--body);font-size:.98rem;font-weight:600;margin-bottom:4px}
+.fixitem p{color:var(--fg2);font-size:.92rem}
+.fixitem code{font-family:var(--mono);font-size:.84em;background:var(--muted);padding:1px 5px;border-radius:4px}
+
+.note{border-left:2px solid var(--teal);background:var(--surface);padding:14px 18px;border-radius:0 10px 10px 0;color:var(--fg2);font-size:.92rem;margin-top:20px}
+.note b{color:var(--fg)}
+
+.signature{margin-top:64px;padding-top:28px;border-top:1px solid var(--hairline);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;color:var(--fg2);font-family:var(--mono);font-size:.74rem}
+@media print{.wrap{padding-block:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <span class="eyebrow">design review · choply mobile · 30 Nov 2026</span>
+  <div class="hero-grid" style="margin-top:20px">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h1>Your design system is good. Your screens don't use it.</h1>
+      <p class="lede">A static audit of 76 screens and 40 components against <b>The Cook's Ledger</b>. The tokens, type scale and primitives are among the strongest parts of the codebase — yet the dock, the chips and the inputs each re-invent them, and dark mode breaks in the chrome.</p>
+      <span class="band b-warn">Grade: C+ · 71 / 100</span>
+    </div>
+    <div class="grade">
+      <span class="n">71</span>
+      <span class="lab">weighted score / 100<br>±4 heuristic, not a human review</span>
+    </div>
+  </div>
+</header>
+
+<div class="verdict">
+  <div><div class="k">screens</div><div class="v">76</div></div>
+  <div><div class="k">components</div><div class="v">40</div></div>
+  <div><div class="k">blockers</div><div class="v" style="color:var(--bad)">6</div></div>
+  <div><div class="k">majors</div><div class="v" style="color:var(--warn)">24</div></div>
+</div>
+
+<section id="score">
+  <div class="sec-head"><h2>The score, by pillar</h2><span class="num">weights from the review brief</span></div>
+  <div class="pillars">
+    <div class="pillar"><span class="name">Spacing &amp; grid</span><span class="bar"><span class="fill" style="width:88%;background:var(--good)"></span></span><span class="score">88</span></div>
+    <div class="pillar"><span class="name">Colour &amp; theme</span><span class="bar"><span class="fill" style="width:58%;background:var(--bad)"></span></span><span class="score">58</span></div>
+    <div class="pillar"><span class="name">Typography</span><span class="bar"><span class="fill" style="width:64%;background:var(--warn)"></span></span><span class="score">64</span></div>
+    <div class="pillar"><span class="name">Icons &amp; imagery</span><span class="bar"><span class="fill" style="width:76%;background:var(--warn)"></span></span><span class="score">76</span></div>
+    <div class="pillar"><span class="name">Copy</span><span class="bar"><span class="fill" style="width:52%;background:var(--bad)"></span></span><span class="score">52</span></div>
+    <div class="pillar"><span class="name">Layout &amp; placement</span><span class="bar"><span class="fill" style="width:68%;background:var(--warn)"></span></span><span class="score">68</span></div>
+    <div class="pillar"><span class="name">Details &amp; motion</span><span class="bar"><span class="fill" style="width:84%;background:var(--good)"></span></span><span class="score">84</span></div>
+    <div class="pillar total"><span class="name">Weighted total</span><span class="bar"><span class="fill" style="width:71%;background:var(--ink)"></span></span><span class="score">71</span></div>
+  </div>
+  <div class="note"><b>What 71 means.</b> A 90+ screen would need only polish. 71 says the <i>system</i> is sound but the <i>discipline</i> isn't: the same visual idea is implemented 3–4 different ways, and two of them (chips, toggles) are dead. Fix the six blockers and the adoption gaps and this realistically lands at 86–88.</div>
+</section>
+
+<section id="blockers">
+  <div class="sec-head"><h2>The six blockers</h2><span class="num">fix before any screenshot ships</span></div>
+  <div class="findings">
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>Dark-mode chrome is invisible</h3>
+        <p class="where">app/(tabs)/_layout.tsx:32,50 · components/ChoplyTopBar.tsx:21</p>
+        <p>The dock and top bar hard-code <span class="mono">palette.ink #170249</span> for active icons regardless of theme. Against the dark stage <span class="mono">#16110C</span> that is <b>1.02 : 1</b> — effectively black on black.</p>
+        <p class="fix"><b>Fix:</b> active colour = <span class="mono">theme.mode==='dark' ? theme.primary (inkBright) : palette.ink</span>. Ink black is the light-mode lead; the light-ink token already exists.</p>
+      </div>
+    </div>
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>The app ships 16 locales; the two most-used screens are English-only</h3>
+        <p class="where">app/(tabs)/home.tsx · app/(tabs)/pantry.tsx · app/partner/setup.tsx</p>
+        <p><b>255 hard-coded English strings across 54 files.</b> Home imports no translator at all; pantry renders <span class="mono">"Items"</span>, <span class="mono">"Add item"</span> raw. Across all 36 locale files, <b>15,189 of 50,820 values are byte-identical to English</b> — 30% untranslated.</p>
+        <p class="fix"><b>Fix:</b> route these through <span class="mono">t()</span> first (Home, Pantry, Partner Setup), then batch the remainder by frequency.</p>
+      </div>
+    </div>
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>Five inputs render black text on a near-black surface</h3>
+        <p class="where">app/workspaces/[id]/index.tsx:154,186 · app/workspaces/index.tsx:162,175 · app/workspaces/[id]/roles.tsx:42,43</p>
+        <p>These <span class="mono">TextInput</span>s omit <span class="mono">color</span>, so typed text falls back to platform black on <span class="mono">theme.surface #241C14</span>. Unreadable in dark mode. Verified: the same files' other inputs already pass <span class="mono">color: theme.text</span> correctly.</p>
+        <p class="fix"><b>Fix:</b> add <span class="mono">color: theme.text</span> and <span class="mono">placeholderTextColor: theme.textSecondary</span>, or use the existing <span class="mono">&lt;Input&gt;</span> primitive (it already does both).</p>
+      </div>
+    </div>
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>Double status-bar inset on all 13 top-bar screens</h3>
+        <p class="where">components/ui.tsx:21 · components/ChoplyTopBar.tsx:31 · app/(tabs)/library.tsx:141–144</p>
+        <p><span class="mono">Screen</span> pads <span class="mono">Math.max(insets.top,12)</span>, then <span class="mono">ChoplyTopBar</span> — rendered <i>inside</i> Screen — pads it again. Every screen with a top bar sits ~44–47px low on notched devices.</p>
+        <p class="fix"><b>Fix:</b> give <span class="mono">Screen</span> a <span class="mono">topInset={false}</span> prop and pass it when a <span class="mono">ChoplyTopBar</span> is the first child.</p>
+      </div>
+    </div>
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>The design-system primitives are dead code</h3>
+        <p class="where">components/Chip.tsx · components/Toggle.tsx · components/SegmentedControl.tsx · components/Skeleton.tsx</p>
+        <p>Usages in screens: <b>Chip 0 · Toggle 0 · SegmentedControl 0 · Skeleton 0</b>. Instead there are <b>25 inline selected chips</b> (each with different selected colours), 9 raw <span class="mono">&lt;Switch&gt;</span>es, and 23 screens using spinners where a skeleton belongs.</p>
+        <p class="fix"><b>Fix:</b> adopt them, or delete them. Two systems claiming authority is the root of the next five findings.</p>
+      </div>
+    </div>
+    <div class="finding">
+      <span class="sev crit">BLOCKER</span>
+      <div>
+        <h3>The dock is 340px wide, fixed</h3>
+        <p class="where">app/(tabs)/_layout.tsx:224</p>
+        <p>DESIGN.md pins 340×60, but the narrowest common device is 320pt: the dock overflows by 20px and its outer tabs clip. This is the most-used control in the app.</p>
+        <p class="fix"><b>Fix:</b> <span class="mono">width: min(340, Dimensions.get('window').width - 32)</span>. Keeps the brand geometry on every modern phone, degrades cleanly on SE-class devices.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contrast">
+  <div class="sec-head"><h2>Where the palette fails WCAG</h2><span class="num">computed, not estimated</span></div>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Token pair</th><th>Mode</th><th style="text-align:right">Ratio</th><th>Body 4.5</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">onSecondary</span> white / saffron <span class="mono">#E85D04</span></td><td>light</td><td class="n">3.50</td><td class="large">large text only</td></tr>
+      <tr><td><span class="mono">secondaryText</span> saffron pressed on bg</td><td>light</td><td class="n">4.75</td><td class="pass">pass</td></tr>
+      <tr><td>saffron used as text colour</td><td>light</td><td class="n">3.31</td><td class="fail">fail</td></tr>
+      <tr><td><span class="mono">warning</span> ghee <span class="mono">#B4680C</span> as text</td><td>light</td><td class="n">4.03</td><td class="fail">fail</td></tr>
+      <tr><td>ghee as text on dark stage</td><td>dark</td><td class="n">4.40</td><td class="fail">fail (marginal)</td></tr>
+      <tr><td>dock active ink <span class="mono">#170249</span> on dark glass</td><td>dark</td><td class="n">1.02</td><td class="fail">fail — invisible</td></tr>
+      <tr><td>dock inactive icon (light, 36% ink)</td><td>light</td><td class="n">2.38</td><td class="fail">below 3.0 UI</td></tr>
+      <tr><td>error <span class="mono">#B93A2C</span> on dark surface</td><td>dark</td><td class="n">2.96</td><td class="fail">fail</td></tr>
+      <tr><td><span class="mono">text</span> / <span class="mono">bg</span></td><td>both</td><td class="n">16.1 / 15.9</td><td class="pass">pass</td></tr>
+      <tr><td><span class="mono">textSecondary</span> / <span class="mono">bg</span></td><td>both</td><td class="n">5.6 / 8.2</td><td class="pass">pass</td></tr>
+      <tr><td><span class="mono">onAi</span> / <span class="mono">ai</span> teal</td><td>both</td><td class="n">5.5 / 10.1</td><td class="pass">pass</td></tr>
+      <tr><td><span class="mono">border</span> vs <span class="mono">bg</span> (1.31 / 1.61)</td><td>both</td><td class="n">1.3 / 1.6</td><td class="large">AA exception — hairline intent</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="note">The body and secondary text ramps are excellent (5.6–16:1). The failures cluster in two places: <b>saffron carrying white text</b> at 15px, and <b>dark-mode chrome</b> that pins the deep-ink brand colour onto a near-black stage. Saffron is fine as a large fill or a border; it needs <span class="mono">#BB4D00</span> whenever it carries body-size text, and the dock should use the existing <span class="mono">inkBright</span> in dark.</div>
+</section>
+
+<section id="practices">
+  <div class="sec-head"><h2>System drift, counted</h2><span class="num">static scan · 144 files</span></div>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Measure</th><th style="text-align:right">Count</th><th>Read</th></tr></thead>
+    <tbody>
+      <tr><td>Hard-coded hex / rgba outside tokens</td><td class="n">21</td><td>most are the ink brand hex in SVG defaults — acceptable, but duplicated</td></tr>
+      <tr><td>Off-grid spacing literals</td><td class="n">85 / 1389</td><td class="pass">6.1% — the grid is genuinely held</td></tr>
+      <tr><td><span class="mono">fontWeight '700'</span> overrides</td><td class="n">111</td><td>scale caps at 600; one per file across 44 files</td></tr>
+      <tr><td><span class="mono">fontWeight '800'</span></td><td class="n">1</td><td>AppLogo — violates the stated anti-goal</td></tr>
+      <tr><td>Raw radii not in the token set</td><td class="n">~40 values</td><td>5/6/11/18/18.5/22/24/30/44/48/110/130 all appear</td></tr>
+      <tr><td><span class="mono">borderRadius: 12</span> (not a token)</td><td class="n">178</td><td>cards should be 14, inputs 10/12 — 12 is a fifth radius</td></tr>
+      <tr><td>Pressables without pressed feedback</td><td class="n">328 / 360</td><td class="fail">only 9% implement DESIGN.md's 0.97 press</td></tr>
+      <tr><td>Inline <span class="mono">theme.surface</span> card surfaces</td><td class="n">260</td><td>vs 12 files importing <span class="mono">&lt;Card&gt;</span></td></tr>
+      <tr><td>Inline buttons (<span class="mono">bg: theme.primary</span>)</td><td class="n">40</td><td>vs 14 screens using <span class="mono">&lt;Button&gt;</span></td></tr>
+      <tr><td><span class="mono">textTransform</span> / uppercase kickers</td><td class="n">5</td><td>DESIGN.md forbids tracked uppercase labels</td></tr>
+      <tr><td>Emoji in UI (✓ ✕ glyphs)</td><td class="n">3</td><td>mild; replace with the icon set</td></tr>
+      <tr><td>Gradients</td><td class="n">1</td><td><span class="mono">RecipeCard</span> photo scrim — legitimate (one neutral, over a photo)</td></tr>
+      <tr><td>Looping animations</td><td class="n">1</td><td><span class="mono">Skeleton</span> pulse — but Skeleton is never used</td></tr>
+      <tr><td>Icon sizes in use</td><td class="n">13 sizes</td><td>12–46px; stroke 1.5 / 2 / 2.2 / 2.5</td></tr>
+      <tr><td>Saffron moments per screen</td><td class="n">≤1</td><td class="pass">rule is respected — 2 screens, 2 uses</td></tr>
+      <tr><td>Teal (<span class="mono">theme.ai</span>) outside AI surfaces</td><td class="n">25</td><td class="fail">DESIGN.md: teal marks AI presence <i>only</i></td></tr>
+      <tr><td><span class="mono">marginLeft/Right</span> (breaks RTL)</td><td class="n">8</td><td>the app otherwise uses logical props + forces RTL</td></tr>
+      <tr><td>Hard-coded text colour, dock inactive</td><td class="n">2 rgba</td><td>should be tokens</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="good">
+  <div class="sec-head"><h2>What's genuinely strong</h2><span class="num">credit where due</span></div>
+  <div class="findings">
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>A real token architecture</h3><p>A single semantic layer (<span class="mono">light</span>/<span class="mono">dark</span>) with three text roles and one lead accent. Screens almost never hard-code colour. That is the hardest part of a design system and it's done.</p></div></div>
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>The 4pt grid actually holds</h3><p>6.1% of spacing literals are off-grid — unusually disciplined. The drift is clustered (calendar 14/7, chip paddings 7), not systemic.</p></div></div>
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>Accessibility is not an afterthought</h3><p>317 a11y labels for 360 pressables, 296 roles, 51 state announcements, and a real high-contrast / reduce-motion preference layer.</p></div></div>
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>RTL is wired, not promised</h3><p>Zero physical margins in the main flows (8 exceptions), <span class="mono">applyRtlLayout()</span> on hydrate, and one screen that documents the logical-property reasoning.</p></div></div>
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>The motion budget is clean</h3><p>One looping animation in the whole app. No glows, no floating cards, no gradient CTAs. The anti-slop rules in DESIGN.md are largely honoured.</p></div></div>
+    <div class="finding"><span class="sev minor">KEEP</span><div><h3>Empty states use the real illustration set</h3><p>8 screens route through <span class="mono">&lt;EmptyState&gt;</span> with hand-drawn assets — the app has a visual world, not placeholders.</p></div></div>
+  </div>
+</section>
+
+<section id="fixes">
+  <div class="sec-head"><h2>The shortest path to 86+</h2><span class="num">in order of leverage</span></div>
+  <div class="fixlist">
+    <div class="fixitem"><span class="idx">01</span><div><h3>Fix dark mode in 3 files</h3><p>Dock active colour, top-bar icon colour, and the five uncoloured inputs. Roughly 20 lines. Lifts Colour 58→78 and is the difference between "broken in night mode" and shippable.</p></div></div>
+    <div class="fixitem"><span class="idx">02</span><div><h3>Pick one chip, one toggle, one card</h3><p>Delete the 25 inline chips and 9 raw switches; adopt <span class="mono">Chip</span>, <span class="mono">Toggle</span>, <span class="mono">Card</span>. This single change removes the largest source of visual inconsistency in the app.</p></div></div>
+    <div class="fixitem"><span class="idx">03</span><div><h3>Collapse five radii into two</h3><p>178 uses of <span class="mono">12</span> should be <span class="mono">14</span> (cards) or <span class="mono">10</span> (controls). Delete 22, 24, 30, 44, 48 from screen code.</p></div></div>
+    <div class="fixitem"><span class="idx">04</span><div><h3>Localise the top three screens</h3><p>Home, Pantry, Partner Setup carry the most visible English. A batch i18n pass there cuts the 255-string backlog meaningfully and unblocks real users in 16 locales.</p></div></div>
+    <div class="fixitem"><span class="idx">05</span><div><h3>Fix the dock width</h3><p><span class="mono">min(340, width - 32)</span>. Small change, protects the app's primary navigation on every device.</p></div></div>
+    <div class="fixitem"><span class="idx">06</span><div><h3>Give pressables a pressed state</h3><p>328 of 360 have none. The <span class="mono">Button</span> and <span class="mono">Tag</span> primitives already implement 0.97 scale + opacity — routing pressables through them fixes it wholesale.</p></div></div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="sec-head"><h2>How this was measured</h2><span class="num">read this before trusting the number</span></div>
+  <p class="lede" style="max-width:80ch">Static analysis across all 76 screens and 40 shared components: token usage, WCAG contrast computed from the actual token values, grid compliance, primitive adoption, locale coverage and accessibility. The <b>71</b> is a heuristic weighted average — not a human visual review. A real device pass would likely move it ±4, mostly on layout rhythm that static analysis can't see.</p>
+  <div class="note"><b>Limits I want to be straight about.</b> I could not render the app — the web build in <span class="mono">dist/</span> is one day stale and no browser was connected for screenshots, so placement judgments come from layout code, not pixels. "Elaya", the second skill you named, does not exist on this machine; I used <b>unslop</b> plus <b>frontend-design</b> as the design authorities. Per-screen quotes in the community/workspace partition come from one completed specialist review; the other partitions were stopped after running long, and their evidence was re-derived from the scans above. Findings marked with a file:line were verified against source by me.</div>
+</section>
+
+<footer class="signature">
+  <span>choply · design review · 2026-11-30</span>
+  <span>sources: app/**, components/**, lib/theme/**, packages/shared/i18n/**</span>
+</footer>
+</div>

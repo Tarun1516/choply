@@ -2,6 +2,7 @@
 // + "Cooked it" post-cook flow (FR-5.4): mark cooked → one-tap pantry decrement.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ActivityIndicator, Alert, ScrollView, TextInput, Modal } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -195,175 +196,178 @@ export default function CalendarEntryScreen() {
   if (!entry) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={theme.primary} /></View>;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{entry.recipeTitle ?? slotLabel(entry.slot)} · {entry.date}</AppText>
-      <AppText style={{ color: theme.textSecondary }}>{slotLabel(entry.slot)} · {entry.servings} {t('calendar.servings')}</AppText>
+    <View style={{ flex: 1 }}>
+      <ChoplyTopBar />
+      <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
+        <AppText style={{ ...typeScale.title, color: theme.text }}>{entry.recipeTitle ?? slotLabel(entry.slot)} · {entry.date}</AppText>
+        <AppText style={{ color: theme.textSecondary }}>{slotLabel(entry.slot)} · {entry.servings} {t('calendar.servings')}</AppText>
 
-      {/* FR-5.5 serving-aware scaling on existing entries */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.servingsLabel')}</AppText>
-        <Pressable
-          onPress={() => void saveServings((servingsDraft ?? entry.servings) - 1)}
-          accessibilityRole="button"
-          accessibilityLabel="fewer servings"
-          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
-        >
-          <AppText style={{ fontWeight: '700', color: theme.text }}>−</AppText>
-        </Pressable>
-        <AppText style={{ fontWeight: '700', minWidth: 24, textAlign: 'center', color: theme.text }}>{servingsDraft ?? entry.servings}</AppText>
-        <Pressable
-          onPress={() => void saveServings((servingsDraft ?? entry.servings) + 1)}
-          accessibilityRole="button"
-          accessibilityLabel="more servings"
-          style={{ borderRadius: 999, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
-        >
-          <AppText style={{ fontWeight: '700', color: theme.text }}>+</AppText>
-        </Pressable>
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.inventoryFlags')}</AppText>
-        {check?.flags?.length ? (
-          <>
-            {check.flags.map((f) => (
-              <View key={f.ingredientName} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error + '18' : theme.warning + '22', borderWidth: 1, borderColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error : theme.warning }}>
-                <AppText style={{ fontWeight: '600', color: theme.text }}>{f.ingredientName}</AppText>
-                <AppText style={{ color: f.kind === 'missing' ? theme.error : f.kind === 'expired' ? theme.error : theme.warningText }}>{f.kind}</AppText>
-              </View>
-            ))}
-            <Pressable onPress={addToShopping} style={{ padding: 12, borderRadius: 999, alignItems: 'center', backgroundColor: theme.ai }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</AppText>
-            </Pressable>
-          </>
-        ) : (
-          <AppText style={{ color: theme.success }}>{t('calendar.allIngredientsFresh')}</AppText>
-        )}
-      </View>
-
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.remindersLabel')}</AppText>
-        {reminders.data.length === 0 ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.noRemindersSet')}</AppText>
-        ) : (
-          reminders.data.map((r) => (
-            <View key={r.offsetMinutes} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
-              <AppText style={{ color: theme.text }}>{r.offsetMinutes >= 12 * 60 ? t('calendar.dayOf0800') : t('calendar.minBefore', { count: r.offsetMinutes })}</AppText>
-              <Pressable onPress={() => removeReminder(r.offsetMinutes)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
-                <AppText style={{ color: theme.error }}>{t('calendar.remove')}</AppText>
-              </Pressable>
-            </View>
-          ))
-        )}
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <TextInput
-            value={newOffset}
-            onChangeText={setNewOffset}
-            keyboardType="number-pad"
-            placeholder={t('calendar.minutesBeforePlaceholder')}
-            placeholderTextColor={theme.textSecondary}
-            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.surface }}
-          />
-          <Pressable onPress={addReminder} disabled={saving} style={{ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: theme.primary }}>
-            <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</AppText>
+        {/* FR-5.5 serving-aware scaling on existing entries */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.servingsLabel')}</AppText>
+          <Pressable
+            onPress={() => void saveServings((servingsDraft ?? entry.servings) - 1)}
+            accessibilityRole="button"
+            accessibilityLabel="fewer servings"
+            style={{ borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
+          >
+            <AppText style={{ fontWeight: '600', color: theme.text }}>−</AppText>
+          </Pressable>
+          <AppText style={{ fontWeight: '600', minWidth: 24, textAlign: 'center', color: theme.text }}>{servingsDraft ?? entry.servings}</AppText>
+          <Pressable
+            onPress={() => void saveServings((servingsDraft ?? entry.servings) + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="more servings"
+            style={{ borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg, paddingHorizontal: 12, paddingVertical: 8 }}
+          >
+            <AppText style={{ fontWeight: '600', color: theme.text }}>+</AppText>
           </Pressable>
         </View>
-      </View>
 
-      {/* FR-5.1 — notes per slot. */}
-      <View style={{ gap: 8 }}>
-        <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.notesLabel')}</AppText>
-        <TextInput
-          value={notesDraft}
-          onChangeText={setNotesDraft}
-          placeholder={t('calendar.notesPlaceholder')}
-          placeholderTextColor={theme.textSecondary}
-          multiline
-          accessibilityLabel={t('calendar.notesLabel')}
-          style={{ minHeight: 64, textAlignVertical: 'top', borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surface }}
-        />
-        <Pressable onPress={() => void saveNotes()} disabled={savingNotes} style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}>
-          <AppText style={{ color: theme.text, fontWeight: '600' }}>{savingNotes ? t('common.saving') : t('common.save')}</AppText>
-        </Pressable>
-      </View>
+        <View style={{ gap: 8 }}>
+          <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.inventoryFlags')}</AppText>
+          {check?.flags?.length ? (
+            <>
+              {check.flags.map((f) => (
+                <View key={f.ingredientName} style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderRadius: 10, backgroundColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error + '18' : theme.warning + '22', borderWidth: 1, borderColor: f.kind === 'missing' || f.kind === 'expired' ? theme.error : theme.warning }}>
+                  <AppText style={{ fontWeight: '600', color: theme.text }}>{f.ingredientName}</AppText>
+                  <AppText style={{ color: f.kind === 'missing' ? theme.error : f.kind === 'expired' ? theme.error : theme.warningText }}>{f.kind}</AppText>
+                </View>
+              ))}
+              <Pressable onPress={addToShopping} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai }}>
+                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</AppText>
+              </Pressable>
+            </>
+          ) : (
+            <AppText style={{ color: theme.success }}>{t('calendar.allIngredientsFresh')}</AppText>
+          )}
+        </View>
 
-      <Pressable onPress={markCooked} style={{ padding: 12, borderRadius: 999, alignItems: 'center', backgroundColor: theme.primary }}>
-        <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('calendar.iCookedThisToday')}</AppText>
-      </Pressable>
-
-      {/* FR-5.1 — move to another date/slot, or remove the plan. */}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Pressable
-          onPress={() => setMoveOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('calendar.moveEntry')}
-          style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
-        >
-          <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('calendar.moveEntry')}</AppText>
-        </Pressable>
-        <Pressable
-          onPress={doDelete}
-          accessibilityRole="button"
-          accessibilityLabel={t('calendar.deleteEntry')}
-          style={{ flex: 1, padding: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
-        >
-          <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('calendar.deleteEntry')}</AppText>
-        </Pressable>
-      </View>
-
-      <Pressable onPress={() => router.back()} style={{ padding: 12, alignItems: 'center' }}>
-        <AppText style={{ color: theme.textSecondary }}>{t('common.back')}</AppText>
-      </Pressable>
-
-      <Modal visible={moveOpen} transparent animationType="slide" onRequestClose={() => setMoveOpen(false)}>
-        <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setMoveOpen(false)}>
-          <Pressable
-            style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: theme.border }}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <AppText style={{ ...typeScale.title, color: theme.text }}>{t('calendar.moveEntry')}</AppText>
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.moveDateLabel')}</AppText>
+        <View style={{ gap: 8 }}>
+          <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.remindersLabel')}</AppText>
+          {reminders.data.length === 0 ? (
+            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.noRemindersSet')}</AppText>
+          ) : (
+            reminders.data.map((r) => (
+              <View key={r.offsetMinutes} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}>
+                <AppText style={{ color: theme.text }}>{r.offsetMinutes >= 12 * 60 ? t('calendar.dayOf0800') : t('calendar.minBefore', { count: r.offsetMinutes })}</AppText>
+                <Pressable onPress={() => removeReminder(r.offsetMinutes)} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+                  <AppText style={{ color: theme.error }}>{t('calendar.remove')}</AppText>
+                </Pressable>
+              </View>
+            ))
+          )}
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <TextInput
-              value={moveDate}
-              onChangeText={setMoveDate}
-              placeholder="YYYY-MM-DD"
+              value={newOffset}
+              onChangeText={setNewOffset}
+              keyboardType="number-pad"
+              placeholder={t('calendar.minutesBeforePlaceholder')}
               placeholderTextColor={theme.textSecondary}
-              accessibilityLabel={t('calendar.moveDateLabel')}
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.bg }}
+              style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.surface }}
             />
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.slotLabel')}</AppText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {SLOT_KEYS.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setMoveSlot(s)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: moveSlot === s }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: moveSlot === s ? theme.primary : theme.border, backgroundColor: moveSlot === s ? theme.primarySoft : theme.bg }}
-                >
-                  <AppText style={{ color: moveSlot === s ? theme.primary : theme.textSecondary, fontWeight: '600' }}>{slotLabel(s)}</AppText>
-                </Pressable>
-              ))}
-            </View>
-            <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.moveScopeLabel')}</AppText>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['this', 'following', 'all'] as const).map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setMoveScope(s)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: moveScope === s }}
-                  style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: moveScope === s ? theme.ai : theme.border, backgroundColor: moveScope === s ? theme.aiSoft : theme.bg, alignItems: 'center' }}
-                >
-                  <AppText style={{ color: moveScope === s ? theme.ai : theme.textSecondary, fontWeight: '600' }}>{t(`calendar.scope.${s}` as Parameters<typeof t>[0])}</AppText>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable onPress={() => void doMove()} disabled={moving || !moveDate} style={{ padding: 14, borderRadius: 12, alignItems: 'center', backgroundColor: moving ? theme.surfaceMuted : theme.primary, opacity: moveDate ? 1 : 0.5 }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{moving ? t('common.saving') : t('calendar.moveConfirm')}</AppText>
+            <Pressable onPress={addReminder} disabled={saving} style={{ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: theme.primary }}>
+              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</AppText>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* FR-5.1 — notes per slot. */}
+        <View style={{ gap: 8 }}>
+          <AppText style={{ fontWeight: '600', color: theme.text }}>{t('calendar.notesLabel')}</AppText>
+          <TextInput
+            value={notesDraft}
+            onChangeText={setNotesDraft}
+            placeholder={t('calendar.notesPlaceholder')}
+            placeholderTextColor={theme.textSecondary}
+            multiline
+            accessibilityLabel={t('calendar.notesLabel')}
+            style={{ minHeight: 64, textAlignVertical: 'top', borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surface }}
+          />
+          <Pressable onPress={() => void saveNotes()} disabled={savingNotes} style={{ alignSelf: 'flex-start', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}>
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>{savingNotes ? t('common.saving') : t('common.save')}</AppText>
+          </Pressable>
+        </View>
+
+        <Pressable onPress={markCooked} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary }}>
+          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('calendar.iCookedThisToday')}</AppText>
+        </Pressable>
+
+        {/* FR-5.1 — move to another date/slot, or remove the plan. */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            onPress={() => setMoveOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('calendar.moveEntry')}
+            style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
+          >
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('calendar.moveEntry')}</AppText>
+          </Pressable>
+          <Pressable
+            onPress={doDelete}
+            accessibilityRole="button"
+            accessibilityLabel={t('calendar.deleteEntry')}
+            style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.error }}
+          >
+            <AppText style={{ color: theme.error, fontWeight: '600' }}>{t('calendar.deleteEntry')}</AppText>
+          </Pressable>
+        </View>
+
+        <Pressable onPress={() => router.back()} style={{ padding: 12, alignItems: 'center' }}>
+          <AppText style={{ color: theme.textSecondary }}>{t('common.back')}</AppText>
+        </Pressable>
+
+        <Modal visible={moveOpen} transparent animationType="slide" onRequestClose={() => setMoveOpen(false)}>
+          <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setMoveOpen(false)}>
+            <Pressable
+              style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: theme.border }}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <AppText style={{ ...typeScale.title, color: theme.text }}>{t('calendar.moveEntry')}</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.moveDateLabel')}</AppText>
+              <TextInput
+                value={moveDate}
+                onChangeText={setMoveDate}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={theme.textSecondary}
+                accessibilityLabel={t('calendar.moveDateLabel')}
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.bg }}
+              />
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.slotLabel')}</AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {SLOT_KEYS.map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => setMoveSlot(s)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: moveSlot === s }}
+                    style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: moveSlot === s ? theme.primary : theme.border, backgroundColor: moveSlot === s ? theme.primarySoft : theme.bg }}
+                  >
+                    <AppText style={{ color: moveSlot === s ? theme.primary : theme.textSecondary, fontWeight: '600' }}>{slotLabel(s)}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.moveScopeLabel')}</AppText>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['this', 'following', 'all'] as const).map((s) => (
+                  <Pressable
+                    key={s}
+                    onPress={() => setMoveScope(s)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: moveScope === s }}
+                    style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: moveScope === s ? theme.ai : theme.border, backgroundColor: moveScope === s ? theme.aiSoft : theme.bg, alignItems: 'center' }}
+                  >
+                    <AppText style={{ color: moveScope === s ? theme.ai : theme.textSecondary, fontWeight: '600' }}>{t(`calendar.scope.${s}` as Parameters<typeof t>[0])}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable onPress={() => void doMove()} disabled={moving || !moveDate} style={{ padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: moving ? theme.surfaceMuted : theme.primary, opacity: moveDate ? 1 : 0.5 }}>
+                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{moving ? t('common.saving') : t('calendar.moveConfirm')}</AppText>
+              </Pressable>
             </Pressable>
           </Pressable>
-        </Pressable>
-      </Modal>
-    </ScrollView>
+        </Modal>
+      </ScrollView>
+    </View>
   );
 }

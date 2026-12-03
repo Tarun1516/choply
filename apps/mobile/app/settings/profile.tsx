@@ -1,14 +1,26 @@
 // Profile: display name + bio + avatar URL → PATCH /me (FR-12.5 lightweight
 // community profile fields live here too).
+//
+// Presentation: one plate for the three fields, one rule for the photo step, one
+// filled plate for Save. The avatar preview is the only mark on the screen, so
+// the empty-state letter is ink on paper rather than a coloured disc.
 import { useEffect, useState } from 'react';
-import { View, TextInput, Pressable, Alert, ActivityIndicator } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { useSession } from '@/lib/session';
 import { updateMe, uploadAvatar } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
+import { radius, spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import Input from '@/components/Input';
+import ProfileAvatar from '@/components/ProfileAvatar';
+import { Meta, Screen } from '@/components/ui';
+import { typeScale } from '@/lib/theme/type';
+import Reveal from '@/lib/motion/Reveal';
 
 export default function ProfileScreen() {
   const { user, refreshMe } = useSession();
@@ -72,26 +84,93 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={{ flex: 1, padding: 16, gap: 12, backgroundColor: theme.bg }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.profile')}</AppText>
-      <AppText style={{ color: theme.textSecondary }}>{user?.email}</AppText>
-      <TextInput value={displayName} onChangeText={setDisplayName} placeholder={t('settings.displayNamePlaceholder')} placeholderTextColor={theme.textSecondary} style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
-      <TextInput value={bio} onChangeText={setBio} placeholder={t('settings.bioPlaceholder')} placeholderTextColor={theme.textSecondary} multiline maxLength={280} style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, minHeight: 80 }]} />
-      <TextInput value={avatarUrl} onChangeText={setAvatarUrl} placeholder={t('settings.avatarUrlPlaceholder')} placeholderTextColor={theme.textSecondary} autoCapitalize="none" style={[input, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }]} />
-      <Pressable
-        onPress={() => void pickAndUploadAvatar()}
-        disabled={uploading}
-        accessibilityRole="button"
-        accessibilityLabel={t('settings.changePhoto')}
-        style={{ padding: 16, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: theme.primary, minHeight: 44, opacity: uploading ? 0.6 : 1 }}
-      >
-        <AppText style={{ color: theme.primary, fontWeight: '700' }}>{uploading ? t('common.loading') : t('settings.changePhoto')}</AppText>
-      </Pressable>
-      <Pressable onPress={save} disabled={busy} style={{ padding: 16, borderRadius: 12, alignItems: 'center', backgroundColor: theme.primary }}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <AppText style={{ color: theme.onPrimary, fontWeight: '700' }}>{t('common.save')}</AppText>}
-      </Pressable>
-    </View>
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      {/* The account you are actually signed in as, read from the session and
+          /me — not a generic title. This block used to be a stock "users" glyph
+          over the word "Profile", which is why the page read as a mock-up. */}
+      <Reveal>
+        <View style={styles.header}>
+          <ProfileAvatar uri={avatarUrl || user?.avatarUrl || null} size={64} name={user?.displayName ?? user?.email} />
+          <View style={styles.headerCopy}>
+            <AppText variant="title">{user?.displayName ?? t('settings.profile')}</AppText>
+            <View style={styles.identityRow}>
+              {user?.email ? <Meta>{user.email}</Meta> : <Meta>{t('settings.notSignedIn')}</Meta>}
+              {user?.plan ? (
+                <View style={[styles.planChip, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+                  <AppText style={[typeScale.caption, { color: theme.secondaryText }]}>
+                    {user.plan.charAt(0).toUpperCase() + user.plan.slice(1)}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        </View>
+      </Reveal>
+
+      <Reveal index={1}>
+        <Card level={1} style={styles.form}>
+          <Input
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder={t('settings.displayNamePlaceholder')}
+            accessibilityLabel={t('settings.displayNamePlaceholder')}
+          />
+          <Input
+            value={bio}
+            onChangeText={setBio}
+            placeholder={t('settings.bioPlaceholder')}
+            accessibilityLabel={t('settings.bioPlaceholder')}
+            multiline
+            multilineHeight={96}
+            maxLength={280}
+          />
+          <Input
+            value={avatarUrl}
+            onChangeText={setAvatarUrl}
+            placeholder={t('settings.avatarUrlPlaceholder')}
+            accessibilityLabel={t('settings.avatarUrlPlaceholder')}
+            autoCapitalize="none"
+          />
+        </Card>
+      </Reveal>
+
+      <Reveal index={2}>
+        <View style={styles.actions}>
+          <Button
+            label={uploading ? t('common.loading') : t('settings.changePhoto')}
+            variant="outline"
+            loading={uploading}
+            onPress={() => void pickAndUploadAvatar()}
+            disabled={uploading}
+            style={styles.action}
+          />
+          <Button
+            label={t('common.save')}
+            loading={busy}
+            onPress={() => void save()}
+            disabled={busy}
+            style={styles.action}
+          />
+        </View>
+      </Reveal>
+    </Screen>
   );
 }
 
-const input = { borderWidth: 1, borderRadius: 12, padding: 12 };
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  headerCopy: { flex: 1, gap: spacing[1] },
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexWrap: 'wrap' },
+  planChip: {
+    paddingHorizontal: spacing[2], paddingVertical: 2,
+    borderRadius: radius.pill, borderWidth: 1,
+  },
+  avatar: {
+    width: 56, height: 56, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  form: { gap: spacing[3] },
+  actions: { gap: spacing[2] },
+  action: { alignSelf: 'stretch' },
+});

@@ -144,6 +144,17 @@ agentRoutes.post('/:type/runs', idempotency(), validate(createAgentRunSchema), a
 
   const body = c.get('validated') as { input: Record<string, unknown>; voiceTranscript?: string; recipeId?: string };
   const input = { ...body.input, ...(body.recipeId ? { recipeId: body.recipeId } : {}) };
+  // The worker reads agent_runs.input.recipeId on an RLS-exempt service
+  // connection. Without this ownership check any caller could make it read
+  // another tenant's recipe (title leaked back in the tool-call log).
+  const requestedRecipeId = typeof input.recipeId === 'string' ? input.recipeId : null;
+  if (requestedRecipeId) {
+    const owned = await db.query.recipes.findFirst({
+      where: (r, { and, eq }) => and(eq(r.id, requestedRecipeId), eq(r.ownerId, user.id)),
+      columns: { id: true },
+    });
+    if (!owned) throw err.notFound('Recipe not found');
+  }
   const [run] = await db
     .insert(s.agentRuns)
     .values({

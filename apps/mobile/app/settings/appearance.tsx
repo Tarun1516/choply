@@ -1,14 +1,31 @@
 // Appearance settings: theme (light / dark / system) only. Language & units
 // live in settings/language.tsx, the single switcher. All controls are
 // tokens-only via useTheme().
+//
+// Presentation: three options that apply on tap, so they are drawn as a radio
+// row group inside one plate — the tick plus the ink plate on the chosen row is
+// the whole state, and no hue is needed to read it.
 import { useCallback } from 'react';
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
+import { spacing } from '@/lib/theme/tokens';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
+import Card from '@/components/Card';
+import Icon, { type IconName } from '@/components/Icon';
+import { Meta, Screen } from '@/components/ui';
+import MotionPressable from '@/lib/motion/MotionPressable';
+import Reveal from '@/lib/motion/Reveal';
 
 const THEME_OPTIONS: ThemePreference[] = ['light', 'dark', 'system'];
+
+const THEME_ICONS: Record<ThemePreference, IconName> = {
+  light: 'sun',
+  dark: 'moon',
+  system: 'settings',
+};
 
 function themeLabel(opt: ThemePreference): string {
   switch (opt) {
@@ -38,50 +55,53 @@ export default function AppearanceScreen() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 16 }}>
-      <AppText style={{ ...typeScale.title, color: theme.text }}>{t('settings.appearance')}</AppText>
-
-      <Section title={t('settings.appearance')}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {THEME_OPTIONS.map((opt) => (
-            <Pressable
-              key={opt}
-              onPress={() => pickTheme(opt)}
-              disabled={locked}
-              accessibilityRole="button"
-              accessibilityLabel={themeLabel(opt)}
-              accessibilityState={{ selected: themeChoice === opt, disabled: locked }}
-              style={{
-                flex: 1,
-                paddingVertical: 12,
-                borderRadius: 12,
-                alignItems: 'center',
-                opacity: locked ? 0.5 : 1,
-                backgroundColor: themeChoice === opt ? theme.ai : theme.surface,
-                borderWidth: 1,
-                borderColor: themeChoice === opt ? theme.ai : theme.border,
-              }}
-            >
-              <AppText style={{ color: themeChoice === opt ? theme.onAi : theme.text, fontWeight: '600' }}>{themeLabel(opt)}</AppText>
-            </Pressable>
-          ))}
+    <Screen topInset={false}>
+      <ChoplyTopBar />
+      <Reveal>
+        <View style={styles.header}>
+          <AppText variant="display">{t('settings.appearance')}</AppText>
         </View>
-        {locked ? (
-          <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-            {t('settings.themeLockedUntilSignIn')}
-          </AppText>
-        ) : null}
-      </Section>
-    </ScrollView>
+      </Reveal>
+
+      <Reveal index={1}>
+        <Card padded={false} style={locked ? styles.locked : undefined}>
+          {THEME_OPTIONS.map((opt, i) => {
+            const selected = themeChoice === opt;
+            return (
+              <MotionPressable
+                key={opt}
+                onPress={() => pickTheme(opt)}
+                disabled={locked}
+                accessibilityRole="radio"
+                accessibilityLabel={themeLabel(opt)}
+                accessibilityState={{ selected, disabled: locked }}
+                style={[
+                  styles.row,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                  selected && { backgroundColor: theme.surfaceMuted },
+                ]}
+              >
+                <Icon name={THEME_ICONS[opt]} size={20} color={selected ? theme.ink : theme.textSecondary} />
+                <AppText style={[typeScale.bodyLarge, { flex: 1, color: theme.text }]}>{themeLabel(opt)}</AppText>
+                {selected ? <Icon name="check" size={18} color={theme.ink} /> : null}
+              </MotionPressable>
+            );
+          })}
+        </Card>
+      </Reveal>
+
+      {locked ? (
+        <Meta>{t('settings.themeLockedUntilSignIn')}</Meta>
+      ) : null}
+    </Screen>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ gap: 8 }}>
-      <AppText style={{ fontWeight: '700', color: theme.text }}>{title}</AppText>
-      {children}
-    </View>
-  );
-}
+const styles = StyleSheet.create({
+  header: { gap: spacing[1] },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    minHeight: 60, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
+  },
+  locked: { opacity: 0.5 },
+});

@@ -34,15 +34,28 @@ BEGIN
 END
 $$;
 
+
+-- Neon has no legacy `auth` schema. Define the per-request identity helper
+-- here because this migration creates policies before 0007 does. It is
+-- idempotent and returns NULL (deny) when app.user_id is unset.
+create or replace function app_current_user_id()
+returns uuid language plpgsql stable set search_path = public as $$
+begin
+  return nullif(current_setting('app.user_id', true), '')::uuid;
+exception when others then
+  return null;
+end;
+$$;
+
 alter table user_blocks enable row level security;
 
 -- Self-only: blocker can SELECT/INSERT/DELETE their own blocks. The blocked
 -- user has no read access (blocker-list is private).
 drop policy if exists user_blocks_self_select on user_blocks;
-create policy user_blocks_self_select on user_blocks for select using (blocker_id = auth.uid());
+create policy user_blocks_self_select on user_blocks for select using (blocker_id = app_current_user_id());
 
 drop policy if exists user_blocks_self_insert on user_blocks;
-create policy user_blocks_self_insert on user_blocks for insert with check (blocker_id = auth.uid());
+create policy user_blocks_self_insert on user_blocks for insert with check (blocker_id = app_current_user_id());
 
 drop policy if exists user_blocks_self_delete on user_blocks;
-create policy user_blocks_self_delete on user_blocks for delete using (blocker_id = auth.uid());
+create policy user_blocks_self_delete on user_blocks for delete using (blocker_id = app_current_user_id());

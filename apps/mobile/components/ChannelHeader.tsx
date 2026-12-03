@@ -45,7 +45,7 @@ export default function ChannelHeader({
         style={{
           width: 48,
           height: 48,
-          borderRadius: 12,
+          borderRadius: 10,
           backgroundColor: theme.primarySoft,
           alignItems: 'center',
           justifyContent: 'center',

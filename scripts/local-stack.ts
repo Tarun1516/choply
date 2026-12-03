@@ -4,7 +4,7 @@
 // REAL Clerk authentication, and fail-closed placeholders for external services.
 //
 // Usage: pnpm tsx scripts/local-stack.ts
-// Server: http://localhost:8787/v1/health
+// Server: http://localhost:8790/v1/health
 //
 // Configuration comes from the repo-root `.env` (create it from .env.example):
 //   DATABASE_URL  — OPTIONAL. Set it to your Neon pooled string to run against
@@ -21,50 +21,64 @@
 // in apps/mobile/.env) and its session tokens verify here unchanged.
 
 import { createServer } from 'node:http';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLocalKv } from './local-kv';
+import { createLocalMediaBucket } from './local-media';
+import { parseEnv } from './parse-env';
+import { resolveStackEnv } from './stack-env';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const ROOT = resolve(__dirname, '..');
 
-/** Load the repo-root .env into process.env (shell-exported vars still win).
- *  Deliberately dependency-free: KEY=VALUE lines, optional quotes, no export
- *  prefix, # comments. Missing file is fine — env vars or defaults apply. */
-function loadRootEnv(): void {
-  let raw: string;
+/** Read a .env file into a map; missing file → empty map.
+ *  Parsing rules live in ./parse-env.ts — notably, a trailing `# comment` is
+ *  not part of the value, so `DATABASE_URL=   # postgres://…` documents the
+ *  field instead of becoming a bogus 275-character URL. */
+function readEnvFile(path: string): Record<string, string> {
   try {
-    raw = readFileSync(resolve(ROOT, '.env'), 'utf8');
+    return parseEnv(readFileSync(path, 'utf8'));
   } catch {
-    return;
-  }
-  for (const line of raw.split(/\r?\n/)) {
-    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
-    if (!m) continue;
-    const key = m[1]!;
-    let value = m[2]!.trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (value === '') continue;
-    if (process.env[key] === undefined) process.env[key] = value;
+    return {};
   }
 }
-loadRootEnv();
+
+/** Merge the shell environment, repo-root .env and — for the few keys the
+ *  stack needs — apps/mobile/.env. Precedence + rules live in ./stack-env.ts;
+ *  anything taken from the mobile file is echoed at startup so the
+ *  misplacement stays visible instead of silently working. */
+const borrowedFromMobile: string[] = [];
+{
+  const { env, borrowed } = resolveStackEnv(
+    readEnvFile(resolve(ROOT, '.env')),
+    readEnvFile(resolve(ROOT, 'apps/mobile/.env')),
+    process.env,
+  );
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined) process.env[key] = value;
+  }
+  borrowedFromMobile.push(...borrowed);
+}
+
 
 // Overridable so two developers (or agent sessions) can run parallel local
-// stacks without fighting over the ports, e.g. LOCAL_STACK_PORT=8790
+// stacks without fighting over the ports, e.g. LOCAL_STACK_PORT=8791
 // LOCAL_STACK_PG_PORT=55440.
-const PORT = Number(process.env.LOCAL_STACK_PORT) || 8787;
+//
+// Default is 8790, not the more usual 8787, because 8787 is commonly taken by
+// unrelated local services (Docker publishes it by default) and a clash there
+// is a confusing failure for a first run.
+const DEFAULT_PORT = 8790;
+const PORT = Number(process.env.LOCAL_STACK_PORT) || DEFAULT_PORT;
 const PG_PORT = Number(process.env.LOCAL_STACK_PG_PORT) || 55435;
-// An external DATABASE_URL (e.g. the Neon pooled string from .env) skips the
-// embedded Postgres entirely — the stack then only starts the API.
-const EXTERNAL_DATABASE_URL = process.env.DATABASE_URL?.trim() || '';
+// An external DATABASE_URL (e.g. the Neon pooled string from .env) is used only
+// when explicitly opted in. Root .env now holds the deployed Neon URL for
+// backend parity, and silently running local writes against production is an
+// unacceptable footgun. Set LOCAL_STACK_USE_EXTERNAL_DB=1 to opt in.
+const EXTERNAL_DATABASE_URL =
+  process.env.LOCAL_STACK_USE_EXTERNAL_DB === '1' ? (process.env.DATABASE_URL?.trim() || '') : '';
 const DATABASE_URL = EXTERNAL_DATABASE_URL || `postgresql://app_user:local_dev_pass@localhost:${PG_PORT}/postgres`;
 // Real Clerk issuer — session JWTs verify against its published JWKS.
 const CLERK_ISSUER = process.env.CLERK_ISSUER?.trim() || '';
@@ -152,52 +166,18 @@ async function bootPostgres() {
     `);
     console.log('✅ Roles created');
 
-    // Apply migrations — the FULL journal (0000–0028), matching what a fresh
-    // `drizzle-kit migrate` runs. Previously this stopped at 0018, so 0019–0024
-    // (FORCE RLS, definer role, recipes.tags, cart quotes, exception-slot) were
-    // never applied locally — recipe inserts hit 42703 on recipes.tags. 0007 is
-    // applied earlier (hoisted). Each migration is tolerant: a privileged step
-    // (e.g. 0020's BYPASSRLS role on a non-superuser local role) warns and
-    // continues rather than aborting the whole local stack.
-    const migrations = [
-      'packages/db/drizzle/0000_fluffy_vertigo.sql',
-      'packages/db/drizzle/0001_vault_rotation_ingredient_idx.sql',
-      'packages/db/drizzle/0002_enterprise_m6.sql',
-      'packages/db/drizzle/0003_cook_together_messages.sql',
-      'packages/db/drizzle/0004_user_blocks.sql',
-      'packages/db/drizzle/0005_minutes_budget.sql',
-      'packages/db/drizzle/0006_audit_log_partitions.sql',
-      'packages/db/drizzle/0008_profiles_clerk_id.sql',
-      'packages/db/drizzle/0009_verified_identity_provisioning.sql',
-      'packages/db/drizzle/0010_recipes_current_version.sql',
-      'packages/db/drizzle/0011_recipe_children_write_policies.sql',
-      'packages/db/drizzle/0012_schema_drift_columns.sql',
-      'packages/db/drizzle/0013_vault_dek_backup.sql',
-      'packages/db/drizzle/0014_vault_archives.sql',
-      'packages/db/drizzle/0015_audit_retention_policy.sql',
-      'packages/db/drizzle/0016_webhook_principal_lookup.sql',
-      'packages/db/drizzle/0017_platform_audit_bucket.sql',
-      'packages/db/drizzle/0018_submit_report.sql',
-      'packages/db/drizzle/0019_rbac_hardening.sql',
-      'packages/db/drizzle/0020_rls_definer_role.sql',
-      'packages/db/drizzle/0021_addon_purchase_crediting.sql',
-      'packages/db/drizzle/0022_recipe_tags.sql',
-      'packages/db/drizzle/0023_cart_item_quotes.sql',
-      'packages/db/drizzle/0024_calendar_exception_slot.sql',
-      // 0025 carries the former sql/hardening.sql content (composite PKs,
-      // gap-closure columns/tables, indexes, RLS) as a real numbered migration.
-      'packages/db/drizzle/0025_hardening_objects.sql',
-      'packages/db/drizzle/0026_subscription_cancel_at_period_end.sql',
-      'packages/db/drizzle/0027_recipe_title_source_partner_burn.sql',
-      'packages/db/drizzle/0028_subscription_dunning_grace.sql',
-      'packages/db/drizzle/0029_profile_vault_enabled_at.sql',
-      'packages/db/drizzle/0030_daily_night_thrasher.sql',
-      'packages/db/drizzle/0031_share_viewer_definer.sql',
-      'packages/db/drizzle/0032_new_features.sql',
-      'packages/db/drizzle/0033_stormy_marrow.sql',
-      // 0034 — RLS UPDATE-policy gaps (share-link revoke etc.) + resolve_report definer
-      'packages/db/drizzle/0034_rls_update_policies.sql',
-    ];
+    // Apply every migration in the drizzle directory, ordered by filename
+    // prefix — the same set a fresh `drizzle-kit migrate` runs, so 0035 cannot
+    // silently fall out of sync with the schema the API queries. 0007 is
+    // applied earlier (hoisted, because the RLS helper is needed by 0000).
+    // Each migration is tolerant: a privileged step (e.g. 0020's BYPASSRLS
+    // role on a non-superuser local role) warns and continues rather than
+    // aborting the whole local stack.
+    const HOISTED = new Set(['0007_neon_rls_session_var.sql']);
+    const migrations = readdirSync(resolve(ROOT, 'packages/db/drizzle'))
+      .filter((f) => f.endsWith('.sql') && !HOISTED.has(f))
+      .sort((a, b) => a.localeCompare(b))
+      .map((f) => `packages/db/drizzle/${f}`);
     for (const m of migrations) {
       try {
         await pool.query(patchSql(sqlFile(m)));
@@ -301,7 +281,28 @@ async function startApiServer() {
       '   Clerk dashboard) and restart the stack.\n',
     );
   }
+  // Backend/provider keys live in the repo-root `.env`; the Workers-style
+  // c.env object must receive them explicitly because the API reads c.env,
+  // while some services also fall back to process.env.
+  const FORWARDED_ENV_KEYS = [
+    'CLERK_AUDIENCE', 'CLERK_SECRET_KEY', 'GEMINI_API_KEY', 'GEMINI_LIVE_MODEL',
+    'GEMINI_EXTRACT_MODEL', 'GEMINI_EPHEMERAL_URL', 'PGVECTOR_ENABLED',
+    'DEEPGRAM_API_KEY', 'SARVAM_API_KEY', 'ELEVENLABS_API_KEY',
+    'ELEVENLABS_VOICE_ID', 'LIVEKIT_URL', 'LIVEKIT_API_KEY',
+    'LIVEKIT_API_SECRET', 'TRIGGER_SECRET_KEY', 'TRIGGER_API_URL',
+    'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET',
+    'REVENUECAT_API_KEY', 'REVENUECAT_WEBHOOK_AUTH', 'REVENUECAT_WEBHOOK_SECRET',
+    'RESEND_API_KEY', 'EMAIL_FROM', 'SERP_API_KEY', 'BRAVE_API_KEY',
+    'APIFY_TOKEN', 'GROCERY_DATA_API_KEY', 'MODERATION_API_KEY',
+    'SCIM_ENABLED', 'SCIM_WORKSPACE_ID', 'SCIM_TOKEN', 'SCIM_ALLOWED_IPS',
+    'SAML_IDP_CERT', 'SAML_IDP_CERTIFICATE', 'SAML_IDP_ENTITY_ID',
+    'SAML_IDP_SSO_URL', 'SAML_SP_ENTITY_ID', 'WEB_BASE_URL', 'APP_BASE_URL',
+  ] as const;
+  const forwarded = Object.fromEntries(
+    FORWARDED_ENV_KEYS.map((key) => [key, process.env[key]?.trim() || '']),
+  );
   const env = {
+    ...forwarded,
     DATABASE_URL,
     // The API verifies real Clerk session JWTs (RS256) against the issuer's
     // JWKS. No HS256/dev gate exists any more — by design.
@@ -311,9 +312,18 @@ async function startApiServer() {
     // /.well-known/jwks.json (real Clerk).
     CLERK_JWKS_URL: process.env.CLERK_JWKS_URL?.trim() || '',
     MEDIA_SIGNING_SECRET,
-    R2_PUBLIC_BASE: 'http://localhost:8787/media', // placeholder
+    // Credential-vault key for linked grocery accounts. Runtime code reads
+    // c.env, not process.env; the local stack must forward it explicitly.
+    LINKED_ACCOUNT_KEK: process.env.LINKED_ACCOUNT_KEK?.trim() || '',
     RATE_LIMIT_KV: createLocalKv(),
     IDEMPOTENCY_KV: createLocalKv(),
+    // Local media bucket: avatars, heirloom photos, voice notes and receipts
+    // are written to .local-stack/media instead of R2. Keeps every media route
+    // working with no Cloudflare account, no R2 bucket and no wrangler.
+    MEDIA_BUCKET: createLocalMediaBucket(resolve(ROOT, '.local-stack/media')),
+    // Where stored objects are served from. The /media route below reads the
+    // same bucket, so URLs the API returns resolve locally.
+    R2_PUBLIC_BASE: `http://localhost:${PORT}/media`,
     // Local-only webhook secrets so the documented billing rails can be
     // exercised end-to-end without a provider account: POST a RevenueCat
     // event to /v1/billing/revenuecat/webhook to move a user between plans.
@@ -325,9 +335,32 @@ async function startApiServer() {
   };
 
   // Node http → fetch Request adapter
+  const mediaBucket = env.MEDIA_BUCKET;
   httpServer = createServer(async (req, res) => {
     try {
       const url = `http://localhost:${PORT}${req.url}`;
+
+      // Serve stored media directly from the local bucket. This is the stand-in
+      // for the R2 public bucket / custom domain that production serves these
+      // URLs from, so image and audio URLs returned by the API resolve during
+      // local development without Cloudflare.
+      if (url.startsWith(`http://localhost:${PORT}/media/`) && (req.method === 'GET' || req.method === 'HEAD')) {
+        const key = decodeURIComponent(url.slice(`http://localhost:${PORT}/media/`.length).split('?')[0]!);
+        const object = await mediaBucket.get(key);
+        if (!object) {
+          res.statusCode = 404;
+          res.setHeader('Content-Type', 'text/plain');
+          res.end('Not found');
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', object.contentType);
+        res.setHeader('Content-Length', String(object.size));
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        res.end(req.method === 'HEAD' ? undefined : object.body);
+        return;
+      }
+
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) {
         if (Array.isArray(v)) v.forEach((val) => headers.append(k, val));
@@ -372,11 +405,46 @@ async function startApiServer() {
     }
   });
 
+  // A failed bind must explain itself. Without this the process dies on an
+  // unhandled 'error' event with a bare EADDRINUSE, which is indistinguishable
+  // from a Choply stack already running — when in practice the port is often
+  // held by something entirely unrelated (Docker publishes 8787 by default).
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(
+        `\n❌ Port ${PORT} is already in use, so the Choply API could not start.\n\n` +
+          `   Find the owner:\n` +
+          `     ss -ltnp | grep ${PORT}          # Linux\n` +
+          `     lsof -i :${PORT}                 # macOS\n\n` +
+          `   Then either stop it, or run Choply on another port:\n` +
+          `     LOCAL_STACK_PORT=8795 pnpm tsx scripts/local-stack.ts\n` +
+          `   and point the app at it in apps/mobile/.env:\n` +
+          `     EXPO_PUBLIC_API_BASE_URL=http://localhost:8795/v1\n`,
+      );
+    } else {
+      console.error(`\n❌ API server failed to listen on port ${PORT}: ${err.message}\n`);
+    }
+    process.exit(1);
+  });
+
   httpServer.listen(PORT, () => {
     console.log(`✅ API server running on http://localhost:${PORT}`);
     console.log(`   Health: http://localhost:${PORT}/v1/health`);
     console.log(`   Auth: real Clerk session JWTs (issuer ${CLERK_ISSUER || 'NOT SET — auth will fail closed'})`);
     console.log(`   Database: ${EXTERNAL_DATABASE_URL ? 'external DATABASE_URL (Neon or custom)' : 'embedded local Postgres'}`);
+    if (borrowedFromMobile.length > 0) {
+      console.log(
+        `\n   ⚠ ${borrowedFromMobile.join(', ')} came from apps/mobile/.env, not the repo-root .env.` +
+          `\n     That works for this local stack, but the API and workers read the root file —` +
+          `\n     move ${borrowedFromMobile.length === 1 ? 'it' : 'them'} to .env at the repo root before deploying.`,
+      );
+    }
+    // The app resolves its base URL from apps/mobile/.env, not from this
+    // process, so a non-default port silently leaves the app talking to the
+    // old one. Say it out loud.
+    if (PORT !== DEFAULT_PORT) {
+      console.log(`\n   ⚠ Non-default port. Set this in apps/mobile/.env:\n     EXPO_PUBLIC_API_BASE_URL=http://localhost:${PORT}/v1`);
+    }
     console.log('\n   Press Ctrl+C to stop\n');
   });
 }

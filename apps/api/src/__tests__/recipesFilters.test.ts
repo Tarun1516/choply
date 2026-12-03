@@ -58,9 +58,6 @@ function buildApp() {
 }
 
 const ENV = {
-  SUPABASE_URL: 'https://example.supabase.co',
-  SUPABASE_ANON_KEY: 'anon',
-  SUPABASE_JWT_SECRET: 'secret',
   R2_PUBLIC_BASE: 'https://r2.example',
   RATE_LIMIT_KV: kv(),
   IDEMPOTENCY_KV: kv(),
@@ -142,7 +139,7 @@ describe('GET /recipes — B1.3 extended filters', () => {
     // the route short-circuits with an empty envelope rather than returning
     // every recipe in the user's library.
     const app = buildApp();
-    const res = await app.request('/recipes?collectionId=00000000-0000-0000-0000-000000000001', {}, ENV);
+    const res = await app.request('/recipes?collectionId=00000000-0000-4000-8000-000000000001', {}, ENV);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data?: unknown[] };
     expect(body.data).toEqual([]);

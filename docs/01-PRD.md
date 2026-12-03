@@ -218,7 +218,7 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 **Functional requirements**
 
-- **FR-6.1 Share links.** Any recipe → unique share link (`https://choply.app/r/{token}`). Recipient (given access) views the recipe in a read-only web/app view. Link states: active / revoked / expired. Free: 3 active links.
+- **FR-6.1 Share links.** Any recipe → unique share link (`{APP_BASE_URL}/r/{token}`; locally `http://localhost:8081/r/{token}`). Recipient (given access) views the recipe in a read-only web/app view. Link states: active / revoked / expired. Free: 3 active links.
 - **FR-6.2 Cook together.** Link recipients with the app can join a **shared Cook Together session**: one host runs a Cooking Partner session; participants see the task list, timers, and step position live (Realtime) and can chat. (Full multi-user live AI co-presence is v1.5; v1 = shared task/timer/step state.)
 - **FR-6.3 E2E encryption (Vault).** Recipe content is end-to-end encrypted: per-collection DEKs (XChaCha20-Poly1305) wrapped by user keys; sharing re-encrypts the DEK to the recipient's public key (Curve25519 box). Server stores ciphertext only. Design in `10-Security-RBAC-E2E.md`. Rationale: recipes are commercial assets — the app will be used in **hotel kitchens**, so recipe IP must be protected even from Choply itself.
 - **FR-6.4 Access management.** Per-link permissions (view / cook-together), expiry, revoke; share to workspace = encrypt to workspace key.
