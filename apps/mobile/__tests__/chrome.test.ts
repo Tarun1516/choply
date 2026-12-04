@@ -90,12 +90,20 @@ describe('Screen chrome', () => {
 });
 
 describe('Pricing and usage are separate pages', () => {
-  it('compares plans side by side in one table', () => {
+  it('compares plans side by side in one grouped table', () => {
     const pricing = read('settings/billing.tsx');
     // A comparison is a row per feature and a column per plan.
-    expect(pricing).toContain('featureRows');
+    expect(pricing).toContain('PLAN_MATRIX');
     expect(pricing).toContain('planCol');
-    expect(pricing).toContain('features.includes');
+    // Every cell comes from the entitlement matrix in lib/plans.ts, never from
+    // the API's `features: string[]` — that list is entitlement field names, and
+    // ticking a plan whose list contains a key is how every column ended up with
+    // a check on nearly every row.
+    expect(pricing).toContain("@/lib/plans");
+    expect(pricing).not.toContain('features.includes');
+    // A tier without the capability gets the neutral mark, not a tick.
+    expect(pricing).toContain('circle-minus');
+    expect(pricing).toContain('settings.notIncluded');
   });
 
   it('keeps the meters on their own page', () => {
@@ -109,6 +117,31 @@ describe('Pricing and usage are separate pages', () => {
     // Each page is reachable from the other, so neither is a dead end.
     expect(read('settings/billing.tsx')).toContain('/settings/usage');
     expect(read('settings/usage.tsx')).toContain('/settings/billing');
+  });
+});
+
+describe('The AI screens offer a way back', () => {
+  const AI_SCREENS = ['(tabs)/ai.tsx', 'ai/history.tsx', 'ai/chat/[id].tsx'];
+
+  it('renders the shared bar on every AI screen', () => {
+    const missing = AI_SCREENS.filter((f) => !read(f).includes('<ChoplyTopBar'));
+    expect(missing, 'AI screen with no top bar').toEqual([]);
+  });
+
+  it('leaves the back plate visible', () => {
+    // The AI tab used to pass `showBack={false}`, which — on the one screen a
+    // cook reaches from the dock — left no way out of the page at all.
+    const hidden = AI_SCREENS.filter((f) => /showBack=\{false\}/.test(code(f)));
+    expect(hidden, 'AI screen that hides its back button').toEqual([]);
+  });
+
+  it('shows the assistant as a robot, not unrelated artwork', () => {
+    const chat = read('ai/chat/[id].tsx');
+    // The empty state used `Illustrations.stories` — a stack of cards, which is
+    // not an assistant and read as a bug.
+    expect(chat).not.toContain('Illustrations.stories');
+    expect(chat).toMatch(/<Icon name="bot"/);
+    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="bot"/);
   });
 });
 

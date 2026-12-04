@@ -554,7 +554,8 @@
       "variantPlaceholder": "e.g. make it vegan, swap for paneer",
       "variantSubmit": "Refine",
       "variantPending": "Preparing your refined recipe…",
-      "variantFailed": "Could not create a variant"
+      "variantFailed": "Could not create a variant",
+      "fallbackTitle": "Recipe proposal"
     },
     "offTopic": "I'm your cooking partner — ask me anything about food.",
     "noResults": "No recipes found. Want me to create one for you?",
@@ -578,7 +579,20 @@
     "messagesAndDate": "{{n}} messages · {{date}}",
     "couldNotStartChat": "Could not start chat",
     "discardedProposals": "Discarded proposals — re-add any time",
-    "variantFailed": "Could not create a variant"
+    "variantFailed": "Could not create a variant",
+    "chatSubtitle": "Recipe discovery, substitutions and cooking memory",
+    "askPlaceholder": "Ask about recipes or ingredients",
+    "askAbout": "Ask about ingredients, recipes or technique",
+    "askAboutBody": "Choply searches recipe sources and cites where a suggestion came from.",
+    "emptyChatBody": "Choply searches recipe sources and cites where a suggestion came from.",
+    "thinking": "Choply is thinking",
+    "replyFailed": "Choply could not answer",
+    "replyEmpty": "Choply sent an empty reply — ask again in a moment.",
+    "sources": "Sources",
+    "suggestDinner": "20-minute dinner",
+    "suggestBasil": "Use my expiring basil",
+    "suggestSubstitute": "Substitute eggs",
+    "suggestScale": "Scale for six"
   },
   "agents": {
     "title": "Agent Hub",
@@ -1330,7 +1344,17 @@
     "included": "Included",
     "notIncluded": "Not included",
     "usageLink": "Usage this period",
-    "usageLinkDesc": "Meters for minutes, agent runs and imports."
+    "usageLinkDesc": "Meters for minutes, agent runs and imports.",
+    "accountDetails": "Account details",
+    "accountDetailsHint": "Read-only. This is the account you signed in with.",
+    "accountEmail": "Email",
+    "accountMemberSince": "Member since",
+    "accountProvider": "Sign-in method",
+    "accountUserId": "Account ID",
+    "accountUsername": "Username",
+    "memberSince": "Member since {date}",
+    "noAccountDetails": "Sign-in details appear here once you are signed in.",
+    "signedInWith": "Signed in with {provider}"
   },
   "billing": {
     "free": "Free",
@@ -1359,7 +1383,92 @@
     "shareLinks": "Share links",
     "reminders": "Reminders",
     "resetsAt": "Resets {{date}}",
-    "activeNow": "Active now"
+    "activeNow": "Active now",
+    "addonNote": "Minutes and seats can be topped up without changing plan.",
+    "cancelling": "Ending soon",
+    "changePlan": "Change plan",
+    "currentBadge": "Your plan",
+    "custom": "Custom",
+    "endsSoon": "Stops at the end of this period",
+    "enterpriseBody": "SSO and SAML, a 99.9% uptime SLA, custom roles, multi-outlet administration and a dedicated success manager. Priced per contract, not sold in the app.",
+    "enterpriseCta": "Talk to sales",
+    "enterpriseTitle": "Enterprise",
+    "everyPlan": "Included in every plan",
+    "everyPlanBody": "Offline viewing of cached recipes, source citations, subtitles, the cooking task list, minute packs, and ingredient names in your language.",
+    "fairUse": "“Unlimited” is fair use, not infinite: {{social}} social imports a month on Pro, {{chat}} discovery messages a day and {{voice}} voice notes a month on AI Pro+, and {{pantry}} pantry items in a Team workspace.",
+    "matrixHint": "Swipe sideways for more plans",
+    "perSeat": "per seat",
+    "plans": "Choose a plan",
+    "saveUpTo": "Save up to {{pct}}%",
+    "unit": {
+      "day": "day",
+      "days": "days",
+      "year": "year",
+      "years": "years"
+    },
+    "value": {
+      "full": "Full"
+    },
+    "vision": {
+      "trial": "Trial",
+      "limited": "Limited",
+      "full": "Full"
+    },
+    "roles": {
+      "basic": "Basic",
+      "custom": "Custom roles",
+      "full": "Full roles"
+    },
+    "audience": {
+      "free": "Try it, save your first recipes, build the habit.",
+      "pro": "Home cooks who save a lot and want light AI help.",
+      "aiProPlus": "Daily cooks: the live partner plus every agent.",
+      "team": "Families, cloud kitchens, small hotels and restaurants.",
+      "enterprise": "Hotel groups and multi-outlet kitchens, by contract."
+    },
+    "group": {
+      "recipes": "Recipes & imports",
+      "partner": "Cooking Partner",
+      "ai": "AI discovery & agents",
+      "home": "Household",
+      "team": "Workspaces & team",
+      "privacy": "Sharing, privacy & memory"
+    },
+    "row": {
+      "socialImports": "Social imports / month",
+      "voiceNotes": "Voice notes to recipe / month",
+      "pdfExport": "PDF recipe export",
+      "videoSync": "Cook along with the video",
+      "partnerMinutes": "Live partner minutes / month",
+      "vision": "Camera path check",
+      "substitutionReplan": "Replans when you swap an ingredient",
+      "ownRecipe": "Guides your own recipes",
+      "sessionSummary": "Session summary saved to memory",
+      "discoveryMsgs": "Discovery messages / day",
+      "chatRetention": "Chat history kept",
+      "agents": "Agents available",
+      "nutritionRuns": "Nutrition Coach runs / month",
+      "shoppingDrafts": "Shopping cart drafts / month",
+      "autoBuy": "Auto-buy, always confirmed",
+      "pantryItems": "Pantry items",
+      "calendar": "Meal calendar window",
+      "reminders": "Meal reminders active",
+      "consumeStock": "Takes stock off the pantry after a cook",
+      "dietaryProfiles": "Health profiles",
+      "healthGuardian": "Live health guard while cooking",
+      "substitutionLookups": "Community swaps / day",
+      "workspace": "Create a workspace",
+      "seats": "Seats per workspace",
+      "roles": "Team roles",
+      "auditLog": "Audit log kept",
+      "compliance": "Consistency dashboard",
+      "dishCosting": "Dish costing & exports",
+      "shareLinks": "Share links active",
+      "cookTogether": "Cook together invites",
+      "vault": "End-to-end vault encryption",
+      "memory": "AI memory kept",
+      "aiVoices": "AI voice languages"
+    }
   },
   "paywall": {
     "title": "Upgrade to {{plan}}",

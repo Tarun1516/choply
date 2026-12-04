@@ -228,3 +228,46 @@ describe('discovery proposals', () => {
     expect(body.seedAsk).toContain('Dal');
   });
 });
+
+describe('discovery streaming failures', () => {
+  const ask = json({ content: 'spicy paneer with peppers, 20 minutes' });
+
+  it('streams a real error event when the provider rejects the model', async () => {
+    const { vi } = await import('vitest');
+    // The retired-model 404 that made every chat turn fail silently.
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(JSON.stringify({ error: { code: 404, message: 'models/gemini-x is no longer available' } }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+    try {
+      const app = buildApp(
+        makeDb({ aiChats: q(chatRow), aiChatMessages: q(null, []) }, { insert: [{ id: 'msg-1' }] }),
+      );
+      const env = { ...baseEnv(), GEMINI_API_KEY: 'test-key' } as unknown as Env;
+      const res = await app.request(`/ai/chats/${CHAT_ID}/messages`, ask, env);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('text/event-stream');
+      const body = await res.text();
+      expect(body).toContain('"type":"error"');
+      // A provider failure must never be dressed up as an assistant reply.
+      expect(body).not.toContain('"type":"token"');
+      // …and it has to be cook-safe copy, not the raw provider string.
+      expect(body).not.toContain('models/gemini-x');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reports a missing key as a real, actionable error instead of silence', async () => {
+    const app = buildApp(
+      makeDb({ aiChats: q(chatRow), aiChatMessages: q(null, []) }, { insert: [{ id: 'msg-1' }] }),
+    );
+    const res = await app.request(`/ai/chats/${CHAT_ID}/messages`, ask, baseEnv());
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('"type":"error"');
+  });
+});

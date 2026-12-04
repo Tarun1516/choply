@@ -10,6 +10,11 @@ describe('authenticated profile avatar', () => {
     expect(topBar).toContain('<ProfileAvatar uri={user?.avatarUrl}');
     expect(avatar).toContain('source={{ uri }}');
     expect(avatar).toContain('onError={() => setFailed(true)');
-    expect(session).toContain('avatarUrl: me.avatarUrl ?? providerAvatar');
+    // The stored Choply avatar wins, but the provider (social) photo is used
+    // whenever the cook has not uploaded one — alongside the name and email,
+    // which is what makes the settings page show the real account.
+    expect(session).toContain('avatarUrl: me.avatarUrl || p?.avatarUrl || null');
+    expect(session).toContain('displayName: me.displayName || p?.displayName || null');
+    expect(session).toContain('provider: providerLabel(u)');
   });
 });

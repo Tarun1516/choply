@@ -514,7 +514,8 @@
       "variantPlaceholder": "e.g. make it vegan, swap for paneer",
       "variantSubmit": "Refine",
       "variantPending": "Preparing your refined recipe…",
-      "variantFailed": "Could not create a variant"
+      "variantFailed": "Could not create a variant",
+      "fallbackTitle": "Recipe proposal"
     },
     "offTopic": "ഞാൻ നിങ്ങളുടെ പാചക സഹായി — ഭക്ഷണത്തെക്കുറിച്ച് എന്തും ചോദിക്കൂ.",
     "noResults": "പാചകക്കുറിപ്പുകൾ കണ്ടില്ല. നിങ്ങൾക്കായി ഒന്ന് ഉണ്ടാക്കട്ടെ?",
@@ -538,7 +539,20 @@
     "messagesAndDate": "{{n}} സന്ദേശങ്ങൾ · {{date}}",
     "couldNotStartChat": "ചാറ്റ് തുടങ്ങാനായില്ല",
     "discardedProposals": "Discarded proposals — re-add any time",
-    "variantFailed": "Could not create a variant"
+    "variantFailed": "Could not create a variant",
+    "chatSubtitle": "Recipe discovery, substitutions and cooking memory",
+    "askPlaceholder": "Ask about recipes or ingredients",
+    "askAbout": "Ask about ingredients, recipes or technique",
+    "askAboutBody": "Choply searches recipe sources and cites where a suggestion came from.",
+    "emptyChatBody": "Choply searches recipe sources and cites where a suggestion came from.",
+    "thinking": "Choply is thinking",
+    "replyFailed": "Choply could not answer",
+    "replyEmpty": "Choply sent an empty reply — ask again in a moment.",
+    "sources": "Sources",
+    "suggestDinner": "20-minute dinner",
+    "suggestBasil": "Use my expiring basil",
+    "suggestSubstitute": "Substitute eggs",
+    "suggestScale": "Scale for six"
   },
   "agents": {
     "title": "ഏജന്റ് ഹബ്",
@@ -1290,7 +1304,17 @@
     "included": "Included",
     "notIncluded": "Not included",
     "usageLink": "Usage this period",
-    "usageLinkDesc": "Meters for minutes, agent runs and imports."
+    "usageLinkDesc": "Meters for minutes, agent runs and imports.",
+    "signedInWith": "Signed in with {provider}",
+    "memberSince": "Member since {date}",
+    "accountDetails": "Account details",
+    "accountEmail": "Email",
+    "accountProvider": "Sign-in method",
+    "accountMemberSince": "Member since",
+    "accountUserId": "Account ID",
+    "accountUsername": "Username",
+    "noAccountDetails": "Sign-in details appear here once you are signed in.",
+    "accountDetailsHint": "Read-only. This is the account you signed in with."
   },
   "billing": {
     "free": "ഫ്രീ",
@@ -1319,7 +1343,92 @@
     "shareLinks": "ഷെയർ ലിങ്കുകൾ",
     "reminders": "റിമൈൻഡറുകൾ",
     "resetsAt": "{{date}}-ന് പുനഃസജ്ജം",
-    "activeNow": "ഇപ്പോൾ സജീവ"
+    "activeNow": "ഇപ്പോൾ സജീവ",
+    "custom": "Custom",
+    "perSeat": "per seat",
+    "saveUpTo": "Save up to {{pct}}%",
+    "currentBadge": "Your plan",
+    "endsSoon": "Stops at the end of this period",
+    "unit": {
+      "day": "day",
+      "days": "days",
+      "year": "year",
+      "years": "years"
+    },
+    "value": {
+      "full": "Full"
+    },
+    "vision": {
+      "trial": "Trial",
+      "limited": "Limited",
+      "full": "Full"
+    },
+    "roles": {
+      "basic": "Basic",
+      "full": "Full roles",
+      "custom": "Custom roles"
+    },
+    "group": {
+      "recipes": "Recipes & imports",
+      "partner": "Cooking Partner",
+      "ai": "AI discovery & agents",
+      "home": "Household",
+      "team": "Workspaces & team",
+      "privacy": "Sharing, privacy & memory"
+    },
+    "audience": {
+      "free": "Try it, save your first recipes, build the habit.",
+      "pro": "Home cooks who save a lot and want light AI help.",
+      "aiProPlus": "Daily cooks: the live partner plus every agent.",
+      "team": "Families, cloud kitchens, small hotels and restaurants.",
+      "enterprise": "Hotel groups and multi-outlet kitchens, by contract."
+    },
+    "row": {
+      "socialImports": "Social imports / month",
+      "voiceNotes": "Voice notes to recipe / month",
+      "pdfExport": "PDF recipe export",
+      "videoSync": "Cook along with the video",
+      "partnerMinutes": "Live partner minutes / month",
+      "vision": "Camera path check",
+      "substitutionReplan": "Replans when you swap an ingredient",
+      "ownRecipe": "Guides your own recipes",
+      "sessionSummary": "Session summary saved to memory",
+      "discoveryMsgs": "Discovery messages / day",
+      "chatRetention": "Chat history kept",
+      "agents": "Agents available",
+      "nutritionRuns": "Nutrition Coach runs / month",
+      "shoppingDrafts": "Shopping cart drafts / month",
+      "autoBuy": "Auto-buy, always confirmed",
+      "pantryItems": "Pantry items",
+      "calendar": "Meal calendar window",
+      "reminders": "Meal reminders active",
+      "consumeStock": "Takes stock off the pantry after a cook",
+      "dietaryProfiles": "Health profiles",
+      "healthGuardian": "Live health guard while cooking",
+      "substitutionLookups": "Community swaps / day",
+      "workspace": "Create a workspace",
+      "seats": "Seats per workspace",
+      "roles": "Team roles",
+      "auditLog": "Audit log kept",
+      "compliance": "Consistency dashboard",
+      "dishCosting": "Dish costing & exports",
+      "shareLinks": "Share links active",
+      "cookTogether": "Cook together invites",
+      "vault": "End-to-end vault encryption",
+      "memory": "AI memory kept",
+      "aiVoices": "AI voice languages"
+    },
+    "everyPlan": "Included in every plan",
+    "everyPlanBody": "Offline viewing of cached recipes, source citations, subtitles, the cooking task list, minute packs, and ingredient names in your language.",
+    "fairUse": "“Unlimited” is fair use, not infinite: {{social}} social imports a month on Pro, {{chat}} discovery messages a day and {{voice}} voice notes a month on AI Pro+, and {{pantry}} pantry items in a Team workspace.",
+    "enterpriseTitle": "Enterprise",
+    "enterpriseBody": "SSO and SAML, a 99.9% uptime SLA, custom roles, multi-outlet administration and a dedicated success manager. Priced per contract, not sold in the app.",
+    "enterpriseCta": "Talk to sales",
+    "matrixHint": "Swipe sideways for more plans",
+    "addonNote": "Minutes and seats can be topped up without changing plan.",
+    "cancelling": "Ending soon",
+    "changePlan": "Change plan",
+    "plans": "Choose a plan"
   },
   "paywall": {
     "title": "{{plan}}-ലേക്ക് അപ്ഗ്രേഡ് ചെയ്യൂ",

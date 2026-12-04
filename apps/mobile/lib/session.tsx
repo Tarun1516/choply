@@ -49,6 +49,13 @@ export interface SessionUser {
   displayName: string | null;
   avatarUrl: string | null;
   plan: string;
+  /** How the cook signed in ("Google", "Apple", "email"), from Clerk's linked
+   *  external account. Display-only: identity itself is Clerk's session. */
+  provider?: string | null;
+  /** ISO date the account was created, so the UI can say "member since". */
+  memberSince?: string | null;
+  /** Clerk username, when the instance requires one. */
+  username?: string | null;
   workspaceMemberships: WorkspaceMembership[];
   /** /v1/me includes the stored settings blob; analytics consent lives here. */
   settings?: { memoryToggles?: Record<string, boolean> | null } | null;
@@ -95,6 +102,9 @@ interface ClerkProfile {
   email: string | null;
   displayName: string | null;
   avatarUrl: string | null;
+  provider: string | null;
+  memberSince: string | null;
+  username: string | null;
 }
 
 interface ClerkApis {
@@ -142,13 +152,29 @@ function getClerkApisSnapshot(): ClerkApis | null {
   return clerkApis;
 }
 
+/** Clerk reports social sign-ins as `oauth_google`, `oauth_apple`, … and
+ *  password sign-ins as nothing at all. The settings page should say "Google",
+ *  not "oauth_google", so the label is derived once, here. */
+function providerLabel(u: UserResource): string | null {
+  const accounts = (u.externalAccounts ?? []) as { provider?: string }[];
+  const raw = accounts.find((a) => typeof a.provider === 'string')?.provider;
+  if (!raw) return u.passwordEnabled ? 'email' : null;
+  const name = raw.replace(/^oauth_/, '').replace(/^custom_/, '');
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
+}
+
 function mapProfile(u: UserResource | null | undefined): ClerkProfile | null {
   if (!u) return null;
   return {
     id: u.id,
     email: u.primaryEmailAddress?.emailAddress ?? null,
-    displayName: u.fullName ?? null,
+    // `fullName` is null when the social account exposes only a first name, so
+    // fall back the same way the server profile does rather than showing blank.
+    displayName: u.fullName ?? ([u.firstName, u.lastName].filter(Boolean).join(' ') || null),
     avatarUrl: u.imageUrl ?? null,
+    provider: providerLabel(u),
+    memberSince: u.createdAt ? new Date(u.createdAt).toISOString() : null,
+    username: u.username ?? null,
   };
 }
 
@@ -181,6 +207,9 @@ function fallbackUser(profile: ClerkProfile): SessionUser {
     avatarUrl: profile.avatarUrl,
     plan: 'free',
     workspaceMemberships: [],
+    provider: profile.provider,
+    memberSince: profile.memberSince,
+    username: profile.username,
   };
 }
 
@@ -210,10 +239,24 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
 
   const refreshMe = useCallback(async () => {
     const me = await loadMe();
-    const providerAvatar = getClerkApisSnapshot()?.profile?.avatarUrl ?? null;
+    const p = getClerkApisSnapshot()?.profile ?? null;
     // A Choply avatar is preferred, but social sign-in images (including
     // Google) remain available until the cook chooses a custom avatar.
-    setUser({ ...me, avatarUrl: me.avatarUrl ?? providerAvatar });
+    //
+    // The same precedence applies to the NAME and EMAIL: `GET /me` returns the
+    // stored profile, which is empty until the cook edits it, and an empty name
+    // used to fall through to a "Choply cook" placeholder in the UI. Clerk holds
+    // the verified identity the cook actually signed in with, so use it
+    // whenever the server row has no value of its own.
+    setUser({
+      ...me,
+      displayName: me.displayName || p?.displayName || null,
+      email: me.email || p?.email || null,
+      avatarUrl: me.avatarUrl || p?.avatarUrl || null,
+      provider: p?.provider ?? null,
+      memberSince: p?.memberSince ?? null,
+      username: p?.username ?? null,
+    });
   }, []);
 
   const syncSignedIn = useCallback(async () => {

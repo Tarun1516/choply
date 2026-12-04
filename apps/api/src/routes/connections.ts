@@ -50,6 +50,9 @@ export interface CatalogProvider {
   /** Brand hex, so the client never hardcodes a provider palette. */
   brandColor: string;
   monogram: string;
+  /** Public site domain. The client uses it to fetch the provider's real
+   *  logo (logo.dev); the monogram is the fallback when that is unavailable. */
+  domain: string;
   scopes: readonly ProviderScope[];
 }
 
@@ -71,6 +74,7 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     category: 'quick_commerce',
     brandColor: '#5B2B8C',
     monogram: 'Z',
+    domain: 'zeptonow.com',
     scopes: CONNECTION_SCOPES,
   }),
   Object.freeze({
@@ -79,6 +83,7 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     category: 'quick_commerce',
     brandColor: '#F8CB46',
     monogram: 'B',
+    domain: 'blinkit.com',
     scopes: CONNECTION_SCOPES,
   }),
   Object.freeze({
@@ -87,6 +92,7 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     category: 'quick_commerce',
     brandColor: '#FC8019',
     monogram: 'I',
+    domain: 'swiggy.com',
     scopes: CONNECTION_SCOPES,
   }),
   Object.freeze({
@@ -95,6 +101,7 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     category: 'food_delivery',
     brandColor: '#FC8019',
     monogram: 'S',
+    domain: 'swiggy.com',
     scopes: CONNECTION_SCOPES,
   }),
   Object.freeze({
@@ -103,6 +110,7 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     category: 'food_delivery',
     brandColor: '#E23744',
     monogram: 'Z',
+    domain: 'zomato.com',
     scopes: CONNECTION_SCOPES,
   }),
 ]);
@@ -175,6 +183,9 @@ connectionsRoutes.get('/providers', async (c) => {
       category: p.category,
       brandColor: p.brandColor,
       monogram: p.monogram,
+      // The client turns this into a real logo (lib/providerLogo.ts); the
+      // monogram stays as the fallback.
+      domain: p.domain,
       scopes: p.scopes,
       // Nothing is feature-flagged off today; the field exists so a provider
       // can be hidden server-side without a client release.

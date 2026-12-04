@@ -155,6 +155,23 @@ alter table ai_chat_messages enable row level security;
 create policy ai_chat_messages_select on ai_chat_messages for select using (
   exists (select 1 from ai_chats where ai_chats.id = ai_chat_messages.chat_id and ai_chats.owner_id = app_current_user_id())
 );
+-- 0038: without a write policy every message insert died on FORCE RLS (42501)
+-- and the Discovery chat could not store the turn it was asked to answer.
+-- `drop policy if exists` first: the migration that installs them also runs
+-- before this file, and a plain create aborted the whole batch — which took
+-- every policy AFTER this line down with it.
+drop policy if exists ai_chat_messages_insert on ai_chat_messages;
+create policy ai_chat_messages_insert on ai_chat_messages for insert with check (
+  exists (select 1 from ai_chats where ai_chats.id = ai_chat_messages.chat_id and ai_chats.owner_id = app_current_user_id())
+);
+drop policy if exists ai_chat_messages_update on ai_chat_messages;
+create policy ai_chat_messages_update on ai_chat_messages for update using (
+  exists (select 1 from ai_chats where ai_chats.id = ai_chat_messages.chat_id and ai_chats.owner_id = app_current_user_id())
+);
+drop policy if exists ai_chat_messages_delete on ai_chat_messages;
+create policy ai_chat_messages_delete on ai_chat_messages for delete using (
+  exists (select 1 from ai_chats where ai_chats.id = ai_chat_messages.chat_id and ai_chats.owner_id = app_current_user_id())
+);
 
 alter table ai_proposals enable row level security;
 create policy ai_proposals_select on ai_proposals for select using (

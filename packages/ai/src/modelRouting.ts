@@ -112,15 +112,18 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'discovery_chat',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '$0.001–0.003 / msg',
+    // gemini-2.5-flash was retired for new API keys ("no longer available to
+    // new users", HTTP 404), which failed every Discovery chat turn. This is
+    // exactly the deprecation edit the table exists for (docs/09 §1).
     note: 'Food-only scoped; citations mandatory (docs/09 §6.1).',
   },
   {
     task: 'discovery_free_tier',
-    model: 'gemini-2.5-flash-lite',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '<$0.001 / msg',
     note: 'Free tier routes to the cheap model to protect COGS (docs/09 §9.3).',
   },

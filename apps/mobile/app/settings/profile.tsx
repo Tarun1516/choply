@@ -22,6 +22,38 @@ import { Meta, Screen } from '@/components/ui';
 import { typeScale } from '@/lib/theme/type';
 import Reveal from '@/lib/motion/Reveal';
 
+/** One read-only account fact. Values are selectable text, because an account
+ *  id is the thing people copy when support asks for it. */
+function AccountRow({ label, value, first, mono }: {
+  label: string;
+  value: string;
+  first?: boolean;
+  mono?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.accountRow,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+      ]}
+    >
+      <Meta>{label}</Meta>
+      <AppText
+        selectable
+        numberOfLines={1}
+        style={[
+          typeScale.body,
+          { color: theme.text, flexShrink: 1, textAlign: 'right' },
+          mono && { fontVariant: ['tabular-nums'] },
+        ]}
+      >
+        {value}
+      </AppText>
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const { user, refreshMe } = useSession();
   const theme = useTheme();
@@ -83,6 +115,12 @@ export default function ProfileScreen() {
     }
   };
 
+  // "Member since Mar 2025" from Clerk's createdAt; the raw ISO date is not
+  // something to show a cook.
+  const memberSinceLabel = user?.memberSince
+    ? new Date(user.memberSince).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+    : t('settings.notSignedIn');
+
   return (
     <Screen topInset={false}>
       <ChoplyTopBar />
@@ -93,7 +131,7 @@ export default function ProfileScreen() {
         <View style={styles.header}>
           <ProfileAvatar uri={avatarUrl || user?.avatarUrl || null} size={64} name={user?.displayName ?? user?.email} />
           <View style={styles.headerCopy}>
-            <AppText variant="title">{user?.displayName ?? t('settings.profile')}</AppText>
+            <AppText variant="title">{user?.displayName ?? user?.email ?? t('settings.profile')}</AppText>
             <View style={styles.identityRow}>
               {user?.email ? <Meta>{user.email}</Meta> : <Meta>{t('settings.notSignedIn')}</Meta>}
               {user?.plan ? (
@@ -109,6 +147,20 @@ export default function ProfileScreen() {
       </Reveal>
 
       <Reveal index={1}>
+        <Card padded={false}>
+          <View style={styles.accountHead}>
+            <AppText variant="titleMedium">{t('settings.accountDetails')}</AppText>
+            <Meta>{t('settings.accountDetailsHint')}</Meta>
+          </View>
+          <AccountRow label={t('settings.accountEmail')} value={user?.email ?? t('settings.notSignedIn')} first />
+          <AccountRow label={t('settings.accountProvider')} value={user?.provider ?? t('settings.notSignedIn')} />
+          <AccountRow label={t('settings.accountMemberSince')} value={memberSinceLabel} />
+          {user?.username ? <AccountRow label={t('settings.accountUsername')} value={user.username} /> : null}
+          {user?.id ? <AccountRow label={t('settings.accountUserId')} value={user.id} mono /> : null}
+        </Card>
+      </Reveal>
+
+      <Reveal index={2}>
         <Card level={1} style={styles.form}>
           <Input
             value={displayName}
@@ -135,7 +187,7 @@ export default function ProfileScreen() {
         </Card>
       </Reveal>
 
-      <Reveal index={2}>
+      <Reveal index={3}>
         <View style={styles.actions}>
           <Button
             label={uploading ? t('common.loading') : t('settings.changePhoto')}
@@ -159,6 +211,15 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  accountHead: { paddingHorizontal: spacing[4], paddingTop: spacing[4], paddingBottom: spacing[2], gap: 2 },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[3],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   headerCopy: { flex: 1, gap: spacing[1] },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexWrap: 'wrap' },

@@ -23,6 +23,7 @@ import { typeScale } from '@/lib/theme/type';
 import Reveal from '@/lib/motion/Reveal';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Button from '@/components/Button';
+import ProfileAvatar from '@/components/ProfileAvatar';
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -30,8 +31,17 @@ export default function SettingsScreen() {
   // PRD §11 settings_open — paywall-funnel context (which surfaces users visit).
   React.useEffect(() => { track(ANALYTICS_EVENTS.settingsOpen); }, []);
   const user = session.user;
-  const name = user?.displayName || user?.email?.split('@')[0] || 'Choply cook';
-  const initial = name.slice(0, 1).toUpperCase();
+  // Never invent a name: the old fallback rendered the literal "Choply cook",
+  // which is what the user saw instead of their own account. The email local
+  // part is a real identifier, and when even that is missing the row says so.
+  const name = user?.displayName || user?.email?.split('@')[0] || null;
+  const signedInWith = user?.provider ? t('settings.signedInWith', { provider: user.provider }) : null;
+  const memberSince = user?.memberSince
+    ? t('settings.memberSince', {
+        date: new Date(user.memberSince).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }),
+      })
+    : null;
+  const identityLine = [signedInWith, memberSince].filter(Boolean).join(' · ');
   return (
     <Screen topInset={false}>
       <ChoplyTopBar />
@@ -51,12 +61,19 @@ export default function SettingsScreen() {
             accessibilityLabel="Edit profile"
             style={styles.profile}
           >
-            <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
-              <AppText style={{ color: theme.onInverseSurface, fontWeight: '600' }}>{initial}</AppText>
-            </View>
+            <ProfileAvatar uri={user?.avatarUrl ?? null} size={44} name={name} />
             <View style={styles.profileCopy}>
-              <AppText variant="titleMedium">{name}</AppText>
-              <Meta>{user ? `${user.plan} plan · ${user.workspaceMemberships.length} workspace${user.workspaceMemberships.length === 1 ? '' : 's'}` : 'Signed out'}</Meta>
+              <AppText variant="titleMedium" numberOfLines={1}>
+                {user ? (name ?? t('settings.accountDetails')) : t('settings.notSignedIn')}
+              </AppText>
+              {user?.email ? (
+                <Meta numberOfLines={1}>{user.email}</Meta>
+              ) : null}
+              <Meta numberOfLines={1}>
+                {user
+                  ? [identityLine, `${user.plan} plan`].filter(Boolean).join(' · ')
+                  : t('settings.noAccountDetails')}
+              </Meta>
             </View>
             <Icon name="chevron-right" size={18} color={theme.textSecondary} />
           </MotionPressable>

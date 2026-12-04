@@ -39,9 +39,17 @@ describe('Connected apps', () => {
   });
 
   it('never ships a trademark in place of a licensed mark', () => {
-    // Vendor logos need per-brand licensed artwork. The tile is a monogram, and
-    // the source must say so, so nobody assumes these are the real icons.
-    expect(read('components/ProviderMark.tsx')).toContain('NOT the providers');
+    // Brand artwork is not vendored into the bundle: the real mark comes from
+    // logo.dev (a licensed source) using the catalog's domain, and the monogram
+    // tile stays as the fallback for when that service cannot be reached. Both
+    // halves of that contract are asserted here.
+    const mark = read('components/ProviderMark.tsx');
+    expect(mark).toContain('providerLogoUrl');
+    expect(mark).toContain('setLogoFailed(true)');
+    // The fallback must still be the monogram, not a blank tile.
+    expect(mark).toContain('monogram.slice(0, 1).toUpperCase()');
+    // The key lives in the environment; no artwork or token is embedded here.
+    expect(read('lib/providerLogo.ts')).toContain('EXPO_PUBLIC_LOGO_DEV_PUBLISHABLE_KEY');
   });
 
   it('connects only through an explicit consent decision', () => {

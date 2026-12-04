@@ -8,9 +8,10 @@ import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
-import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL } from '../lib/gemini';
+import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL, GeminiProviderError } from '../lib/gemini';
 import { assertPublicHttpUrl } from '../lib/ssrf';
 import { trackEvent } from '../lib/metrics';
+import { withDbForUser } from '../db';
 import { PLANS, createChatSchema, sendMessageSchema, variantSchema, pageEnvelope, ANALYTICS_EVENTS } from '@choply/shared';
 
 export const discoveryRoutes = new Hono<{ Bindings: Env }>();
@@ -82,17 +83,22 @@ discoveryRoutes.get('/chats/:id/messages', async (c) => {
 
   return c.json(
     pageEnvelope(
-      messages.map((m) => {
-        const proposal = byMessage.get(m.id);
-        return {
-          id: m.id,
-          role: m.role as 'user' | 'assistant',
-          content: m.content,
-          sourceCards: (m.citations as unknown) ?? undefined,
-          createdAt: m.createdAt,
-          ...(proposal ? { proposal: proposalView(proposal, m.citations) } : {}),
-        };
-      }),
+      messages
+        // A blank assistant row is a placeholder from a stream that never
+        // produced text (or one left behind by an older build). It renders as
+        // an empty bubble in the transcript, so it is not history.
+        .filter((m) => m.role !== 'assistant' || m.content.trim().length > 0)
+        .map((m) => {
+          const proposal = byMessage.get(m.id);
+          return {
+            id: m.id,
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+            sourceCards: (m.citations as unknown) ?? undefined,
+            createdAt: m.createdAt,
+            ...(proposal ? { proposal: proposalView(proposal, m.citations) } : {}),
+          };
+        }),
       null,
     ),
   );
@@ -188,9 +194,19 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
   // Auto-title from the first exchange (chat list reads this). waitUntil keeps
   // the write alive after the SSE response returns on Workers.
   if (!chat.title && body.content.trim()) {
-    c.executionCtx.waitUntil(
-      db.update(s.aiChats).set({ title: body.content.slice(0, 60) }).where(eq(s.aiChats.id, chat.id)),
-    );
+    const writeTitle = db
+      .update(s.aiChats)
+      .set({ title: body.content.slice(0, 60) })
+      .where(eq(s.aiChats.id, chat.id));
+    // `executionCtx` only exists under the Workers runtime; in the local stack
+    // (plain Node) reading it throws, and that throw cancelled the whole turn —
+    // the chat 500'd before a single token was generated. The title write is
+    // cosmetic either way, so fall back to a detached write.
+    try {
+      c.executionCtx.waitUntil(writeTitle);
+    } catch {
+      void Promise.resolve(writeTitle).catch(() => undefined);
+    }
   }
 
   const apiKey = c.env.GEMINI_API_KEY;
@@ -223,6 +239,20 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
 
   c.header('Content-Type', 'text/event-stream');
   c.header('Cache-Control', 'no-cache');
+  // A buffering proxy in front of the worker would hold every token until the
+  // stream closed, which reads as "the AI never answered".
+  c.header('X-Accel-Buffering', 'no');
+
+  // Writes issued from inside the stream body happen AFTER the request
+  // transaction that carries the RLS identity has committed: Hono's `next()`
+  // resolves as soon as the handler returns the Response object, and a stream
+  // only produces its body afterwards. Under FORCE RLS those writes matched
+  // zero rows — silently — so neither the assistant turn nor its proposal was
+  // ever stored, while the request still answered 200. Every stream write
+  // therefore opens its own user-scoped transaction.
+  const writeAsUser = <T,>(work: (tx: DbClient) => Promise<T>): Promise<T | null> =>
+    withDbForUser(c.env, user.id, work);
+
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const enc = new TextEncoder();
@@ -230,11 +260,17 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
       let full = '';
       let sourceCards: Array<{ title: string; site: string; url: string }> = [];
 
-      try {
-        if (!apiKey) {
-          full = 'AI discovery is not configured on this deployment yet — set GEMINI_API_KEY to enable it.';
-          push({ type: 'token', delta: full });
-        } else {
+      if (!apiKey) {
+        // An unconfigured deployment is a deployment error, not an answer.
+        // Reporting it on the error channel means the client shows its retry
+        // banner instead of filing "set GEMINI_API_KEY" in the transcript as if
+        // Choply had said it — and no assistant row is written for the turn.
+        push({
+          type: 'error',
+          message: 'AI discovery is not configured on this deployment yet — set GEMINI_API_KEY to enable it.',
+        });
+      } else {
+        try {
           for await (const evt of streamChat({ apiKey, contents: turns, systemPromptSuffix: systemSuffix || undefined })) {
             if (evt.type === 'text') {
               full += evt.delta;
@@ -248,25 +284,41 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
             full = "I couldn't find anything useful for that — try naming a dish or ingredient.";
             push({ type: 'token', delta: full });
           }
+        } catch (e) {
+          // A provider failure is reported as its own event, never as model
+          // prose: writing "the AI hiccuped" into the assistant bubble made a
+          // broken deployment look like Choply's answer, and the client had no
+          // way to offer a retry. Whatever text did stream stays in `full`.
+          const message = e instanceof GeminiProviderError
+            ? e.message
+            : 'Choply could not answer that just now. Please try again.';
+          console.error('[discovery] chat stream failed', {
+            message,
+            status: e instanceof GeminiProviderError ? e.status : undefined,
+            model: e instanceof GeminiProviderError ? e.model : undefined,
+            detail: e instanceof GeminiProviderError ? e.detail : e instanceof Error ? e.message : undefined,
+          });
+          push({ type: 'error', message });
         }
-      } catch (e) {
-        console.error('[discovery] stream failed', e);
-        full = full || 'Sorry — the AI service hiccuped. Please try again in a moment.';
-        push({ type: 'token', delta: full });
       }
 
       // FR-2.3 Proposal flow: materialise a structured draft when the ask is
-      // recipe-shaped. Failures here must not kill the streamed answer.
+      // recipe-shaped. Failures here must not kill the streamed answer, and a
+      // turn that produced no text at all has nothing to propose.
       let proposalId: string | undefined;
-      if (apiKey && RECIPE_INTENT.test(body.content)) {
+      if (apiKey && full.trim() && RECIPE_INTENT.test(body.content)) {
         try {
           const draft = await generateRecipeProposal(apiKey, body.content);
           if (draft.title && Array.isArray(draft.steps) && draft.steps.length > 0) {
-            const [row] = await db
-              .insert(s.aiProposals)
-              .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: { ...draft, why: whySuggested } as never })
-              .returning({ id: s.aiProposals.id });
-            proposalId = row?.id;
+            proposalId = (await writeAsUser(async (tx) => {
+              const [row] = await tx
+                .insert(s.aiProposals)
+                .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: { ...draft, why: whySuggested } as never })
+                .returning({ id: s.aiProposals.id });
+              return row?.id;
+            })) ?? undefined;
+          }
+          if (proposalId) {
             // PRD §11 funnel tile (docs/12 §8 "Paywall funnel" + "AI retention"):
             // a proposal reached the client.
             trackEvent(c.env, user.id, ANALYTICS_EVENTS.proposalShown, { chatId: chat.id });
@@ -289,15 +341,37 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
         }
       }
 
+      // Persist the final turn BEFORE the stream closes.
+      //
+      // It used to run after `controller.close()`, which is a best-effort write
+      // at best: on Workers the isolate may be torn down the moment the
+      // response ends, and in the local stack the statement executed with no
+      // request session, so RLS matched zero rows and the assistant reply was
+      // silently missing from history. `done` is now only sent once the
+      // transcript is durable — the client may drop its buffer on it.
+      // A turn that produced no text (provider failure) leaves no assistant
+      // row at all, so reopening the chat never shows an empty bubble.
+      try {
+        if (full.trim()) {
+          await writeAsUser(async (tx) => {
+            await tx
+              .update(s.aiChatMessages)
+              .set({ content: full, citations: sourceCards.length ? sourceCards : null })
+              .where(eq(s.aiChatMessages.id, assistantMsg!.id));
+          });
+        } else {
+          await writeAsUser(async (tx) => {
+            await tx.delete(s.aiChatMessages).where(eq(s.aiChatMessages.id, assistantMsg!.id));
+          });
+        }
+      } catch (e) {
+        // A failed history write must not cost the cook the answer already on
+        // screen, so this is logged rather than thrown into the stream.
+        console.error('[discovery] persisting the assistant turn failed', e);
+      }
+
       push({ type: 'done', messageId: assistantMsg!.id, ...(proposalId ? { proposalId } : {}) });
       controller.close();
-
-      // Persist the final turn AFTER closing the stream — the client already
-      // holds the text; this row is for history/retention reads.
-      await db
-        .update(s.aiChatMessages)
-        .set({ content: full, citations: sourceCards.length ? sourceCards : null })
-        .where(eq(s.aiChatMessages.id, assistantMsg!.id));
     },
   });
   return new Response(stream, { status: 200, headers: c.res.headers });

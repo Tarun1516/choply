@@ -48,8 +48,8 @@ describe('model routing table', () => {
   });
 
   it('routes the free discovery tier to the cheaper model than the paid tier', () => {
-    expect(routeModel('discovery_free_tier')).toBe('gemini-2.5-flash-lite');
-    expect(routeModel('discovery_chat')).toBe('gemini-2.5-flash');
+    expect(routeModel('discovery_free_tier')).toBe('gemini-3.5-flash-lite');
+    expect(routeModel('discovery_chat')).toBe('gemini-3.5-flash');
   });
 
   it('uses frontier reasoning only for the complex agent task', () => {
@@ -69,7 +69,7 @@ describe('env override', () => {
 
   it('ignores a blank override', () => {
     process.env.CHOPLY_MODEL_DISCOVERY_CHAT = '   ';
-    expect(routeModel('discovery_chat')).toBe('gemini-2.5-flash');
+    expect(routeModel('discovery_chat')).toBe('gemini-3.5-flash');
   });
 
   it('puts the override first in the fallback chain, without duplicates', () => {

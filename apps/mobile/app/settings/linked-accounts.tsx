@@ -35,7 +35,7 @@ import { haptics } from '@/lib/haptics';
 interface Scope { key: string; label: string; required: boolean }
 interface Provider {
   id: string; name: string; category: string; brandColor: string;
-  monogram: string; scopes: Scope[]; available: boolean; connected: boolean;
+  monogram: string; domain?: string | null; scopes: Scope[]; available: boolean; connected: boolean;
 }
 interface Connection {
   id: string; provider: string; name: string; status: string;
@@ -179,7 +179,7 @@ export default function ConnectedAppsScreen() {
                       i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
                     ]}
                   >
-                    <ProviderMark brandColor={p.brandColor} monogram={p.monogram} size={44} />
+                    <ProviderMark brandColor={p.brandColor} monogram={p.monogram} domain={p.domain} size={44} />
                     <View style={styles.rowCopy}>
                       <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{p.name}</AppText>
                       <Meta>{when ? `Synced ${when}` : 'Connected'}</Meta>
@@ -235,7 +235,7 @@ export default function ConnectedAppsScreen() {
                 accessibilityLabel={`Connect ${p.name}`}
                 style={[styles.tile, { backgroundColor: theme.surface, borderColor: theme.border }]}
               >
-                <ProviderMark brandColor={p.brandColor} monogram={p.monogram} size={52} />
+                <ProviderMark brandColor={p.brandColor} monogram={p.monogram} domain={p.domain} size={52} />
                 <AppText style={[typeScale.titleMedium, { color: theme.text, marginTop: spacing[2] }]}>
                   {p.name}
                 </AppText>
@@ -262,6 +262,7 @@ export default function ConnectedAppsScreen() {
                   <ProviderMark
                     brandColor={active?.brandColor ?? theme.secondary}
                     monogram={active?.monogram ?? '?'}
+                    domain={active?.domain ?? null}
                     size={56}
                   />
                   <AppText variant="title" style={styles.sheetTitle}>

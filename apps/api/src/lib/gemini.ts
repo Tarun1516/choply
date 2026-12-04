@@ -23,6 +23,58 @@ export class ProviderNotConfiguredError extends Error {
   }
 }
 
+/**
+ * A provider failure with a message that is safe to show a cook.
+ *
+ * The route layer streams `message` to the client, so it must never contain a
+ * key, a URL or a raw SDK stack — `detail` (the provider's own text) is for the
+ * log only. `status` lets callers tell "model retired" (404) from "out of
+ * quota" (429) without parsing prose.
+ */
+export class GeminiProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status?: number,
+    readonly model?: string,
+    readonly detail?: string,
+  ) {
+    super(message);
+    this.name = 'GeminiProviderError';
+  }
+}
+
+/** Map a provider HTTP failure onto human copy. Never echo `detail` here. */
+function providerFailure(status: number, detail: string, model: string): GeminiProviderError {
+  if (status === 404) {
+    return new GeminiProviderError(
+      `Choply's AI model (${model}) is no longer available — the deployment's model route needs updating.`,
+      status, model, detail,
+    );
+  }
+  if (status === 429) {
+    return new GeminiProviderError(
+      "Choply has hit the AI service's usage limit. Please try again in a minute.",
+      status, model, detail,
+    );
+  }
+  if (status === 400 || status === 401 || status === 403) {
+    return new GeminiProviderError(
+      "Choply's AI service rejected this deployment's credentials — the API key needs checking.",
+      status, model, detail,
+    );
+  }
+  if (status >= 500) {
+    return new GeminiProviderError(
+      'The AI service is having trouble right now. Please try again in a moment.',
+      status, model, detail,
+    );
+  }
+  return new GeminiProviderError(
+    `The AI service returned an unexpected error (${status}). Please try again.`,
+    status, model, detail,
+  );
+}
+
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -104,32 +156,26 @@ type StreamEvent =
   | { type: 'text'; delta: string }
   | { type: 'sources'; sources: GroundedSource[] };
 
-/** Stream a grounded assistant turn. Yields text deltas, then one `sources`. */
-export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<StreamEvent> {
-  const model = opts.model ?? DISCOVERY_MODEL;
-  const systemPrompt = opts.systemPromptSuffix
-    ? `${opts.systemPrompt ?? DISCOVERY_SYSTEM_PROMPT}\n\n${opts.systemPromptSuffix}`
-    : opts.systemPrompt ?? DISCOVERY_SYSTEM_PROMPT;
-  const res = await fetch(
-    `${BASE}/models/${model}:streamGenerateContent?alt=sse`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: opts.contents.map((t) => ({ role: t.role, parts: [{ text: t.content }] })),
-        tools: [{ google_search: {} }],
-      }),
-    },
-  );
-  if (!res.ok || !res.body) {
-    throw new Error(`gemini stream ${res.status}`);
+/** The provider's own error text, for logs only — never shown to a cook. */
+async function providerDetail(res: Response): Promise<string> {
+  try {
+    const text = await res.text();
+    try {
+      const body = JSON.parse(text) as { error?: { message?: string } };
+      return (body.error?.message ?? text).slice(0, 500);
+    } catch {
+      return text.slice(0, 500);
+    }
+  } catch {
+    return '';
   }
+}
 
-  const reader = res.body.getReader();
+/** Consume one Gemini SSE body: yield text deltas, then at most one `sources`. */
+async function* readGroundingStream(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  let sawAny = false;
   const sources: GroundedSource[] = [];
 
   for (;;) {
@@ -158,7 +204,6 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<Strea
       const cand = chunk.candidates?.[0];
       for (const part of cand?.content?.parts ?? []) {
         if (part.text) {
-          sawAny = true;
           yield { type: 'text', delta: part.text };
         }
       }
@@ -177,8 +222,85 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<Strea
     }
   }
 
-  if (!sawAny && sources.length === 0) throw new Error('gemini returned an empty response');
   if (sources.length > 0) yield { type: 'sources', sources: dedupe(sources).slice(0, 6) };
+}
+
+/**
+ * Stream a grounded assistant turn. Yields text deltas, then one `sources`.
+ *
+ * Three provider failure modes have to be survived here, because Discovery chat
+ * is the feature a cook judges the whole product by:
+ *
+ *  1. the routed model id is retired — Google answers 404 "no longer available
+ *     to new users" for keys minted after the retirement, which is what made
+ *     every chat turn dead. Walk the configured fallback chain instead.
+ *  2. Google Search grounding is not enabled for the key — the provider answers
+ *     429/400 for a tool-bearing request while plain generation succeeds.
+ *     Retry the SAME model ungrounded so the cook still gets an answer, just
+ *     without citation cards.
+ *  3. the provider is genuinely down — throw a GeminiProviderError whose
+ *     message is safe to render in the chat bubble.
+ *
+ * Retries only happen before the first delta is emitted, so an answer is never
+ * restarted or duplicated mid-stream.
+ */
+export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<StreamEvent> {
+  const models = opts.model ? [opts.model] : routeModelChain('discovery_chat');
+  const systemPrompt = opts.systemPromptSuffix
+    ? `${opts.systemPrompt ?? DISCOVERY_SYSTEM_PROMPT}\n\n${opts.systemPromptSuffix}`
+    : opts.systemPrompt ?? DISCOVERY_SYSTEM_PROMPT;
+  const requestBody = {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: opts.contents.map((t) => ({ role: t.role, parts: [{ text: t.content }] })),
+  };
+  let lastError: GeminiProviderError | null = null;
+
+  for (const model of models) {
+    // Grounded first (citations are part of the contract), then plain.
+    for (const grounded of [true, false]) {
+      let res: Response;
+      try {
+        res = await fetch(`${BASE}/models/${model}:streamGenerateContent?alt=sse`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey },
+          body: JSON.stringify(grounded ? { ...requestBody, tools: [{ google_search: {} }] } : requestBody),
+        });
+      } catch (e) {
+        // A transport failure is not per-model: say so once instead of
+        // re-timing-out down the whole chain.
+        throw new GeminiProviderError(
+          "Choply couldn't reach the AI service. Check your connection and try again.",
+          undefined,
+          model,
+          e instanceof Error ? e.message : String(e),
+        );
+      }
+
+      if (!res.ok || !res.body) {
+        const detail = await providerDetail(res);
+        lastError = providerFailure(res.status, detail, model);
+        if (res.status === 404) break; // retired model: a plain retry won't help
+        if (res.status === 401 || res.status === 403) break; // bad key: ditto
+        continue; // try the same model without the search tool
+      }
+
+      let sawText = false;
+      let sawSources = false;
+      for await (const evt of readGroundingStream(res.body)) {
+        if (evt.type === 'text') sawText = true;
+        else if (evt.type === 'sources') sawSources = true;
+        yield evt;
+      }
+      if (sawText || sawSources) return;
+      lastError = new GeminiProviderError(
+        'Choply got an empty answer from the AI service. Please try that again.',
+        200,
+        model,
+      );
+    }
+  }
+
+  throw lastError ?? new GeminiProviderError('The AI service is unavailable right now. Please try again.');
 }
 
 export interface RecipeProposalDraft {

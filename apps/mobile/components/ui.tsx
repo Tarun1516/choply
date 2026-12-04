@@ -160,10 +160,18 @@ export function StatusPill({ icon, label, tone = 'neutral' }: {
 }
 
 /** One-line caption with muted role. */
-export function Meta({ children, tabular = false }: { children: React.ReactNode; tabular?: boolean }) {
+export function Meta({ children, tabular = false, numberOfLines }: {
+  children: React.ReactNode;
+  tabular?: boolean;
+  /** Long account emails must truncate instead of widening the row. */
+  numberOfLines?: number;
+}) {
   const theme = useTheme();
   return (
-    <AppText style={[typeScale.caption, { color: theme.textSecondary }, tabular && { fontVariant: ['tabular-nums'] }]}>
+    <AppText
+      numberOfLines={numberOfLines}
+      style={[typeScale.caption, { color: theme.textSecondary }, tabular && { fontVariant: ['tabular-nums'] }]}
+    >
       {children}
     </AppText>
   );
