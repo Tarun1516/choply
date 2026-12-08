@@ -43,7 +43,8 @@
     "loadingContent": "Loading content…",
     "view": "View",
     "refresh": "Refresh",
-    "remove": "সরান"
+    "remove": "সরান",
+    "later": "Later"
   },
   "tabs": {
     "home": "হোম",
@@ -497,7 +498,14 @@
     "hudLow": "কমে আসছে — বাড়াতে মিনিট সাশ্রয়ে যান।",
     "phaseWatch": "কড়াই দেখছে",
     "phaseWaiting": "আঁচে বসে আছে — ১০ মিনিটে ফিরে দেখব।",
-    "phaseTalking": "শুনছে"
+    "phaseTalking": "শুনছে",
+    "setupSubtitle": "Pick a recipe and decide how closely Choply should watch.",
+    "loadingRecipes": "Loading your recipes…",
+    "recipe": "Recipe",
+    "addRecipeFirst": "Add a recipe to your library before starting a session.",
+    "partnerMic": "Microphone",
+    "checkingPlan": "Checking your plan…",
+    "starting": "Starting…"
   },
   "ai": {
     "askChoply": "চপলিকে জিজ্ঞাসা করুন",
@@ -824,7 +832,10 @@
       "FR": "শুক্র",
       "SA": "শনি",
       "SU": "রবি"
-    }
+    },
+    "ranOutTitle": "You've run out",
+    "ranOutBody": "Finished: {{items}}. Add them to your shopping list?",
+    "openPantry": "Open pantry"
   },
   "sharing": {
     "createLink": "শেয়ার লিংক তৈরি করুন",
@@ -1023,7 +1034,9 @@
     "kindCartReady": "কার্ট ড্রাফ্ট প্রস্তুত",
     "kindAgentConfirmation": "এজেন্টের নিশ্চিতকরণ দরকার",
     "kindChannelRequest": "চ্যানেলে যোগদানের অনুরোধ",
-    "kindCoEditProposal": "সম্পাদনা প্রস্তাব"
+    "kindCoEditProposal": "সম্পাদনা প্রস্তাব",
+    "kindWeeklyDigest": "Weekly digest",
+    "kindPriceDrop": "Price drop"
   },
   "memory": {
     "title": "মেমরি",
@@ -1146,7 +1159,32 @@
     "removePost": "সরান",
     "removePostTitle": "এই পোস্ট সরাবেন?",
     "removePostBody": "চ্যানেলে সবার কাছ থেকে লুকানো হবে।",
-    "couldNotModerate": "পোস্ট আপডেট করা যায়নি"
+    "couldNotModerate": "পোস্ট আপডেট করা যায়নি",
+    "hubSubtitle": "Your communities, groups and conversations",
+    "newAction": "New",
+    "home": "Home",
+    "createCommunity": "Create community",
+    "addShort": "Add",
+    "directMessages": "Direct messages",
+    "newShort": "New",
+    "groups": "Groups",
+    "emptyHubTitle": "Start your community",
+    "emptyHubBody": "Create a community or channel, start a group, or message a cook directly.",
+    "newDirectMessage": "New direct message",
+    "newGroup": "New group",
+    "joinCommunity": "Join this community",
+    "communityCreated": "Community created",
+    "groupCreated": "Group created",
+    "channelCreated": "Channel created",
+    "communityName": "Community name",
+    "channelName": "Channel name",
+    "groupNamePlaceholder": "Weekend cooks",
+    "descriptionOptional": "Description (optional)",
+    "descriptionPlaceholder": "What is this space about?",
+    "searchCooks": "Search cooks by name",
+    "noCooksFound": "No cooks match that name yet",
+    "directMessage": "Direct message",
+    "member": "member"
   },
   "settings": {
     "title": "সেটিংস",
@@ -1676,5 +1714,55 @@
     "unlimited": "সীমাহীন",
     "resets": "{{date}}-এ রিসেট হবে",
     "noLimits": "আপনার প্ল্যানে কোনো মাপা সীমা নেই।"
+  },
+  "kitchen": {
+    "title": "Kitchen agents",
+    "subtitle": "Plan the week, buy only what is missing, and approve every change first.",
+    "tabMealPlan": "Meal plan",
+    "tabShopping": "Shopping",
+    "tabSwaps": "Swaps",
+    "tabScale": "Scale",
+    "tabPlans": "Plans",
+    "tabSchedule": "Scheduled",
+    "weekStart": "Week starting",
+    "prepBudget": "Prep budget (minutes)",
+    "servings": "Servings",
+    "dietTags": "Diet tags, comma separated",
+    "generate": "Build my week",
+    "generating": "Building your week…",
+    "totalPrep": "{{minutes}} minutes of prep across the week",
+    "overBudget": "Some days run past your prep budget.",
+    "leftoverDay": "Leftovers from day {{day}}",
+    "addWeek": "Add this week to my calendar",
+    "addedWeek": "{{count}} meals added to your calendar",
+    "shoppingEmpty": "Nothing to buy — your pantry covers all of it.",
+    "shoppingItems": "{{count}} items to buy",
+    "coveredByPantry": "{{count}} already in your pantry",
+    "createCart": "Create shopping list",
+    "cartCreated": "Shopping list ready with {{count}} items",
+    "openCart": "Open cart",
+    "swapsIngredient": "Ingredient you are short of",
+    "swapsFind": "Find swaps",
+    "swapsNone": "No swap found for that ingredient.",
+    "swapRatio": "Ratio",
+    "swapTaste": "Taste impact",
+    "scaleRecipe": "Recipe",
+    "scaleTo": "Scale to",
+    "scaleGo": "Show the maths",
+    "scaleNote": "Each line shows the arithmetic used.",
+    "plansGoal": "What should the agent do?",
+    "plansPropose": "Propose a plan",
+    "plansApprove": "Approve",
+    "plansReject": "Skip",
+    "plansApply": "Apply approved steps",
+    "plansApplied": "{{count}} steps applied",
+    "plansNothingApproved": "Approve at least one step first.",
+    "plansPending": "Waiting for your approval",
+    "scheduleDigest": "Weekly what-to-cook digest",
+    "scheduleExpiry": "Expiry alerts",
+    "schedulePrice": "Price-drop watch",
+    "scheduleDay": "Digest day",
+    "scheduleSaved": "Saved",
+    "auditTitle": "Recent agent activity"
   }
 }

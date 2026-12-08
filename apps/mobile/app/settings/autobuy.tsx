@@ -8,6 +8,7 @@
 // filled plate.
 import { useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
+import { translateLiteral } from '@/lib/i18n';
 import { Screen, Meta } from '@/components/ui';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -58,7 +59,7 @@ export default function AutobuySettingsScreen() {
         perTransactionCapInr: Number(cap),
       });
       setSettings((prev) => (prev ? { ...prev, ...next } : prev));
-      Alert.alert('Auto-buy updated', 'Your caps apply to every confirmed order.');
+      Alert.alert(translateLiteral('Auto-buy updated'), translateLiteral('Your caps apply to every confirmed order.'));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

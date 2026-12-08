@@ -23,6 +23,9 @@ export const fontFamily = {
   system: 'Inter_400Regular',
   /** Anything the scale marks semibold. */
   strong: 'Inter_600SemiBold',
+  /** Tamizh face shipped with the product. ELCOT Vellore includes the Tamil
+   *  glyphs the system faces do not render consistently across Android/iOS. */
+  tamil: 'ELCOT_Vellore_400Regular',
   /** Last-resort chain, used only if the font files fail to register. */
   fallback: Platform.select({ ios: 'System', android: 'sans-serif', default: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }),
 } as const;

@@ -185,11 +185,15 @@ async function main() {
       page.on('console', (msg) => {
         if (msg.type() === 'error') consoleErrors.push(msg.text());
       });
-      page.on('response', (res) => {
+      page.on('response', async (res) => {
+        if (res.url().startsWith(API)) {
+          console.log(`NET ${res.status()} ${res.request().method()} ${res.url().slice(API.length)}`);
+        }
         if (res.status() >= 400 && res.url().startsWith(API)) {
           httpErrors.push(`${res.status()} ${res.request().method()} ${res.url().slice(API.length)}`);
         }
       });
+      page.on('console', (msg) => console.log(`CONSOLE ${msg.type()} ${msg.text().slice(0, 200)}`));
 
       await step('language chooser, then English', async () => {
         await page.goto(WEB, { waitUntil: 'domcontentloaded' });
@@ -239,7 +243,11 @@ async function main() {
         await composer.waitFor({ timeout: 30_000 });
         await composer.fill('spicy paneer with peppers, 20 minutes, no onion-garlic');
         await page.screenshot({ path: resolve(LOG_DIR, 'ai-02-typed.png'), fullPage: true });
-        await composer.press('Enter');
+        // Click the send disc — the guaranteed path on every platform. (Enter
+        // in a multi-line field inserts a newline on web; the composer also
+        // sends on Enter via onKeyPress, but the button is what the E2E
+        // asserts so the test does not depend on keyboard quirks.)
+        await page.getByRole('button', { name: 'Send message' }).first().click();
 
         // The answer arrives token by token; wait for a bubble that actually
         // holds a recipe-shaped reply rather than the thinking dots.

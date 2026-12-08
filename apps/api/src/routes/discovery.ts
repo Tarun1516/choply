@@ -8,7 +8,8 @@ import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
-import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL, GeminiProviderError } from '../lib/gemini';
+import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, extractRecipeFromText, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL, GeminiProviderError } from '../lib/gemini';
+import { verifyIngredientList } from '@choply/shared';
 import { assertPublicHttpUrl } from '../lib/ssrf';
 import { trackEvent } from '../lib/metrics';
 import { withDbForUser } from '../db';
@@ -110,13 +111,31 @@ function proposalView(
   p: { id: string; status: string; recipeDraft: unknown; acceptedRecipeId: string | null },
   citations: unknown,
 ) {
-  const draft = (p.recipeDraft ?? {}) as { title?: string; summary?: string; why?: string[] };
+  const draft = (p.recipeDraft ?? {}) as {
+    title?: string;
+    summary?: string;
+    why?: string[];
+    description?: string;
+    servings?: number;
+    ingredients?: Array<{ name: string; quantity?: number | null; unit?: string | null }>;
+    steps?: Array<{ position?: number; text: string }>;
+  };
   const reasons = Array.isArray(draft.why) ? draft.why.filter((r): r is string => typeof r === 'string') : [];
   const cites = Array.isArray(citations) ? citations : [];
   return {
     id: p.id,
     status: p.status,
-    recipe: { title: draft.title ?? 'Recipe', summary: draft.summary },
+    // The FULL draft rides along: a client that wants to file the recipe, or
+    // hand its ingredients to an editor form, must not have to re-ask the
+    // model for a structure it already produced.
+    recipe: {
+      title: draft.title ?? 'Recipe',
+      summary: draft.summary,
+      description: draft.description,
+      servings: draft.servings,
+      ingredients: draft.ingredients ?? [],
+      steps: draft.steps ?? [],
+    },
     citations: cites,
     aiCreated: cites.length === 0,
     personalized: reasons.length > 0,
@@ -306,14 +325,39 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
       // recipe-shaped. Failures here must not kill the streamed answer, and a
       // turn that produced no text at all has nothing to propose.
       let proposalId: string | undefined;
-      if (apiKey && full.trim() && RECIPE_INTENT.test(body.content)) {
+      // An EXTRACT_RECIPE: message is a faithful transcription request
+      // (the recipe editor pastes a recipe in), not a creative one.
+      const EXTRACT_PREFIX = 'EXTRACT_RECIPE:';
+      const isExtraction = body.content.startsWith(EXTRACT_PREFIX);
+      if (apiKey && full.trim() && (isExtraction || RECIPE_INTENT.test(body.content))) {
         try {
-          const draft = await generateRecipeProposal(apiKey, body.content);
-          if (draft.title && Array.isArray(draft.steps) && draft.steps.length > 0) {
+          const pastedText = body.content.slice(EXTRACT_PREFIX.length);
+          const draft = isExtraction
+            ? await extractRecipeFromText(apiKey, pastedText)
+            : await generateRecipeProposal(apiKey, body.content);
+          // NF18 — self-critique pass. A transcription is checked back against
+          // the text it came from before the card is shown, so a hallucinated
+          // "2 tsp" is marked as inferred instead of passing as the cook's own
+          // words. Only extractions are checked: a creative proposal is meant
+          // to invent, and flagging every line there would be noise.
+          const verification = isExtraction
+            ? verifyIngredientList(
+                (draft.ingredients ?? []).map((i) => ({ name: i.name, quantity: i.quantity ?? null, unit: i.unit ?? null })),
+                pastedText,
+              )
+            : null;
+          // A creative proposal needs steps to be cookable; an extraction
+          // only needs the ingredients the cook pasted — a pasted list of
+          // ingredients is a legitimate thing to file.
+          const usable = draft.title
+            && (isExtraction
+              ? Array.isArray(draft.ingredients) && draft.ingredients.length > 0
+              : Array.isArray(draft.steps) && draft.steps.length > 0);
+          if (usable) {
             proposalId = (await writeAsUser(async (tx) => {
               const [row] = await tx
                 .insert(s.aiProposals)
-                .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: { ...draft, why: whySuggested } as never })
+                .values({ chatId: chat.id, messageId: assistantMsg!.id, status: 'proposed', recipeDraft: { ...draft, why: whySuggested, ...(verification ? { verification } : {}) } as never })
                 .returning({ id: s.aiProposals.id });
               return row?.id;
             })) ?? undefined;
@@ -326,7 +370,17 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
               type: 'proposal',
               proposal: {
                 id: proposalId,
-                recipe: { title: draft.title, summary: draft.summary },
+                // The structured draft travels with the card, so the client can
+                // act on it (add to the library, fill an ingredient form,
+                // start a session) without another model round-trip.
+                recipe: {
+                  title: draft.title,
+                  summary: draft.summary,
+                  servings: draft.servings,
+                  ingredients: draft.ingredients ?? [],
+                  steps: draft.steps ?? [],
+                  ...(verification ? { verification } : {}),
+                },
                 citations: sourceCards,
                 // FR-2.2: uncited generations are honestly labeled AI-created.
                 aiCreated: sourceCards.length === 0,

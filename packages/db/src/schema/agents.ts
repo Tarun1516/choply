@@ -20,6 +20,23 @@ export const agentRuns = pgTable('agent_runs', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * User preferences for the scheduled agents (NF16): the weekly "what to cook"
+ * digest, expiry alerts, and price-drop watch. One row per user; absence means
+ * the defaults below, so a cook who never opens the screen still gets the two
+ * safety-relevant notifications.
+ */
+export const agentSchedules = pgTable('agent_schedules', {
+  userId: uuid('user_id').primaryKey().references(() => profiles.id),
+  weeklyDigest: boolean('weekly_digest').notNull().default(true),
+  expiryAlerts: boolean('expiry_alerts').notNull().default(true),
+  priceWatch: boolean('price_watch').notNull().default(false),
+  /** 0 = Sunday … 6 = Saturday, in the user's local calendar. */
+  digestWeekday: integer('digest_weekday').notNull().default(0),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const linkedAccounts = pgTable('linked_accounts', {
   id: uuid('id').primaryKey().defaultRandom(),
   ownerId: uuid('owner_id').notNull().references(() => profiles.id),

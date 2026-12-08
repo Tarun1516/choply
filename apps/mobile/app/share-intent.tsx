@@ -14,6 +14,7 @@ import { useSession } from '@/lib/session';
 import { enqueueOfflineShare } from '@/lib/powersync';
 import { isImageMime, isVideoMime } from '@/lib/shareIntent';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import { translateLiteral } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
@@ -86,7 +87,7 @@ export default function ShareIntentScreen() {
     if (imageDataUrl) {
       if (!user) {
         await enqueueOfflineShare('media', imageDataUrl, 'image/jpeg');
-        Alert.alert('Saved offline', 'We\'ll import this when you sign in and reconnect.');
+        Alert.alert(translateLiteral('Saved offline'), translateLiteral("We'll import this when you sign in and reconnect."));
         router.replace('/(tabs)/library');
         return;
       }
@@ -98,14 +99,14 @@ export default function ShareIntentScreen() {
           idempotencyKey,
         );
         track(ANALYTICS_EVENTS.importCompleted, { platform: 'screenshot', status: res.status });
-        Alert.alert(res.duplicate ? 'Already in your library' : 'Import queued', 'Check Imports for the extracted recipe.');
+        Alert.alert(res.duplicate ? translateLiteral('Already in your library') : translateLiteral('Import queued'), translateLiteral('Check Imports for the extracted recipe.'));
         router.replace('/imports');
       } catch (e) {
         if ((e as { isEntitlement?: boolean }).isEntitlement) {
-          Alert.alert('Import limit reached', 'Upgrade your plan for more imports — see Settings → Billing.');
+          Alert.alert(translateLiteral('Import limit reached'), translateLiteral('Upgrade your plan for more imports — see Settings → Billing.'));
           router.replace('/settings/billing');
         } else {
-          Alert.alert('Couldn\'t save', e instanceof Error ? e.message : 'Unknown error');
+          Alert.alert(translateLiteral("Couldn't save"), e instanceof Error ? e.message : translateLiteral('Unknown error'));
         }
       } finally {
         setBusy(false);
@@ -117,7 +118,7 @@ export default function ShareIntentScreen() {
     track(ANALYTICS_EVENTS.shareReceived, { platform: platformOf(preview), logged_in: Boolean(user) });
     if (!user) {
       await enqueueOfflineShare(kind, preview.trim());
-      Alert.alert('Saved offline', 'We\'ll import this when you sign in and reconnect.');
+      Alert.alert(translateLiteral('Saved offline'), translateLiteral("We'll import this when you sign in and reconnect."));
       router.replace('/(auth)/login');
       return;
     }
@@ -127,14 +128,14 @@ export default function ShareIntentScreen() {
       const res = await api.post<{ status: string; duplicate?: boolean }>('/imports', body, idempotencyKey);
       // docs/12 "Ingestion health" measures share→processed p95 from this event.
       track(ANALYTICS_EVENTS.importCompleted, { platform: platformOf(preview), status: res.status });
-      Alert.alert(res.duplicate ? 'Already in your library' : 'Import queued', 'Check Imports for the extracted recipe.');
+      Alert.alert(res.duplicate ? translateLiteral('Already in your library') : translateLiteral('Import queued'), translateLiteral('Check Imports for the extracted recipe.'));
       router.replace('/imports');
     } catch (e) {
       if ((e as { isEntitlement?: boolean }).isEntitlement) {
-        Alert.alert('Import limit reached', 'Upgrade your plan for more imports — see Settings → Billing.');
+        Alert.alert(translateLiteral('Import limit reached'), translateLiteral('Upgrade your plan for more imports — see Settings → Billing.'));
         router.replace('/settings/billing');
       } else {
-        Alert.alert('Couldn\'t save', e instanceof Error ? e.message : 'Unknown error');
+        Alert.alert(translateLiteral("Couldn't save"), e instanceof Error ? e.message : translateLiteral('Unknown error'));
       }
     } finally {
       setBusy(false);

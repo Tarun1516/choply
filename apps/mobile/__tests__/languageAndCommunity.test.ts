@@ -1,0 +1,111 @@
+// Regression contracts for the app-wide language fix and the new community
+// creation surface.
+//
+// Two bugs drove this file:
+//  1. `t()` read a module-level value with no React subscription, so changing
+//     the language in Settings updated storage and nothing else on screen.
+//  2. channel creation was routed to a separate page, and the creator's own
+//     owner-membership insert was denied by the channel_members RLS policy.
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+vi.mock('expo-secure-store', () => {
+  const values = new Map<string, string>();
+  return {
+    getItemAsync: async (key: string) => values.get(key) ?? null,
+    setItemAsync: async (key: string, value: string) => { values.set(key, value); },
+    deleteItemAsync: async (key: string) => { values.delete(key); },
+  };
+});
+
+import { SUPPORTED_LANGUAGES } from '../lib/i18n/languages';
+
+const root = resolve(__dirname, '..');
+const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
+
+describe('language picker order', () => {
+  it('puts English first and Tamizh second, spelled Tamizh', () => {
+    expect(SUPPORTED_LANGUAGES[0]?.code).toBe('en');
+    expect(SUPPORTED_LANGUAGES[1]?.code).toBe('ta');
+    expect(SUPPORTED_LANGUAGES[1]?.label).toBe('Tamizh');
+  });
+
+  it('keeps Hindi and Telugu at the end, in that order', () => {
+    const codes = SUPPORTED_LANGUAGES.map((l) => l.code);
+    expect(codes[codes.length - 2]).toBe('hi');
+    expect(codes[codes.length - 1]).toBe('te');
+  });
+
+  it('contains every locale exactly once', () => {
+    const codes = SUPPORTED_LANGUAGES.map((l) => l.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(codes).toHaveLength(36);
+  });
+
+  it('uses the same ordered list on both pickers', () => {
+    expect(read('app/language.tsx')).toContain('SUPPORTED_LANGUAGES.map');
+    expect(read('app/settings/language.tsx')).toContain('SUPPORTED_LANGUAGES.map');
+    // The settings screen must apply on tap, not only after Save.
+    const settings = read('app/settings/language.tsx');
+    expect(settings).toContain('void setLanguage(code');
+    expect(settings).not.toMatch(/onPress=\{\(\) => setLang\(/);
+  });
+});
+
+describe('language reactivity', () => {
+  const src = read('lib/i18n/index.ts');
+
+  it('provides an app-wide provider and hook', () => {
+    expect(src).toContain('export function I18nProvider');
+    expect(src).toContain('export function useAppLanguage');
+    // The provider must be mounted above the router.
+    const layout = read('app/_layout.tsx');
+    expect(layout).toContain('<I18nProvider>');
+    // And the shell re-keys on locale so every screen re-reads t().
+    expect(layout).toContain('key={locale}');
+  });
+});
+
+describe('community creation lives on the channels page', () => {
+  const hub = read('app/(tabs)/community.tsx');
+
+  it('renders communities, channels, groups and direct messages inline', () => {
+    expect(hub).toContain('listCommunities');
+    expect(hub).toContain('listDirectConversations');
+    expect(hub).toContain('ComposerSheet');
+    expect(hub).toContain("setSheet('community')");
+    expect(hub).toContain("setSheet('channel')");
+    expect(hub).toContain("setSheet('group')");
+    expect(hub).toContain("setSheet('dm')");
+  });
+
+  it('exposes all four creation calls through the API client', () => {
+    const endpoints = read('lib/endpoints.ts');
+    for (const fn of ['createCommunity', 'createCommunityChannel', 'createGroup', 'openDirectMessage']) {
+      expect(endpoints).toContain(`export function ${fn}`);
+    }
+  });
+
+  it('wires the backend routes for the new surfaces', () => {
+    const spaces = readFileSync(resolve(root, '../api/src/routes/communitySpaces.ts'), 'utf8');
+    for (const path of ["'/communities'", "'/communities/:id/join'", "'/communities/:id/channels'", "'/channels/group'", "'/channels/dm'", "'/users/search'"]) {
+      expect(spaces).toContain(path);
+    }
+    const index = readFileSync(resolve(root, '../api/src/index.ts'), 'utf8');
+    expect(index).toContain('communitySpaceRoutes');
+  });
+});
+
+describe('legacy illustrations are gone', () => {
+  it('removes the illustration map usage from screens', () => {
+    for (const f of [
+      'app/cook-together/[id].tsx', 'app/inbox/index.tsx', 'app/memory/index.tsx',
+      'app/pantry/index.tsx', 'app/recipe/index.tsx', 'app/shopping/index.tsx',
+      'app/workspaces/index.tsx',
+    ]) {
+      expect(read(f), f).not.toContain('Illustrations.');
+    }
+    expect(read('lib/illustrations.ts')).not.toContain('ILL-01');
+  });
+});

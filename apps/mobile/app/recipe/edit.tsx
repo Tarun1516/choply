@@ -3,7 +3,7 @@
 // plus the link-import path. Every field writes to the createRecipe contract
 // (packages/shared/src/schemas/recipe.ts).
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Alert, Pressable, Image } from 'react-native';
+import { View, StyleSheet, Alert, Pressable, Image, Modal, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -11,15 +11,25 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Icon from '@/components/Icon';
-import { Screen, SectionHeader, Meta } from '@/components/ui';
+import { Screen, SectionHeader, Meta, IconButton } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
-import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia } from '@/lib/endpoints';
+import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia, createChat, sendChatMessage } from '@/lib/endpoints';
+import { readChatStream, type ChatProposal } from '@/lib/chatStream';
 import { errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { t } from '@/lib/i18n';
-import { parseIngredientLines, serializeIngredientLines } from '@/lib/recipeDraft';
+import { t, translateLiteral, useAppLanguage } from '@/lib/i18n';
+
+import {
+  ingredientsFromRows,
+  makeIngredientRow,
+  parseIngredientLines,
+  rowsFromIngredients,
+  type IngredientRow,
+} from '@/lib/recipeDraft';
 import { storageGet, storageSet } from '@/lib/storage';
 import { radius, spacing } from '@/lib/theme/tokens';
+import { fontFamily, typeScale } from '@/lib/theme/type';
+import { elevation } from '@/lib/theme/surfaces';
 import Reveal from '@/lib/motion/Reveal';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import { haptics } from '@/lib/haptics';
@@ -30,13 +40,17 @@ const DIET_TAGS = ['vegetarian', 'vegan', 'gluten-free', 'high-protein', 'dairy-
 
 export default function RecipeEditScreen() {
   const theme = useTheme();
+  const locale = useAppLanguage();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [servings, setServings] = useState(2);
   const [prepMinutes, setPrepMinutes] = useState('');
   const [cookMinutes, setCookMinutes] = useState('');
   const [cuisine, setCuisine] = useState('');
-  const [ingredientsText, setIngredientsText] = useState('');
+  // Ingredients are a LIST, not a paragraph: one row per ingredient, with
+  // the name and the amount in their own fields. The old single textarea
+  // made "2 g salt" indistinguishable from "salt" once it was saved.
+  const [ingredients, setIngredients] = useState<IngredientRow[]>([makeIngredientRow()]);
   const [methodText, setMethodText] = useState('');
   const [timers, setTimers] = useState<Record<number, string>>({});
   const [notes, setNotes] = useState('');
@@ -53,6 +67,11 @@ export default function RecipeEditScreen() {
   const [importNote, setImportNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The AI sheet: paste a recipe, Choply writes the ingredient list.
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiText, setAiText] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   // FR-1.5 edit mode: opening with ?id= hydrates the form and saves via PATCH
   // instead of POST, so an existing recipe can be changed rather than cloned.
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
@@ -72,7 +91,8 @@ export default function RecipeEditScreen() {
         setPrepMinutes(r.prepMinutes ? String(r.prepMinutes) : '');
         setCookMinutes(r.cookMinutes ? String(r.cookMinutes) : '');
         setCuisine(r.cuisine ?? '');
-        setIngredientsText(serializeIngredientLines(r.ingredients ?? []));
+        const rows = rowsFromIngredients(r.ingredients ?? []);
+        setIngredients(rows.length ? rows : [makeIngredientRow()]);
         setMethodText((r.steps ?? []).map((st) => st.text).join('\n'));
         setTimers(Object.fromEntries((r.steps ?? []).map((st, i) => [i, st.timerMinutes ? String(st.timerMinutes) : ''])));
         setStepMedia(Object.fromEntries((r.steps ?? []).map((st, i) => [i, st.mediaUrl]).filter((entry): entry is [number, string] => typeof entry[1] === 'string' && entry[1].length > 0)));
@@ -90,7 +110,77 @@ export default function RecipeEditScreen() {
 
   const parseLines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 
-  const parseIngredients = () => parseIngredientLines(ingredientsText);
+  const parseIngredients = () => ingredientsFromRows(ingredients);
+
+  // ── Ingredient rows ──────────────────────────────────────────────────────
+  const updateIngredient = (id: string, patch: Partial<IngredientRow>) => {
+    setIngredients((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  };
+
+  const addIngredient = () => {
+    haptics.selection();
+    setIngredients((prev) => [...prev, makeIngredientRow()]);
+  };
+
+  const removeIngredient = (id: string) => {
+    setIngredients((prev) => {
+      const next = prev.filter((row) => row.id !== id);
+      return next.length ? next : [makeIngredientRow()];
+    });
+  };
+
+  /**
+   * The AI ingredient sheet.
+   *
+   * The cook pastes a recipe (from a chat, a website, a photo of a cookbook)
+   * and the agent transcribes it into the ingredient rows — name and amount
+   * kept apart, exactly as written. The server runs the extraction with a
+   * no-invention prompt, so a quantity is never guessed.
+   */
+  const extractWithAi = async () => {
+    const text = aiText.trim();
+    if (!text || aiBusy) return;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const chat = await createChat('Recipe ingredient extraction');
+      const res = await sendChatMessage(
+        chat.id,
+        `EXTRACT_RECIPE: Extract this recipe into ingredients and steps.\n\n${text}`,
+      );
+      const captured: { proposal: ChatProposal | null } = { proposal: null };
+      const result = await readChatStream(res, {
+        onProposal: (proposal) => { captured.proposal = proposal; },
+      });
+      if (result.error) throw new Error(result.error);
+      const draft = captured.proposal?.recipe;
+      const list = draft?.ingredients ?? [];
+      if (!list.length) {
+        setAiError(translateLiteral('Choply could not turn that into a recipe. Paste the ingredients as plain lines instead.'));
+        return;
+      }
+      const rows = list.map((ing) =>
+        makeIngredientRow({
+          name: ing.name ?? '',
+          quantity: ing.quantity != null ? String(ing.quantity) : '',
+          unit: ing.unit ?? '',
+        }),
+      );
+      setIngredients(rows);
+      if (draft?.title && !title.trim()) setTitle(draft.title);
+      if (draft?.steps?.length && !methodText.trim()) {
+        setMethodText(draft.steps.map((step) => step.text).join('\n'));
+      }
+      if (draft?.servings) setServings(draft.servings);
+      setAiText('');
+      setAiOpen(false);
+      haptics.impact();
+    } catch (e) {
+      setAiError(errorMessage(e));
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   // FR-1.5 cover photo: picked from the library → POST /recipes/media → coverUrl.
   const pickCover = async () => {
@@ -130,7 +220,17 @@ export default function RecipeEditScreen() {
         const d = JSON.parse(raw) as Record<string, unknown>;
         if (typeof d.title === 'string') setTitle(d.title);
         if (typeof d.description === 'string') setDescription(d.description);
-        if (typeof d.ingredientsText === 'string') setIngredientsText(d.ingredientsText);
+        if (Array.isArray(d.ingredients)) {
+          const rows = (d.ingredients as Array<{ name?: string; quantity?: string; unit?: string }>)
+            .filter((row) => row && typeof row.name === 'string')
+            .map((row) => makeIngredientRow({ name: row.name ?? '', quantity: row.quantity ?? '', unit: row.unit ?? '' }));
+          if (rows.length) setIngredients(rows);
+        } else if (typeof d.ingredientsText === 'string') {
+          // A draft written by an older build kept the ingredients as one
+          // paragraph — migrate it into rows rather than losing it.
+          const legacy = parseIngredientLines(d.ingredientsText).map((line) => makeIngredientRow({ name: line.name }));
+          if (legacy.length) setIngredients(legacy);
+        }
         if (typeof d.methodText === 'string') setMethodText(d.methodText);
         if (typeof d.notes === 'string') setNotes(d.notes);
         if (typeof d.cuisine === 'string') setCuisine(d.cuisine);
@@ -149,15 +249,16 @@ export default function RecipeEditScreen() {
   // Debounced autosave so a backgrounded app never loses a half-written recipe.
   useEffect(() => {
     if (isEdit) return;
-    if (!title.trim() && !ingredientsText.trim() && !methodText.trim()) return;
+    if (!title.trim() && !ingredients.some((row) => row.name.trim()) && !methodText.trim()) return;
     const handle = setTimeout(() => {
       void storageSet('choply.recipeDraft', JSON.stringify({
         title, description, servings, prepMinutes, cookMinutes, cuisine,
-        ingredientsText, methodText, notes, dietTags, coverUrl, timers, stepMedia,
+        ingredients: ingredients.map((row) => ({ name: row.name, quantity: row.quantity, unit: row.unit })),
+        methodText, notes, dietTags, coverUrl, timers, stepMedia,
       }));
     }, 800);
     return () => clearTimeout(handle);
-  }, [isEdit, title, description, servings, prepMinutes, cookMinutes, cuisine, ingredientsText, methodText, notes, dietTags, coverUrl, timers, stepMedia]);
+  }, [isEdit, title, description, servings, prepMinutes, cookMinutes, cuisine, ingredients, methodText, notes, dietTags, coverUrl, timers, stepMedia]);
 
   const pickStepPhoto = async (index: number) => {
     try {
@@ -209,8 +310,8 @@ export default function RecipeEditScreen() {
   };
 
   const save = async () => {
-    if (!title.trim()) { Alert.alert('Add a title', 'Give this recipe a name before saving.'); return; }
-    const ingredients = parseIngredients();
+    if (!title.trim()) { Alert.alert(translateLiteral('Add a title'), translateLiteral('Give this recipe a name before saving.')); return; }
+    const ingredientsPayload = parseIngredients();
     const steps = parseLines(methodText).map((text, i) => {
       const timerMin = Number(timers[i]);
       return {
@@ -220,8 +321,8 @@ export default function RecipeEditScreen() {
         ...(Number.isFinite(timerMin) && timerMin > 0 ? { timerMinutes: Math.round(timerMin) } : {}),
       };
     });
-    if (ingredients.length === 0 || steps.length === 0) {
-      Alert.alert('Add ingredients and steps', 'A recipe needs at least one ingredient and one step.');
+    if (ingredientsPayload.length === 0 || steps.length === 0) {
+      Alert.alert(translateLiteral('Add ingredients and steps'), translateLiteral('A recipe needs at least one ingredient and one step.'));
       return;
     }
     setSaving(true);
@@ -234,7 +335,7 @@ export default function RecipeEditScreen() {
         ...(Number(prepMinutes) > 0 ? { prepMinutes: Math.round(Number(prepMinutes)) } : {}),
         ...(Number(cookMinutes) > 0 ? { cookMinutes: Math.round(Number(cookMinutes)) } : {}),
         ...(cuisine.trim() ? { cuisine: cuisine.trim().toLowerCase() } : {}),
-        ingredients,
+        ingredients: ingredientsPayload,
         steps,
         ...(notes.trim() ? { notes: notes.trim() } : {}),
         dietTags,
@@ -272,6 +373,7 @@ export default function RecipeEditScreen() {
   const stepCount = parseLines(methodText).length;
 
   return (
+    <View style={styles.root}>
     <Screen topInset={false}>
       <ChoplyTopBar />
       <Reveal>
@@ -310,8 +412,24 @@ export default function RecipeEditScreen() {
       <Reveal index={2} style={styles.section}>
         <Card>
           <SectionHeader title="Cover photo" />
-          {coverUri ? (
-            <Image source={{ uri: coverUri }} style={styles.cover} accessibilityIgnoresInvertColors />
+          {coverUri || coverUrl ? (
+            <>
+              <Image
+                source={{ uri: coverUri ?? coverUrl ?? undefined }}
+                style={styles.cover}
+                accessibilityIgnoresInvertColors
+                accessibilityLabel="Recipe cover photo"
+              />
+              <Button
+                label="Choose cover photo"
+                variant="outline"
+                small
+                inline
+                hitSlop={4}
+                onPress={() => { void pickCover(); }}
+                style={styles.coverReplace}
+              />
+            </>
           ) : (
             <Pressable onPress={() => { void pickCover(); }} accessibilityRole="button" accessibilityLabel="Choose cover photo" style={[styles.coverPick, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
               <Icon name="image" size={20} color={theme.textSecondary} />
@@ -362,8 +480,53 @@ export default function RecipeEditScreen() {
               );
             })}
           </View>
-          <Input placeholder="Ingredients, one per line (2 g salt)" value={ingredientsText} onChangeText={setIngredientsText} multiline accessibilityLabel="Ingredients" style={styles.multiline} />
-          <Meta>Group ingredients with a line like [For the sauce]</Meta>
+          {/* Ingredients — one row per ingredient. The name and the amount are
+              separate fields, and the "+" row keeps adding without leaving
+              the screen. */}
+          <SectionHeader title="Ingredients" />
+          <View style={styles.ingredientList}>
+            {ingredients.map((row) => (
+              <View key={row.id} style={styles.ingredientRow}>
+                <Input
+                  placeholder="Ingredient name"
+                  value={row.name}
+                  onChangeText={(v) => updateIngredient(row.id, { name: v })}
+                  accessibilityLabel="Ingredient name"
+                  style={styles.ingredientName}
+                />
+                <Input
+                  placeholder="Qty"
+                  value={row.quantity}
+                  onChangeText={(v) => updateIngredient(row.id, { quantity: v })}
+                  keyboardType="decimal-pad"
+                  accessibilityLabel="Quantity (e.g. 2, 1/2)"
+                  style={styles.ingredientQty}
+                />
+                <Input
+                  placeholder="Unit"
+                  value={row.unit}
+                  onChangeText={(v) => updateIngredient(row.id, { unit: v })}
+                  accessibilityLabel="Unit (g, cup, tbsp)"
+                  style={styles.ingredientUnit}
+                />
+                <IconButton
+                  name="x"
+                  label="Remove ingredient"
+                  onPress={() => removeIngredient(row.id)}
+                />
+              </View>
+            ))}
+          </View>
+          <Button
+            label="+ Add ingredient"
+            variant="outline"
+            small
+            inline
+            hitSlop={4}
+            onPress={addIngredient}
+            icon={<Icon name="plus" size={14} color={theme.textSecondary} />}
+            style={styles.addIngredient}
+          />
           <Input placeholder="Method, one step per line" value={methodText} onChangeText={setMethodText} multiline accessibilityLabel="Method" style={styles.multiline} />
           {draftRestored ? <Meta>Draft restored — tap Save to keep it.</Meta> : null}
           {stepCount > 0 ? (
@@ -412,10 +575,85 @@ export default function RecipeEditScreen() {
       {/* The screen's one filled plate. */}
       <Button label={saving ? 'Saving…' : 'Save recipe'} variant="action" loading={saving} onPress={save} />
     </Screen>
+
+    {/* The AI button: small, bottom right, out of the way of the form. It
+        opens a sheet where the cook pastes a recipe and Choply writes the
+        ingredient list for them. */}
+    {(
+      <MotionPressable
+        onPress={() => { haptics.impact(); setAiOpen(true); setAiError(null); }}
+        accessibilityRole="button"
+        accessibilityLabel="Extract with Choply"
+        style={[
+          styles.aiFab,
+          { backgroundColor: theme.ai, shadowColor: theme.shadow },
+          elevation(3, theme, theme.mode),
+        ]}
+      >
+        <Icon name="sparkles" size={22} color={theme.onAi} />
+      </MotionPressable>
+    )}
+
+    <Modal
+      visible={aiOpen}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setAiOpen(false)}
+    >
+      <KeyboardAvoidingView
+        style={styles.modalRoot}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable style={styles.modalScrim} onPress={() => setAiOpen(false)} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={styles.sheetHead}>
+            <View style={[styles.sheetGlyph, { backgroundColor: theme.aiSoft }]}>
+              <Icon name="sparkles" size={18} color={theme.ai} />
+            </View>
+            <View style={styles.sheetCopy}>
+              <AppText variant="titleMedium">{translateLiteral('Paste your recipe here')}</AppText>
+              <Meta>{translateLiteral('Paste the recipe text — Choply reads the ingredients and quantities for you.')}</Meta>
+            </View>
+          </View>
+          <TextInput
+            value={aiText}
+            onChangeText={setAiText}
+            multiline
+            placeholder={translateLiteral('Paste your recipe here')}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel={translateLiteral('Paste your recipe here')}
+            style={[
+              styles.pasteField,
+              { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
+              locale === 'ta' ? { fontFamily: fontFamily.tamil } : null,
+            ]}
+          />
+          {aiError ? (
+            <View style={[styles.aiError, { backgroundColor: theme.errorSoft }]}>
+              <Icon name="triangle-alert" size={16} color={theme.error} />
+              <AppText variant="caption" style={styles.aiErrorText}>{aiError}</AppText>
+            </View>
+          ) : null}
+          <View style={styles.sheetActions}>
+            <Button label="Cancel" variant="quiet" small hitSlop={4} onPress={() => setAiOpen(false)} />
+            <Button
+              label={aiBusy ? translateLiteral('Choply is reading your recipe…') : translateLiteral('Extract with Choply')}
+              variant="ai"
+              small
+              loading={aiBusy}
+              disabled={aiBusy || !aiText.trim()}
+              onPress={() => void extractWithAi()}
+            />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   heading: { gap: spacing[2] },
   section: { gap: spacing[3] },
   input: { marginTop: spacing[3] },
@@ -424,8 +662,35 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[3], padding: spacing[3], borderRadius: radius.control },
   noteText: { flex: 1 },
   cover: { width: '100%', height: 160, borderRadius: radius.card, marginTop: spacing[2] },
+  coverReplace: { marginTop: spacing[2], alignSelf: 'flex-start' },
   coverPick: { height: 96, borderRadius: radius.control, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: spacing[1], marginTop: spacing[2] },
   uploadedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  // One ingredient = one row: the name takes the room, the amount and the
+  // unit sit next to it, and the remove control ends the row.
+  ingredientList: { gap: spacing[2], marginTop: spacing[3] },
+  ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  ingredientName: { flex: 1.6 },
+  ingredientQty: { flex: 0.8 },
+  ingredientUnit: { flex: 0.8 },
+  addIngredient: { marginTop: spacing[3], alignSelf: 'flex-start' },
+  aiFab: {
+    position: 'absolute', right: spacing[5], bottom: 104,
+    width: 52, height: 52, borderRadius: radius.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 10, 8, 0.48)' },
+  sheet: { padding: spacing[5], gap: spacing[3], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderWidth: 1 },
+  sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
+  sheetGlyph: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  sheetCopy: { flex: 1, gap: spacing[1] },
+  pasteField: {
+    minHeight: 160, borderRadius: radius.control, borderWidth: 1,
+    padding: spacing[3], textAlignVertical: 'top', ...typeScale.body,
+  },
+  aiError: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2], padding: spacing[3], borderRadius: radius.control },
+  aiErrorText: { flex: 1 },
+  sheetActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing[3] },
   inlineRow: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
   third: { flex: 1 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3] },

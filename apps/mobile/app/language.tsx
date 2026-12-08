@@ -11,10 +11,14 @@
 // voice and one column of tall rows. Tapping a row commits immediately — the
 // tick is confirmation, not a selection to be saved later — so there is no
 // button competing with the list.
+//
+// Order comes from SUPPORTED_LANGUAGES (lib/i18n/languages.ts): English,
+// Tamizh, then the rest, with Hindi and Telugu last. It is shared with the
+// Settings switcher so the two pickers can never disagree.
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, type LanguageCode } from '@/lib/i18n';
+import { SUPPORTED_LANGUAGES, getLanguage, setLanguage, useAppLanguage, type LanguageCode } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { useSession } from '@/lib/session';
 import { getStartupDestination } from '@/lib/startupNavigation';
@@ -27,22 +31,12 @@ import { Screen } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
-/** Tamil first (shipped default), English second (fallback), then the rest. */
-const PRIMARY_FIRST = ['ta', 'en'] as const;
-
-const ORDERED = (() => {
-  const rank = (code: string) => {
-    const i = (PRIMARY_FIRST as readonly string[]).indexOf(code);
-    return i === -1 ? PRIMARY_FIRST.length : i;
-  };
-  return [...SUPPORTED_LANGUAGES].sort(
-    (a, b) => rank(a.code) - rank(b.code) || a.nativeLabel.localeCompare(b.nativeLabel),
-  );
-})();
-
 export default function LanguageScreen() {
   const theme = useTheme();
   const { user } = useSession();
+  // Re-render when the language changes so the heading below (which is itself
+  // translated) updates the instant a row is tapped.
+  useAppLanguage();
   const [selected, setSelected] = useState<LanguageCode>(() => getLanguage());
   const [saving, setSaving] = useState(false);
 
@@ -50,8 +44,8 @@ export default function LanguageScreen() {
     setSelected(code as LanguageCode);
     setSaving(true);
     try {
-      // Persist + apply RTL before navigating so the next screen renders in the
-      // chosen language on its first frame rather than flipping afterwards.
+      // Persist + apply so the next screen renders in the chosen language on
+      // its first frame rather than flipping afterwards.
       await setLanguage(code as LanguageCode, { markChosen: true });
       router.replace(getStartupDestination({ isSignedIn: Boolean(user), hasChosenLanguage: true }));
     } finally {
@@ -71,7 +65,7 @@ export default function LanguageScreen() {
       </Reveal>
 
       <View style={styles.list}>
-        {ORDERED.map((l, i) => {
+        {SUPPORTED_LANGUAGES.map((l, i) => {
           const active = selected === l.code;
           return (
             <Reveal key={l.code} index={i} distance={8}>
@@ -90,7 +84,12 @@ export default function LanguageScreen() {
                   elevation(active ? 2 : 1, theme, theme.mode),
                 ]}
               >
-                <AppText style={[typeScale.bodyLarge, { color: theme.text, flex: 1 }]}>{l.nativeLabel}</AppText>
+                <View style={styles.rowCopy}>
+                  <AppText style={[typeScale.bodyLarge, { color: theme.text }]}>{l.nativeLabel}</AppText>
+                  {/* The English name so a reader can find a language they
+                      cannot yet read the script of. */}
+                  <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{l.label}</AppText>
+                </View>
                 {active ? <Icon name="check" size={20} color={theme.ink} /> : <Icon name="chevron-right" size={18} color={theme.border} />}
               </MotionPressable>
             </Reveal>
@@ -109,4 +108,5 @@ const styles = StyleSheet.create({
     gap: spacing[3], minHeight: 56, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
     borderRadius: radius.card,
   },
+  rowCopy: { flex: 1, gap: 2 },
 });

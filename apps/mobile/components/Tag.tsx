@@ -6,6 +6,8 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { haptics } from '@/lib/haptics';
+import { translateLiteral } from '@/lib/i18n';
+
 
 interface TagProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
@@ -27,12 +29,13 @@ export default function Tag({ label, selected = false, removable = false, icon, 
   const theme = useTheme();
   const on = theme.ink;
   const fg = theme.onInverseSurface;
+  const text = translateLiteral(label);
   return (
     <Pressable
       onPress={(e) => { haptics.selection(); onPress?.(e); }}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={label}
+      accessibilityLabel={text}
       style={({ pressed }) => [
         styles.tag,
         {
@@ -47,7 +50,7 @@ export default function Tag({ label, selected = false, removable = false, icon, 
       {icon && !selected ? <Icon name={icon} size={14} color={theme.textSecondary} /> : null}
       {selected && !removable ? <Icon name="check" size={14} color={fg} /> : null}
       <AppText style={[typeScale.captionStrong, { color: selected ? fg : theme.textSecondary }]}>
-        {label}
+        {text}
       </AppText>
       {selected && removable ? <Icon name="x" size={14} color={fg} /> : null}
     </Pressable>

@@ -43,7 +43,8 @@
     "loadingContent": "Loading content…",
     "view": "View",
     "refresh": "Refresh",
-    "remove": "移除"
+    "remove": "移除",
+    "later": "Later"
   },
   "tabs": {
     "home": "首页",
@@ -537,7 +538,14 @@
     "hudLow": "快用完了——切换到“节省分钟”来延长。",
     "phaseWatch": "正在观察你的锅",
     "phaseWaiting": "小火慢炖中——10 分钟后我会再查看。",
-    "phaseTalking": "正在聆听"
+    "phaseTalking": "正在聆听",
+    "setupSubtitle": "Pick a recipe and decide how closely Choply should watch.",
+    "loadingRecipes": "Loading your recipes…",
+    "recipe": "Recipe",
+    "addRecipeFirst": "Add a recipe to your library before starting a session.",
+    "partnerMic": "Microphone",
+    "checkingPlan": "Checking your plan…",
+    "starting": "Starting…"
   },
   "ai": {
     "askChoply": "问 Choply",
@@ -864,7 +872,10 @@
       "FR": "周五",
       "SA": "周六",
       "SU": "周日"
-    }
+    },
+    "ranOutTitle": "You've run out",
+    "ranOutBody": "Finished: {{items}}. Add them to your shopping list?",
+    "openPantry": "Open pantry"
   },
   "sharing": {
     "createLink": "创建分享链接",
@@ -1063,7 +1074,9 @@
     "kindCartReady": "购物单已备好",
     "kindAgentConfirmation": "智能体待确认",
     "kindChannelRequest": "频道加入请求",
-    "kindCoEditProposal": "编辑建议"
+    "kindCoEditProposal": "编辑建议",
+    "kindWeeklyDigest": "Weekly digest",
+    "kindPriceDrop": "Price drop"
   },
   "memory": {
     "title": "记忆",
@@ -1186,7 +1199,32 @@
     "removePost": "移除",
     "removePostTitle": "移除此帖子？",
     "removePostBody": "它将对频道内所有人隐藏。",
-    "couldNotModerate": "无法更新帖子"
+    "couldNotModerate": "无法更新帖子",
+    "hubSubtitle": "Your communities, groups and conversations",
+    "newAction": "New",
+    "home": "Home",
+    "createCommunity": "Create community",
+    "addShort": "Add",
+    "directMessages": "Direct messages",
+    "newShort": "New",
+    "groups": "Groups",
+    "emptyHubTitle": "Start your community",
+    "emptyHubBody": "Create a community or channel, start a group, or message a cook directly.",
+    "newDirectMessage": "New direct message",
+    "newGroup": "New group",
+    "joinCommunity": "Join this community",
+    "communityCreated": "Community created",
+    "groupCreated": "Group created",
+    "channelCreated": "Channel created",
+    "communityName": "Community name",
+    "channelName": "Channel name",
+    "groupNamePlaceholder": "Weekend cooks",
+    "descriptionOptional": "Description (optional)",
+    "descriptionPlaceholder": "What is this space about?",
+    "searchCooks": "Search cooks by name",
+    "noCooksFound": "No cooks match that name yet",
+    "directMessage": "Direct message",
+    "member": "member"
   },
   "settings": {
     "title": "设置",
@@ -1676,5 +1714,55 @@
     "unlimited": "无限制",
     "resets": "{{date}} 重置",
     "noLimits": "您的套餐没有计量上限。"
+  },
+  "kitchen": {
+    "title": "Kitchen agents",
+    "subtitle": "Plan the week, buy only what is missing, and approve every change first.",
+    "tabMealPlan": "Meal plan",
+    "tabShopping": "Shopping",
+    "tabSwaps": "Swaps",
+    "tabScale": "Scale",
+    "tabPlans": "Plans",
+    "tabSchedule": "Scheduled",
+    "weekStart": "Week starting",
+    "prepBudget": "Prep budget (minutes)",
+    "servings": "Servings",
+    "dietTags": "Diet tags, comma separated",
+    "generate": "Build my week",
+    "generating": "Building your week…",
+    "totalPrep": "{{minutes}} minutes of prep across the week",
+    "overBudget": "Some days run past your prep budget.",
+    "leftoverDay": "Leftovers from day {{day}}",
+    "addWeek": "Add this week to my calendar",
+    "addedWeek": "{{count}} meals added to your calendar",
+    "shoppingEmpty": "Nothing to buy — your pantry covers all of it.",
+    "shoppingItems": "{{count}} items to buy",
+    "coveredByPantry": "{{count}} already in your pantry",
+    "createCart": "Create shopping list",
+    "cartCreated": "Shopping list ready with {{count}} items",
+    "openCart": "Open cart",
+    "swapsIngredient": "Ingredient you are short of",
+    "swapsFind": "Find swaps",
+    "swapsNone": "No swap found for that ingredient.",
+    "swapRatio": "Ratio",
+    "swapTaste": "Taste impact",
+    "scaleRecipe": "Recipe",
+    "scaleTo": "Scale to",
+    "scaleGo": "Show the maths",
+    "scaleNote": "Each line shows the arithmetic used.",
+    "plansGoal": "What should the agent do?",
+    "plansPropose": "Propose a plan",
+    "plansApprove": "Approve",
+    "plansReject": "Skip",
+    "plansApply": "Apply approved steps",
+    "plansApplied": "{{count}} steps applied",
+    "plansNothingApproved": "Approve at least one step first.",
+    "plansPending": "Waiting for your approval",
+    "scheduleDigest": "Weekly what-to-cook digest",
+    "scheduleExpiry": "Expiry alerts",
+    "schedulePrice": "Price-drop watch",
+    "scheduleDay": "Digest day",
+    "scheduleSaved": "Saved",
+    "auditTitle": "Recent agent activity"
   }
 }

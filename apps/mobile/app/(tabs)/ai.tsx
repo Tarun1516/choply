@@ -9,12 +9,12 @@
 // at all. <Screen topInset={false}> is required because the bar pads the status
 // bar itself (see __tests__/chrome.test.ts).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Linking } from 'react-native';
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Linking, TextInput } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Tag from '@/components/Tag';
-import Input from '@/components/Input';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
@@ -30,7 +30,8 @@ import {
 } from '@/lib/endpoints';
 import { readChatStream, type ChatProposal, type ChatSourceCard } from '@/lib/chatStream';
 import { useEndpoint } from '@/lib/useEndpoint';
-import { t } from '@/lib/i18n';
+import { t, translateLiteral } from '@/lib/i18n';
+
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -44,10 +45,15 @@ const SUGGESTION_KEYS = ['ai.suggestDinner', 'ai.suggestBasil', 'ai.suggestSubst
 
 export default function AiScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DiscoveryMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  // Android needs an explicit height for a multiline field to grow; iOS
+  // auto-grows through onContentSizeChange.
+  const [composerHeight, setComposerHeight] = useState(44);
+  const inputRef = useRef<TextInput>(null);
   const [streaming, setStreaming] = useState('');
   const [error, setError] = useState<string | null>(null);
   // FR-2.2 citation cards + FR-2.3 proposal card for the current turn.
@@ -150,7 +156,7 @@ export default function AiScreen() {
   }, []);
 
   const resolveProposal = useCallback(
-    async (accept: boolean) => {
+    async (accept: boolean, then: 'library' | 'cook' = 'library') => {
       if (!proposal || proposalBusy) return;
       setProposalBusy(true);
       try {
@@ -158,7 +164,15 @@ export default function AiScreen() {
           track(ANALYTICS_EVENTS.proposalAdded);
           const res = await acceptProposal(proposal.id);
           setProposal(null);
-          if (res?.recipeId) router.push(`/recipe/${res.recipeId}` as never);
+          if (res?.recipeId) {
+            // The agentic loop has two exits: file the recipe, or open a
+            // Cooking Partner session with it.
+            if (then === 'cook') {
+              router.push({ pathname: '/partner/setup', params: { recipeId: res.recipeId } } as never);
+            } else {
+              router.push(`/recipe/${res.recipeId}` as never);
+            }
+          }
         } else {
           track(ANALYTICS_EVENTS.proposalShown, { outcome: 'declined' });
           await declineProposal(proposal.id);
@@ -175,6 +189,9 @@ export default function AiScreen() {
 
   const closed = sending || !input.trim();
 
+  // The newest assistant turn is the one the cook can turn into a recipe.
+  const lastAssistantId = [...messages].reverse().find((m) => m.role === 'assistant')?.id;
+
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.bg }]}
@@ -188,7 +205,7 @@ export default function AiScreen() {
             <View style={styles.titleRow}>
               <AppText variant="display">{t('ai.askChoply')}</AppText>
               <View style={[styles.aiBadge, { backgroundColor: theme.aiSoft }]}>
-                <Icon name="bot" size={14} color={theme.ai} />
+                <Icon name="sparkles" size={14} color={theme.ai} />
               </View>
             </View>
             <Meta>{t('ai.chatSubtitle')}</Meta>
@@ -230,7 +247,7 @@ export default function AiScreen() {
                 read, plain transcript once there is. */}
             {messages.length === 0 && !history.loading && !sending ? (
               <Reveal>
-                <EmptyState icon="bot" title={t('ai.askAbout')} body={t('ai.askAboutBody')} />
+                <EmptyState icon="sparkles" title={t('ai.askAbout')} body={t('ai.askAboutBody')} />
                 <View style={styles.suggestions}>
                   {SUGGESTION_KEYS.map((key) => (
                     <Tag
@@ -263,13 +280,29 @@ export default function AiScreen() {
                   >
                     {!mine ? (
                       <View style={styles.aiLabel}>
-                        <Icon name="bot" size={14} color={theme.textSecondary} />
+                        <Icon name="sparkles" size={14} color={theme.textSecondary} />
                         <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                       </View>
                     ) : null}
                     <AppText style={[typeScale.body, { color: mine ? theme.onInverseSurface : theme.text }]}>
                       {m.content}
                     </AppText>
+                    {/* Act on the answer: the agent can transcribe this reply
+                        into a structured recipe, which then becomes a
+                        proposal card with Add / Start cooking on it. */}
+                    {!mine && m.id === lastAssistantId ? (
+                      <View style={styles.messageActions}>
+                        <Button
+                          label={translateLiteral('Save this recipe')}
+                          variant="outline"
+                          small
+                          disabled={sending}
+                          onPress={() => {
+                            void send(`EXTRACT_RECIPE: Extract this recipe into ingredients and steps.\n\n${m.content}`);
+                          }}
+                        />
+                      </View>
+                    ) : null}
                   </View>
                 </Reveal>
               );
@@ -280,7 +313,7 @@ export default function AiScreen() {
             {sending ? (
               <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.aiLabel}>
-                  <Icon name="bot" size={14} color={theme.textSecondary} />
+                  <Icon name="sparkles" size={14} color={theme.textSecondary} />
                   <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                 </View>
                 {streaming ? (
@@ -361,6 +394,13 @@ export default function AiScreen() {
                     onPress={() => void resolveProposal(true)}
                   />
                   <Button
+                    label={translateLiteral('Start cooking this recipe')}
+                    variant="outline"
+                    small
+                    disabled={proposalBusy}
+                    onPress={() => void resolveProposal(true, 'cook')}
+                  />
+                  <Button
                     label={t('ai.proposal.dismiss')}
                     variant="quiet"
                     small
@@ -373,26 +413,55 @@ export default function AiScreen() {
           </View>
         </ScrollView>
 
-        {/* The composer: a shell with the input inside and a round send disc,
-            so the primary action reads as one object rather than a row of two. */}
+        {/* The composer. The text field is a raw TextInput (not the shared `Input`,
+            which is a fixed 48pt single-line box): a chat composer has to be
+            multiline, grow with the message, and submit from the keyboard. The
+            fixed wrapper is what made the field untappable on some devices —
+            the inner input had height:'100%' inside an auto-height parent. */}
         <View
           style={[
             styles.composer,
-            { backgroundColor: theme.surface, borderColor: theme.border },
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              marginBottom: Math.max(insets.bottom, 12) + 62,
+            },
             elevation(1, theme, theme.mode),
           ]}
         >
-          <View style={styles.composerField}>
-            <Input
-              placeholder={t('ai.askPlaceholder')}
-              value={input}
-              onChangeText={setInput}
-              onSubmitEditing={() => void send(input)}
-              returnKeyType="send"
-              accessibilityLabel={t('ai.askPlaceholder')}
-              icon={<Icon name="message-circle" size={18} color={theme.textSecondary} />}
-            />
+          <View style={[styles.composerGlyph, { backgroundColor: theme.aiSoft }]}>
+            <Icon name="sparkles" size={16} color={theme.ai} />
           </View>
+          <TextInput
+            ref={inputRef}
+            value={input}
+            onChangeText={setInput}
+            placeholder={t('ai.askPlaceholder')}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel={t('ai.askPlaceholder')}
+            multiline
+            maxLength={4000}
+            onContentSizeChange={(e) => {
+              const h = e.nativeEvent.contentSize.height;
+              setComposerHeight(Math.min(120, Math.max(44, h)));
+            }}
+            onKeyPress={(e) => {
+              // Multi-line inputs never fire onSubmitEditing: on web Enter
+              // inserts a newline into the textarea, and on native it always
+              // adds a line. Without this the composer looked live but sending
+              // with the keyboard did nothing at all. Enter sends; Shift+Enter
+              // keeps the newline (the convention every chat composer uses).
+              const native = e.nativeEvent as { key?: string; shiftKey?: boolean };
+              if (native.key === 'Enter' && !native.shiftKey) {
+                e.preventDefault?.();
+                void send(input);
+              }
+            }}
+            style={[
+              styles.composerInput,
+              { color: theme.text, height: composerHeight },
+            ]}
+          />
           <MotionPressable
             onPress={() => {
               haptics.impact();
@@ -439,6 +508,7 @@ const styles = StyleSheet.create({
   bubbleUser: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
   bubbleAi: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  messageActions: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap', marginTop: spacing[1] },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingVertical: spacing[1] },
   dot: { width: 7, height: 7, borderRadius: radius.pill },
   sources: { gap: spacing[2], alignSelf: 'flex-start', maxWidth: '100%', width: '100%' },
@@ -461,6 +531,18 @@ const styles = StyleSheet.create({
     paddingLeft: spacing[1], paddingRight: spacing[1], paddingVertical: spacing[1],
     borderRadius: radius.card, borderWidth: 1,
   },
-  composerField: { flex: 1 },
+  composerGlyph: {
+    width: 28, height: 28, borderRadius: radius.control,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  composerInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingHorizontal: spacing[1],
+    ...typeScale.body,
+  },
   sendDisc: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

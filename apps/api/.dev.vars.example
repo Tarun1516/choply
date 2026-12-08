@@ -83,6 +83,10 @@ MODERATION_API_KEY=
 # ── Background jobs / queues ───────────────────────────────────────────────
 TRIGGER_SECRET_KEY=
 TRIGGER_API_URL=
+# rediss://default:<password>@<region>.upstash.io:6379 (BullMQ/ioredis)
+UPSTASH_REDIS_URL=
+REDIS_URL=
+# REST API keys only — not a queue connection.
 UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 POWERSYNC_TOKEN=

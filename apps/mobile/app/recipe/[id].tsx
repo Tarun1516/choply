@@ -26,7 +26,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
-import { t } from '@/lib/i18n';
+import { t, translateLiteral } from '@/lib/i18n';
 import { useUnits } from '@/lib/useUnits';
 import { useLocalizedIngredientName } from '@/lib/ingredientNames';
 import MotionPressable from '@/lib/motion/MotionPressable';
@@ -90,7 +90,7 @@ export default function RecipeDetailScreen() {
     try {
       setActionError(null);
       await addRecipeToPantry({ recipeId: id, servings });
-      Alert.alert('Added to pantry', 'Recipe ingredients were added to your pantry.');
+      Alert.alert(translateLiteral('Added to pantry'), translateLiteral('Recipe ingredients were added to your pantry.'));
       router.push('/(tabs)/pantry');
     } catch (e) { setActionError(errorMessage(e)); }
   };

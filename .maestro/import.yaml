@@ -1,6 +1,6 @@
 # Import flow — share a Reel to Choply, watch it land in the library.
 # Asserts: queued → ready transition within 60s p95 (PRD §3 acceptance).
-appId: app.choply.staging
+appId: app.choply
 ---
 - launchApp
 - tapOn: "Library"

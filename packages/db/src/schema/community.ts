@@ -16,7 +16,32 @@ export const channels = pgTable('channels', {
   nsfwFlag: boolean('nsfw_flag').notNull().default(false),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  /** 'channel' | 'group' | 'dm'. Direct messages are private channels with
+   *  kind='dm' and a stable directKey so the pair is never duplicated. */
+  kind: varchar('kind', { length: 12 }).notNull().default('channel'),
+  communityId: uuid('community_id'),
+  /** Sorted pair of profile ids for DMs ("a:b"), unique when set. */
+  directKey: text('direct_key'),
 });
+
+// ── communities · Discord/Slack-style servers that group channels ──
+export const communities = pgTable('communities', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id').notNull().references(() => profiles.id),
+  name: text('name').notNull(),
+  slug: text('slug').unique().notNull(),
+  description: text('description'),
+  iconUrl: text('icon_url'),
+  visibility: varchar('visibility', { length: 10 }).notNull().default('public'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const communityMembers = pgTable('community_members', {
+  communityId: uuid('community_id').notNull().references(() => communities.id),
+  userId: uuid('user_id').notNull().references(() => profiles.id),
+  role: varchar('role', { length: 10 }).notNull().default('member'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [{ pk: { columns: [t.communityId, t.userId] } }]);
 
 // ── channel_members ──
 export const channelMembers = pgTable('channel_members', {

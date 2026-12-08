@@ -3,7 +3,7 @@
 import { Modal, Pressable, TextInput, View } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { t } from '@/lib/i18n';
+import { t, translateLiteral } from '@/lib/i18n';
 import Button from './Button';
 import AppText from '@/components/AppText';
 
@@ -73,7 +73,7 @@ export default function ConfirmDialog({
           {requireTyped ? (
             <View style={{ gap: 8 }}>
               <AppText style={{ color: theme.textSecondary, ...typeScale.captionStrong,}}>
-                Type <AppText style={{ color: theme.text }}>{requireTyped}</AppText> to confirm
+                {translateLiteral(`Type ${requireTyped} to confirm`)}
               </AppText>
               <TextInput
                 value={confirmText ?? ''}

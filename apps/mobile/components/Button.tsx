@@ -30,9 +30,11 @@ export type { ButtonVariant };
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { haptics } from '@/lib/haptics';
+
 import MotionPressable from '@/lib/motion/MotionPressable';
 import { PRESS_SCALE } from '@/lib/motion/tokens';
 import { elevation, gradientDirections, raisedHighlight } from '@/lib/theme/surfaces';
+import { translateLiteral } from '@/lib/i18n';
 
 
 export interface ButtonProps extends Omit<PressableProps, 'style'> {
@@ -52,6 +54,8 @@ export default function Button({
   const theme = useTheme();
   const mode = theme.mode;
   const [held, setHeld] = useState(false);
+  // A literal English label still follows the language choice.
+  const text = translateLiteral(label);
 
   const palette = buttonPalette(theme, mode);
   const spec = palette[variant];
@@ -84,7 +88,7 @@ export default function Button({
         disabled={!interactive}
         scale={PRESS_SCALE}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={text}
         accessibilityState={{ disabled: !interactive, busy: loading }}
         {...props}
         style={[
@@ -110,7 +114,7 @@ export default function Button({
         ) : (
           <View style={styles.content}>
             {icon}
-            <AppText style={[typeScale.titleMedium, styles.label, { color: fg }]}>{label}</AppText>
+            <AppText style={[typeScale.titleMedium, styles.label, { color: fg }]}>{text}</AppText>
           </View>
         )}
       </MotionPressable>

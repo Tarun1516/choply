@@ -79,6 +79,21 @@ export default function AgentsHubScreen() {
         </View>
       </Reveal>
 
+      {/* NF11–NF16 — the kitchen agents share one workspace because they hand
+          work to each other: the plan builds the week, the week builds the
+          shopping list, the list opens the cart. */}
+      <Reveal index={1}>
+        <Card>
+          <View style={styles.header}>
+            <View style={styles.headerCopy}>
+              <AppText variant="titleMedium">{t('kitchen.title')}</AppText>
+              <Meta>{t('kitchen.subtitle')}</Meta>
+            </View>
+            <Button label={t('agents.open')} small inline onPress={() => router.push('/agents/kitchen')} />
+          </View>
+        </Card>
+      </Reveal>
+
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
 
       {loading ? (

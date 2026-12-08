@@ -18,7 +18,6 @@ import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import EmptyState from '@/components/EmptyState';
-import { Illustrations } from '@/lib/illustrations';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Tag from '@/components/Tag';
@@ -141,7 +140,7 @@ export default function PantryScreen() {
           </View>
         }
         ListEmptyComponent={
-          error || loading ? null : <EmptyState image={Illustrations.pantryEmpty} title={t('pantry.nothingHere')} />
+          error || loading ? null : <EmptyState icon="basket" title={t('pantry.nothingHere')} />
         }
         renderItem={({ item, index }) => {
           const pill = statusPill(item.status);

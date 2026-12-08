@@ -54,6 +54,8 @@ export const INBOX_KINDS: Record<string, InboxKindSpec> = {
 
   // F8 / F5 / F4 / F1 — informational
   pantry_expiring: { group: 'info', labelKey: 'inbox.kindPantryExpiring' },
+  weekly_digest: { group: 'info', labelKey: 'inbox.kindWeeklyDigest' },
+  price_drop: { group: 'info', labelKey: 'inbox.kindPriceDrop' },
   meal_reminder: { group: 'info', labelKey: 'inbox.kindMealReminder' },
   import_done: { group: 'info', labelKey: 'inbox.kindImportDone' },
   cart_ready: { group: 'info', labelKey: 'inbox.kindCartReady' },

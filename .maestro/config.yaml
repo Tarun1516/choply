@@ -2,7 +2,7 @@
 # device farm against a staging build. Real flows are filled in by the
 # mobile team; these are the entry points.
 
-appId: app.choply.staging
+appId: app.choply
 name: choply-staging
 env:
   API_BASE_URL: https://api-staging.choply.app/v1

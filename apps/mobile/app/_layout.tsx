@@ -14,12 +14,12 @@ import { SessionProvider, useSession } from '@/lib/session';
 import { ThemeProvider, useTheme } from '@/lib/theme/ThemeProvider';
 import { useDisplayFont } from '@/lib/theme/useDisplayFont';
 import { isAuthViewActive } from '@/lib/auth-view-state';
-import { hydrateStoredLocale, applyRtlLayout, hasChosenLanguage } from '@/lib/i18n';
+import { I18nProvider, useAppLanguage, hydrateStoredLocale, applyRtlLayout, hasChosenLanguage } from '@/lib/i18n';
 import { getStartupDestination } from '@/lib/startupNavigation';
 import { initAnalytics, setAnalyticsConsent } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
 import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
-import { tagRequestId } from '@/lib/sentry';
+import { initSentry, tagRequestId } from '@/lib/sentry';
 import { useIsOffline, onReconnect } from '@/lib/network';
 import AppText from '@/components/AppText';
 import { FloatingDock } from './(tabs)/_layout';
@@ -45,6 +45,12 @@ function OfflineBanner() {
 
 function Shell() {
   const theme = useTheme();
+  // Root-level language subscription: any screen (not only the ones that call
+  // t() themselves) must re-render when the language changes, so the reset key
+  // below remounts the router tree once per language change. Without it, a
+  // screen that renders server-side or cached strings kept the old language
+  // until it was navigated away from.
+  const locale = useAppLanguage();
   // expo-router's usePathname returns null on first render; a stable string
   // keeps the startsWith checks honest without a separate effect.
   const pathname = usePathname() ?? '/';
@@ -94,7 +100,11 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
+      {/* The router subtree is keyed on the active language so EVERY screen,
+          including ones that cache or memoize their copy, re-reads t() on the
+          first frame after a change. This is what makes the switcher visible
+          app-wide rather than only on the settings screen. */}
+      <Stack key={locale} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="language" options={{ headerShown: false }} />
@@ -236,14 +246,23 @@ export default function RootLayout() {
     if (fontReady) void SplashScreen.hideAsync().catch(() => {});
   }, [fontReady]);
 
+  // Crash reporting is opt-in by DSN: without EXPO_PUBLIC_SENTRY_DSN this is a
+  // no-op, so a dev build or an app store build with no project configured
+  // starts exactly as before.
+  useEffect(() => {
+    initSentry();
+  }, []);
+
   const inner = (
     <SafeAreaProvider>
-      <SessionProvider clerkAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}>
-        <Gate />
-        <ThemeProvider>
-          <ShellGate />
-        </ThemeProvider>
-      </SessionProvider>
+      <I18nProvider>
+        <SessionProvider clerkAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}>
+          <Gate />
+          <ThemeProvider>
+            <ShellGate />
+          </ThemeProvider>
+        </SessionProvider>
+      </I18nProvider>
     </SafeAreaProvider>
   );
 

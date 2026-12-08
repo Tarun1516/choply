@@ -41,17 +41,44 @@ jobs:
       - name: Build (typecheck + bundle)
         run: pnpm --filter @choply/api typecheck
 
-      # Apply DB migrations (docs/05 §21: migrations run in CI). Previously the
-      # deploy ran NO migrations, so a fresh deploy never received the gap-closure
-      # hardening objects (composite PKs, 9 tables, indexes, RLS) that live in the
-      # numbered migrations. drizzle-kit migrate reads _journal.json — which the
-      # integrity guard in ci.yml keeps in sync.
-      - name: Run DB migrations
-        if: ${{ secrets.DATABASE_URL != '' }}
+      # Apply schema migrations, then the RLS policy files. `secrets` is not
+      # available in an `if:` expression, so the guard runs in the shell. RLS is
+      # mandatory: most policies live outside the Drizzle journal, and a fresh
+      # database with FORCE RLS but no policies denies every tenant read.
+      - name: Migrate database and apply RLS
         working-directory: packages/db
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: pnpm exec drizzle-kit migrate
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL is not configured; refusing to deploy without migrations and RLS."
+            exit 1
+          fi
+          pnpm run db:migrate
+          pnpm run db:rls
+
+      # /v1/admin fails closed when neither allowlist is set. Without this step
+      # a deploy silently ships an admin console nobody can use (or, worse, the
+      # old paid-plan check). Values live in GitHub environment secrets and are
+      # pushed to the Worker; never checked into the repo.
+      - name: Sync platform-admin allowlist
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PLATFORM_ADMIN_USER_IDS: ${{ secrets.PLATFORM_ADMIN_USER_IDS }}
+          PLATFORM_ADMIN_EMAILS: ${{ secrets.PLATFORM_ADMIN_EMAILS }}
+        run: |
+          if [ -z "$PLATFORM_ADMIN_USER_IDS" ] && [ -z "$PLATFORM_ADMIN_EMAILS" ]; then
+            echo "::error::Set PLATFORM_ADMIN_USER_IDS or PLATFORM_ADMIN_EMAILS in the GitHub environment before deploying; /v1/admin is fail-closed."
+            exit 1
+          fi
+          if [ -n "$PLATFORM_ADMIN_EMAILS" ]; then
+            printf '%s' "$PLATFORM_ADMIN_EMAILS" | pnpm exec wrangler secret put PLATFORM_ADMIN_EMAILS
+          fi
+          if [ -n "$PLATFORM_ADMIN_USER_IDS" ]; then
+            printf '%s' "$PLATFORM_ADMIN_USER_IDS" | pnpm exec wrangler secret put PLATFORM_ADMIN_USER_IDS
+          fi
 
       - name: Deploy to Cloudflare Workers
         working-directory: apps/api
@@ -60,8 +87,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy
 
-      - name: Post-deploy smoke (health endpoint)
+      - name: Post-deploy note
         run: |
-          sleep 3
-          curl -fsS https://api.choply.app/v1/health || \
-            echo "::warning::health endpoint unreachable (DNS/first-deploy) — verify manually"
+          echo "Deployed with workers_dev = true. Open the *.workers.dev URL printed by wrangler;"
+          echo "no custom domain is configured in this repository."

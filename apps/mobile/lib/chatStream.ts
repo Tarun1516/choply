@@ -18,9 +18,27 @@ export interface ChatSourceCard {
   url: string;
 }
 
+export interface ChatProposalIngredient {
+  name: string;
+  quantity?: number | null;
+  unit?: string | null;
+}
+
+export interface ChatProposalStep {
+  position?: number;
+  text: string;
+}
+
 export interface ChatProposal {
   id: string;
-  recipe: { title?: string; summary?: string };
+  recipe: {
+    title?: string;
+    summary?: string;
+    servings?: number | null;
+    /** The structured draft — present when the model produced one. */
+    ingredients?: ChatProposalIngredient[];
+    steps?: ChatProposalStep[];
+  };
   citations?: ChatSourceCard[];
   aiCreated?: boolean;
   personalized?: boolean;

@@ -22,11 +22,13 @@ import { markDisplayReady } from './type';
 
 export const INTER_REGULAR = 'Inter_400Regular';
 export const INTER_SEMIBOLD = 'Inter_600SemiBold';
+export const TAMIL_REGULAR = 'ELCOT_Vellore_400Regular';
 
 export function useDisplayFont(): { ready: boolean } {
   const [loaded, error] = useFonts({
     [INTER_REGULAR]: require('../../assets/fonts/Inter-Regular.otf'),
     [INTER_SEMIBOLD]: require('../../assets/fonts/Inter-SemiBold.otf'),
+    [TAMIL_REGULAR]: require('../../assets/fonts/elcot-vellore/ELCOT-Vellore-Regular.ttf'),
   });
   const [forced, setForced] = useState(false);
 

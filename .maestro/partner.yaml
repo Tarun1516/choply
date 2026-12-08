@@ -1,6 +1,6 @@
 # Cooking Partner session — start a session on a recipe, run a step, end.
 # Asserts: live subtitles, task ticks, End Recipe works, summary card lands.
-appId: app.choply.staging
+appId: app.choply
 ---
 - launchApp
 - tapOn: "Library"

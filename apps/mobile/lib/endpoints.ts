@@ -788,6 +788,70 @@ export function joinChannel(id: string) {
   return api.post<{ ok: true }>(`/channels/${id}/join`, {});
 }
 
+// ── Community spaces (Discord/Slack-shaped) ───────────────────────────────
+// Communities group channels; groups are private multi-person conversations;
+// DMs are 1:1 conversations. All three use the same channel feed on the server,
+// so these endpoints return the same brief shape as the channel directory.
+
+export interface CommunityBrief {
+  id: string;
+  name: string;
+  description: string | null;
+  iconUrl: string | null;
+  visibility: string;
+  isMember: boolean;
+  role: string | null;
+  channels: number;
+}
+
+export interface SpaceChannelBrief extends ChannelBrief {
+  kind: 'channel' | 'group' | 'dm';
+  communityId: string | null;
+}
+
+export function listCommunities(search?: string) {
+  const q = search ? `?q=${encodeURIComponent(search)}` : '';
+  return api.get<{ data: CommunityBrief[] }>(`/communities${q}`);
+}
+
+export function createCommunity(input: { name: string; description?: string; visibility: 'public' | 'private' }) {
+  return api.post<{ id: string; name: string; description: string | null; visibility: string }>('/communities', input, newIdempotencyKey());
+}
+
+export function joinCommunity(id: string) {
+  return api.post<{ ok: true }>(`/communities/${id}/join`, {});
+}
+
+export function leaveCommunity(id: string) {
+  return api.post<{ ok: true }>(`/communities/${id}/leave`, {});
+}
+
+export function listCommunityChannels(id: string) {
+  return api.get<{ data: SpaceChannelBrief[] }>(`/communities/${id}/channels`);
+}
+
+export function createCommunityChannel(communityId: string, input: { name: string; description?: string; visibility: string }) {
+  return api.post<SpaceChannelBrief>(`/communities/${communityId}/channels`, input, newIdempotencyKey());
+}
+
+export function listDirectConversations(kind?: 'dm' | 'group') {
+  return api.get<{ data: SpaceChannelBrief[] }>(`/channels/direct${kind ? `?kind=${kind}` : ''}`);
+}
+
+export function createGroup(input: { name: string; memberIds?: string[] }) {
+  return api.post<SpaceChannelBrief>('/channels/group', input, newIdempotencyKey());
+}
+
+export function openDirectMessage(userId: string) {
+  return api.post<SpaceChannelBrief>('/channels/dm', { userId });
+}
+
+export function searchCooks(query: string) {
+  return api.get<{ data: Array<{ id: string; displayName: string; avatarUrl: string | null }> }>(
+    `/users/search?q=${encodeURIComponent(query)}`,
+  );
+}
+
 // ── Community safety (FR-12.4) ───────────────────────────────────────────
 // The moderation backend (report queue, user blocks, pin/remove/ban, NSFW
 // auto-screen) has been complete for a while, but the client exposed none of

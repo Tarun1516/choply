@@ -63,6 +63,7 @@ import { Flame } from 'phosphor-react-native/src/icons/Flame';
 import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
 import { Gear } from 'phosphor-react-native/src/icons/Gear';
 import { Heart } from 'phosphor-react-native/src/icons/Heart';
+import { Hash } from 'phosphor-react-native/src/icons/Hash';
 import { Image as ImageIcon } from 'phosphor-react-native/src/icons/Image';
 import { Hourglass } from 'phosphor-react-native/src/icons/Hourglass';
 import { House } from 'phosphor-react-native/src/icons/House';
@@ -145,6 +146,7 @@ const ICONS = {
   'fork-knife': ForkKnife,
   gear: Gear,
   heart: Heart,
+  hash: Hash,
   house: House,
   hourglass: Hourglass,
   image: ImageIcon,

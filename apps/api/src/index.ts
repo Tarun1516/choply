@@ -22,6 +22,7 @@ import { billingRoutes, billingPublicRoutes } from './routes/billing';
 import { discoveryRoutes } from './routes/discovery';
 import { partnerRoutes } from './routes/partner';
 import { agentRoutes } from './routes/agents';
+import { kitchenAgentRoutes } from './routes/kitchenAgents';
 import { shoppingRoutes } from './routes/shopping';
 import { connectionsRoutes } from './routes/connections';
 import { pantryRoutes } from './routes/pantry';
@@ -32,6 +33,7 @@ import { teamTaskRoutes } from './routes/teamTasks';
 import { inboxRoutes } from './routes/inbox';
 import { memoryRoutes } from './routes/memory';
 import { communityRoutes } from './routes/community';
+import { communitySpaceRoutes } from './routes/communitySpaces';
 import { ondcRoutes } from './routes/ondc';
 import { samlRoutes } from './routes/saml';
 import { scimRoutes } from './routes/scim';
@@ -180,6 +182,9 @@ api.route('/voice-notes', voiceRoutes);
 api.route('/imports', importRoutes);
 api.route('/ai', discoveryRoutes);
 api.route('/partner', partnerRoutes);
+// Kitchen agents (NF9–NF20) mount first: their literal paths (/pantry-reconcile,
+// /meal-plan, /plans/…) must not be swallowed by the /:type route family.
+api.route('/agents', kitchenAgentRoutes);
 api.route('/agents', agentRoutes);
 api.route('/shopping', shoppingRoutes);
 // Consent-gated delivery provider connections (Zepto/Blinkit/Instamart/Swiggy/
@@ -203,6 +208,9 @@ api.route('/memories', memoryRoutes);
 // The mobile client calls '/channels', '/reports', '/users/:id/block', which is
 // what this mount now serves.
 api.route('/', communityRoutes);
+// Community spaces (Discord/Slack-shaped): communities, groups and DMs.
+// Mounted before the generic root mount so its explicit paths are unambiguous.
+api.route('/', communitySpaceRoutes);
 api.route('/billing', billingRoutes);
 api.route('/usage', usageRoutes);
 api.route('/audit', auditRoutes);

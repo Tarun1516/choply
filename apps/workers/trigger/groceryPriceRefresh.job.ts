@@ -6,8 +6,12 @@
 // — honest bookkeeping instead of a silent no-op.
 import { task } from '@trigger.dev/sdk/v3';
 import { eq } from 'drizzle-orm';
-import { shoppingCarts, shoppingCartItems } from '@choply/db';
+import { shoppingCarts, shoppingCartItems, agentSchedules, inboxItems } from '@choply/db';
 import { db } from './_db';
+import { enqueueNotification } from '../bullmq/queues';
+
+/** A drop smaller than this is noise and does not earn a notification. */
+const PRICE_DROP_THRESHOLD = 0.05;
 
 interface Quote {
   platform: string;
@@ -61,6 +65,7 @@ export const groceryPriceRefresh = task({
 
     const items = await d
       .select({ id: shoppingCartItems.id, name: shoppingCartItems.name, priceMinor: shoppingCartItems.unitPriceMinor })
+
       .from(shoppingCartItems)
       .where(eq(shoppingCartItems.cartId, payload.cartDraftId));
 
@@ -69,9 +74,15 @@ export const groceryPriceRefresh = task({
     // (F4 edge case).
     const quotes = await fetchQuotes(items);
     let updated = 0;
+    // NF16 — price-drop watch. The old line price is the baseline; a fresh
+    // quote at least 5% below it is a real saving, not rounding.
+    const drops: Array<{ name: string; fromMinor: number; toMinor: number }> = [];
     for (const item of items) {
       const q = quotes?.get(item.id);
       if (!q) continue;
+      if (item.priceMinor != null && item.priceMinor > 0 && q.priceMinor < item.priceMinor * (1 - PRICE_DROP_THRESHOLD)) {
+        drops.push({ name: item.name, fromMinor: item.priceMinor, toMinor: q.priceMinor });
+      }
       // FR-4.2: persist the per-platform quote so POST /shopping/cart-drafts
       // can return real `productMatches` instead of a hardcoded []. The best
       // (cheapest available) quote still drives the line price, which is what
@@ -114,6 +125,33 @@ export const groceryPriceRefresh = task({
       })
       .where(eq(shoppingCarts.id, payload.cartDraftId));
 
-    return { refreshed: updated, subtotalMinor: newSubtotal, drifted };
+    // Notify only cooks who switched the watch on — the row is the consent,
+    // and its absence means "off" (see 0040_agent_schedules.sql).
+    let notified = 0;
+    const ownerId = cart.ownerId;
+    if (drops.length > 0 && ownerId) {
+      const [schedule] = await d
+        .select({ priceWatch: agentSchedules.priceWatch })
+        .from(agentSchedules)
+        .where(eq(agentSchedules.userId, ownerId))
+        .limit(1);
+      if (schedule?.priceWatch) {
+        const [row] = await d
+          .insert(inboxItems)
+          .values({
+            userId: ownerId,
+            type: 'price_drop',
+            payload: { cartId: cart.id, drops },
+            actionState: 'pending',
+          })
+          .returning({ id: inboxItems.id });
+        if (row) {
+          notified = drops.length;
+          await enqueueNotification({ event: 'price_drop', inboxIds: [row.id] });
+        }
+      }
+    }
+
+    return { refreshed: updated, subtotalMinor: newSubtotal, drifted, priceDrops: notified };
   },
 });

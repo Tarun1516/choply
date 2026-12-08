@@ -19,7 +19,7 @@ import { db } from './_db';
 import type { ExtractedRecipe } from '../src/lib/gemini';
 import { extractRecipeFromPayload, extractRecipeFromVideo, extractRecipeFromImage, isImagePayload, resolveImageBytes, bytesToBase64 } from '../src/lib/gemini';
 import { fetchShareable, downloadVideo, VideoTooLongError } from '../src/lib/fetchers';
-import { predictServings, chooseTitle } from '@choply/shared';
+import { predictServings, chooseTitle, extractRecipeFromJsonLd, type JsonLdRecipe } from '@choply/shared';
 import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 
 export const extractRecipe = task({
@@ -51,6 +51,13 @@ export const extractRecipe = task({
       let voiceNoteId: string | null = null;
       let fetchedMediaUrl: string | null = null;
       let fetchWarnings: string[] = [];
+      /**
+       * NF17 — which rung of the fallback chain produced this recipe:
+       * 'jsonld' (page's own structured data) | 'video' | 'text' | 'vision' |
+       * 'voice'. Reported back to the client so "why does this list look
+       * different" has an answer.
+       */
+      let extractionPath: 'jsonld' | 'video' | 'text' | 'vision' | 'voice' = 'text';
       // Source metadata title + creator handle (changes.md §8). The model's
       // own `title` is only used when this is absent or unusable.
       let sourceTitle: string | null = null;
@@ -67,12 +74,23 @@ export const extractRecipe = task({
         sourceTitle = fetched.title ?? null;
         sourceAuthor = fetched.author ?? null;
 
+        // Rung 1 (NF17): the page's own schema.org/Recipe. It is the
+        // publisher's exact words, so it beats re-reading the rendered page:
+        // no transcription error, no token spend, and it works when the model
+        // is down. Skipped for video pages, where the video is the source.
+        const jsonLd = !fetched.hasVideo && fetched.text ? extractRecipeFromJsonLd(fetched.text) : null;
+        if (jsonLd) {
+          extracted = jsonLdToExtracted(jsonLd);
+          fetcherUsed = 'jsonld';
+          extractionPath = 'jsonld';
+        }
+
         // Primary path (docs/09 §5, ADR-004, changes.md §7): transient video
         // download → Gemini video understanding (audio + on-screen text +
         // frames in one call). Any failure falls back to the text/subtitle
         // path below, so one blocked platform never becomes a dead end.
         let videoDone = false;
-        if (fetched.hasVideo && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
+        if (!jsonLd && fetched.hasVideo && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
           const video = await downloadVideo(imp.rawPayload).catch(() => null);
           if (video) {
             try {
@@ -80,6 +98,7 @@ export const extractRecipe = task({
               fetcherUsed = `${fetched.kind}-video`;
               videoDone = true;
               usedVideoUnderstanding = true;
+              extractionPath = 'video';
             } catch (e) {
               console.warn('[extract] video understanding fell back to text:', e instanceof Error ? e.message : e);
               fetchWarnings.push('VIDEO_FALLBACK_TO_TEXT');
@@ -89,8 +108,9 @@ export const extractRecipe = task({
             fetchWarnings.push('VIDEO_UNAVAILABLE_TEXT_FALLBACK');
           }
         }
-        if (!videoDone) {
+        if (!videoDone && !jsonLd) {
           extracted = await extractRecipeFromPayload({ kind: fetched.kind, raw: fetched.text });
+          extractionPath = 'text';
         }
       } else if (imp.payloadKind === 'voice') {
         // API already ran STT (R2 binding lives there); rawPayload carries
@@ -99,6 +119,7 @@ export const extractRecipe = task({
         voiceNoteId = envelope.voiceNoteId;
         if (!envelope.transcript?.trim()) throw new Error('voice note has no transcript');
         fetcherUsed = 'sarvam-stt';
+        extractionPath = 'voice';
         extracted = await extractRecipeFromPayload({ kind: 'voice_transcript', raw: envelope.transcript });
       } else if (isImagePayload(imp.payloadKind, imp.rawPayload)) {
         // Screenshot / image import (FR-1.2): Gemini vision OCR → the same
@@ -109,6 +130,7 @@ export const extractRecipe = task({
         if (bytes.byteLength === 0) throw new Error('empty image payload');
         if (bytes.byteLength > 10 * 1024 * 1024) throw new Error('image exceeds 10MB processing cap');
         fetcherUsed = 'gemini-vision-ocr';
+        extractionPath = 'vision';
         extracted = await extractRecipeFromImage(bytesToBase64(bytes), mime);
       } else {
         extracted = await extractRecipeFromPayload({ kind: imp.payloadKind, raw: imp.rawPayload });
@@ -178,6 +200,7 @@ export const extractRecipe = task({
             url: sourceUrl ?? undefined,
             author: sourceAuthor ?? extracted.sourceAttribution?.author ?? undefined,
             extractedViaVideo: usedVideoUnderstanding,
+            extractionPath,
             ...(extracted.fieldConfidence ? { fieldConfidence: extracted.fieldConfidence } : {}),
           },
         })
@@ -228,6 +251,8 @@ export const extractRecipe = task({
           importId: imp.id,
           recipeId: recipe.id,
           confidence,
+          // Which rung of the import chain produced this recipe (NF17).
+          extractionPath,
           ...(needsReview ? { needsReview: true } : {}),
           ...(fetchWarnings.length > 0 ? { warnings: fetchWarnings } : {}),
         },
@@ -250,7 +275,7 @@ export const extractRecipe = task({
         triggerRunId: payload.importId,
       });
       trackEvent(process.env, imp.ownerId, ANALYTICS_EVENTS.importCompleted, { platform: fetcherUsed ?? imp.payloadKind ?? 'unknown', status: 'ready' });
-      return { recipeId: recipe.id, ms: Math.round(performance.now() - started), confidence };
+      return { recipeId: recipe.id, ms: Math.round(performance.now() - started), confidence, extractionPath };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // FR-1 edge: over-60-minute videos fail as UNSUPPORTED_MEDIA (415
@@ -284,3 +309,37 @@ export const extractRecipe = task({
     }
   },
 });
+
+/**
+ * Map a schema.org/Recipe onto the extraction shape the rest of the job uses.
+ *
+ * Confidence is high but not 1: JSON-LD is the publisher's own text, yet it
+ * occasionally describes a variant or carries leftover fields, so the review
+ * UI still gets a score it can gate on.
+ */
+function jsonLdToExtracted(recipe: JsonLdRecipe): ExtractedRecipe {
+  const lang = recipe.language ? recipe.language.slice(0, 2).toLowerCase() : 'en';
+  return {
+    title: recipe.title,
+    description: recipe.description,
+    servings: recipe.servings,
+    prepMinutes: recipe.prepMinutes,
+    cookMinutes: recipe.cookMinutes,
+    cuisine: recipe.cuisine,
+    course: recipe.course,
+    dietTags: recipe.dietTags,
+    language: lang,
+    thumbnailUrl: recipe.thumbnailUrl,
+    ingredients: recipe.ingredients.map((i) => ({ name: i.name, qty: i.qty, unit: i.unit })),
+    steps: recipe.steps,
+    confidence: 0.95,
+    fieldConfidence: {
+      title: 0.95,
+      ingredients: recipe.ingredients.length > 0 ? 0.98 : 0.3,
+      steps: recipe.steps.length > 0 ? 0.95 : 0.3,
+      servings: recipe.servings != null ? 0.95 : 0.5,
+      timing: recipe.prepMinutes != null || recipe.cookMinutes != null ? 0.95 : 0.5,
+    },
+    sourceAttribution: { author: recipe.author ?? undefined },
+  };
+}

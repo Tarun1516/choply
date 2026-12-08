@@ -1,6 +1,6 @@
 # Workspace invite flow — owner invites, invitee accepts, both notified.
 # Asserts: dual notifications land; the new member can read the WS library.
-appId: app.choply.staging
+appId: app.choply
 ---
 - launchApp
 - tapOn: "Workspaces"

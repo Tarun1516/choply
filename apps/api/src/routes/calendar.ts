@@ -523,6 +523,9 @@ calendarRoutes.post('/entries/:id/cooked', async (c) => {
   });
 
   let decremented = 0;
+  // NF9 — reconciliation must say what it emptied, not just that it happened.
+  // The client offers "add these to your shopping list" off the back of it.
+  const runOuts: Array<{ name: string; had: number; unit: string | null }> = [];
   for (const ing of ingredients) {
     if (!ing.name || ing.quantity == null) continue;
     const needQty = Number(ing.quantity) * factor;
@@ -549,9 +552,10 @@ calendarRoutes.post('/entries/:id/cooked', async (c) => {
       actorId: user.id,
     });
     decremented++;
+    if (exhausted) runOuts.push({ name: ing.name!, had: Number(have.quantity), unit: have.unit ?? null });
   }
 
-  return c.json({ cooked: true, decremented }, 200);
+  return c.json({ cooked: true, decremented, runOuts }, 200);
 });
 
 calendarRoutes.get('/entries/:id/reminders', async (c) => {

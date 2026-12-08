@@ -29,6 +29,8 @@ export * from './utils/recurrence';
 export * from './utils/analytics';
 export * from './utils/partnerPhase';
 export * from './utils/recipeTitle';
+export * from './utils/ingredientVerify';
+export * from './utils/jsonLdRecipe';
 
 // i18n
 export * from './i18n';

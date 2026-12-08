@@ -93,6 +93,8 @@ export function routeFromNotification(data?: Record<string, unknown> | null): st
     case 'meal_reminder': return data.entryId ? `/calendar/entry/${String(data.entryId)}` : '/calendar';
     case 'partner_timer': return data.sessionId ? `/partner/session/${String(data.sessionId)}` : null;
     case 'pantry_expiring': return '/pantry';
+    case 'weekly_digest': return '/library';
+    case 'price_drop': return '/shopping';
     case 'import_done':
     case 'import_failed': return '/library';
     case 'cart_ready': return '/shopping';

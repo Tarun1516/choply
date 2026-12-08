@@ -1,11 +1,32 @@
-// Display list for the language switcher (settings/language) — all 36 locales
-// (22 scheduled Indian + 14 world) ship with full translations (FR-9.1).
+// Display list for the language switcher (settings/language) and the
+// first-run chooser.
+//
+// Order is product policy, not alphabetical:
+//   1. English  — the default and the source locale
+//   2. Tamizh   — the product's home language (spelled the way its speakers
+//                 spell it in English, not "Tamil")
+//   3. every other locale that ships content
+//   4. Hindi and Telugu — last, per the product owner's request
+//
 // RTL flags for Arabic, Urdu, Sindhi, Kashmiri.
-export const SUPPORTED_LANGUAGES: Array<{ code: string; label: string; nativeLabel: string; hasContent: boolean; rtl?: boolean }> = [
+export interface LanguageOption {
+  code: string;
+  /** English name of the language. */
+  label: string;
+  /** Name in the language's own script — what the picker renders. */
+  nativeLabel: string;
+  hasContent: boolean;
+  rtl?: boolean;
+}
+
+/** English first, Tamizh second. */
+const LEADING = ['en', 'ta'] as const;
+/** These two always sit at the end of the list. */
+const TRAILING = ['hi', 'te'] as const;
+
+const ALL: LanguageOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', hasContent: true },
-  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', hasContent: true },
-  { code: 'ta', label: 'Tamil', nativeLabel: 'தமிழ்', hasContent: true },
-  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', hasContent: true },
+  { code: 'ta', label: 'Tamizh', nativeLabel: 'தமிழ்', hasContent: true },
   { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা', hasContent: true },
   { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी', hasContent: true },
   { code: 'kn', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ', hasContent: true },
@@ -38,4 +59,20 @@ export const SUPPORTED_LANGUAGES: Array<{ code: string; label: string; nativeLab
   { code: 'tr', label: 'Turkish', nativeLabel: 'Türkçe', hasContent: true },
   { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt', hasContent: true },
   { code: 'it', label: 'Italian', nativeLabel: 'Italiano', hasContent: true },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', hasContent: true },
+  { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు', hasContent: true },
 ];
+
+function rank(code: string): number {
+  const lead = (LEADING as readonly string[]).indexOf(code);
+  if (lead !== -1) return lead;
+  const tail = (TRAILING as readonly string[]).indexOf(code);
+  if (tail !== -1) return LEADING.length + (ALL.length - TRAILING.length) + tail;
+  return LEADING.length + ALL.findIndex((l) => l.code === code) - TRAILING.length;
+}
+
+/** The ordered picker list. `ALL` is already authored in picker order; the
+ *  rank function is the machine-checkable statement of the rule above. */
+export const SUPPORTED_LANGUAGES: LanguageOption[] = [...ALL].sort(
+  (a, b) => rank(a.code) - rank(b.code),
+);

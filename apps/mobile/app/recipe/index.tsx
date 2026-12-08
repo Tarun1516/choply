@@ -12,7 +12,6 @@ import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import EmptyState from '@/components/EmptyState';
-import { Illustrations } from '@/lib/illustrations';
 import AppText from '@/components/AppText';
 
 export default function RecipeIndexScreen() {
@@ -58,7 +57,7 @@ export default function RecipeIndexScreen() {
             {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
           </View>
         }
-        ListEmptyComponent={<EmptyState image={Illustrations.manualCreate} title={t('library.emptyRecipes')} />}
+        ListEmptyComponent={<EmptyState icon="book-open" title={t('library.emptyRecipes')} />}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/recipe/${item.id}`)}

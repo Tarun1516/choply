@@ -336,6 +336,22 @@ export const createChannelSchema = z.object({
   coverUrl: z.string().optional(),
   visibility: z.enum(['public', 'private']),
 });
+
+// Community spaces (Discord/Slack-shaped): a community groups channels; a
+// group is a private multi-person conversation; a DM is a 1:1 conversation.
+export const createCommunitySchema = z.object({
+  name: z.string().min(1).max(80),
+  description: z.string().max(280).optional(),
+  iconUrl: z.string().optional(),
+  visibility: z.enum(['public', 'private']).optional(),
+});
+export const createGroupSchema = z.object({
+  name: z.string().min(1).max(80),
+  memberIds: z.array(z.string().uuid()).max(50).optional(),
+});
+export const directMessageSchema = z.object({
+  userId: z.string().uuid(),
+});
 export const createPostSchema = z.object({
   // 'text' was missing here even though the community composer
   // (apps/mobile/app/community/channels/[id].tsx) has always sent

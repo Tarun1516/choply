@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
+import { captureException } from '@/lib/sentry';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
 
@@ -27,8 +28,10 @@ export default class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(err: Error) {
-    // Hook for telemetry; intentionally a no-op here — wire to your crash
-    // reporter in production.
+    // Crash reporting: captureException is a no-op until initSentry() has a
+    // DSN, so dev builds keep the console line and production builds get the
+    // stack trace with the request-id tag attached.
+    captureException(err);
     if (__DEV__) console.warn('[ErrorBoundary]', err);
   }
 

@@ -358,6 +358,37 @@ export async function generateRecipeProposal(apiKey: string, userAsk: string): P
   return JSON.parse(text) as RecipeProposalDraft;
 }
 
+/**
+ * Faithful extraction from a pasted recipe — no invention.
+ *
+ * The discovery proposal above is allowed to be creative (it is answering an
+ * idea). When the cook pastes a recipe they already have, the only useful
+ * behaviour is transcription: every ingredient and quantity that is written
+ * down, and nothing that is not. Inventing a missing quantity here would put
+ * a wrong number into a recipe the cook is about to cook.
+ */
+export async function extractRecipeFromText(apiKey: string, text: string): Promise<RecipeProposalDraft> {
+  const out = (await generateJsonAcrossChain(apiKey, {
+    systemInstruction: {
+      parts: [{
+        text: `Extract the recipe that is written in the user's text. Respond ONLY with JSON matching: {"title":string,"summary":string,"servings":number|null,"ingredients":[{"name":string,"quantity":number|null,"unit":string|null}],"steps":[{"position":number,"text":string}]}.
+Rules:
+- Copy the ingredient names and quantities EXACTLY as written. Never invent, convert or complete an ingredient.
+- If no quantity is written for an ingredient, use null.
+- Keep the cook's own units (tsp, tbsp, cup, katori, grams) — do not convert.
+- Steps are the written instructions in order. If the text has no steps, return an empty steps array.
+- Title: use the written title, or the first line if it names the dish. Never embellish it.
+- The text may be in any language; keep the original wording.`,
+      }],
+    },
+    contents: [{ role: 'user', parts: [{ text: text.slice(0, 6000) }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+  }, 'discovery_chat')) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  const body = out.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!body) throw new Error('empty extraction response');
+  return JSON.parse(body) as RecipeProposalDraft;
+}
+
 
 /** FR-1.6 — structure a voice-note transcript into an editable recipe DRAFT.
  *  Deliberately returns a draft rather than persisting: the PRD requires the

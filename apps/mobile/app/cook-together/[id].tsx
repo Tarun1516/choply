@@ -26,7 +26,6 @@ import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import EmptyState from '@/components/EmptyState';
-import { Illustrations } from '@/lib/illustrations';
 import AppText from '@/components/AppText';
 
 export default function CookTogetherChatScreen() {
@@ -191,7 +190,7 @@ export default function CookTogetherChatScreen() {
             error ? (
               <AppText style={{ color: theme.error, padding: 16 }}>{error}</AppText>
             ) : (
-              <EmptyState image={Illustrations.cookTogether} title={t('community.noCommentsYet')} />
+              <EmptyState icon="message-circle" title={t('community.noCommentsYet')} />
             )
           }
           renderItem={({ item }) => {

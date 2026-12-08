@@ -3,7 +3,7 @@
 # the API + Supabase local stack reachable. Run: maestro test .maestro/
 #
 # Flow 1 — login (email path; phone OTP needs an SMS provider in CI).
-appId: app.choply.staging
+appId: app.choply
 ---
 - launchApp
 - tapOn: "Log in"

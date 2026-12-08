@@ -623,7 +623,13 @@ YTDLP_COOKIES_B64=
 TRIGGER_SECRET_KEY=
 # https://api.trigger.dev
 TRIGGER_API_URL=
-# BullMQ connection (notifications/fanout queues)
+# BullMQ connection (notifications/fanout queues + ONDC) — ioredis needs the
+# TLS connection string: rediss://default:<password>@<region>.upstash.io:6379
+UPSTASH_REDIS_URL=
+# Self-hosted alternative (UPSTASH_REDIS_URL wins when both are set)
+REDIS_URL=
+# SECRET — Upstash HTTP REST endpoint. Not a queue connection; ioredis cannot
+# speak the REST protocol.
 UPSTASH_REDIS_REST_URL=
 # SECRET
 UPSTASH_REDIS_REST_TOKEN=

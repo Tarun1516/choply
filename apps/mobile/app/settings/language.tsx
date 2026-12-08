@@ -1,17 +1,16 @@
 // Language & units (F9): writes /me/settings. This is the single language
 // switcher — settings/appearance.tsx stays theme-only.
 //
-// Presentation: 36 languages cannot be a paragraph of text, but they also must
-// not become a wall of identical grey chips. So they are filters in the same
-// grammar as the recipe library: a wrapped rail where the chosen one is an ink
-// plate carrying a tick. Units are a short radio pair below, and Save is the
-// screen's one filled plate.
+// A tap applies the language immediately and everywhere (see I18nProvider);
+// Save persists the choice to the account so other devices follow it. The
+// picker order is shared with the first-run chooser: English, Tamizh, the rest,
+// Hindi and Telugu last.
 import { useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { updateMeSettings } from '@/lib/endpoints';
-import { SUPPORTED_LANGUAGES, setLanguage, getLanguage, t } from '@/lib/i18n';
+import { SUPPORTED_LANGUAGES, setLanguage, useAppLanguage, t } from '@/lib/i18n';
 import { spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
@@ -20,13 +19,23 @@ import { Meta, Screen, SectionHeader } from '@/components/ui';
 import Reveal from '@/lib/motion/Reveal';
 
 export default function LanguageScreen() {
-  const [language, setLang] = useState<string>(() => getLanguage());
+  // Subscribing here re-renders the whole screen on a language change, so the
+  // labels themselves prove the switch worked.
+  const activeLanguage = useAppLanguage();
+  const [language, setLang] = useState<string>(() => activeLanguage);
   const [units, setUnits] = useState<'metric' | 'us'>('metric');
   const [busy, setBusy] = useState(false);
 
+  const choose = (code: string) => {
+    setLang(code);
+    // Apply now, not on Save: a language picker that only changes after a
+    // second button is the bug the user reported. Save remains for the
+    // account-level record (units + voice locale).
+    void setLanguage(code as 'en');
+  };
+
   const save = async () => {
     setBusy(true);
-    setLanguage(language as 'en');
     try {
       // Server contract (docs/06 §2.1 PATCH /me/settings): `units`
       // (metric|imperial) + `voice.speechLocale`. Legacy keys are still sent
@@ -64,9 +73,9 @@ export default function LanguageScreen() {
             {SUPPORTED_LANGUAGES.map((l) => (
               <Tag
                 key={l.code}
-                label={l.label}
+                label={l.nativeLabel}
                 selected={language === l.code}
-                onPress={() => setLang(l.code)}
+                onPress={() => choose(l.code)}
               />
             ))}
           </View>

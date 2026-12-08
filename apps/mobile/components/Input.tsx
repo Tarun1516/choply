@@ -2,7 +2,9 @@ import React from 'react';
 import { View, TextInput, StyleSheet, type TextInputProps } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { fontFamily, typeScale } from '@/lib/theme/type';
+import { translateLiteral, useAppLanguage } from '@/lib/i18n';
+
 import AppText from './AppText';
 
 interface InputProps extends TextInputProps {
@@ -21,7 +23,12 @@ export default function Input({
   icon, trailing, style, placeholderTextColor, label, error, helperText, multiline, multilineHeight, ...props
 }: InputProps) {
   const theme = useTheme();
+  const locale = useAppLanguage();
   const borderColor = error ? theme.error : theme.border;
+  const placeholder = typeof props.placeholder === 'string' ? translateLiteral(props.placeholder) : props.placeholder;
+  const accessibilityLabel = typeof props.accessibilityLabel === 'string'
+    ? translateLiteral(props.accessibilityLabel)
+    : props.accessibilityLabel;
   // `style` lands on the BOX, not on the text.
   //
   // It used to go to the inner TextInput, so `style={{ flex: 1 }}` — which is
@@ -33,10 +40,16 @@ export default function Input({
     <View style={[styles.wrapper, { backgroundColor: theme.surfaceMuted, borderColor }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }, style]}>
       {icon ? <View style={styles.icon}>{icon}</View> : null}
       <TextInput
-        style={[styles.input, { color: theme.text }]}
+        {...props}
+        style={[
+          styles.input,
+          { color: theme.text },
+          locale === 'ta' ? { fontFamily: fontFamily.tamil } : null,
+        ]}
+        placeholder={placeholder}
+        accessibilityLabel={accessibilityLabel}
         placeholderTextColor={placeholderTextColor ?? theme.textSecondary}
         multiline={multiline}
-        {...props}
       />
       {trailing}
     </View>
@@ -44,10 +57,10 @@ export default function Input({
   if (!label && !error && !helperText) return field;
   return (
     <View style={{ gap: spacing[1] }}>
-      {label ? <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{label}</AppText> : null}
+      {label ? <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{translateLiteral(label)}</AppText> : null}
       {field}
-      {error ? <AppText style={[typeScale.caption, { color: theme.error }]}>{error}</AppText>
-        : helperText ? <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{helperText}</AppText> : null}
+      {error ? <AppText style={[typeScale.caption, { color: theme.error }]}>{translateLiteral(error)}</AppText>
+        : helperText ? <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{translateLiteral(helperText)}</AppText> : null}
     </View>
   );
 }

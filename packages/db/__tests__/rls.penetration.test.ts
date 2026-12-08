@@ -104,6 +104,11 @@ beforeAll(async () => {
       // tables — without the migration here the `alter table … enable row
       // level security` fails and the whole boot aborts.
       'drizzle/0037_provider_connections.sql',
+      // 0039 adds communities / community_members and the channel kind/community
+      // columns the community-spaces routes write to. personal.sql now guards
+      // the community policies with to_regclass, so this is also safe on an
+      // older database.
+      'drizzle/0039_community_spaces.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));

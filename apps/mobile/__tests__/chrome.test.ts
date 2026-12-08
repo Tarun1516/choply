@@ -135,13 +135,16 @@ describe('The AI screens offer a way back', () => {
     expect(hidden, 'AI screen that hides its back button').toEqual([]);
   });
 
-  it('shows the assistant as a robot, not unrelated artwork', () => {
+  it('uses the new sparkle mark for the assistant, not the old robot', () => {
     const chat = read('ai/chat/[id].tsx');
-    // The empty state used `Illustrations.stories` — a stack of cards, which is
-    // not an assistant and read as a bug.
+    // The AI page's identity changed on the product owner's request. The
+    // robot stays on the Agent hub, where "bot" is literal; the assistant is
+    // the sparkle mark across both AI surfaces.
     expect(chat).not.toContain('Illustrations.stories');
-    expect(chat).toMatch(/<Icon name="bot"/);
-    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="bot"/);
+    expect(chat).toMatch(/<Icon name="sparkles"/);
+    expect(chat).not.toMatch(/<Icon name="bot"/);
+    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="sparkles"/);
+    expect(read('(tabs)/ai.tsx')).not.toMatch(/<Icon name="bot"/);
   });
 });
 

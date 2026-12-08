@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "command": [
+    "python3",
+    "app.py"
+  ],
+  "lang": "python",
+  "runtime": "/usr/bin/python3",
+  "base": ".",
+  "wall": 0.000818074000562774,
+  "hotspots": [
+    {
+      "id": "app.py:add",
+      "file": "app.py",
+      "line": 1,
+      "end_line": 2,
+      "name": "add",
+      "qualname": "add",
+      "module": "__main__",
+      "kind": "function",
+      "ncalls": 1,
+      "tottime": 2.2900000000000005e-7,
+      "cumtime": 2.2900000000000005e-7,
+      "share": 0.0002799257766931416,
+      "self_share": 0.0002799257766931416,
+      "portability": 0.0,
+      "score": 0.0,
+      "blockers": [
+        "lives in the entry script, which runs on import: put that code under if __name__ == '__main__'"
+      ],
+      "warnings": [
+        "missing type hints, types are inferred from recorded calls"
+      ],
+      "params": [
+        {
+          "name": "a",
+          "annotation": null,
+          "default": null,
+          "kwonly": false,
+          "splat": false
+        },
+        {
+          "name": "b",
+          "annotation": null,
+          "default": null,
+          "kwonly": false,
+          "splat": false
+        }
+      ],
+      "returns": null,
+      "source": "def add(a, b):\n    return a + b",
+      "calls": [],
+      "covered_by": null,
+      "owner": null,
+      "records": {}
+    }
+  ],
+  "ports": {},
+  "bench": null
+}

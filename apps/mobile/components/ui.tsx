@@ -13,6 +13,8 @@ import { useLayout } from '@/lib/theme/layout';
 import AppText from './AppText';
 import Icon from './Icon';
 import { haptics } from '@/lib/haptics';
+import { translateLiteral } from '@/lib/i18n';
+
 
 /** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
  *
@@ -42,7 +44,10 @@ export function Screen({
       ]}
     >
       {children}
-      <View style={{ height: 92 }} />
+      {/* Only the scrolling scaffold owns dock clearance. A scroll={false}
+          screen manages its own bottom inset (e.g. the AI composer), and a
+          hard-coded 92pt spacer here pushed its input below the fold. */}
+      {scroll ? <View style={{ height: 92 }} /> : null}
     </View>
   );
   // The wash sits behind the scroll, not inside it, so it stays put while the
@@ -59,7 +64,11 @@ export function Screen({
     return (
       <View style={[styles.screen, { backgroundColor: theme.bg }, style]} {...props}>
         {wash}
-        {inner}
+        {/* Non-scrolling screens must still fill the viewport: `inner` is
+            content-sized by default so a chat composer with flex:1 gets real
+            height instead of collapsing to its content and falling under the
+            floating dock. */}
+        <View style={styles.fill}>{inner}</View>
       </View>
     );
   }
@@ -85,16 +94,16 @@ export function SectionHeader({ title, action, onAction }: {
   const theme = useTheme();
   return (
     <View style={styles.sectionHeader}>
-      <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{title}</AppText>
+      <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{translateLiteral(title)}</AppText>
       {action && onAction ? (
         <Pressable
           onPress={onAction}
           accessibilityRole="button"
-          accessibilityLabel={action}
+          accessibilityLabel={translateLiteral(action)}
           hitSlop={8}
           style={styles.sectionAction}
         >
-          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{action}</AppText>
+          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{translateLiteral(action)}</AppText>
           <Icon name="chevron-right" size={14} color={theme.primary} />
         </Pressable>
       ) : null}
@@ -117,7 +126,7 @@ export function IconButton({ name, label, onPress, tone = 'quiet', size = 20 }: 
     <Pressable
       onPress={() => { haptics.selection(); onPress(); }}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={translateLiteral(label)}
       style={({ pressed }) => [styles.iconButton, { backgroundColor: bg, opacity: pressed ? 0.72 : 1 }]}
     >
       <Icon name={name} size={size} color={color} />
@@ -154,7 +163,7 @@ export function StatusPill({ icon, label, tone = 'neutral' }: {
   return (
     <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: tone === 'neutral' || tone === 'warn' ? 1 : 0 }]}>
       <Icon name={icon} size={12} color={t.color} />
-      <AppText style={[typeScale.captionStrong, { color: t.color }]}>{label}</AppText>
+      <AppText style={[typeScale.captionStrong, { color: t.color }]}>{translateLiteral(label)}</AppText>
     </View>
   );
 }
@@ -172,13 +181,16 @@ export function Meta({ children, tabular = false, numberOfLines }: {
       numberOfLines={numberOfLines}
       style={[typeScale.caption, { color: theme.textSecondary }, tabular && { fontVariant: ['tabular-nums'] }]}
     >
-      {children}
+      {typeof children === 'string' ? translateLiteral(children) : children}
     </AppText>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  /** Non-scrolling scaffold: fills the viewport so a flex:1 child (chat list,
+   *  editor body) gets real height. */
+  fill: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   screenInner: { paddingHorizontal: spacing[4], gap: spacing[6] },
   sectionHeader: {

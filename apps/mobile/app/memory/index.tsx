@@ -19,7 +19,6 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import EmptyState from '@/components/EmptyState';
-import { Illustrations } from '@/lib/illustrations';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -375,7 +374,7 @@ export default function MemoryScreen() {
         </View>
       }
       ListEmptyComponent={
-        loading ? null : <EmptyState image={Illustrations.memoryEmpty} title={t('memory.nothingStoredYet')} />
+        loading ? null : <EmptyState icon="brain" title={t('memory.nothingStoredYet')} />
       }
       renderItem={({ item, index }) => {
         const editing = editingId === item.id;

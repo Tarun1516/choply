@@ -25,7 +25,8 @@ import { IconButton, Meta, Screen } from '@/components/ui';
 import { api } from '@/lib/client';
 import { sendChatMessage } from '@/lib/endpoints';
 import { readChatStream, type ChatProposal, type ChatSourceCard } from '@/lib/chatStream';
-import { t } from '@/lib/i18n';
+import { t, translateLiteral } from '@/lib/i18n';
+
 import CitationChip from './CitationChip';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -49,11 +50,10 @@ interface Proposal extends ChatProposal {
 }
 
 /** The floating dock occupies `insets.bottom + 62` at the bottom of every app
- *  route. <Screen> already ends its column with a 92pt dock spacer, so this is
- *  only the remainder — padding the whole dock again floated the composer a
- *  third of the way up the screen. */
+ *  route. <Screen scroll={false}> no longer adds a dock spacer (it used to push
+ *  a flex:1 body under the dock), so the composer owns the full clearance. */
 function dockRemainder(insetBottom: number): number {
-  return Math.max(0, Math.max(insetBottom, 12) + 62 - 92);
+  return Math.max(insetBottom, 12) + 62;
 }
 
 export default function ChatScreen() {
@@ -189,13 +189,20 @@ export default function ChatScreen() {
     void sendText(last.text, last.ctxRecipeId);
   }, [sendText]);
 
-  const acceptProposal = useCallback(async () => {
+  // Accepting a proposal is the first half of the agentic loop; the second
+  // half is acting on it. `then` decides where the cook lands: the recipe in
+  // the library, or straight into a Cooking Partner session with it.
+  const acceptProposal = useCallback(async (then: 'library' | 'cook' = 'library') => {
     if (!proposal) return;
     try {
       const res = await api.post<{ recipeId: string }>(`/ai/proposals/${proposal.id}/accept`, {});
       track(ANALYTICS_EVENTS.proposalAdded, { recipe_id: res.recipeId });
       setProposal(null);
-      router.push(`/recipe/${res.recipeId}` as never);
+      if (then === 'cook') {
+        router.push({ pathname: '/partner/setup', params: { recipeId: res.recipeId } } as never);
+      } else {
+        router.push(`/recipe/${res.recipeId}` as never);
+      }
     } catch (e) {
       setSendError(e instanceof Error ? e.message : t('errors.unknown'));
     }
@@ -232,6 +239,9 @@ export default function ChatScreen() {
   }, [proposal]);
 
   const sendDisabled = busy || !input.trim();
+
+  // The newest assistant turn is the one the cook can turn into a recipe.
+  const lastAssistantId = [...msgs].reverse().find((m) => m.role === 'assistant')?.id;
 
   return (
     <KeyboardAvoidingView
@@ -303,7 +313,7 @@ export default function ChatScreen() {
               >
                 {!mine ? (
                   <View style={styles.aiLabel}>
-                    <Icon name="bot" size={14} color={theme.textSecondary} />
+                    <Icon name="sparkles" size={14} color={theme.textSecondary} />
                     <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                   </View>
                 ) : null}
@@ -313,12 +323,32 @@ export default function ChatScreen() {
                 {item.sourceCards?.length
                   ? item.sourceCards.slice(0, 3).map((s) => <CitationChip key={s.url} citation={s} />)
                   : null}
+                {/* Act on the answer, not just read it: the cook can have the
+                    agent turn this reply into a structured recipe. The
+                    extraction runs in this same chat, so the answer becomes a
+                    proposal card with Add / Start cooking on it. */}
+                {!mine && item.id === lastAssistantId ? (
+                  <View style={styles.messageActions}>
+                    <Button
+                      label={translateLiteral('Save this recipe')}
+                      variant="outline"
+                      small
+                      hitSlop={4}
+                      disabled={busy}
+                      onPress={() => {
+                        void sendText(
+                          `EXTRACT_RECIPE: Extract this recipe into ingredients and steps.\n\n${item.content}`,
+                        );
+                      }}
+                    />
+                  </View>
+                ) : null}
               </View>
             </Reveal>
           );
         }}
         ListEmptyComponent={
-          busy ? null : <EmptyState icon="bot" title={t('ai.emptyChatHint')} body={t('ai.emptyChatBody')} />
+          busy ? null : <EmptyState icon="sparkles" title={t('ai.emptyChatHint')} body={t('ai.emptyChatBody')} />
         }
       />
 
@@ -328,7 +358,7 @@ export default function ChatScreen() {
         <View style={styles.streamWrap}>
           <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.aiLabel}>
-              <Icon name="bot" size={14} color={theme.textSecondary} />
+              <Icon name="sparkles" size={14} color={theme.textSecondary} />
               <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
             </View>
             {streaming ? (
@@ -377,7 +407,16 @@ export default function ChatScreen() {
           ))}
           {(proposal.citations ?? []).slice(0, 3).map((c) => <CitationChip key={c.url} citation={c} />)}
           <View style={styles.proposalActions}>
-            <Button label={t('ai.proposal.add')} variant="support" small hitSlop={4} onPress={() => void acceptProposal()} />
+            <Button label={t('ai.proposal.add')} variant="support" small hitSlop={4} onPress={() => void acceptProposal('library')} />
+            {/* Act on it, don't just file it: the same proposal can open a
+                Cooking Partner session straight away. */}
+            <Button
+              label={translateLiteral('Start cooking this recipe')}
+              variant="outline"
+              small
+              hitSlop={4}
+              onPress={() => void acceptProposal('cook')}
+            />
             <Button
               label={t('ai.proposal.dismiss')}
               accessibilityLabel={t('ai.dismissProposal')}
@@ -512,6 +551,7 @@ const styles = StyleSheet.create({
   bubbleUser: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
   bubbleAi: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  messageActions: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap', marginTop: spacing[1] },
   dots: { paddingVertical: spacing[1] },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   dot: { width: 7, height: 7, borderRadius: radius.pill },

@@ -7,6 +7,8 @@ import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import Button from './Button';
 import Reveal from '@/lib/motion/Reveal';
+import { translateLiteral } from '@/lib/i18n';
+
 
 interface EmptyStateProps {
   title: string;
@@ -42,9 +44,9 @@ export default function EmptyState({ title, body, icon = 'chef-hat', image, acti
           </View>
         )}
         <View style={styles.copy}>
-          <AppText style={[typeScale.title, styles.title, { color: theme.text }]}>{title}</AppText>
+          <AppText style={[typeScale.title, styles.title, { color: theme.text }]}>{translateLiteral(title)}</AppText>
           {body ? (
-            <AppText style={[typeScale.body, styles.body, { color: theme.textSecondary }]}>{body}</AppText>
+            <AppText style={[typeScale.body, styles.body, { color: theme.textSecondary }]}>{translateLiteral(body)}</AppText>
           ) : null}
         </View>
         {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} /> : null}

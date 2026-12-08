@@ -6,7 +6,7 @@
 //     already 'expiring_soon' don't re-alert on consecutive sweeps)
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, gte, isNull, lt } from 'drizzle-orm';
-import { pantryItems, inboxItems } from '@choply/db';
+import { pantryItems, inboxItems, agentSchedules } from '@choply/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 
@@ -44,9 +44,18 @@ export const expirySweep = schedules.task({
         lt(pantryItems.expiryDate, soon),
       ));
 
+    // NF16 — the expiry alerts are one of the scheduled agents, so a cook who
+    // turned them off in agent_schedules does not get the push. The status
+    // flip above still happens: the pantry stays honest either way.
+    const silenced = await d
+      .select({ userId: agentSchedules.userId })
+      .from(agentSchedules)
+      .where(eq(agentSchedules.expiryAlerts, false));
+    const silencedIds = new Set(silenced.map((r) => r.userId));
+
     const enqueued: string[] = [];
     for (const item of expiring) {
-      if (!item.ownerId) continue;
+      if (!item.ownerId || silencedIds.has(item.ownerId)) continue;
       const [row] = await d
         .insert(inboxItems)
         .values({

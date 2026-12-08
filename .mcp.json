@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "kokonutui": {
+      "type": "http",
+      "url": "https://kokonutui.com/mcp"
+    },
+    "watermelon": {
+      "type": "http",
+      "url": "https://mcp.watermelon.sh/mcp"
+    }
+  }
+}

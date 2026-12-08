@@ -33,6 +33,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Expo embeds every EXPO_PUBLIC_* value in the binary. Backend keys in
+      # apps/mobile/.env are unused by the app and leak into the bundle.
+      - name: Enforce mobile env layout
+        run: node scripts/check-env-layout.mjs
+
       - name: Typecheck
         run: pnpm turbo run typecheck
 
@@ -71,6 +76,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The old job installed a `staging-app.apk` that no workflow produced.
+      # This builds a DEBUG APK for the emulator only: a release APK signed
+      # with the generated debug keystore (Expo's default) must never be
+      # published. Store builds use EAS/your release keystore.
+      - name: Build debug APK for Maestro
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_BASE_URL: http://localhost:8790/v1
+          EXPO_NO_GIT_STATUS: '1'
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew assembleDebug --no-daemon
+
       - name: Install Maestro
         run: curl -Ls https://get.maestro.mobile.dev | bash
 
@@ -81,5 +117,5 @@ jobs:
           target: google_apis
           arch: x86_64
           script: |
-            adb install -r staging-app.apk
+            adb install -r apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk
             ~/.maestro/bin/maestro test .maestro/

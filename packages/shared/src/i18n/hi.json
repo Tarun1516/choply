@@ -43,7 +43,8 @@
     "loadingContent": "Loading content…",
     "view": "View",
     "refresh": "Refresh",
-    "remove": "हटाएँ"
+    "remove": "हटाएँ",
+    "later": "बाद में"
   },
   "tabs": {
     "home": "होम",
@@ -497,7 +498,14 @@
     "hudLow": "कम बचे हैं — बढ़ाने के लिए मिनट बचाएँ पर जाएँ।",
     "phaseWatch": "आपकी कढ़ाई देख रही है",
     "phaseWaiting": "उबल रहा है — 10 मिनट में वापस आऊँगी।",
-    "phaseTalking": "सुन रही हूँ"
+    "phaseTalking": "सुन रही हूँ",
+    "setupSubtitle": "Pick a recipe and decide how closely Choply should watch.",
+    "loadingRecipes": "Loading your recipes…",
+    "recipe": "Recipe",
+    "addRecipeFirst": "Add a recipe to your library before starting a session.",
+    "partnerMic": "Microphone",
+    "checkingPlan": "Checking your plan…",
+    "starting": "Starting…"
   },
   "ai": {
     "askChoply": "चॉप्ली से पूछें",
@@ -824,7 +832,10 @@
       "FR": "शुक्र",
       "SA": "शनि",
       "SU": "रवि"
-    }
+    },
+    "ranOutTitle": "खत्म हो गया",
+    "ranOutBody": "पूरा हुआ: {{items}}। खरीदारी सूची में जोड़ें?",
+    "openPantry": "रसोई खोलें"
   },
   "sharing": {
     "createLink": "शेयर लिंक बनाएँ",
@@ -1023,7 +1034,9 @@
     "kindCartReady": "कार्ट ड्राफ्ट तैयार",
     "kindAgentConfirmation": "एजेंट को पुष्टि चाहिए",
     "kindChannelRequest": "चैनल में शामिल होने का अनुरोध",
-    "kindCoEditProposal": "संपादन प्रस्ताव"
+    "kindCoEditProposal": "संपादन प्रस्ताव",
+    "kindWeeklyDigest": "हफ़्तेवार सार",
+    "kindPriceDrop": "कीमत घटी"
   },
   "memory": {
     "title": "मेमोरी",
@@ -1146,7 +1159,32 @@
     "removePost": "हटाएँ",
     "removePostTitle": "यह पोस्ट हटाएँ?",
     "removePostBody": "यह चैनल से सभी के लिए छिपा दी जाएगी।",
-    "couldNotModerate": "पोस्ट अपडेट नहीं हो सकी"
+    "couldNotModerate": "पोस्ट अपडेट नहीं हो सकी",
+    "hubSubtitle": "Your communities, groups and conversations",
+    "newAction": "New",
+    "home": "Home",
+    "createCommunity": "Create community",
+    "addShort": "Add",
+    "directMessages": "Direct messages",
+    "newShort": "New",
+    "groups": "Groups",
+    "emptyHubTitle": "Start your community",
+    "emptyHubBody": "Create a community or channel, start a group, or message a cook directly.",
+    "newDirectMessage": "New direct message",
+    "newGroup": "New group",
+    "joinCommunity": "Join this community",
+    "communityCreated": "Community created",
+    "groupCreated": "Group created",
+    "channelCreated": "Channel created",
+    "communityName": "Community name",
+    "channelName": "Channel name",
+    "groupNamePlaceholder": "Weekend cooks",
+    "descriptionOptional": "Description (optional)",
+    "descriptionPlaceholder": "What is this space about?",
+    "searchCooks": "Search cooks by name",
+    "noCooksFound": "No cooks match that name yet",
+    "directMessage": "Direct message",
+    "member": "member"
   },
   "settings": {
     "title": "सेटिंग्स",
@@ -1676,5 +1714,55 @@
     "unlimited": "असीमित",
     "resets": "{{date}} को रीसेट",
     "noLimits": "आपकी योजना पर कोई मीटर सीमा नहीं।"
+  },
+  "kitchen": {
+    "title": "रसोई एजेंट",
+    "subtitle": "हफ़्ता प्लान करें, सिर्फ़ जो नहीं है वह खरीदें, हर बदलाव से पहले मंज़ूरी दें।",
+    "tabMealPlan": "खाने का प्लान",
+    "tabShopping": "खरीदारी",
+    "tabSwaps": "विकल्प",
+    "tabScale": "मात्रा",
+    "tabPlans": "योजनाएँ",
+    "tabSchedule": "स्वचालित",
+    "weekStart": "हफ़्ता शुरू",
+    "prepBudget": "तैयारी का समय (मिनट)",
+    "servings": "सर्विंग",
+    "dietTags": "डाइट टैग, कॉमा से अलग करें",
+    "generate": "मेरा हफ़्ता बनाएँ",
+    "generating": "आपका हफ़्ता बन रहा है…",
+    "totalPrep": "पूरे हफ़्ते {{minutes}} मिनट की तैयारी",
+    "overBudget": "कुछ दिन आपके तैयारी समय से ज़्यादा हैं।",
+    "leftoverDay": "दिन {{day}} का बचा खाना",
+    "addWeek": "यह हफ़्ता कैलेंडर में जोड़ें",
+    "addedWeek": "{{count}} खाने कैलेंडर में जुड़ गए",
+    "shoppingEmpty": "कुछ खरीदना नहीं है — आपकी रसोई काफ़ी है।",
+    "shoppingItems": "{{count}} चीज़ें खरीदनी हैं",
+    "coveredByPantry": "{{count}} पहले से रसोई में है",
+    "createCart": "खरीदारी सूची बनाएँ",
+    "cartCreated": "{{count}} चीज़ों की सूची तैयार है",
+    "openCart": "कार्ट खोलें",
+    "swapsIngredient": "जो चीज़ नहीं है",
+    "swapsFind": "विकल्प खोजें",
+    "swapsNone": "उस चीज़ का कोई विकल्प नहीं मिला।",
+    "swapRatio": "अनुपात",
+    "swapTaste": "स्वाद पर असर",
+    "scaleRecipe": "रेसिपी",
+    "scaleTo": "मात्रा बदलें",
+    "scaleGo": "हिसाब दिखाएँ",
+    "scaleNote": "हर लाइन अपना हिसाब दिखाती है।",
+    "plansGoal": "एजेंट क्या करे?",
+    "plansPropose": "योजना सुझाएँ",
+    "plansApprove": "मंज़ूर",
+    "plansReject": "छोड़ें",
+    "plansApply": "मंज़ूर कदम लागू करें",
+    "plansApplied": "{{count}} कदम लागू हुए",
+    "plansNothingApproved": "पहले कम से कम एक कदम मंज़ूर करें।",
+    "plansPending": "आपकी मंज़ूरी का इंतज़ार",
+    "scheduleDigest": "हफ़्तेवार क्या पकाएँ",
+    "scheduleExpiry": "एक्सपायरी अलर्ट",
+    "schedulePrice": "कीमत गिरने पर नज़र",
+    "scheduleDay": "डाइजेस्ट का दिन",
+    "scheduleSaved": "सेव हुआ",
+    "auditTitle": "हाल की एजेंट गतिविधि"
   }
 }

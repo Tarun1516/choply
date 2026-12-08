@@ -12,9 +12,11 @@ import IORedis from 'ioredis';
 let redis: IORedis | null = null;
 function connection() {
   if (!redis) {
-    redis = new IORedis(process.env.UPSTASH_REDIS_REST_URL ?? 'redis://localhost:6379', {
-      maxRetriesPerRequest: null,
-    });
+    // ioredis speaks the Redis protocol, not HTTP: the Upstash REST URL
+    // (https://...) never worked here. Take the TLS connection string instead,
+    // and keep localhost as the local default.
+    const url = process.env.UPSTASH_REDIS_URL ?? process.env.REDIS_URL ?? 'redis://localhost:6379';
+    redis = new IORedis(url, { maxRetriesPerRequest: null });
   }
   return redis;
 }

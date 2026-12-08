@@ -23,6 +23,7 @@ Cloudflare Worker secrets.
 | Resend | API keys | `RESEND_API_KEY` |
 | Clerk | API keys | `CLERK_SECRET_KEY` (public `pk_…` stays in `apps/mobile/.env`) |
 | Upstash Redis | Console → REST tokens | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
+| Upstash Redis (queues) | Console → Connect → ioredis | `UPSTASH_REDIS_URL` (`rediss://…:6379`) — rotate the password from the same screen; BullMQ cannot use the REST URL |
 | Cloudflare R2 | R2 → Manage API tokens | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` |
 | Expo/EAS | Access tokens | `EXPO_TOKEN`, `EAS_TOKEN` |
 | Google Cloud | Service-account keys | `GOOGLE_APPLICATION_CREDENTIALS` (prefer Workload Identity over a JSON key) |

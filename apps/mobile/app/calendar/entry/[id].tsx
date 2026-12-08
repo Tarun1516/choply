@@ -143,8 +143,17 @@ export default function CalendarEntryScreen() {
         text: t('calendar.yesCookedIt'),
         onPress: async () => {
           try {
-            const r = await api.post<{ cooked: boolean; decremented: number }>(`/calendar/entries/${id}/cooked`, {});
+            const r = await api.post<{ cooked: boolean; decremented: number; runOuts?: Array<{ name: string }> }>(`/calendar/entries/${id}/cooked`, {});
             Alert.alert(t('calendar.enjoyed'), r.decremented > 0 ? t('calendar.markedCookedUpdated', { count: r.decremented }) : t('calendar.markedCookedNone'));
+            // NF9 — the reconciliation reports what it emptied, so the cook
+            // can restock instead of discovering it at the stove.
+            if (r.runOuts && r.runOuts.length > 0) {
+              const names = r.runOuts.map((x) => x.name).join(', ');
+              Alert.alert(t('calendar.ranOutTitle'), t('calendar.ranOutBody', { items: names }), [
+                { text: t('common.later'), style: 'cancel' },
+                { text: t('calendar.openPantry'), onPress: () => router.push('/pantry') },
+              ]);
+            }
             await load();
           } catch (e) {
             Alert.alert(t('calendar.couldNotUpdate'), e instanceof Error ? e.message : 'Unknown');

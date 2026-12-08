@@ -1,6 +1,6 @@
 # AI Discovery chat — ask a known dish, expect a proposal with citation.
 # Asserts: source card visible, "Add to my recipes" CTA works.
-appId: app.choply.staging
+appId: app.choply
 ---
 - launchApp
 - tapOn: "AI"

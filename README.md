@@ -27,19 +27,45 @@ corepack enable pnpm
 pnpm install
 ```
 
-Backend (embedded Postgres + API on `http://localhost:8787`):
+Backend (embedded Postgres + API on `http://localhost:8790`):
 
 ```bash
 cp .env.example .env        # set CLERK_ISSUER; leave DATABASE_URL empty for embedded PG
 pnpm tsx scripts/local-stack.ts
 ```
 
+Values go after the `=`; comments belong on their own line. `DATABASE_URL=` with
+an inline `# explanation` reads as a 275-character string starting with `#` to
+any parser that doesn't strip comments, and the API then 500s on every route
+including `/v1/health`.
+
+No Cloudflare account, `wrangler` login or R2 bucket is needed for local
+development. The stack runs the API as a plain Node process and provides
+local stand-ins for everything production gets from Cloudflare:
+
+| Production | Local stand-in |
+|---|---|
+| Workers runtime | Node `http` server (`scripts/local-stack.ts`) |
+| `RATE_LIMIT_KV`, `IDEMPOTENCY_KV` | in-process map (`scripts/local-kv.ts`) |
+| `MEDIA_BUCKET` (R2) | `.local-stack/media/` on disk (`scripts/local-media.ts`) |
+| R2 public bucket / CDN | `http://localhost:8790/media/<key>` |
+
+Avatars, heirloom photos, voice notes and receipts therefore upload and load
+during local development. `pnpm --filter @choply/api dev` runs the same stack;
+`wrangler dev` is only for verifying the Worker runtime itself.
+
 Frontend (web, or `npm run android` for an emulator):
 
 ```bash
 cd apps/mobile
-npx expo start              # press w for web
+cp .env.example .env        # paste EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
+npx expo start --clear      # press w for web
 ```
+
+`apps/mobile/.env` is its own small file and holds **only** `EXPO_PUBLIC_*`
+values. Do not copy the root `.env` into `apps/mobile/`: Expo ignores every
+non-`EXPO_PUBLIC_` variable, so a copied file shows the "publishable key is
+missing" notice while leaking every backend secret into the JavaScript bundle.
 
 Workers (optional):
 

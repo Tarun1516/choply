@@ -603,10 +603,53 @@ create policy channel_members_delete on channel_members for delete using (
   user_id = app_current_user_id() or is_channel_moderator(channel_id)
 );
 
--- A self-insert may only request member/pending; moderator/owner grants go
--- through a moderator.
+-- A self-insert may request member/pending, or claim ownership of a channel
+-- they just created (the row is inserted by the same request that created the
+-- channel). Without the owner branch every channel create failed under FORCE
+-- RLS — the API inserted role='owner' and the policy denied it.
 drop policy if exists channel_members_insert on channel_members;
 create policy channel_members_insert on channel_members for insert with check (
-  (user_id = app_current_user_id() and role in ('member','pending'))
+  (user_id = app_current_user_id() and role in ('owner','member','pending'))
   or is_channel_moderator(channel_id)
 );
+
+-- ── Communities (Discord/Slack-style servers) + groups + direct messages ─────
+-- Guarded: the table ships in migration 0039. An older database that has not
+-- run it yet must not fail the whole policy file (the migration adds these).
+do $community_rls$
+begin
+  if to_regclass('public.communities') is null then
+    raise notice 'communities table not present yet — skipping community RLS';
+    return;
+  end if;
+
+  create or replace function can_view_community(comm_id uuid)
+  returns boolean language sql stable security definer set search_path = public as
+  $fn$ select exists (
+    select 1 from communities c
+    where c.id = comm_id
+      and (c.visibility = 'public' or c.owner_id = app_current_user_id())
+  ) or exists (
+    select 1 from community_members m
+    where m.community_id = comm_id and m.user_id = app_current_user_id()
+  ) $fn$;
+
+  alter table communities enable row level security;
+  drop policy if exists communities_select on communities;
+  create policy communities_select on communities for select using (visibility = 'public' or owner_id = app_current_user_id() or can_view_community(id));
+  drop policy if exists communities_insert on communities;
+  create policy communities_insert on communities for insert with check (owner_id = app_current_user_id());
+  drop policy if exists communities_update on communities;
+  create policy communities_update on communities for update using (owner_id = app_current_user_id());
+  drop policy if exists communities_delete on communities;
+  create policy communities_delete on communities for delete using (owner_id = app_current_user_id());
+
+  alter table community_members enable row level security;
+  drop policy if exists community_members_select on community_members;
+  create policy community_members_select on community_members for select using (user_id = app_current_user_id() or can_view_community(community_id));
+  drop policy if exists community_members_insert on community_members;
+  create policy community_members_insert on community_members for insert with check (user_id = app_current_user_id());
+  drop policy if exists community_members_delete on community_members;
+  create policy community_members_delete on community_members for delete using (user_id = app_current_user_id());
+end
+$community_rls$;

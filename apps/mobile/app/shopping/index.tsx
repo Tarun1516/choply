@@ -14,7 +14,6 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import CartStateChip from '@/components/shopping/CartStateChip';
 import EmptyState from '@/components/EmptyState';
 import PaywallSheet from '@/components/PaywallSheet';
-import { Illustrations } from '@/lib/illustrations';
 import AppText from '@/components/AppText';
 
 export default function ShoppingListScreen() {
@@ -107,7 +106,7 @@ export default function ShoppingListScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState image={Illustrations.delivery} title={t('shopping.emptyTitle')} body={t('shopping.emptyBody')} />
+          <EmptyState icon="shopping-bag" title={t('shopping.emptyTitle')} body={t('shopping.emptyBody')} />
         }
         renderItem={({ item }) => (
           <Pressable

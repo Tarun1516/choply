@@ -8,7 +8,6 @@ import { listWorkspaces, createWorkspace, searchWorkspaces, requestJoinWorkspace
 import { setWorkspaceId, getWorkspaceIdSnapshot } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
-import { Illustrations } from '@/lib/illustrations';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 
@@ -193,7 +192,7 @@ export default function WorkspacesScreen() {
             ))}
           </View>
         }
-        ListEmptyComponent={<EmptyState image={Illustrations.workspaces} title={t('workspaces.noWorkspaces')} />}
+        ListEmptyComponent={<EmptyState icon="users" title={t('workspaces.noWorkspaces')} />}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/workspaces/${item.id}`)}
