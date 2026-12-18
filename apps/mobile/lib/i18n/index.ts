@@ -226,9 +226,17 @@ export function t(key: I18nKey, vars?: Record<string, string | number>): string 
     value = typeof fb === 'string' ? fb : key;
   }
   if (!vars) return value as string;
-  return (value as string).replace(/\{\{(\w+)\}\}/g, (_, name) =>
-    vars[name] !== undefined ? String(vars[name]) : `{{${name}}}`,
-  );
+  // `{{name}}` is the table's convention, but a single-brace `{name}` slipped
+  // into a few English strings and rendered literally ("Signed in with
+  // {provider}"). Both forms interpolate now, so a typo degrades to a filled
+  // placeholder instead of leaking template syntax into the UI.
+  return (value as string)
+    .replace(/\{\{(\w+)\}\}/g, (_, name) =>
+      vars[name] !== undefined ? String(vars[name]) : `{{${name}}}`,
+    )
+    .replace(/(?<!\{)\{(\w+)\}(?!\})/g, (whole, name) =>
+      vars[name] !== undefined ? String(vars[name]) : whole,
+    );
 }
 
 /**

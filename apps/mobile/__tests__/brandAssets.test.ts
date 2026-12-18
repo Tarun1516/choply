@@ -6,12 +6,12 @@ const root = resolve(__dirname, '..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
 
 describe('brand assets', () => {
-  it('launcher config uses the v4 ember tile, not the discarded indigo world', () => {
+  it('launcher config uses the new Choply red tile, not a superseded world', () => {
     const app = JSON.parse(read('app.json')).expo;
-    // Adaptive icons composite the foreground over this colour; it must be the
-    // brand ink, because the old #DDF4C6 turnip-green is what made the app read
-    // as a different product.
-    expect(app.android.adaptiveIcon.backgroundColor).toBe('#DB1A1A');
+    // Adaptive icons composite the foreground over this colour; it must match
+    // the red field of the Choply_logo.png master (assets/logo/), because the
+    // foreground mark is cut from that same file.
+    expect(app.android.adaptiveIcon.backgroundColor).toBe('#C8242B');
     expect(app.splash.backgroundColor).toBe('#FFF6F6');
   });
 

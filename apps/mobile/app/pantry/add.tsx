@@ -25,6 +25,7 @@ import ReceiptScanSheet from '@/components/ReceiptScanSheet';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import UnitPicker from '@/components/UnitPicker';
 import AppText from '@/components/AppText';
 import { Screen } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
@@ -270,7 +271,13 @@ export default function PantryAddScreen() {
               />
             </View>
             <View style={styles.flex}>
-              <Input label={t('pantry.unitLabel')} value={unit} onChangeText={setUnit} placeholder={t('pantry.unitPlaceholder')} />
+              <UnitPicker
+                label={t('pantry.unitLabel')}
+                value={unit}
+                onChange={setUnit}
+                placeholder={t('pantry.unitPlaceholder')}
+                accessibilityLabel={t('pantry.unitLabel')}
+              />
             </View>
           </View>
           <Input label={t('pantry.expiryLabel')} value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryPlaceholder')} helperText={t('pantry.expiryHint')} />

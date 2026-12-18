@@ -101,7 +101,11 @@ export default function Button({
           { borderRadius: radius.control },
         ]}
       >
-        {plate ? (
+        {/* The gradient IS the plate. A disabled button draws the muted
+            surface instead, so the gradient must not paint over it: keeping it
+            left a disabled ember button red with a secondary-text label on top
+            (the exact unreadable pair the colours above were chosen to avoid). */}
+        {plate && !isDisabled ? (
           <LinearGradient
             colors={plate}
             {...gradientDirections.diagonal}

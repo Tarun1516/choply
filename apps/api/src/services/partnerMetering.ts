@@ -158,9 +158,46 @@ export async function consumePartnerQuota(
   return { quotaUsed: res.used, quotaCharged: charge, exhausted: res.exhausted, burnRate };
 }
 
-/** Unconditional counter bump (unlimited tiers). */
-async function bumpUncapped(db: DbClient, userId: string, amount: number): Promise<void> {
+/**
+ * Settle the 1-unit reserve taken at session create.
+ *
+ * Session create charges one quota unit up-front so a zero-balance caller
+ * cannot connect (fail-closed at the door). Heartbeats charge real elapsed
+ * minutes separately and accumulate them in `partner_sessions.minutes_consumed`
+ * (which starts at 0, after the reserve). On end, whatever part of the reserve
+ * the heartbeats did not already cover is returned to the counter:
+ *
+ *   refund = max(0, 1 - minutesConsumed)
+ *
+ * A zero-length session gets its minute back (it used to burn one of a Free
+ * cook's five minutes forever); a session that ran even a few seconds keeps
+ * paying for the reserve. The refund is a single guarded decrement, so it can
+ * never take the counter below zero.
+ */
+export async function settlePartnerSessionReserve(
+  db: DbClient,
+  userId: string,
+  minutesConsumed: number,
+): Promise<number> {
+  const refund = Math.max(0, Math.min(1, 1 - minutesConsumed));
+  if (refund <= 0) return 0;
+  const key = s.usageCounters.partnerMinutesUsed;
   const start = periodStart('monthly');
+  await db
+    .update(s.usageCounters)
+    .set({ partnerMinutesUsed: sql`greatest(0, ${key} - ${refund.toFixed(2)})` } as never)
+    .where(
+      and(
+        eq(s.usageCounters.userId, userId),
+        eq(s.usageCounters.periodStart, start),
+        eq(s.usageCounters.periodKind, 'monthly'),
+      ),
+    );
+  return refund;
+}
+
+/** Unconditional counter bump (unlimited tiers). */
+async function bumpUncapped(db: DbClient, userId: string, amount: number): Promise<void> {  const start = periodStart('monthly');
   const key = s.usageCounters.partnerMinutesUsed;
   await db
     .insert(s.usageCounters)

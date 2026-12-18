@@ -22,7 +22,7 @@ import {
   convertToUnit, ANALYTICS_EVENTS, quotaBurnFor, realMinutesFromQuota, PARTNER_COST,
   type FrameMode, type PartnerPhase, planPhase, videoSyncEventSchema,
 } from '@choply/shared';
-import { resolvePartnerBudget, consumePartnerQuota, quotaProjection, assertVisionEntitled, inrCostOf } from '../services/partnerMetering';
+import { resolvePartnerBudget, consumePartnerQuota, settlePartnerSessionReserve, quotaProjection, assertVisionEntitled, inrCostOf } from '../services/partnerMetering';
 
 export const partnerRoutes = new Hono<{ Bindings: Env }>();
 
@@ -48,12 +48,23 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
     dietaryTweaks?: string;
     resumeSessionId?: string;
     frameMode?: FrameMode;
+    clientRecipe?: {
+      title?: string; servings?: number;
+      ingredients: Array<{ name: string; quantity?: number; unit?: string; group?: string; ingredientId?: string }>;
+      steps: Array<{ position: number; text: string; timerMinutes?: number }>;
+    };
   };
 
   const recipe = await db.query.recipes.findFirst({
     where: (r, { and, eq }) => and(eq(r.id, body.recipeId), eq(r.ownerId, user.id)),
   });
   if (!recipe) throw err.notFound('Recipe not found');
+  // Vault recipes (docs/10 §2.9): the server cannot read sealed content, so
+  // the task list compiles from the client's on-device decryption, never from
+  // the DB's wiped children.
+  if (recipe.vaultEncrypted && !body.clientRecipe) {
+    throw err.vaultRecipeLocked('Vault recipe: send the on-device decrypted recipe as `clientRecipe` to start a Partner session');
+  }
 
   // Minutes reserve + vision entitlement (PRD §9.3, changes.md §2/§6).
   const tier = await resolveTier(db, user.id);
@@ -73,6 +84,22 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
   const baseLang = body.language.split(/[-_]/)[0]!.toLowerCase();
   if (!PLANS[tier].aiVoiceLocales.includes(baseLang)) {
     throw err.entitlementPlan(`AI voice for '${body.language}' requires Pro or higher on this plan (Free: EN + HI)`);
+  }
+
+  // Reserve the first quota unit BEFORE any row is written (PRD §9.3 hard caps
+  // fail-closed at the door). If the reserve fails, no session exists to bill
+  // against later. Unlimited* tiers (-1) skip metering entirely — fair-use only.
+  let minutesRemaining = budget.unlimited ? -1 : budget.quotaRemaining;
+  if (!budget.unlimited) {
+    try {
+      const charge = await consumePartnerQuota(
+        db, user.id, budget, 1, frameMode, tier === 'free' ? 'pro' : undefined,
+      );
+      minutesRemaining = Math.max(0, budget.quotaCap - charge.quotaUsed);
+    } catch {
+      // Race: balance hit 0 between pre-flight and reserve — refuse cleanly.
+      throw err.minutesExhausted({ limit: budget.quotaCap, used: budget.quotaCap, resetsAt: null });
+    }
   }
 
   const [session] = await db
@@ -138,22 +165,41 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
     orderBy: (ri, { asc }) => [asc(ri.lineOrder)],
   });
   const { compileRecipeTasks } = await import('../lib/taskCompiler');
-  const compiled = compileRecipeTasks({
-    ingredients: ingredients.map((ri) => ({
-      lineOrder: ri.lineOrder,
-      ingredientId: ri.ingredientId,
-      name: ri.name,
-      quantity: ri.quantity,
-      unit: ri.unit,
-      groupHeader: ri.groupHeader,
-    })),
-    steps: steps.map((st) => ({
-      stepOrder: st.stepOrder,
-      text: st.text,
-      timerSeconds: st.timerSeconds,
-      expectedState: st.expectedState,
-    })),
-  });
+  const compiled = compileRecipeTasks(
+    body.clientRecipe
+      ? {
+          ingredients: body.clientRecipe.ingredients.map((ri, i) => ({
+            lineOrder: i + 1,
+            ingredientId: ri.ingredientId ?? null,
+            name: ri.name,
+            quantity: ri.quantity !== undefined ? String(ri.quantity) : null,
+            unit: ri.unit ?? null,
+            groupHeader: ri.group ?? null,
+          })),
+          steps: body.clientRecipe.steps.map((st) => ({
+            stepOrder: st.position,
+            text: st.text,
+            timerSeconds: st.timerMinutes ? st.timerMinutes * 60 : null,
+            expectedState: null,
+          })),
+        }
+      : {
+          ingredients: ingredients.map((ri) => ({
+            lineOrder: ri.lineOrder,
+            ingredientId: ri.ingredientId,
+            name: ri.name,
+            quantity: ri.quantity,
+            unit: ri.unit,
+            groupHeader: ri.groupHeader,
+          })),
+          steps: steps.map((st) => ({
+            stepOrder: st.stepOrder,
+            text: st.text,
+            timerSeconds: st.timerSeconds,
+            expectedState: st.expectedState,
+          })),
+        },
+  );
   if (compiled.tasks.length > 0) {
     await db.insert(s.sessionTasks).values(
       compiled.tasks.map((t) => ({
@@ -178,22 +224,6 @@ partnerRoutes.post('/sessions', idempotency(), validate(createPartnerSessionSche
     dependsOn: t.dependsOn,
     timerMinutes: t.timerMinutes,
   }));
-
-  // Reserve the first quota unit up-front so a zero-balance caller can't even
-  // connect (PRD §9.3 hard caps fail-closed at the door). Unlimited* tiers
-  // (-1) skip metering entirely — fair-use only.
-  let minutesRemaining = budget.unlimited ? -1 : budget.quotaRemaining;
-  if (!budget.unlimited) {
-    try {
-      const charge = await consumePartnerQuota(
-        db, user.id, budget, 1, frameMode, tier === 'free' ? 'pro' : undefined,
-      );
-      minutesRemaining = Math.max(0, budget.quotaCap - charge.quotaUsed);
-    } catch {
-      // Race: balance hit 0 between pre-flight and reserve — refuse cleanly.
-      throw err.minutesExhausted({ limit: budget.quotaCap, used: budget.quotaCap, resetsAt: null });
-    }
-  }
 
   // LiveKit room + join token are minted server-side (docs/06 §2.4). Without
   // provider credentials the response degrades gracefully so local flows and
@@ -639,6 +669,14 @@ partnerRoutes.post('/sessions/:id/end', validate(endPartnerSessionSchema), async
   });
 
   const tier = await resolveTier(db, user.id);
+  // Settle the 1-unit reserve taken at session create before re-reading the
+  // budget: an unused minute is refunded, a used one stays spent (see
+  // settlePartnerSessionReserve). Accounting only — never fails the end call.
+  try {
+    await settlePartnerSessionReserve(db, user.id, Number(session.minutesConsumed ?? 0));
+  } catch (e) {
+    console.warn('[partner] reserve settlement failed:', e instanceof Error ? e.message : e);
+  }
   const budget = await resolvePartnerBudget(db, user.id, tier, session.workspaceId ?? null);
   const frameMode = (session.frameMode as FrameMode | null) ?? 'phase_auto';
   const projection = quotaProjection(budget, frameMode);
@@ -921,7 +959,12 @@ partnerRoutes.patch('/sessions/:id/tasks/:taskId', validate(patchTaskSchema), as
 
   const session = await ownedSession(db, c.req.param('id'), user.id);
   const taskOrder = Number(c.req.param('taskId').split(':').pop());
-  const body = c.get('validated') as { status: 'done' | 'skipped' | 'active' };
+  const body = c.get('validated') as { status: 'done' | 'completed' | 'skipped' | 'active' };
+  // One canonical value in the column: the worker's markTaskComplete and the
+  // session summary both count `completed`, so a REST tick written as `done`
+  // used to vanish from the summary. `done` remains accepted on the wire.
+  const status = body.status === 'done' ? 'completed' : body.status;
+  const isResolved = status === 'completed' || status === 'skipped';
 
   // §9.4 declares `taskListAutoComplete`. It is true on every plan today, so
   // this gate is currently permissive; reading the flag means a plan-matrix
@@ -933,14 +976,14 @@ partnerRoutes.patch('/sessions/:id/tasks/:taskId', validate(patchTaskSchema), as
 
   const [task] = await db
     .update(s.sessionTasks)
-    .set({ status: body.status, completedBy: body.status === 'done' || body.status === 'skipped' ? 'user' : null, completedAt: body.status === 'done' || body.status === 'skipped' ? new Date() : null })
+    .set({ status, completedBy: isResolved ? 'user' : null, completedAt: isResolved ? new Date() : null })
     .where(and(eq(s.sessionTasks.sessionId, session.id), eq(s.sessionTasks.taskOrder, taskOrder)))
     .returning();
 
   if (!task) throw err.notFound('Task not found');
 
   // PRD §11 KPI event (docs/12 §8 "Session quality"): durable task ticks.
-  if (body.status === 'done') {
+  if (status === 'completed') {
     trackEvent(c.env, user.id, ANALYTICS_EVENTS.partnerTaskCompleted, {
       session_id: session.id, source: 'user',
     });
@@ -953,7 +996,7 @@ partnerRoutes.patch('/sessions/:id/tasks/:taskId', validate(patchTaskSchema), as
     limit: 1,
   });
   const autoEndEligible = remaining.length === 0;
-  if (autoEndEligible && body.status === 'done') {
+  if (autoEndEligible && status === 'completed') {
     await db.update(s.partnerSessions).set({ updatedAt: new Date() }).where(eq(s.partnerSessions.id, session.id));
   }
 

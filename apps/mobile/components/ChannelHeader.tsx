@@ -76,7 +76,7 @@ export default function ChannelHeader({
           style={{
             paddingHorizontal: 12,
             paddingVertical: 8,
-            borderRadius: 8,
+            borderRadius: 999,
             backgroundColor: isMember ? theme.surfaceMuted : theme.primary,
             borderWidth: 1,
             borderColor: isMember ? theme.border : theme.primary,
@@ -84,7 +84,9 @@ export default function ChannelHeader({
         >
           <AppText
             style={{
-              color: isMember ? theme.text : theme.onPrimary,
+              // A filled plate always carries white; the muted "Leave" plate
+              // keeps body ink.
+              color: isMember ? theme.text : theme.onFilled,
               ...typeScale.captionStrong,}}
           >
             {label}

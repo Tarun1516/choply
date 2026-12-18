@@ -18,8 +18,8 @@ import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import SheetClose from '@/components/SheetClose';
 
 interface ReceiptItem {
   name: string;
@@ -133,9 +133,7 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
       <View style={styles.sheet}>
         <View style={styles.header}>
           <AppText style={styles.title}>{t('pantry.receiptSheetTitle')}</AppText>
-          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={12}>
-            <Icon name="x" size={20} color={theme.textSecondary} />
-          </Pressable>
+          <SheetClose onClose={close} />
         </View>
         <AppText style={styles.hint}>{t('pantry.receiptSheetHint')}</AppText>
 
@@ -159,7 +157,9 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
               disabled={reading}
               accessibilityRole="button"
               accessibilityLabel={t('pantry.addAll')}
-              style={[styles.primaryBtn, { backgroundColor: theme.success }]}
+              // Sage is a fill/mark, never a plate for white text (1.9:1) —
+              // the deep sage is the readable step of the same family.
+              style={[styles.primaryBtn, { backgroundColor: theme.successText }]}
             >
               <AppText style={styles.primaryBtnText}>{t('pantry.addAll')}</AppText>
             </Pressable>
@@ -168,7 +168,7 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
           <>
             {photoUri ? (
               <Pressable onPress={() => void read()} disabled={reading} accessibilityRole="button" accessibilityLabel={t('pantry.readReceipt')} style={[styles.primaryBtn, { backgroundColor: theme.ai }]}>
-                {reading ? <ActivityIndicator color={theme.onAi} /> : <AppText style={styles.primaryBtnText}>{t('pantry.readReceipt')}</AppText>}
+                {reading ? <ActivityIndicator color={theme.onFilled} /> : <AppText style={[styles.primaryBtnText, { color: theme.onFilled }]}>{t('pantry.readReceipt')}</AppText>}
               </Pressable>
             ) : (
               <>
@@ -201,7 +201,7 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
     rowText: { flex: 1, color: theme.text },
     remove: { color: theme.error, fontWeight: '600' },
     primaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center' },
-    primaryBtnText: { color: theme.onPrimary, fontWeight: '600' },
+    primaryBtnText: { color: theme.onFilled, fontWeight: '600' },
     secondaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
     secondaryBtnText: { fontWeight: '600', color: theme.text },
   });

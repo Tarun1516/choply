@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
@@ -13,6 +13,17 @@ import {
   subscriptionCreateSchema,
 } from '@choply/shared';
 import { trackEvent } from '../lib/metrics';
+import { getPrivilegedDb, bindRlsUser } from '../db';
+
+/** A privileged client with the caller's RLS identity bound (a separate
+ *  connection, so the identity is bound per call rather than per request
+ *  transaction). Falls back to the request's own db when not configured. */
+async function privilegedWithUser(env: Env, userId: string, fallback: DbClient): Promise<DbClient> {
+  const privileged = getPrivilegedDb(env);
+  if (!privileged) return fallback;
+  await bindRlsUser(privileged, userId);
+  return privileged;
+}
 import {
   buildEntitlements,
   getActiveSubscription,
@@ -64,19 +75,24 @@ billingPublicRoutes.post('/revenuecat/webhook', async (c) => {
     throw err.authInvalid('Invalid webhook signature');
   }
 
-  const db = c.get('db');
+  // Webhooks resolve the payer by email when notes are absent, so they run on
+  // the SEPARATE privileged connection (DATABASE_URL_PRIVILEGED) when it is
+  // configured; otherwise the ordinary one (payer-by-email then finds nothing).
+  const db = getPrivilegedDb(c.env) ?? c.get('db');
   const raw = await c.req.text();
   let body: { event?: RcEvent } = {};
   try { body = JSON.parse(raw) as { event?: RcEvent }; } catch { /* malformed */ }
 
   if (db && body.event?.id) {
-    const inserted = await db.insert(s.billingEvents).values({
-      rail: 'revenuecat',
-      railEventId: body.event.id,
-      payload: body as never,
-    }).onConflictDoNothing({ target: s.billingEvents.railEventId }).returning({ id: s.billingEvents.id });
+    // Webhooks carry no caller identity, so the RLS ledger policies deny them
+    // directly; this definer records the event and reports first delivery.
+    const rows = await db.execute(sql`
+      select id, inserted from public.ledger_record_billing_event(
+        ${'revenuecat'}, ${body.event.id}, ${JSON.stringify(body)}::jsonb
+      )`);
+    const inserted = (rows[0] as { inserted?: boolean } | undefined)?.inserted === true;
     // Apply first delivery only — replays are already reflected in state.
-    if (inserted.length > 0) {
+    if (inserted) {
       await applyRevenueCatEvent(db, body.event).catch((e) => console.error('revenuecat apply failed', e));
       // PRD §11 server-authoritative conversion event (store rail).
       const rcType = body.event?.type ?? '';
@@ -189,7 +205,8 @@ billingPublicRoutes.post('/razorpay/webhook', async (c) => {
     throw err.authInvalid('Invalid webhook signature');
   }
 
-  const db = c.get('db');
+  // Same as the RevenueCat webhook: payer lookup may go by email.
+  const db = getPrivilegedDb(c.env) ?? c.get('db');
   let body: RzpWebhookBody = {};
   try {
     body = JSON.parse(raw) as RzpWebhookBody;
@@ -198,12 +215,12 @@ billingPublicRoutes.post('/razorpay/webhook', async (c) => {
   const eventId = c.req.header('X-Razorpay-Event-Id')?.trim()
     || `${body.event ?? 'event'}:${await sha256Hex(raw)}`;
   if (db) {
-    const inserted = await db.insert(s.billingEvents).values({
-      rail: 'razorpay',
-      railEventId: eventId,
-      payload: body as never,
-    }).onConflictDoNothing({ target: s.billingEvents.railEventId }).returning({ id: s.billingEvents.id });
-    if (inserted.length > 0) {
+    const rows = await db.execute(sql`
+      select id, inserted from public.ledger_record_billing_event(
+        ${'razorpay'}, ${eventId}, ${JSON.stringify(body)}::jsonb
+      )`);
+    const inserted = (rows[0] as { inserted?: boolean } | undefined)?.inserted === true;
+    if (inserted) {
       await applyRazorpayEvent(db, body).catch((e) => console.error('razorpay apply failed', e));
       // PRD §11 server-authoritative conversion event (UPI AutoPay rail).
       const rzpType = body.event ?? '';
@@ -572,10 +589,9 @@ billingRoutes.post('/subscription/cancel', async (c) => {
   );
   if (!res.ok) throw err.provider(`Razorpay cancellation failed (${res.status})`);
 
-  await db
-    .update(s.subscriptions)
-    .set({ cancelAtPeriodEnd: true, updatedAt: new Date() })
-    .where(eq(s.subscriptions.id, sub.id));
+  await db.execute(sql`
+    select public.transition_subscription_webhook(
+      ${user.id}::uuid, ${'razorpay'}, ${sub.status}, null, ${true})`);
 
   return c.json({
     cancelled: true,
@@ -664,21 +680,30 @@ billingRoutes.get('/invoice/:runId', async (c) => {
   const user = c.get('user');
   const db = c.get('db') as DbClient | null;
   if (!db) throw err.provider('Database unavailable');
+  // The invoice prints the caller's own email. Use the separate privileged
+  // connection with the SAME caller identity bound, so row policies still
+  // scope it to this user while the email column is readable.
+  const invoiceDb = await privilegedWithUser(c.env, user.id, db);
   const runId = c.req.param('runId');
   const gstin = c.req.query('gstin') ?? null;
 
   // The runId is the `railEventId` (Razorpay `order_id`/`payment_id` or
-  // RevenueCat `event_id`) — we look it up in the webhook ledger.
-  const event = await db.query.billingEvents.findFirst({ where: (e, { eq }) => eq(e.railEventId, runId) });
+  // RevenueCat `event_id`). The ledger is not client-readable (it holds full
+  // provider payloads), so the lookup goes through a definer that returns the
+  // row ONLY when it paid for the caller's own subscription or add-on.
+  const rows = await invoiceDb.execute(sql`
+    select id, rail, rail_event_id as "railEventId", payload
+    from public.billing_event_owned_by_caller(${runId})`);
+  const event = rows[0] as { id: string; rail: string; railEventId: string; payload: unknown } | undefined;
   if (!event) throw err.notFound('Invoice not found for the given runId');
 
-  const profile = await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, user.id) });
+  const profile = await invoiceDb.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, user.id) });
   if (!profile) throw err.notFound('Profile not found');
 
   // Pull the addon purchase record (the billed line item) when this is an
   // addon purchase; for subscription charges there is no addon row and we
   // fall back to the webhook payload.
-  const addon = await db.query.addonPurchases.findFirst({
+  const addon = await invoiceDb.query.addonPurchases.findFirst({
     where: (a, { and, eq }) => and(eq(a.userId, user.id), eq(a.id, runId)),
   });
 

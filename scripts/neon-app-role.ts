@@ -45,6 +45,10 @@ const WRITE_ENV = process.argv.includes('--write-env');
 /** The runtime role. Deliberately the same name the local stack uses, so the
  *  API's behaviour is identical in both environments. */
 const APP_ROLE = 'app_user';
+/** Privileged runtime role for the few requests that may read
+ *  `profiles.email` (SCIM, admin console, billing webhooks). Same row
+ *  policies as APP_ROLE; only the email column privilege differs. */
+const PRIVILEGED_ROLE = 'app_user_privileged';
 /** NOLOGIN group role the RLS files grant membership of. Policies name
  *  `authenticated` in three places; the role must exist for those to install. */
 const GROUP_ROLE = 'authenticated';
@@ -77,6 +81,8 @@ function withCredentials(url: string, user: string, password: string): string {
   return u.toString();
 }
 
+let privilegedUrlOut = '';
+
 async function main(): Promise<void> {
   const vars = env();
   const admin = new Client({ connectionString: ownerUrl(vars), ssl: { rejectUnauthorized: false } });
@@ -89,7 +95,7 @@ async function main(): Promise<void> {
     log(`[role] admin connection: ${ownerRow.u} (superuser=${ownerRow.rolsuper} bypassrls=${ownerRow.rolbypassrls})`);
 
     // ── 1. Roles ────────────────────────────────────────────────────────
-    const existing = await admin.query('select rolname, rolcanlogin, rolbypassrls from pg_roles where rolname = any($1)', [[APP_ROLE, GROUP_ROLE, DEFINER_ROLE]]);
+    const existing = await admin.query('select rolname, rolcanlogin, rolbypassrls from pg_roles where rolname = any($1)', [[APP_ROLE, PRIVILEGED_ROLE, GROUP_ROLE, DEFINER_ROLE]]);
     const have = new Map<string, { rolcanlogin: boolean; rolbypassrls: boolean }>(
       existing.rows.map((r: { rolname: string; rolcanlogin: boolean; rolbypassrls: boolean }) => [r.rolname, r]),
     );
@@ -152,6 +158,35 @@ async function main(): Promise<void> {
     // from an owner would hand back the privileges we just removed.
     await admin.query(`grant ${GROUP_ROLE} to ${APP_ROLE}`);
 
+    // Privileged sibling for SCIM/admin/billing. It LOGS IN with its own
+    // credentials (DATABASE_URL_PRIVILEGED) and is the CHILD of app_user
+    // (inherits its table privileges, plus the profiles.email column). It is
+    // deliberately NOT granted to app_user: a leaked app_user credential can
+    // neither SET ROLE into it nor inherit it, so the email column is out of
+    // reach of ordinary sessions and injected SQL entirely.
+    let privilegedPassword = '';
+    try {
+      const parsed = new URL((process.env.DATABASE_URL_PRIVILEGED ?? vars.DATABASE_URL_PRIVILEGED ?? '').trim());
+      if (parsed.username === PRIVILEGED_ROLE) privilegedPassword = decodeURIComponent(parsed.password);
+    } catch { /* not configured yet */ }
+    if (!privilegedPassword) privilegedPassword = randomBytes(32).toString('base64url');
+    if (!have.has(PRIVILEGED_ROLE)) {
+      await admin.query(
+        `create role ${PRIVILEGED_ROLE} with login noinherit nobypassrls password '${privilegedPassword.replace(/'/g, "''")}'`,
+      );
+      log(`[role] created ${PRIVILEGED_ROLE} (login, no bypassrls)`);
+    } else {
+      await admin.query(
+        `alter role ${PRIVILEGED_ROLE} with login nobypassrls password '${privilegedPassword.replace(/'/g, "''")}'`,
+      );
+      log(`[role] ${PRIVILEGED_ROLE} already existed — enabled LOGIN, set its password`);
+    }
+    await admin.query(`grant ${GROUP_ROLE} to ${PRIVILEGED_ROLE}`);
+    // The privileged role inherits app_user's table privileges (Postgres
+    // unions inherited privileges), then adds the email column on top.
+    await admin.query(`grant ${APP_ROLE} to ${PRIVILEGED_ROLE}`);
+    privilegedUrlOut = withCredentials(ownerUrl(vars), PRIVILEGED_ROLE, privilegedPassword);
+
     const after = await admin.query(
       'select rolname, rolcanlogin, rolbypassrls, rolsuper from pg_roles where rolname = $1',
       [APP_ROLE],
@@ -204,7 +239,16 @@ async function main(): Promise<void> {
     // ── 3. Runtime privileges (mirrors scripts/local-stack.ts) ──────────
     const grants: string[] = [
       `grant usage on schema public to ${APP_ROLE}`,
+      // The blanket table grant is narrowed for profiles below: RLS cannot
+      // hide a single column, so app_user gets every profiles column EXCEPT
+      // email (see rls/personal.sql).
       `grant all privileges on all tables in schema public to ${APP_ROLE}`,
+      `grant all privileges on all tables in schema public to ${PRIVILEGED_ROLE}`,
+      `revoke select on profiles from ${APP_ROLE}`,
+      `grant select (id, clerk_id, display_name, avatar_url, phone, bio, home_workspace_id, vault_enabled, vault_enabled_at, referral_code, purge_at, created_at, updated_at) on profiles to ${APP_ROLE}`,
+      // Revoking SELECT also drops the table-wide grant; re-grant the other verbs.
+      `grant insert, update, delete on profiles to ${APP_ROLE}`,
+      `grant select on profiles to ${PRIVILEGED_ROLE}`,
       `grant all privileges on all sequences in schema public to ${APP_ROLE}`,
       `alter default privileges in schema public grant all on tables to ${APP_ROLE}`,
       `alter default privileges in schema public grant all on sequences to ${APP_ROLE}`,
@@ -289,6 +333,7 @@ async function main(): Promise<void> {
       };
       out = setKey(out, 'DATABASE_URL_OWNER', ownerKeep);
       out = setKey(out, 'DATABASE_URL', runtimeUrl);
+      if (privilegedUrlOut) out = setKey(out, 'DATABASE_URL_PRIVILEGED', privilegedUrlOut);
       writeFileSync(ENV_PATH, out, { mode: 0o600 });
       log('[env] .env updated: DATABASE_URL is now the app_user role; DATABASE_URL_OWNER keeps migrations working');
     } else {

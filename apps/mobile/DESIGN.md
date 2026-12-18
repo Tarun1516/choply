@@ -1,7 +1,8 @@
-# Choply Mobile — Design System v4 · "Pantry Warmth"
+# Choply Mobile — Design System v5 · "Fresh Kitchen"
 
 The base file is `iPhone 17.svg`. Everything about surface, geometry, motion and
-density comes from it. What changed in v4 is colour.
+density comes from it. What changed in v5 is colour: the brand moved from the
+warm-paper "Pantry Warmth" family to the fresh-kitchen palette below.
 
 ## The world comes from one file
 
@@ -15,36 +16,56 @@ the file, and the dock renders them inside `viewBox="30 780 340 60"`, so every
 glyph lands exactly where the artwork puts it. Do not swap those glyphs for an
 icon set.
 
-## v4: warm paper with four jobs for colour
+## v5: the fresh-kitchen palette
 
-v3 was strictly monochrome. It was disciplined and it failed in practice for two
-measured reasons: with no hue at all, a red/green/amber status family has to be
-faked with greys, so "expiring soon" and "expired" look alike; and every
-interface built from one grey ramp reads as a wireframe no matter how carefully
-the values are tuned.
-
-v4 keeps v3's structure and adds one colour family per job:
+The brand palette is the one the illustration family is drawn from, so the app
+and its art speak the same colour language. Canonical values live in
+`packages/config/src/theme/tokens.ts`; the mobile app renders them through
+`lib/theme/tokens.ts`.
 
 | Swatch | Value | Job | Never |
 | --- | --- | --- | --- |
-| Ember | `#DB1A1A` | the action: primary CTA, destructive confirm | more than one filled ember plate per screen |
-| Teal | `#2C687B` | information: AI, links, secondary emphasis | as a success signal |
-| Sage | `#8CC7C4` | confirmation: success, fresh, done | as text on light paper (1.78:1) |
-| Ochre | `#8A5200` | caution: expiring, low stock, warning | as the primary action |
+| Leaf green | `#2F8F47` | primary: the action, the brand | more than one filled green plate per screen |
+| Deep leaf | `#246E37` | primary pressed | as a soft fill |
+| Green wash | `#E0F2E5` | primary soft: washes, tags, selected fills | as text on paper |
+| Mint | `#5FAF6E` | secondary | as a success signal on its own |
+| Indigo | `#170249` | brand secondary: ink, buttons, cards, tags | as a large background plate |
+| AI purple | `#5B3FD4` | AI presence: assistant, agents, sparkles | as an ordinary action |
+| Deep purple | `#46308F` | AI pressed | as a soft fill |
+| Purple wash | `#ECE9FB` | AI soft: assistant bubbles, memory chips | as text on paper |
+| Brand red | `#C8242B` | the logo tile only (`Choply_logo.png`) | as UI colour inside the app |
 
 Four rules keep that from becoming a rainbow:
 
-1. **One ember plate per screen.** Everything else is paper, a rule, or a quiet
-   outline. If two things on a screen are ember, neither is the action.
+1. **One green plate per screen.** Everything else is paper, a rule, or a quiet
+   outline. If two things on a screen are filled green, neither is the action.
 2. **Colour never carries meaning alone.** Every state also carries a glyph and
    a word. This is what makes the interface survive colour blindness, sunlight,
    and a screenshot printed in black and white.
-3. **Paper is warmed, not tinted.** The neutral ramp carries ~12° of hue at very
-   low chroma (warm grey pencil, not pink paper).
-4. **The dark stage is teal-neutral, not black**, and colours shift value for
-   it: `#DB1A1A` reads 3.21:1 on a dark plate, so dark mode uses `#F2594F` for
-   ember *text*. This is the specific failure that made the previous palette
-   collapse at night.
+3. **Purple is reserved for AI.** The assistant, agents and memory surfaces are
+   the only places `#5B3FD4` appears as a mark; an ordinary button in purple
+   would read as an AI action.
+4. **Paper stays warm and neutral.** The neutral ramp is the warm cream stock
+   (`#FAF6F5` paper, `#FFFFFF` plates, `#E6DCDD` hairline, `#231F20` ink) — the
+   greens and purples are accents on it, never the page itself.
+
+## Illustrations
+
+The hand-drawn family is 20 pieces in `assets/illustrations/new/` (masters),
+bundled under `apps/mobile/assets/illustrations/` and mapped semantically in
+`lib/illustrations.ts`. Each piece is the "Choply cook" in the palette above,
+on true transparency with a 10% clear margin, so it reads on both the light page
+and the dark live-session stage. Screens pick by meaning
+(`Illustrations.libraryEmpty`) and pass the source to `<EmptyState image={…}>`;
+never reference a file number from a screen.
+
+## Logo
+
+`assets/logo/Choply_logo.png` is the master: the cream Choply wordmark on the
+brand-red `#C8242B` tile. The launcher icon, adaptive foreground, splash,
+favicon and Play Store masters are all generated from it; `assets/logo-mark.png`
+is the mark alone, for the in-app lockup that already prints the wordmark in
+type.
 
 ## The warm neutral ramp
 
@@ -59,9 +80,12 @@ Measured anchors (light · dark):
 
 - body text on plate — 18.9:1 · 14.6:1
 - secondary text on plate — 6.3:1 · 7.2:1
-- white on ember — 5.0:1 · 5.0:1
-- teal as text on paper — 6.2:1 · 8.6:1
-- teal on sage fill — 5.8:1 (that is why sage takes `#12424C`, not the teal)
+- white on leaf green `#2F8F47` — 4.1:1 (large text / icons only; body copy on
+  green takes the indigo)
+- indigo `#170249` as text on paper — 17.1:1
+- AI purple `#5B3FD4` as text on paper — 6.3:1
+- indigo on green wash `#E0F2E5` — 15.8:1 (that is why tags take the indigo,
+  not the green, as their label)
 
 
 ## Materials
@@ -146,13 +170,13 @@ whose series is `theme.border` is a chart with no line.
 
 ## Components
 
-`Button` (eight variants, hierarchy **fill → rule → quiet**; exactly one ember
+`Button` (eight variants, hierarchy **fill → rule → quiet**; exactly one green
 plate per screen), `Card` (`level` 0–3), `Chip`/`Tag` (34pt visual, 44pt touch
 via slop), `SegmentedControl` (spring pill, cross-fading labels), `Input`,
 `AppText`, `EmptyState` (haloed mark, rises into place), `Skeleton`,
 `ChoplyTopBar` (glass, 44×44 targets), `FloatingDock` (the artwork's 340×60
 frosted pill and its five verbatim glyphs), `Screen`, `SectionHeader`,
-`StatusPill` (value-ranked: `bad` is the filled ember pill, `ok` a sage wash),
+`StatusPill` (value-ranked: `bad` is the filled red pill, `ok` a green wash),
 `Meta`, `IconButton`, `ProfileAvatar` (provider photo, initials fallback).
 
 **Icons:** one family — Phosphor, via `components/Icon.tsx` — with weight
@@ -171,10 +195,11 @@ the artwork's paths, not an icon set.
 
 ## Anti-goals
 
-**Superseded worlds:** *any* hex outside the four sanctioned families, and
-specifically v1's saffron and espresso, v2's indigo/violet, and v3's pure greys.
+**Superseded worlds:** *any* hex outside the v5 families above, and
+specifically v1's saffron and espresso, v2's purple-led world, v3's pure greys
+and v4's warm-paper/amber set (`#DB1A1A`, `#2C687B`, `#8CC7C4`, `#8A5200`).
 A brand hex from an earlier world reaching a screen is a bug; a test fails on
-every known one, and a second test fails if a fifth accent family appears.
+every known one, and a second test fails if a sixth accent family appears.
 
 **Craft bans:**
 

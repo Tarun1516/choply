@@ -19,6 +19,7 @@ import Icon from '@/components/Icon';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { useAudioPlayer } from 'expo-audio';
 import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, deleteRecipe, type RecipeDetail } from '@/lib/endpoints';
+import { isVaultEncrypted, withVaultDecrypted, type VaultReadFailure } from '@/lib/vaultRead';
 import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
 import OfflineBanner from '@/components/OfflineBanner';
@@ -44,7 +45,23 @@ export default function RecipeDetailScreen() {
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<string | null>(null);
-  const load = useCallback(() => fetchRecipe(id), [id]);
+  // Vault read path (docs/10 §2.2): a sealed recipe arrives as ciphertext + the
+  // caller's RCK envelope; only the device DEK can turn it into content.
+  // Previously every vault recipe rendered as an empty shell — the decrypt
+  // helper existed but no screen called it. Failures map to an actionable
+  // locked state (recover via phrase) instead of a silent blank recipe.
+  const [vaultLock, setVaultLock] = useState<VaultReadFailure | null>(null);
+  const load = useCallback(async (): Promise<RecipeDetail> => {
+    const raw = await fetchRecipe(id);
+    if (!isVaultEncrypted(raw)) {
+      setVaultLock(null);
+      return raw;
+    }
+    const [{ api }, secureStore] = await Promise.all([import('@/lib/client'), import('expo-secure-store')]);
+    const { recipe: merged, vault } = await withVaultDecrypted(raw, { api, secureStore });
+    setVaultLock(vault && !vault.ok ? vault.reason : null);
+    return merged;
+  }, [id]);
   // FR-1.8: a saved recipe stays readable in the kitchen with no signal.
   const { data: recipe, loading, error, retry, stale, cachedAt } = useOfflineEndpoint<RecipeDetail>(`recipe:${id}`, load, [id]);
   const { display } = useUnits();
@@ -85,6 +102,9 @@ export default function RecipeDetailScreen() {
   if (error || !recipe || !id) {
     return <Screen topInset={false}><ChoplyTopBar /><LoadError message={error ?? 'Recipe not found'} onRetry={retry} /></Screen>;
   }
+
+  const vaultLocked = Boolean((recipe as { vaultEncrypted?: boolean }).vaultEncrypted) && vaultLock !== null;
+  const vaultNeedsRecovery = vaultLock === 'no_umk' || vaultLock === 'no_envelope';
 
   const addToPantry = async () => {
     try {
@@ -141,6 +161,29 @@ export default function RecipeDetailScreen() {
       <ChoplyTopBar />
       {stale ? <View style={styles.bannerWrap}><OfflineBanner cachedAt={cachedAt} onRetry={retry} /></View> : null}
 
+      {/* Vault locked state (docs/10 §2.3): content is sealed on-device and this
+          device holds no key material. Show an actionable panel — never a
+          silently empty recipe. */}
+      {vaultLocked ? (
+        <View style={[styles.bannerWrap, { paddingHorizontal: spacing[4] }]}>
+          <Card style={{ gap: spacing[2], padding: spacing[4] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+              <Icon name="lock" size={18} color={theme.warning} />
+              <AppText variant="title">{t('recipe.vaultLockedTitle')}</AppText>
+            </View>
+            {vaultNeedsRecovery ? (
+              <Button
+                label={t('recipe.vaultRestoreAction')}
+                variant="outline"
+                onPress={() => router.push('/(auth)/vault-recover')}
+              />
+            ) : (
+              <AppText variant="caption" style={{ color: theme.textSecondary }}>{t(vaultLock === 'corrupt' ? 'vault.unrecoverableCopy' : 'vault.recoverPhraseHelp')}</AppText>
+            )}
+          </Card>
+        </View>
+      ) : null}
+
       {/* ── Hero: the photo, or a lit ink plate when there is none ──────────
           Full-bleed to the screen edges: a 16pt-inset photo reads as a thumbnail,
           an edge-to-edge one reads as the dish. */}
@@ -159,20 +202,10 @@ export default function RecipeDetailScreen() {
               style={StyleSheet.absoluteFill}
             />
             <View style={styles.heroBody}>
-              <View style={styles.heroTags}>
-                {recipe.cuisine ? (
-                  <View style={styles.heroPill}>
-                    <Icon name="soup" size={14} color={theme.onPhoto} />
-                    <AppText style={[typeScale.captionStrong, { color: theme.onPhoto }]}>{recipe.cuisine}</AppText>
-                  </View>
-                ) : null}
-                {total ? (
-                  <View style={styles.heroPill}>
-                    <Icon name="clock" size={14} color={theme.onPhoto} />
-                    <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onPhoto }]}>{total} min</AppText>
-                  </View>
-                ) : null}
-              </View>
+              {/* The hero says what the recipe IS: its name and its short
+                  description, nothing else. Cuisine, total time, servings and
+                  freshness are facts about the cook's plan, not the title, and
+                  they live in the meta row below the actions. */}
               <AppText style={[typeScale.title, styles.heroTitle, { color: theme.onPhoto }]} numberOfLines={3}>
                 {recipe.title}
               </AppText>
@@ -199,6 +232,8 @@ export default function RecipeDetailScreen() {
 
       {/* ── Meta: icon + label pairs, the only way state reads without hue ── */}
       <View style={styles.metaRow}>
+        {recipe.cuisine ? <MetaPair icon="soup" label={recipe.cuisine} /> : null}
+        {total ? <MetaPair icon="clock" label={`${total} min`} /> : null}
         <MetaPair icon="users" label={`${servings} servings`} />
         {prediction ? <StatusPill icon="users" label={prediction} tone="ai" /> : null}
         {recipe.updatedAt ? <MetaPair icon="clock" label={`Updated ${new Date(recipe.updatedAt).toLocaleDateString()}`} /> : null}
@@ -225,6 +260,14 @@ export default function RecipeDetailScreen() {
             {scaleNotes.map((n, i) => <Meta key={i}>{n}</Meta>)}
           </View>
         ) : null}
+        {/* FR-10.2 / FR-10.3 — the full scaler (quantity maths + pan/time notes
+            + batch count for bulk cooks) has its own screen. */}
+        <Button
+          label={t('recipe.scale')}
+          variant="quiet"
+          onPress={() => router.push({ pathname: '/recipe/scale', params: { id: recipe.id } })}
+          style={{ marginTop: spacing[2] }}
+        />
       </Card>
 
       {actionError ? <LoadError message={actionError} onRetry={addToPantry} /> : null}
@@ -300,7 +343,7 @@ export default function RecipeDetailScreen() {
           {(recipe.steps || []).map((s) => (
             <View key={s.position} style={[styles.stepRow, s.position > 1 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
               <View style={[styles.stepDisc, { backgroundColor: theme.ink }]}>
-                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onInverseSurface }]}>
+                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onFilled }]}>
                   {s.position}
                 </AppText>
               </View>
@@ -309,6 +352,15 @@ export default function RecipeDetailScreen() {
           ))}
         </Card>
       </Reveal>
+
+      {recipe.notes ? (
+        <Reveal index={5} style={styles.section}>
+          <SectionHeader title="Notes" />
+          <Card level={1}>
+            <AppText style={[typeScale.body, { color: theme.text }]}>{recipe.notes}</AppText>
+          </Card>
+        </Reveal>
+      ) : null}
 
       <View style={styles.actions}>
         <Button label="Schedule" variant="outline" onPress={() => router.push('/(tabs)/calendar')} style={styles.action} />
@@ -397,13 +449,6 @@ const styles = StyleSheet.create({
   heroShell: { marginHorizontal: -spacing[4], borderRadius: radius.sheet },
   heroClip: { borderRadius: radius.sheet, overflow: 'hidden' },
   heroBody: { padding: spacing[5], paddingTop: 40, gap: spacing[2], minHeight: 232, justifyContent: 'flex-end' },
-  heroTags: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap' },
-  // White at 18% directly over the cover photo — the one sanctioned overlay.
-  heroPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: spacing[3], paddingVertical: 5, borderRadius: radius.control,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
   heroTitle: { fontSize: 27, lineHeight: 32 },
   tabular: { fontVariant: ['tabular-nums'] },
   actionRow: { flexDirection: 'row', gap: spacing[2] },

@@ -6,7 +6,7 @@
 // agreed on. A hit is a lifted plate (it is the answer); a miss is a sentence.
 // Upvotes carry a count and a glyph, never a tint.
 import { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, Image } from 'react-native';
 import { router } from 'expo-router';
 import {
   browseSubstitutions, lookupSubstitution, contributeSubstitution, voteSubstitution,
@@ -28,6 +28,7 @@ import Skeleton from '@/components/Skeleton';
 import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
+import { Illustrations } from '@/lib/illustrations';
 
 export default function SubstitutionsScreen() {
   const theme = useTheme();
@@ -117,6 +118,12 @@ export default function SubstitutionsScreen() {
       {/* 1 — Look a swap up. */}
       <Reveal index={1}>
         <Card level={1} style={styles.plate}>
+          <Image
+            source={Illustrations.substitution}
+            style={styles.heroArt}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
           <Input
             value={from}
             onChangeText={(v) => { setFrom(v); reset(); }}
@@ -260,6 +267,7 @@ const styles = StyleSheet.create({
   done: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   section: { gap: spacing[3] },
   plate: { gap: spacing[3] },
+  heroArt: { width: '100%', height: 150 },
   arrowRow: { alignItems: 'center', marginVertical: -spacing[2] },
   hit: { padding: spacing[3], borderRadius: radius.control, gap: spacing[1] },
   list: { gap: spacing[3] },

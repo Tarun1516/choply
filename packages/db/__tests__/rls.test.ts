@@ -71,7 +71,13 @@ const policiesFor = (table: string): typeof allPolicies => allPolicies.filter((p
  */
 // addon_purchases moved to owner-scoped policies in 0021; it used to be
 // deny-all, which silently broke POST /billing/addons and GET /billing/invoices.
-const DENY_ALL_TABLES = ['eval_history', 'reports'];
+//
+// `billing_events` is deny-all by design (rls/service.sql): the webhook ledger
+// holds full provider payloads, is written by the SECURITY DEFINER webhook
+// function or the service role, and has no client-facing policy. It must stay
+// in sync with DENY_ALL in scripts/check-rls-coverage.ts, which already lists
+// it; this test previously did not, so it flagged the table as "naked".
+const DENY_ALL_TABLES = ['eval_history', 'reports', 'billing_events'];
 
 describe('RLS coverage (every table, no exceptions)', () => {
   it('found schema tables to test (sanity)', () => {
@@ -103,6 +109,19 @@ describe('RLS coverage (every table, no exceptions)', () => {
   it('policy names are unique across all files (apply would fail otherwise)', () => {
     const names = allPolicies.map((p) => p.name);
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  // The policy layer is applied AFTER the migrations, so a definition here
+  // wins over the migration's. can_view_channel must keep the paid-channel gate
+  // or a lapsed subscriber reads a paid channel's ciphertext and sealed keys.
+  it('can_view_channel keeps the paid-channel gate in every definition', () => {
+    const defs = [...allSql.matchAll(/create or replace function can_view_channel[\s\S]*?\$\$;/g)].map((m) => m[0]);
+    expect(defs.length).toBeGreaterThan(0);
+    for (const def of defs) {
+      expect(def).toContain('c.paid');
+      expect(def).toContain('channel_subscriptions');
+      expect(def).toContain("status in ('active', 'trialing')");
+    }
   });
 });
 
@@ -184,6 +203,19 @@ describe('member-cannot-write (FR-7 acceptance, RLS layer)', () => {
     expect(audit.find((p) => p.chunk.includes('for\tselect') || /for\s+select/i.test(p.chunk))?.chunk)
       .toContain("'audit.read'");
     expect(sql['workspaces.sql']).toMatch(/revoke\s+update,\s*delete\s+on\s+workspace_audit_log\s+from\s+authenticated/i);
+  });
+
+  it('recipe children are writable by their owner (save is not a silent no-op)', () => {
+    // Under FORCE RLS a write with no matching policy affects zero rows and
+    // raises nothing: POST /recipes returned 201 while every ingredient, step
+    // and version was dropped. The policies live in rls/personal.sql (not only
+    // in the numbered 0011 migration), so they are re-applied on every boot.
+    for (const table of ['recipe_ingredients', 'recipe_steps', 'recipe_versions']) {
+      const cmds = policiesFor(table)
+        .map((p) => p.chunk.match(/for\s+(select|insert|update|delete)/i)?.[1]?.toLowerCase())
+        .filter(Boolean);
+      expect(cmds, `${table} write policies`).toEqual(expect.arrayContaining(['insert', 'update', 'delete']));
+    }
   });
 
   it('SQL permission strings match the API middleware vocabulary exactly', () => {

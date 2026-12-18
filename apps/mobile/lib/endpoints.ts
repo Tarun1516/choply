@@ -158,6 +158,21 @@ export function addRecipeToPantry(input: {
   return api.post('/pantry/items/from-recipe', input);
 }
 
+/** FR-9.3 — canonical ingredient search (server-backed autocomplete).
+ *
+ * The canonical ontology is what makes allergen data, nutrition, unit
+ * conversion and localized names work. Without linking a line to it, all
+ * four are silently wrong. The endpoint scopes results to the caller's
+ * locale with the English name as a fallback. */
+export function searchIngredients(params: { q: string; locale?: string; limit?: number }) {
+  const query = new URLSearchParams({ q: params.q });
+  if (params.locale) query.set('locale', params.locale);
+  if (params.limit) query.set('limit', String(params.limit));
+  return api.get<{ data: Array<{ id: string; name: string; locale: string; canonicalKey: string; category: string | null }> }>(
+    `/pantry/ingredients/search?${query.toString()}`,
+  );
+}
+
 export function fetchRecipe(id: string) {
   return api.get<RecipeDetail>(`/recipes/${id}`);
 }
@@ -190,6 +205,32 @@ export function scaleRecipe(id: string, targetServings: number) {
   // API contract (scaleRecipeSchema): { servings } — the server loads the
   // recipe itself, so the client never sends its copy.
   return api.post<ScaleResult>(`/recipes/${id}/scale`, { servings: targetServings });
+}
+
+/**
+ * Vault re-seal (docs/10 §2.8): commit an on-device edit of a sealed recipe.
+ * The client decrypts → edits → re-seals the full snapshot under a fresh RCK;
+ * the server only verifies the concurrency token computed over the PRE-EDIT
+ * ciphertext (no plaintext ever crosses the wire) and swaps archive +
+ * envelope in one transaction. A 409 means another device edited first.
+ */
+export function resealRecipe(input: {
+  id: string;
+  archiveCiphertextB64: string;
+  wrappedArchiveKeyB64: string;
+  titleCiphertextB64?: string;
+  token: string;
+}) {
+  return api.post<RecipeDetail & { resealed?: boolean }>(
+    `/recipes/${input.id}/reseal`,
+    {
+      archiveCiphertextB64: input.archiveCiphertextB64,
+      wrappedArchiveKeyB64: input.wrappedArchiveKeyB64,
+      ...(input.titleCiphertextB64 ? { titleCiphertextB64: input.titleCiphertextB64 } : {}),
+      token: input.token,
+    },
+    newIdempotencyKey(),
+  );
 }
 
 /**
@@ -449,6 +490,9 @@ export interface CalendarEntry {
   coverUrl: string | null;
   date: string;
   slot: string;
+  /** Time frame as minutes from midnight; null = the slot's default mealtime. */
+  startMinute?: number | null;
+  endMinute?: number | null;
   servings: number;
   notes?: string;
   inventoryFlags: Array<{ kind: string; ingredientName: string; have?: { value: number; unit: string }; need?: { value: number; unit: string }; expiryDate?: string }>;
@@ -481,9 +525,11 @@ export function bookMeal(input: {
   slot: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   servings?: number;
   note?: string;
+  startMinute?: number;
+  endMinute?: number;
   recurrence?: { rule: string };
 }) {
-  return api.post<{ id: string }>('/calendar/entries', input, `cal-${input.recipeId}-${input.date}-${input.slot}`);
+  return api.post<{ id: string }>('/calendar/entries', input, `cal-${input.recipeId}-${input.date}-${input.slot}-${input.startMinute ?? ''}`);
 }
 
 /** FR-5.1 — build a compact RRULE from UI choices. */
@@ -492,11 +538,14 @@ export function buildRrule(input: {
   byDay?: Array<'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU'>;
   interval?: number;
   count?: number;
+  /** Last day of the series (YYYY-MM-DD), inclusive. */
+  until?: string;
 }): string {
   const seg = [`FREQ=${input.freq}`];
   if (input.interval && input.interval > 1) seg.push(`INTERVAL=${input.interval}`);
   if (input.byDay?.length) seg.push(`BYDAY=${input.byDay.join(',')}`);
   if (input.count) seg.push(`COUNT=${input.count}`);
+  if (input.until) seg.push(`UNTIL=${input.until}`);
   return seg.join(';');
 }
 
@@ -822,6 +871,24 @@ export function joinCommunity(id: string) {
   return api.post<{ ok: true }>(`/communities/${id}/join`, {});
 }
 
+export interface CommunityMember {
+  userId: string;
+  role: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+/** The roster of one community, plus whether the caller may add people. */
+export function listCommunityMembers(id: string) {
+  return api.get<{ data: CommunityMember[]; canManage: boolean }>(`/communities/${id}/members`);
+}
+
+/** Invite a cook into a community by role (owners/managers only). This is the
+ *  only way into a PRIVATE community. */
+export function addCommunityMember(id: string, userId: string, role: 'member' | 'moderator' | 'owner' = 'member') {
+  return api.post<{ ok: true; userId: string; role: string }>(`/communities/${id}/members`, { userId, role }, newIdempotencyKey());
+}
+
 export function leaveCommunity(id: string) {
   return api.post<{ ok: true }>(`/communities/${id}/leave`, {});
 }
@@ -945,6 +1012,14 @@ export function startPartnerSession(input: {
   voice?: string;
   dietaryTweaks?: string;
   frameMode?: FrameMode;
+  /** docs/10 §2.9 — vault recipes compile the session task list from the
+   *  client's on-device decryption; the server never reads sealed content. */
+  clientRecipe?: {
+    title?: string;
+    servings?: number;
+    ingredients: Array<{ name: string; quantity?: number; unit?: string; group?: string; ingredientId?: string }>;
+    steps: Array<{ position: number; text: string; timerMinutes?: number }>;
+  };
 }) {
   return api.post<PartnerSession>('/partner/sessions', input, newIdempotencyKey());
 }
@@ -1426,10 +1501,22 @@ export interface PlanView {
  * Public pricing (PRD §8 mirror) — no auth required.
  * `GET /billing/plans` responds `{ data: PlanView[], addons }` (docs/06 §2.14);
  * normalize here so callers get a stable `plans` array.
+ *
+ * Every price field is coerced to a finite number. A plan object missing
+ * `monthlyInr`/`yearlyInr` used to reach the paywall and render
+ * "₹undefined/mo" for every tier, so the boundary guarantees the shape the
+ * screens assume instead of trusting it.
  */
 export async function listPlans() {
   const res = await api.get<{ data?: PlanView[]; plans?: PlanView[]; addons: Array<{ id: string; priceInr: number }> }>('/billing/plans');
-  return { plans: res.data ?? res.plans ?? [], addons: res.addons ?? [] };
+  const price = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  const plans = (res.data ?? res.plans ?? []).map((p) => ({
+    ...p,
+    monthlyInr: price(p.monthlyInr),
+    yearlyInr: price(p.yearlyInr),
+    features: Array.isArray(p.features) ? p.features : [],
+  }));
+  return { plans, addons: res.addons ?? [] };
 }
 
 // ── Voice-note playback (FR-1.6) ──
@@ -1785,4 +1872,373 @@ export async function recipeFromVoice(uri: string, mimeType = 'audio/m4a') {
     throw new Error(message);
   }
   return (await res.json()) as { id?: string; recipeId?: string; importId?: string; status?: string };
+}
+
+// ── Community social layer (Phase 3) ─────────────────────────────────────
+export interface CommunityInvite {
+  id: string;
+  expiresAt: string | null;
+  maxUses: number | null;
+  uses: number;
+  createdAt: string;
+}
+
+/** Create an invite link. The token is returned ONCE and must be copied then. */
+export function createCommunityInvite(communityId: string, input: { expiresInDays?: number; maxUses?: number } = {}) {
+  return api.post<{ id: string; token: string; expiresAt: string | null; maxUses: number | null }>(
+    `/communities/${communityId}/invites`, input, newIdempotencyKey(),
+  );
+}
+
+export function listCommunityInvites(communityId: string) {
+  return api.get<{ data: CommunityInvite[] }>(`/communities/${communityId}/invites`);
+}
+
+export function revokeCommunityInvite(inviteId: string) {
+  return api.del(`/communities/invites/${inviteId}`);
+}
+
+export function joinCommunityByInvite(token: string) {
+  return api.post<{ ok: true; communityId: string }>(`/communities/join/${encodeURIComponent(token)}`, {});
+}
+
+/** Reddit-style vote. value 1 up, -1 down, 0 clears; the same value toggles. */
+export function votePost(postId: string, value: 1 | -1 | 0) {
+  return api.post<{ score: number; myVote: number }>(`/posts/${postId}/vote`, { value });
+}
+
+export function savePost(postId: string) {
+  return api.post<{ ok: true; saved: true }>(`/posts/${postId}/save`, {});
+}
+
+export function unsavePost(postId: string) {
+  return api.del<{ ok: true; saved: false }>(`/posts/${postId}/save`);
+}
+
+export function muteChannel(channelId: string, until: string | null = null) {
+  return api.post<{ ok: true; muted: true; until: string | null }>(`/channels/${channelId}/mute`, { until });
+}
+
+export function unmuteChannel(channelId: string) {
+  return api.del<{ ok: true; muted: false }>(`/channels/${channelId}/mute`);
+}
+
+export interface AppNotification {
+  id: string;
+  kind: string;
+  channelId: string | null;
+  postId: string | null;
+  actorId: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export function listNotifications() {
+  return api.get<{ data: AppNotification[]; unread: number }>('/notifications');
+}
+
+export function markNotificationRead(id: string) {
+  return api.post<{ ok: true }>(`/notifications/${id}/read`, {});
+}
+
+export function markAllNotificationsRead() {
+  return api.post<{ ok: true }>('/notifications/read-all', {});
+}
+
+export function getKarma() {
+  return api.get<{ karma: number; upvotes: number; downvotes: number }>('/me/karma');
+}
+
+/** Who is in a conversation (mention autocomplete, member lists). */
+export function listChannelMembers(channelId: string) {
+  return api.get<{ data: Array<{ id: string; displayName: string; avatarUrl: string | null; role: string }> }>(
+    `/channels/${channelId}/members`,
+  );
+}
+
+// ── Learning layer (Phase 6): courses, lessons, events ───────────────────
+export interface CourseBrief {
+  id: string;
+  title: string;
+  description: string | null;
+  coverUrl: string | null;
+  published: boolean;
+  lessonCount: number;
+}
+
+export interface LessonView {
+  id: string;
+  title: string;
+  bodyCiphertext: string | null;
+  encryptionMeta: string | null;
+  /** The author, bound into the AAD: needed to decrypt the body. */
+  createdBy: string | null;
+  orderIndex: number;
+  published: boolean;
+  estimatedMinutes: number | null;
+  completedAt: string | null;
+}
+
+export function listChannelCourses(channelId: string) {
+  return api.get<{ data: CourseBrief[] }>(`/channels/${channelId}/courses`);
+}
+
+export function getCourse(courseId: string) {
+  return api.get<{
+    id: string; title: string; description: string | null; coverUrl: string | null;
+    published: boolean; canManage: boolean; lessons: LessonView[];
+  }>(`/courses/${courseId}`);
+}
+
+export function createCourse(channelId: string, input: { title: string; description?: string; coverUrl?: string }) {
+  return api.post<{ id: string; title: string; published: boolean }>(`/channels/${channelId}/courses`, input, newIdempotencyKey());
+}
+
+export function updateCourse(courseId: string, input: { title?: string; description?: string; published?: boolean }) {
+  return api.patch<{ ok: true }>(`/courses/${courseId}`, input);
+}
+
+export function createLesson(courseId: string, input: {
+  /** Client-chosen row id: encrypt the body against it (the AAD binds it). */
+  id?: string;
+  title: string; bodyCiphertext?: string; encryptionMeta?: string; estimatedMinutes?: number; orderIndex?: number;
+}) {
+  return api.post<{ id: string; title: string; orderIndex: number }>(`/courses/${courseId}/lessons`, input, newIdempotencyKey());
+}
+
+export function updateLesson(lessonId: string, input: {
+  title?: string; bodyCiphertext?: string; encryptionMeta?: string; orderIndex?: number; published?: boolean; estimatedMinutes?: number;
+}) {
+  return api.patch<{ ok: true }>(`/lessons/${lessonId}`, input);
+}
+
+export function completeLesson(lessonId: string) {
+  return api.post<{ ok: true; completedAt: string | null }>(`/lessons/${lessonId}/complete`, {});
+}
+
+export interface CommunityEventView {
+  id: string; title: string; description: string | null; startsAt: string; endsAt: string | null;
+  goingCount: number;
+  myStatus: 'going' | 'maybe' | 'not_going' | null;
+  myRemindAt: string | null;
+}
+
+/** RSVP with an optional reminder, in minutes before the start. */
+export function rsvpEvent(eventId: string, input: { status: 'going' | 'maybe' | 'not_going'; remindMinutes?: number | null }) {
+  return api.put<{ ok: true; status: string; remindAt: string | null }>(`/events/${eventId}/rsvp`, input);
+}
+
+/** Dispatch any due reminders for the caller into their inbox (idempotent). */
+export function runEventReminders() {
+  return api.post<{ ok: true; sent: number }>('/events/reminders/run', {});
+}
+
+export function listChannelEvents(channelId: string) {
+  return api.get<{ data: CommunityEventView[] }>(`/channels/${channelId}/events`);
+}
+
+export function createChannelEvent(channelId: string, input: { title: string; description?: string; startsAt: string; endsAt?: string }) {
+  return api.post<{ id: string; title: string; startsAt: string }>(`/channels/${channelId}/events`, input, newIdempotencyKey());
+}
+
+/** Join an event's LiveKit room: a short-lived token, minted server-side. */
+export function joinChannelEvent(eventId: string) {
+  return api.post<{ url: string; roomName: string; participantToken: string; expiresIn: number }>(`/events/${eventId}/join`, {});
+}
+
+export interface GifResult { id: string; title: string; url: string; previewUrl: string }
+
+/** GIF search for the composer. `available: false` means this deployment has
+ *  no GIF provider key, so the picker should not be offered. */
+export function searchGifs(q: string) {
+  return api.get<{ available: boolean; data: GifResult[]; error?: string }>(`/gifs?q=${encodeURIComponent(q)}`);
+}
+
+export interface LeaderboardRow {
+  rank: number; userId: string; displayName: string; avatarUrl: string | null;
+  score: number; posts: number; likes: number; lessons: number;
+}
+
+export function fetchChannelLeaderboard(channelId: string) {
+  return api.get<{ data: LeaderboardRow[] }>(`/channels/${channelId}/leaderboard`);
+}
+
+export interface DirectoryRow {
+  userId: string; displayName: string; avatarUrl: string | null;
+  role: string; karma: number; badges: string[];
+}
+
+export function fetchChannelDirectory(channelId: string) {
+  return api.get<{ data: DirectoryRow[] }>(`/channels/${channelId}/directory`);
+}
+
+// ── Creator subscriptions / paid channels (Phase 5) ──────────────────────
+// The server owns the money: the client shows the itemized split it is given
+// (from @choply/shared on the API side) and can never activate a subscription
+// itself. Activation happens after Razorpay's checkout and the server's
+// signature + payment verification.
+
+export interface SubscriptionItemization {
+  amountMinor: number;
+  platformMinor: number;
+  gatewayMinor: number;
+  creatorMinor: number;
+}
+
+export interface ChannelPlan {
+  id: string;
+  name: string;
+  priceMinor: number;
+  interval: string;
+  trialDays?: number;
+  itemization: SubscriptionItemization;
+}
+
+/** Plans on a channel plus my access state (locked / active). */
+export function fetchChannelSubscription(channelId: string) {
+  return api.get<{
+    active: boolean;
+    currentPeriodEnd?: string;
+    cancelAtPeriodEnd?: boolean;
+    trialing?: boolean;
+    plans: ChannelPlan[];
+  }>(`/channels/${channelId}/subscription`);
+}
+
+/** Create a plan on a channel. Owner + approved creator only (the API checks). */
+export function createChannelPlan(channelId: string, input: { name: string; priceMinor: number; interval: 'month' | 'year'; trialDays?: number }) {
+  return api.post<{ id: string; name: string; priceMinor: number; interval: string; itemization: SubscriptionItemization }>(
+    `/channels/${channelId}/plans`, input, newIdempotencyKey(),
+  );
+}
+
+export function updateChannelPlan(channelId: string, planId: string, input: { active?: boolean; name?: string; priceMinor?: number; trialDays?: number }) {
+  return api.patch<{ ok: true }>(`/channels/${channelId}/plans/${planId}`, input);
+}
+
+/** The owner's plan list, including paused plans (the public one hides them). */
+export function listChannelPlansForOwner(channelId: string) {
+  return api.get<{ data: Array<ChannelPlan & { active: boolean }> }>(`/channels/${channelId}/plans/manage`);
+}
+
+/** Start a checkout: a Razorpay order plus the itemization to show first. */
+export function createSubscriptionCheckout(planId: string) {
+  return api.post<{ orderId: string; amountMinor: number; keyId: string; itemization: SubscriptionItemization }>(
+    '/subscriptions/checkout', { planId }, newIdempotencyKey(),
+  );
+}
+
+/** Confirm a completed Razorpay checkout. The server verifies the signature
+ *  and the payment before writing anything. */
+export function verifySubscription(input: { planId: string; razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) {
+  return api.post<{ subscriptionId: string; currentPeriodEnd: string; active: boolean }>('/subscriptions/verify', input);
+}
+
+export function cancelChannelSubscription(subscriptionId: string) {
+  return api.post<{ ok: true; cancelAtPeriodEnd: true; currentPeriodEnd: string }>(`/subscriptions/${subscriptionId}/cancel`, {});
+}
+
+export interface MySubscription {
+  id: string;
+  channelId: string;
+  planId: string;
+  status: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+}
+
+export function listMySubscriptions() {
+  return api.get<{ data: MySubscription[] }>('/subscriptions/me');
+}
+
+export interface CreatorDashboard {
+  mrrMinor: number;
+  activeSubscribers: number;
+  churnedThisMonth: number;
+  earnedMinor: number;
+  paidOutMinor: number;
+  pendingPayoutMinor: number;
+  plans: Array<{ id: string; name: string; priceMinor: number; interval: string; active: boolean }>;
+}
+
+export function fetchCreatorDashboard() {
+  return api.get<CreatorDashboard>('/creator/me/dashboard');
+}
+
+export function fetchCreatorPayouts() {
+  return api.get<{ data: Array<{ id: string; amountMinor: number; status: string; paidAt: string | null; reference: string | null }>; pendingPayoutMinor: number }>('/creator/me/payouts');
+}
+
+/** Unread message counts per channel (a count of newer posts; no content). */
+export function listUnreadCounts() {
+  return api.get<{ data: Array<{ channel_id: string; unread: number }> }>('/channels/unread');
+}
+
+// ── Moderation (Phase 4) ─────────────────────────────────────────────────
+export interface ModerationReport {
+  id: string;
+  reason: string;
+  details: string | null;
+  state: string;
+  createdAt: string;
+  triagedBy: string | null;
+  triagedAt: string | null;
+  reporters: number;
+  post: { id: string; channelId: string; authorId: string; hiddenByFlags: boolean; deletedAt: string | null; createdAt: string };
+}
+
+/** The reports a moderator may act on, for one channel or community. */
+export function moderationQueue(scope: { channelId?: string; communityId?: string; state?: string }) {
+  const q = new URLSearchParams();
+  if (scope.channelId) q.set('channelId', scope.channelId);
+  if (scope.communityId) q.set('communityId', scope.communityId);
+  if (scope.state) q.set('state', scope.state);
+  return api.get<{ data: ModerationReport[] }>(`/moderation/queue?${q}`);
+}
+
+export function triageReport(reportId: string) {
+  return api.post<{ ok: true; triaged: true }>(`/moderation/reports/${reportId}/triage`, {});
+}
+
+export function actOnReport(reportId: string, input: {
+  action: 'dismiss' | 'remove_content' | 'reinstate';
+  sanction?: { kind: 'warn' | 'silence' | 'suspend' | 'ban'; reason?: string; expiresAt?: string };
+}) {
+  return api.post<{ ok: true; state: string; sanctionId: string | null }>(`/moderation/reports/${reportId}/action`, input);
+}
+
+export interface SanctionRow {
+  id: string;
+  userId: string;
+  channelId: string | null;
+  communityId: string | null;
+  kind: string;
+  reason: string | null;
+  expiresAt: string | null;
+  liftedAt: string | null;
+  createdAt: string;
+  active: boolean;
+}
+
+export function applySanction(input: {
+  userId: string; channelId?: string; communityId?: string;
+  kind: 'warn' | 'silence' | 'suspend' | 'ban'; reason?: string; expiresAt?: string;
+}) {
+  return api.post<{ id: string; kind: string }>('/moderation/sanctions', input);
+}
+
+export function listSanctions(userId?: string) {
+  return api.get<{ data: SanctionRow[] }>(`/moderation/sanctions${userId ? `?userId=${encodeURIComponent(userId)}` : ''}`);
+}
+
+export function liftSanction(id: string) {
+  return api.post<{ ok: true; lifted: true }>(`/moderation/sanctions/${id}/lift`, {});
+}
+
+export function getCommunityRules(communityId: string) {
+  return api.get<{ data: string[] }>(`/moderation/communities/${communityId}/rules`);
+}
+
+export function saveCommunityRules(communityId: string, rules: string[]) {
+  return api.put<{ ok: true; count: number }>(`/moderation/communities/${communityId}/rules`, { rules });
 }

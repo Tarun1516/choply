@@ -42,8 +42,11 @@ export async function configureSessionAudioMode(): Promise<void> {
 export async function activateSessionKeepAwake(): Promise<void> {
   if (keepAwakeActive) return;
   try {
-    const mod = (await import('expo-keep-awake' as string).catch(() => null)) as { activateKeepAwake?: () => void } | null;
-    mod?.activateKeepAwake?.();
+    const mod = (await import('expo-keep-awake' as string).catch(() => null)) as { activateKeepAwake?: () => void | Promise<void> } | null;
+    // On web this requests a Wake Lock, which the browser rejects when the
+    // tab is hidden or the permission is denied. Swallow that rejection:
+    // an unavailable wake lock must never surface as an uncaught error.
+    await Promise.resolve(mod?.activateKeepAwake?.()).catch(() => undefined);
     keepAwakeActive = true;
   } catch {
     // No-op — foreground-only mode falls back to "do nothing on background".
@@ -53,8 +56,8 @@ export async function activateSessionKeepAwake(): Promise<void> {
 export async function deactivateSessionKeepAwake(): Promise<void> {
   if (!keepAwakeActive) return;
   try {
-    const mod = (await import('expo-keep-awake' as string).catch(() => null)) as { deactivateKeepAwake?: () => void } | null;
-    mod?.deactivateKeepAwake?.();
+    const mod = (await import('expo-keep-awake' as string).catch(() => null)) as { deactivateKeepAwake?: () => void | Promise<void> } | null;
+    await Promise.resolve(mod?.deactivateKeepAwake?.()).catch(() => undefined);
     keepAwakeActive = false;
   } catch {
     // ignore

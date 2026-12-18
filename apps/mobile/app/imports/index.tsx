@@ -27,6 +27,7 @@ import { radius, spacing } from '@/lib/theme/tokens';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
+import { Illustrations } from '@/lib/illustrations';
 
 const FILTERS: Array<{ key: ImportStatusFilter | 'all'; label: string }> = [
   { key: 'all', label: 'All' },
@@ -146,7 +147,7 @@ export default function ImportsScreen() {
 
       {count === 0 && !loading ? (
         <EmptyState
-          icon="download"
+          image={Illustrations.socialImport}
           title="Nothing imported yet"
           body="Share any recipe from Instagram, YouTube or the web — it lands here."
           actionLabel="Import a link"

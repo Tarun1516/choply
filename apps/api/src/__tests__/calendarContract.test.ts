@@ -112,7 +112,8 @@ const json = (body: unknown) =>
 
 function recipeStubs() {
   return {
-    recipes: q({ id: RECIPE_ID, servings: '2', workspaceId: null }),
+    // title/thumbnailUrl are what decorateEntry copies onto the entry view.
+    recipes: q({ id: RECIPE_ID, title: 'Smoke Paneer', thumbnailUrl: null, servings: '2', workspaceId: null }),
     recipeIngredients: q(null, []),
     recipeSteps: q(null, []),
     pantryItems: q(null, []),
@@ -169,6 +170,39 @@ describe('POST /calendar/entries', () => {
     expect(body.id).toBe(ENTRY_ID);
     expect(body.slot).toBe('dinner');
     expect(Array.isArray(body.inventoryFlags)).toBe(true);
+    // The slot card names the dish it was booked for, not a hardcoded null.
+    expect(body.title).toBe('Smoke Paneer');
+  });
+
+  it('persists a recurrence rule on the series anchor (FR-5.1)', async () => {
+    // The booking sheet's "repeat weekly" switch sent a rule the API accepted
+    // and then dropped: `recurrenceRule` was missing from the insert, so every
+    // recurring plan was silently one meal.
+    const inserted: Array<Record<string, unknown>> = [];
+    const db = makeDb({ subscriptions: q({ planTier: 'pro', status: 'active' }), ...recipeStubs() }, { insert: [entryRow()] });
+    (db as Record<string, any>).insert = () => ({
+      values: (v: Record<string, unknown>) => { inserted.push(v); return valuesResult([entryRow()]); },
+    });
+    const app = buildApp(db);
+    const res = await app.request(
+      '/calendar/entries',
+      json({ recipeId: RECIPE_ID, date: '2099-02-10', slot: 'dinner', servings: 2, recurrence: { rule: 'FREQ=WEEKLY;BYDAY=TU;COUNT=4' } }),
+      baseEnv(),
+    );
+    expect(res.status).toBe(201);
+    const entryInsert = inserted.find((v) => 'date' in v);
+    expect(entryInsert?.recurrenceRule).toBe('FREQ=WEEKLY;BYDAY=TU;COUNT=4');
+  });
+
+  it('rejects a malformed recurrence rule before writing (400)', async () => {
+    const app = buildApp(makeDb({ subscriptions: q({ planTier: 'pro', status: 'active' }), ...recipeStubs() }, { insert: [entryRow()] }));
+    const res = await app.request(
+      '/calendar/entries',
+      json({ recipeId: RECIPE_ID, date: '2099-02-10', slot: 'dinner', servings: 2, recurrence: { rule: 'FREQ=YEARLY' } }),
+      baseEnv(),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as Record<string, any>).error.code).toBe('VALIDATION_FAILED');
   });
 
   it('free tier cannot book outside the rolling window (402)', async () => {

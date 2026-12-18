@@ -21,6 +21,7 @@ export const err = {
     new ApiError(ERROR_CODES.VALIDATION_FAILED, message, fields ? { fields } : undefined),
   notFound: (message = 'Resource not found') => new ApiError(ERROR_CODES.NOT_FOUND, message),
   conflict: (message: string) => new ApiError(ERROR_CODES.CONFLICT, message),
+  vaultRecipeLocked: (message: string) => new ApiError(ERROR_CODES.VAULT_RECIPE_LOCKED, message),
   authRequired: (message = 'Missing or malformed Bearer token') => new ApiError(ERROR_CODES.AUTH_REQUIRED, message),
   authInvalid: (message = 'Invalid token') => new ApiError(ERROR_CODES.AUTH_INVALID_TOKEN, message),
   clerkNotConfigured: (message = 'Clerk is not configured (set CLERK_ISSUER)') =>

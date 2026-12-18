@@ -10,6 +10,8 @@ import { resolve } from 'node:path';
 import {
   ingredientsFromRows,
   makeIngredientRow,
+  parseIngredientAmountLine,
+  parsePastedRecipe,
   parseQuantityValue,
   rowsFromIngredients,
 } from '../lib/recipeDraft';
@@ -54,6 +56,43 @@ describe('ingredient rows', () => {
   });
 });
 
+describe('pasted recipe fallback (no model)', () => {
+  it('splits a pasted amount line into quantity, unit and name', () => {
+    expect(parseIngredientAmountLine('250 g paneer')).toEqual({ name: 'paneer', quantity: '250', unit: 'g' });
+    expect(parseIngredientAmountLine('- 2 tbsp butter')).toEqual({ name: 'butter', quantity: '2', unit: 'tbsp' });
+    expect(parseIngredientAmountLine('1 1/2 cups rice')).toEqual({ name: 'rice', quantity: '1 1/2', unit: 'cup' });
+  });
+
+  it('does not claim a unit it does not recognise', () => {
+    expect(parseIngredientAmountLine('2 large onions')).toEqual({ name: 'large onions', quantity: '2', unit: '' });
+  });
+
+  it('keeps a line with no amount whole', () => {
+    expect(parseIngredientAmountLine('salt to taste')).toEqual({ name: 'salt to taste', quantity: '', unit: '' });
+  });
+
+  it('reads sections: ingredients before the method, steps after it', () => {
+    const parsed = parsePastedRecipe([
+      'Paneer butter masala',
+      'Ingredients',
+      '250 g paneer',
+      '2 tbsp butter',
+      'Method',
+      '1. Fry the paneer.',
+      '2. Simmer it in the tomato puree.',
+    ].join('\n'));
+    expect(parsed.ingredients.map((i) => i.name)).toEqual(['paneer', 'butter']);
+    expect(parsed.ingredients[0]!.unit).toBe('g');
+    expect(parsed.steps).toEqual(['Fry the paneer.', 'Simmer it in the tomato puree.']);
+  });
+
+  it('classifies amount-led lines as ingredients and prose as steps when there is no heading', () => {
+    const parsed = parsePastedRecipe('2 eggs\n1 cup milk\nHeat the pan and whisk everything together until smooth.');
+    expect(parsed.ingredients.map((i) => i.name)).toEqual(['eggs', 'milk']);
+    expect(parsed.steps).toEqual(['Heat the pan and whisk everything together until smooth.']);
+  });
+});
+
 describe('recipe editor screen', () => {
   const source = readFileSync(resolve(__dirname, '../app/recipe/edit.tsx'), 'utf8');
 
@@ -74,7 +113,9 @@ describe('recipe editor screen', () => {
   });
 
   it('has a "+" control that keeps adding ingredients', () => {
-    expect(source).toContain('+ Add ingredient');
+    // Icon-only by request: the plus is the affordance, the label stays for
+    // assistive tech.
+    expect(source).toContain('label="Add ingredient"');
     expect(source).toContain('addIngredient');
   });
 

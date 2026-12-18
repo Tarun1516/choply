@@ -1,0 +1,41 @@
+# Native sweep on the Pixel_10_Pro emulator against the local stack
+# (dev-token identity injected by Metro). Run:
+#   maestro test .e2e/maestro/native-sweep.yaml
+appId: app.choply
+---
+- launchApp:
+    clearState: true
+# First launch: language chooser, then the signed-in home.
+- assertVisible: "Choose your language"
+- takeScreenshot: native-01-language
+- tapOn: "English"
+- assertVisible: "What’s cooking?"
+- takeScreenshot: native-02-home
+
+# Dock navigation across the four tabs.
+- tapOn: "Saved"
+- assertVisible: "Recipes"
+- takeScreenshot: native-03-library
+- tapOn: "Pantry"
+- takeScreenshot: native-04-pantry
+- tapOn: "Feed"
+- takeScreenshot: native-05-feed
+- tapOn: "Home"
+
+# Add sheet opens and closes.
+- tapOn: "Add recipe or start a session"
+- assertVisible: "Add recipe"
+- assertVisible: "Start session"
+- takeScreenshot: native-06-add-sheet
+- tapOn: "Cancel"
+
+# Settings reachable from the profile avatar.
+- tapOn: "Profile and settings"
+- assertVisible: "Settings"
+- takeScreenshot: native-07-settings
+- tapOn: "Language"
+- assertVisible: "Language"
+- takeScreenshot: native-08-language
+- back
+- back
+- assertVisible: "What’s cooking?"

@@ -1,10 +1,11 @@
-// Appearance settings: theme (light / dark / system) only. Language & units
-// live in settings/language.tsx, the single switcher. All controls are
-// tokens-only via useTheme().
+// Appearance settings: theme only. Language & units live in
+// settings/language.tsx, the single switcher. All controls are tokens-only
+// via useTheme().
 //
-// Presentation: three options that apply on tap, so they are drawn as a radio
-// row group inside one plate — the tick plus the ink plate on the chosen row is
-// the whole state, and no hue is needed to read it.
+// The dark palette was removed by product decision (ThemeProvider pins the
+// resolved mode to 'light'), so Dark and System are not offered here: a radio
+// that changes nothing is worse than no radio. When a dark palette ships,
+// extend THEME_OPTIONS again.
 import { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -19,7 +20,7 @@ import { Meta, Screen } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
-const THEME_OPTIONS: ThemePreference[] = ['light', 'dark', 'system'];
+const THEME_OPTIONS: ThemePreference[] = ['light'];
 
 const THEME_ICONS: Record<ThemePreference, IconName> = {
   light: 'sun',
@@ -74,7 +75,7 @@ export default function AppearanceScreen() {
                 disabled={locked}
                 accessibilityRole="radio"
                 accessibilityLabel={themeLabel(opt)}
-                accessibilityState={{ selected, disabled: locked }}
+                accessibilityState={{ checked: selected, disabled: locked }}
                 style={[
                   styles.row,
                   i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },

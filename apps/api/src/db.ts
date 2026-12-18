@@ -24,8 +24,22 @@ export function getDb(env: Env): DbClient | null {
         'to use the embedded local Postgres, or paste the real connection string.',
     );
   }
-  return createDbClient(url);
+  // One client (and so one pool) per connection string, shared by every
+  // request. A fresh `postgres()` per request leaks a pool of up to 10
+  // connections each; the local embedded server has 100 slots, so a long
+  // session or E2E run exhausted them and unrelated requests started failing
+  // with "remaining connection slots are reserved". The workers runtime
+  // already expects a long-lived client, so caching is also the production
+  // shape. Keyed by URL so a test that swaps DATABASE_URL still gets its own.
+  const cached = dbClients.get(url);
+  if (cached) return cached;
+  const client = createDbClient(url);
+  dbClients.set(url, client);
+  return client;
 }
+
+/** Cached clients by connection URL (see getDb). */
+const dbClients = new Map<string, DbClient>();
 
 /**
  * Bind the RLS identity for this request (`app.user_id` session var).
@@ -36,6 +50,42 @@ export function getDb(env: Env): DbClient | null {
 export async function bindRlsUser(db: DbClient, userId: string): Promise<void> {
   // The caller MUST supply the request transaction, never a pooled root client.
   await db.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+}
+
+/**
+ * A DB client that may read `profiles.email`.
+ *
+ * The ordinary connection (app_user) has no SELECT privilege on that column:
+ * RLS cannot hide one column, so a leaked credential or an injection under a
+ * member's session must not be able to read every member's email. Only SCIM,
+ * the admin console and billing webhooks need it.
+ *
+ * That capability lives on a SEPARATE connection with its own credentials
+ * (DATABASE_URL_PRIVILEGED, role app_user_privileged), never on a role that
+ * app_user could assume: a role switch would be reachable from any injected
+ * SQL. The privileged role is a child of app_user (same table privileges plus
+ * the profiles.email column), so the same row policies still apply.
+ *
+ * Returns null when DATABASE_URL_PRIVILEGED is not configured (unit tests with
+ * DB doubles, or a deployment that has not run the role setup yet); callers
+ * then keep the ordinary connection and only lose email access.
+ */
+export function getPrivilegedDb(env: Env): DbClient | null {
+  const url = env.DATABASE_URL_PRIVILEGED?.trim();
+  if (!url) return null;
+  // Same caching as getDb: a per-request pool would exhaust the server.
+  const cached = dbClients.get(url);
+  if (cached) return cached;
+  const client = createDbClient(url);
+  dbClients.set(url, client);
+  return client;
+}
+
+/** Hire the privileged connection for one statement: assumes app_user_privileged
+ *  for THIS statement only (SET LOCAL ROLE needs a transaction). Used by the
+ *  billing webhooks/invoice, which run on the request's ordinary connection. */
+export async function usePrivilegedDb(db: DbClient): Promise<void> {
+  await db.execute(sql`set local role app_user_privileged`);
 }
 
 /** Run user-scoped work on the same connection as its transaction-local identity. */

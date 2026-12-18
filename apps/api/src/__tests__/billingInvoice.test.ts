@@ -36,8 +36,10 @@ function baseEnv(extra: Record<string, string> = {}) {
  
 function mockDb(over: Record<string, any> = {}): DbClient {
   return {
+    execute: over.execute ?? (async () => []),
     query: new Proxy(over, {
       get: (t, p) => {
+        if (p === 'execute') return undefined;
         if (p in t) return (t as Record<string, unknown>)[p as string];
         return { findFirst: async () => null, findMany: async () => [] };
       },
@@ -102,11 +104,10 @@ describe('GET /billing/invoice/preview (pure GST math, no DB)', () => {
 });
 
 describe('GET /billing/invoice/:runId (ledger-backed, no live Razorpay)', () => {
-  const event = { railEventId: 'pay_TEST123', payload: { amountMinor: 34900 } };
   const profile = { id: USER, displayName: 'Chef', email: 'chef@x.co' };
   const db = () =>
     mockDb({
-      billingEvents: q1(event),
+      execute: async () => [{ id: 'evt-1', rail: 'razorpay', railEventId: 'pay_TEST123', payload: { amountMinor: 34900 } }],
       profiles: q1(profile),
       addonPurchases: q1(null),
     });
@@ -125,7 +126,7 @@ describe('GET /billing/invoice/:runId (ledger-backed, no live Razorpay)', () => 
   });
 
   it('unknown runId → 404', async () => {
-    const request = buildApp(mockDb({ billingEvents: q1(null) }));
+    const request = buildApp(mockDb({ execute: async () => [] }));
     expect((await request('/billing/invoice/nope', {}, baseEnv())).status).toBe(404);
   });
 

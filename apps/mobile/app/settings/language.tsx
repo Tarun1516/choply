@@ -48,7 +48,10 @@ export default function LanguageScreen() {
         aiLanguage: language,
       });
       Alert.alert(t('common.saved'));
-      router.back();
+      // Land on Home, not back on whatever pushed this screen: after choosing a
+      // language the cook wants to see the app in it, and "stay on the same
+      // page" made the save look like it did nothing.
+      router.replace('/(tabs)/home');
     } catch (e) {
       Alert.alert(t('settings.couldNotSaveTitle'), e instanceof Error ? e.message : t('errors.unknown'));
     } finally {

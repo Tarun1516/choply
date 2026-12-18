@@ -78,6 +78,12 @@ create policy workspace_invites_update_resolve on workspace_invites for update u
              join workspace_roles r on r.workspace_id = wm.workspace_id and r.key = wm.role_key
              where wm.workspace_id = workspace_invites.workspace_id and wm.user_id = app_current_user_id()
                and 'members.invite' = any(r.permissions))
+) with check (
+  -- The NEW row must stay inside the same workspace and keep the same invitee:
+  -- without WITH CHECK an UPDATE could re-point the invite at another
+  -- workspace or email while still matching USING on the old row.
+  workspace_id = (select workspace_id from workspace_invites w where w.id = workspace_invites.id)
+  and email = (select email from workspace_invites w where w.id = workspace_invites.id)
 );
 
 alter table workspace_join_requests enable row level security;
@@ -179,12 +185,24 @@ alter table cook_together_messages enable row level security;
 create policy cook_together_messages_select on cook_together_messages for select using (
   exists (select 1 from cook_together_participants p
           where p.session_id = cook_together_messages.session_id
-            and (p.user_id = app_current_user_id() or p.guest_token_hash is not null))
+            and p.user_id = app_current_user_id())
   or exists (select 1 from cook_together_sessions s
              where s.id = cook_together_messages.session_id and s.host_user_id = app_current_user_id())
 );
 create policy cook_together_messages_insert on cook_together_messages for insert with check (
-  sender_id = app_current_user_id() or sender_id is null -- system messages have null sender
+  -- The sender must be the caller (or a host-authored system message), AND the
+  -- caller must actually belong to the session: identity alone let anyone post
+  -- into any session id.
+  (
+    sender_id = app_current_user_id()
+    or (sender_id is null and exists (select 1 from cook_together_sessions s
+        where s.id = cook_together_messages.session_id and s.host_user_id = app_current_user_id()))
+  )
+  and exists (select 1 from cook_together_sessions s
+              where s.id = cook_together_messages.session_id
+                and (s.host_user_id = app_current_user_id()
+                     or exists (select 1 from cook_together_participants p
+                                where p.session_id = s.id and p.user_id = app_current_user_id())))
 );
 create policy cook_together_messages_update on cook_together_messages for update using (
   sender_id = app_current_user_id()
@@ -193,6 +211,29 @@ create policy cook_together_messages_delete on cook_together_messages for delete
   sender_id = app_current_user_id()
   or exists (select 1 from cook_together_sessions s
              where s.id = cook_together_messages.session_id and s.host_user_id = app_current_user_id())
+);
+
+-- ── cook_together_participants · FR-6.2 ──
+-- Durable home for these policies. They were originally created only by
+-- migration 0025 (mirroring sql/hardening.sql), which `db:rls` never re-applies
+-- on deploy — so a fix made in hardening.sql alone would never reach Neon.
+-- Re-declared here so every deploy refreshes them. The previous SELECT policy
+-- had a branch with NO user predicate (`exists (... where cts.id = session_id)`),
+-- which made every participant row of every session readable by anyone; only
+-- the host or the participant themselves may read a row.
+alter table cook_together_participants enable row level security;
+drop policy if exists ctp_select_member on cook_together_participants;
+create policy ctp_select_member on cook_together_participants for select using (
+  user_id = app_current_user_id()
+  or exists (select 1 from cook_together_sessions cts
+             where cts.id = cook_together_participants.session_id
+               and cts.host_user_id = app_current_user_id())
+);
+drop policy if exists ctp_insert_host on cook_together_participants;
+create policy ctp_insert_host on cook_together_participants for insert with check (
+  exists (select 1 from cook_together_sessions cts
+          where cts.id = cook_together_participants.session_id
+            and cts.host_user_id = app_current_user_id())
 );
 
 -- ─────────────────────────────────────────────────────────────────────────────

@@ -93,3 +93,23 @@ describe('one theme', () => {
     expect(src).not.toContain('setMode');
   });
 });
+
+describe('filled plates carry white labels', () => {
+  it('onFilled is white in every theme', () => {
+    for (const theme of [light, dark] as Theme[]) {
+      expect(theme.onFilled).toBe('#FFFFFF');
+    }
+  });
+
+  it('every filled variant of Button uses the white label', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const theme: Theme = mode === 'light' ? light : dark;
+      const palette = buttonPalette(theme, mode);
+      // `plate` is what makes a variant fill rather than draw a rule.
+      for (const [name, spec] of Object.entries(palette)) {
+        if (!spec.plate) continue;
+        expect(spec.fg, `${name} is a filled plate`).toBe('#FFFFFF');
+      }
+    }
+  });
+});

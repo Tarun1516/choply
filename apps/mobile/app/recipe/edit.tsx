@@ -2,7 +2,7 @@
 // servings, prep/cook time, cuisine/course, diet tags, per-step timers, notes —
 // plus the link-import path. Every field writes to the createRecipe contract
 // (packages/shared/src/schemas/recipe.ts).
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable, Image, Modal, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -11,9 +11,12 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Icon from '@/components/Icon';
+import UnitPicker from '@/components/UnitPicker';
 import { Screen, SectionHeader, Meta, IconButton } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
-import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia, createChat, sendChatMessage } from '@/lib/endpoints';
+import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia, createChat, sendChatMessage, resealRecipe, searchIngredients } from '@/lib/endpoints';
+import { isVaultEncrypted, readVaultRecipe, loadAccountDek, type VaultReadFailure } from '@/lib/vaultRead';
+import * as Crypto from '@/lib/crypto';
 import { readChatStream, type ChatProposal } from '@/lib/chatStream';
 import { errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -23,6 +26,7 @@ import {
   ingredientsFromRows,
   makeIngredientRow,
   parseIngredientLines,
+  parsePastedRecipe,
   rowsFromIngredients,
   type IngredientRow,
 } from '@/lib/recipeDraft';
@@ -66,6 +70,9 @@ export default function RecipeEditScreen() {
   const [importState, setImportState] = useState<ImportState>('idle');
   const [importNote, setImportNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Per-field save blockers, cleared as the cook fills each field: the form
+  // says WHAT is missing instead of leaving the button looking inert.
+  const [saveIssues, setSaveIssues] = useState<{ title: boolean; ingredients: boolean; steps: boolean }>({ title: false, ingredients: false, steps: false });
   const [error, setError] = useState<string | null>(null);
   // The AI sheet: paste a recipe, Choply writes the ingredient list.
   const [aiOpen, setAiOpen] = useState(false);
@@ -77,6 +84,20 @@ export default function RecipeEditScreen() {
   const { id: editId } = useLocalSearchParams<{ id?: string }>();
   const isEdit = Boolean(editId);
   const [hydrating, setHydrating] = useState(Boolean(editId));
+  // Vault edit flow (docs/10 §2.8): a sealed recipe is decrypted on-device,
+  // edited, and re-sealed under a fresh RCK committed via POST /recipes/:id/reseal.
+  // `sealedEdit` carries what the re-seal needs: the decrypted snapshot base
+  // (history preserved) and the PRE-EDIT ciphertext pair that the concurrency
+  // token hashes — the server verifies it without any plaintext.
+  const [sealedEdit, setSealedEdit] = useState<{
+    baseSnapshot: Record<string, unknown>;
+    priorCiphertextB64: string;
+    priorWrappedRckB64: string;
+  } | null>(null);
+  const [vaultLock, setVaultLock] = useState<VaultReadFailure | null>(null);
+  // Whether the recipe being edited was stored sealed. Read once at hydration
+  // so the plaintext PATCH branch can never downgrade a sealed recipe.
+  const [vaultWasEncrypted, setVaultWasEncrypted] = useState(false);
 
   useEffect(() => {
     if (!editId) return;
@@ -85,20 +106,70 @@ export default function RecipeEditScreen() {
       try {
         const r = await fetchRecipe(editId);
         if (cancelled) return;
-        setTitle(r.title);
-        setDescription(r.description ?? '');
-        setServings(r.servings ?? 2);
-        setPrepMinutes(r.prepMinutes ? String(r.prepMinutes) : '');
-        setCookMinutes(r.cookMinutes ? String(r.cookMinutes) : '');
-        setCuisine(r.cuisine ?? '');
-        const rows = rowsFromIngredients(r.ingredients ?? []);
+        let working = r;
+        setVaultLock(null);
+        setSealedEdit(null);
+        setVaultWasEncrypted(isVaultEncrypted(r));
+        if (isVaultEncrypted(r)) {
+          const [{ api }, secureStore] = await Promise.all([import('@/lib/client'), import('expo-secure-store')]);
+          const vault = await readVaultRecipe({ id: r.id, bodyCiphertextB64: r.bodyCiphertextB64, titleCiphertextB64: r.titleCiphertextB64, wrappedRckB64: r.wrappedRckB64 }, { api, secureStore });
+          if (cancelled) return;
+          if (!vault.ok) {
+            setVaultLock(vault.reason);
+            setHydrating(false);
+            return;
+          }
+          const b = vault.body;
+          working = {
+            ...r,
+            ...(vault.title !== undefined ? { title: vault.title } : { title: r.title }),
+            ...(b.description !== undefined ? { description: b.description } : {}),
+            ...(b.servings !== undefined ? { servings: b.servings } : {}),
+            ...(b.prepMinutes !== undefined ? { prepMinutes: b.prepMinutes } : {}),
+            ...(b.cookMinutes !== undefined ? { cookMinutes: b.cookMinutes } : {}),
+            ...(b.cuisine !== undefined ? { cuisine: b.cuisine } : {}),
+            ...(b.course !== undefined ? { course: b.course } : {}),
+            ...(b.dietTags !== undefined ? { dietTags: b.dietTags } : {}),
+            ...(b.notes !== undefined ? { notes: b.notes } : {}),
+            ...(b.ingredients !== undefined ? { ingredients: b.ingredients } : {}),
+            ...(b.steps !== undefined ? { steps: b.steps } : {}),
+          } as typeof r;
+          // The re-seal base preserves recipe history: the decrypted archive's
+          // versions array rides forward into the next sealed snapshot.
+          setSealedEdit({
+            baseSnapshot: {
+              format: 'choply-vault-snapshot-v1',
+              recipe: {
+                title: b.title ?? r.title ?? '',
+                servings: String(b.servings ?? r.servings ?? 2),
+                cuisine: b.cuisine ?? r.cuisine ?? null,
+                course: b.course ?? r.course ?? null,
+                prep_minutes: b.prepMinutes ?? r.prepMinutes ?? null,
+                cook_minutes: b.cookMinutes ?? r.cookMinutes ?? null,
+                body: { description: b.description ?? r.description ?? null, notes: b.notes ?? r.notes ?? null, tags: b.tags ?? r.tags ?? [], dietTags: b.dietTags ?? r.dietTags ?? [] },
+              },
+              ingredients: (b.ingredients ?? []).map((i) => ({ name: i.name, quantity: i.quantity ?? null, unit: i.unit ?? null, group_header: i.group ?? null, optional: false })),
+              steps: (b.steps ?? []).map((st) => ({ step_order: st.position ?? 1, text: st.text, timer_seconds: st.timerMinutes ? Math.round(st.timerMinutes * 60) : null })),
+              versions: Array.isArray(b.versions) ? b.versions : [],
+            },
+            priorCiphertextB64: r.bodyCiphertextB64 ?? '',
+            priorWrappedRckB64: r.wrappedRckB64 ?? '',
+          });
+        }
+        setTitle(working.title);
+        setDescription(working.description ?? '');
+        setServings(working.servings ?? 2);
+        setPrepMinutes(working.prepMinutes ? String(working.prepMinutes) : '');
+        setCookMinutes(working.cookMinutes ? String(working.cookMinutes) : '');
+        setCuisine(working.cuisine ?? '');
+        const rows = rowsFromIngredients(working.ingredients ?? []);
         setIngredients(rows.length ? rows : [makeIngredientRow()]);
-        setMethodText((r.steps ?? []).map((st) => st.text).join('\n'));
-        setTimers(Object.fromEntries((r.steps ?? []).map((st, i) => [i, st.timerMinutes ? String(st.timerMinutes) : ''])));
+        setMethodText((working.steps ?? []).map((st) => st.text).join('\n'));
+        setTimers(Object.fromEntries((working.steps ?? []).map((st, i) => [i, st.timerMinutes ? String(st.timerMinutes) : ''])));
         setStepMedia(Object.fromEntries((r.steps ?? []).map((st, i) => [i, st.mediaUrl]).filter((entry): entry is [number, string] => typeof entry[1] === 'string' && entry[1].length > 0)));
-        setNotes(r.notes ?? '');
-        setDietTags(r.dietTags ?? []);
-        setCoverUrl(r.coverUrl ?? null);
+        setNotes(working.notes ?? '');
+        setDietTags(working.dietTags ?? []);
+        setCoverUrl(working.coverUrl ?? null);
       } catch (e) {
         if (!cancelled) setError(errorMessage(e));
       } finally {
@@ -115,6 +186,7 @@ export default function RecipeEditScreen() {
   // ── Ingredient rows ──────────────────────────────────────────────────────
   const updateIngredient = (id: string, patch: Partial<IngredientRow>) => {
     setIngredients((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+    if (patch.name?.trim()) setSaveIssues((s) => ({ ...s, ingredients: false }));
   };
 
   const addIngredient = () => {
@@ -127,6 +199,56 @@ export default function RecipeEditScreen() {
       const next = prev.filter((row) => row.id !== id);
       return next.length ? next : [makeIngredientRow()];
     });
+  };
+
+  // ── FR-9.3 canonical ingredient linking ────────────────────────────────
+  // A typed name is not a link. Linking the line to the canonical
+  // ingredient is what makes allergen data, nutrition, unit conversion and
+  // localized names correct for it. The picker queries the server ontology
+  // (scoped to the caller's locale) and stamps `ingredientId` on the row.
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<Array<{ id: string; name: string; canonicalKey: string; category: string | null }>>([]);
+  const [pickerOpenFor, setPickerOpenFor] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pickerOpenFor) return;
+    let cancelled = false;
+    const handle = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await searchIngredients({ q: pickerQuery.trim(), locale, limit: 12 });
+          if (!cancelled) setSuggestions(res.data ?? []);
+        } catch {
+          if (!cancelled) setSuggestions([]);
+        }
+      })();
+    }, pickerQuery.trim() ? 220 : 0);
+    return () => { cancelled = true; clearTimeout(handle); };
+  }, [pickerQuery, pickerOpenFor, locale]);
+
+  const applySuggestion = (rowId: string, ingredient: { id: string; name: string; canonicalKey: string; category: string | null }) => {
+    updateIngredient(rowId, { name: ingredient.name, ingredientId: ingredient.id });
+    setPickerOpenFor(null);
+    setPickerQuery('');
+    setSuggestions([]);
+    haptics.selection();
+  };
+
+  /**
+   * The no-model path for the same pasted text: sections and amount lines are
+   * read locally, so an AI outage degrades to "check these rows" instead of
+   * "nothing happened".
+   */
+  const applyLocalExtraction = () => {
+    const parsed = parsePastedRecipe(aiText);
+    if (!parsed.ingredients.length) return false;
+    setIngredients(parsed.ingredients.map((ing) => makeIngredientRow({ name: ing.name, quantity: ing.quantity, unit: ing.unit })));
+    if (parsed.steps.length && !methodText.trim()) setMethodText(parsed.steps.join('\n'));
+    setAiText('');
+    setAiOpen(false);
+    setAiError(null);
+    haptics.impact();
+    return true;
   };
 
   /**
@@ -156,7 +278,7 @@ export default function RecipeEditScreen() {
       const draft = captured.proposal?.recipe;
       const list = draft?.ingredients ?? [];
       if (!list.length) {
-        setAiError(translateLiteral('Choply could not turn that into a recipe. Paste the ingredients as plain lines instead.'));
+        setAiError(translateLiteral('Choply could not turn that into a recipe. You can read the pasted lines directly instead.'));
         return;
       }
       const rows = list.map((ing) =>
@@ -176,6 +298,9 @@ export default function RecipeEditScreen() {
       setAiOpen(false);
       haptics.impact();
     } catch (e) {
+      // Keep the pasted text so retry is one tap, and never leave the cook with
+      // a bare provider string: the error names what happened and the local
+      // reader stays available underneath.
       setAiError(errorMessage(e));
     } finally {
       setAiBusy(false);
@@ -310,7 +435,15 @@ export default function RecipeEditScreen() {
   };
 
   const save = async () => {
-    if (!title.trim()) { Alert.alert(translateLiteral('Add a title'), translateLiteral('Give this recipe a name before saving.')); return; }
+    // A double tap on Save must not create two recipes.
+    if (saving) return;
+    // A sealed recipe whose vault could not be opened has no `sealedEdit`; the
+    // plaintext PATCH would be rejected server-side (VAULT_RECIPE_LOCKED), so
+    // say why here instead of failing on Save.
+    if (isEdit && editId && vaultWasEncrypted && !sealedEdit) {
+      Alert.alert(t('recipe.vaultLockedTitle'), translateLiteral('Unlock your vault first, then edit this sealed recipe.'));
+      return;
+    }
     const ingredientsPayload = parseIngredients();
     const steps = parseLines(methodText).map((text, i) => {
       const timerMin = Number(timers[i]);
@@ -321,8 +454,18 @@ export default function RecipeEditScreen() {
         ...(Number.isFinite(timerMin) && timerMin > 0 ? { timerMinutes: Math.round(timerMin) } : {}),
       };
     });
-    if (ingredientsPayload.length === 0 || steps.length === 0) {
-      Alert.alert(translateLiteral('Add ingredients and steps'), translateLiteral('A recipe needs at least one ingredient and one step.'));
+    // Every missing piece is reported at once, on the form, next to the field
+    // that needs it. A bare Alert (or a silent return) left the cook on the
+    // same screen with no idea which field was holding the save back.
+    const missing: { title: boolean; ingredients: boolean; steps: boolean } = {
+      title: !title.trim(),
+      ingredients: ingredientsPayload.length === 0,
+      steps: steps.length === 0,
+    };
+    setSaveIssues(missing);
+    if (missing.title || missing.ingredients || missing.steps) {
+      const what = [missing.title ? translateLiteral('a title') : null, missing.ingredients ? translateLiteral('one ingredient') : null, missing.steps ? translateLiteral('one step') : null].filter(Boolean).join(', ');
+      Alert.alert(translateLiteral('Almost there'), `${translateLiteral('This recipe still needs')} ${what}.`);
       return;
     }
     setSaving(true);
@@ -344,16 +487,83 @@ export default function RecipeEditScreen() {
         tags: [],
         vaultEncrypted: false,
       };
-      if (isEdit && editId) {
-        await updateRecipe(editId, payload);
+      if (isEdit && editId && sealedEdit) {
+        // Vault recipe: decrypt → edit → RE-SEAL on-device. PATCH is rejected
+        // server-side (VAULT_RECIPE_LOCKED) because a plaintext PATCH would
+        // re-introduce plaintext columns the vault wiped. The client seals the
+        // full edited snapshot (history preserved from the decrypted archive)
+        // under a fresh RCK and commits it with a concurrency token computed
+        // over the PRE-EDIT ciphertext — the server verifies that token with
+        // hashed ciphertext only, so no plaintext and no lost-update race.
+        const [{ api }, secureStore] = await Promise.all([import('@/lib/client'), import('expo-secure-store')]);
+        const dek = await loadAccountDek({ api, secureStore });
+        if (!dek) throw new Error(t('recipe.vaultLockedTitle'));
+        const recipeRowPre = sealedEdit.baseSnapshot.recipe as Record<string, unknown>;
+        const snapshot: Record<string, unknown> = {
+          ...sealedEdit.baseSnapshot,
+          recipe: {
+            ...recipeRowPre,
+            title: title.trim(),
+            servings: String(servings),
+            cuisine: cuisine.trim() ? cuisine.trim().toLowerCase() : recipeRowPre.cuisine ?? null,
+            course: recipeRowPre.course ?? null,
+            prep_minutes: Number(prepMinutes) > 0 ? Math.round(Number(prepMinutes)) : recipeRowPre.prep_minutes ?? null,
+            cook_minutes: Number(cookMinutes) > 0 ? Math.round(Number(cookMinutes)) : recipeRowPre.cook_minutes ?? null,
+            body: {
+              ...((recipeRowPre.body as Record<string, unknown> | null) ?? {}),
+              description: description.trim() || null,
+              notes: notes.trim() || null,
+              dietTags: dietTags.length ? dietTags : [],
+            },
+          },
+          ingredients: ingredientsPayload.map((i, idx) => ({
+            name: i.name,
+            quantity: i.quantity ?? null,
+            unit: i.unit ?? null,
+            group_header: null,
+            line_order: idx + 1,
+            recipe_id: editId,
+          })),
+          steps: steps.map((st) => ({
+            step_order: st.position,
+            text: st.text,
+            timer_seconds: st.timerMinutes ? Math.round(st.timerMinutes * 60) : null,
+            media_url: st.mediaUrl ?? null,
+            recipe_id: editId,
+          })),
+        };
+        const sealed = await Crypto.sealRecipeBody(JSON.stringify(snapshot), dek);
+        const token = await Crypto.sha256Hex(`${sealedEdit.priorCiphertextB64}\n${sealedEdit.priorWrappedRckB64}`);
+        const titleSealedB64 = await Crypto.encryptWithRck(title.trim(), sealed.rckB64);
+        await resealRecipe({
+          id: editId,
+          archiveCiphertextB64: sealed.bodyCiphertextB64,
+          wrappedArchiveKeyB64: sealed.wrappedRckB64,
+          titleCiphertextB64: titleSealedB64,
+          token,
+        });
+        router.replace(`/recipe/${editId}`);
+      } else if (isEdit && editId) {
+        // A recipe opened through the vault path re-seals above. This branch
+        // only runs for a plaintext recipe, but the flag follows what the
+        // recipe WAS: sending `false` over a sealed one would wipe its
+        // ciphertext columns server-side and leave an empty shell.
+        await updateRecipe(editId, { ...payload, vaultEncrypted: vaultWasEncrypted });
         router.replace(`/recipe/${editId}`);
       } else {
         const created = await createRecipe(payload);
         await storageSet('choply.recipeDraft', '');
+        // Open the saved recipe. `replace` swaps the editor out of the stack,
+        // so Back from the recipe goes to where the cook came from (library or
+        // home) instead of to a form they already finished.
         router.replace(`/recipe/${created.id}`);
       }
     } catch (e) {
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      setError(message);
+      // A failed save must never be a quiet line in the middle of the form:
+      // the cook pressed Save and is owed an answer.
+      Alert.alert(translateLiteral('Could not save this recipe'), message);
     } finally {
       setSaving(false);
     }
@@ -383,6 +593,22 @@ export default function RecipeEditScreen() {
         </View>
       </Reveal>
 
+      {vaultLock ? (
+        <View style={{ marginBottom: spacing[3] }}>
+          <Card style={{ gap: spacing[2], padding: spacing[4] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2] }}>
+              <Icon name="lock" size={18} color={theme.warning} />
+              <AppText variant="title">{t('recipe.vaultLockedTitle')}</AppText>
+            </View>
+            {vaultLock !== 'corrupt' ? (
+              <Button label={t('recipe.vaultRestoreAction')} variant="outline" onPress={() => router.push('/(auth)/vault-recover')} />
+            ) : (
+              <Meta>{t('vault.unrecoverableCopy')}</Meta>
+            )}
+          </Card>
+        </View>
+      ) : null}
+
       {error ? <LoadError message={error} onRetry={() => setError(null)} /> : null}
 
       <Reveal index={1} style={styles.section}>
@@ -396,7 +622,6 @@ export default function RecipeEditScreen() {
             autoCapitalize="none"
             accessibilityLabel="Recipe link"
             icon={<Icon name="link" size={18} color={theme.textSecondary} />}
-            style={styles.input}
           />
           {/* Not filled: the screen's one filled plate is Save recipe. */}
           <Button label={importState === 'working' ? 'Checking…' : 'Import'} variant="outline" small loading={importState === 'working'} onPress={importLink} hitSlop={4} style={styles.importButton} />
@@ -447,16 +672,34 @@ export default function RecipeEditScreen() {
       </Reveal>
 
       <Reveal index={3} style={styles.section}>
-        <Card>
+        <Card style={styles.detailsCard}>
+          {/* One vertical rhythm for the whole card: every field is a direct
+              child of the same 12pt gap, so nothing is sized by the ad-hoc
+              margin it happened to carry. Before this the title had a 12pt
+              top margin, the description an 8pt one, the tag row 12pt, and the
+              multiline fields a fixed 96pt height that clipped long text. */}
           <SectionHeader title="Recipe details" />
-          <Input placeholder="Recipe title" value={title} onChangeText={setTitle} accessibilityLabel="Recipe title" style={styles.input} />
-          <Input placeholder="Short description" value={description} onChangeText={setDescription} multiline accessibilityLabel="Description" style={styles.multiline} />
+          {/* Field order is the order the recipe reads in: name, ingredients
+              (its own card below), link (Import from a link, above), photo
+              (Cover photo, above). The descriptive fields follow the title so
+              the first thing on the form is the thing the recipe IS. */}
+          <Input
+            placeholder="Recipe title"
+            value={title}
+            onChangeText={(v) => { setTitle(v); if (v.trim()) setSaveIssues((s) => ({ ...s, title: false })); }}
+            accessibilityLabel="Recipe title"
+            error={saveIssues.title ? 'A recipe needs a title' : undefined}
+          />
+          <Input placeholder="Short description" value={description} onChangeText={setDescription} multiline accessibilityLabel="Description" style={styles.description} />
+          <Input placeholder="Recipe link (optional)" value={link} onChangeText={setLink} autoCapitalize="none" accessibilityLabel="Recipe link" icon={<Icon name="link" size={18} color={theme.textSecondary} />} />
+          {/* Three equal columns: each field is a flex:1 wrapper, so the row
+              divides evenly instead of by placeholder width. */}
           <View style={styles.inlineRow}>
             <Input placeholder="Servings" value={String(servings)} onChangeText={(v) => setServings(Math.max(1, Number(v) || 1))} keyboardType="numeric" accessibilityLabel="Servings" style={styles.third} />
             <Input placeholder="Prep min" value={prepMinutes} onChangeText={setPrepMinutes} keyboardType="numeric" accessibilityLabel="Prep minutes" style={styles.third} />
             <Input placeholder="Cook min" value={cookMinutes} onChangeText={setCookMinutes} keyboardType="numeric" accessibilityLabel="Cook minutes" style={styles.third} />
           </View>
-          <Input placeholder="Cuisine (e.g. north indian, thai)" value={cuisine} onChangeText={setCuisine} autoCapitalize="none" accessibilityLabel="Cuisine" style={styles.input} />
+          <Input placeholder="Cuisine (e.g. north indian, thai)" value={cuisine} onChangeText={setCuisine} autoCapitalize="none" accessibilityLabel="Cuisine" />
           {/* Selected is a filled ink plate with white type — the same
               "selected" grammar as Tag, so a diet tag never needs a hue. */}
           <View style={styles.tagRow}>
@@ -480,54 +723,150 @@ export default function RecipeEditScreen() {
               );
             })}
           </View>
+        </Card>
+      </Reveal>
+
+      <Reveal index={4} style={styles.section}>
+        <Card style={styles.detailsCard}>
           {/* Ingredients — one row per ingredient. The name and the amount are
-              separate fields, and the "+" row keeps adding without leaving
+              separate fields, and the "+" control keeps adding without leaving
               the screen. */}
-          <SectionHeader title="Ingredients" />
-          <View style={styles.ingredientList}>
-            {ingredients.map((row) => (
-              <View key={row.id} style={styles.ingredientRow}>
-                <Input
-                  placeholder="Ingredient name"
-                  value={row.name}
-                  onChangeText={(v) => updateIngredient(row.id, { name: v })}
-                  accessibilityLabel="Ingredient name"
-                  style={styles.ingredientName}
-                />
-                <Input
-                  placeholder="Qty"
-                  value={row.quantity}
-                  onChangeText={(v) => updateIngredient(row.id, { quantity: v })}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel="Quantity (e.g. 2, 1/2)"
-                  style={styles.ingredientQty}
-                />
-                <Input
-                  placeholder="Unit"
-                  value={row.unit}
-                  onChangeText={(v) => updateIngredient(row.id, { unit: v })}
-                  accessibilityLabel="Unit (g, cup, tbsp)"
-                  style={styles.ingredientUnit}
-                />
-                <IconButton
-                  name="x"
-                  label="Remove ingredient"
-                  onPress={() => removeIngredient(row.id)}
-                />
-              </View>
-            ))}
+          <View style={styles.ingredientHead}>
+            <SectionHeader title="Ingredients" />
+            <IconButton name="plus" label="Add ingredient" onPress={addIngredient} tone="action" />
           </View>
-          <Button
-            label="+ Add ingredient"
-            variant="outline"
-            small
-            inline
-            hitSlop={4}
-            onPress={addIngredient}
-            icon={<Icon name="plus" size={14} color={theme.textSecondary} />}
-            style={styles.addIngredient}
+          {saveIssues.ingredients ? (
+            <AppText variant="caption" style={{ color: theme.error }}>Add at least one ingredient with a name.</AppText>
+          ) : null}
+          <View style={styles.ingredientList}>
+            {ingredients.map((row, i) => {
+              // Three states, three looks: a blank row is plain; a row with
+              // text is a normal field; a row linked to the canonical
+              // ingredient carries the confirmation tint and a check instead
+              // of the search glyph. "Added" is therefore visible at a glance
+              // and is not the same surface as the empty list it grew from.
+              const filled = Boolean(row.name.trim() || row.quantity.trim() || row.unit.trim());
+              const linked = Boolean(row.ingredientId);
+              return (
+              <View
+                key={row.id}
+                style={[
+                  styles.ingredientRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                  linked && [styles.ingredientRowLinked, { backgroundColor: theme.successSoft }],
+                ]}
+              >
+                <View style={styles.ingredientLine}>
+                  <Input
+                    placeholder="Ingredient name"
+                    value={row.name}
+                    onChangeText={(v) => updateIngredient(row.id, { name: v })}
+                    accessibilityLabel="Ingredient name"
+                    style={styles.ingredientName}
+                  />
+                  {/* FR-9.3 — link the line to the canonical ingredient. The
+                      chosen entry is the one with allergens + nutrition +
+                      unit conversion behind it. */}
+                  <Pressable
+                    onPress={() => {
+                      setPickerOpenFor(pickerOpenFor === row.id ? null : row.id);
+                      setPickerQuery('');
+                      setSuggestions([]);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('recipe.searchCanonical')}
+                    accessibilityState={{ selected: linked }}
+                    style={[
+                      styles.canonicalButton,
+                      linked
+                        ? { borderColor: theme.successText, backgroundColor: theme.surface }
+                        : { borderColor: theme.border },
+                    ]}
+                  >
+                    <Icon name={linked ? 'circle-check' : 'search'} size={18} color={linked ? theme.successText : theme.textSecondary} />
+                  </Pressable>
+                  <IconButton
+                    name="x"
+                    label="Remove ingredient"
+                    onPress={() => removeIngredient(row.id)}
+                  />
+                </View>
+                {linked ? (
+                  <View style={styles.ingredientLinkedNote}>
+                    <Icon name="check" size={14} color={theme.successText} />
+                    <AppText variant="caption" style={{ color: theme.successText }}>
+                      {t('recipe.linkedIngredient')}
+                    </AppText>
+                  </View>
+                ) : filled && !row.name.trim() ? (
+                  <Meta>Add a name to keep this ingredient.</Meta>
+                ) : null}
+                <View style={styles.ingredientAmounts}>
+                  <Input
+                    placeholder="Qty"
+                    value={row.quantity}
+                    onChangeText={(v) => updateIngredient(row.id, { quantity: v })}
+                    keyboardType="decimal-pad"
+                    accessibilityLabel="Quantity (e.g. 2, 1/2)"
+                    style={styles.ingredientQty}
+                  />
+                  <View style={styles.ingredientUnit}>
+                    <UnitPicker
+                      value={row.unit}
+                      onChange={(v) => updateIngredient(row.id, { unit: v })}
+                      accessibilityLabel="Unit (g, cup, tbsp)"
+                      placeholder="Unit"
+                    />
+                  </View>
+                </View>
+                {pickerOpenFor === row.id ? (
+                  <View style={styles.pickerPanel}>
+                    <TextInput
+                      value={pickerQuery}
+                      onChangeText={setPickerQuery}
+                      placeholder={t('recipe.searchCanonical')}
+                      placeholderTextColor={theme.textSecondary}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      accessibilityLabel={t('recipe.searchCanonical')}
+                      style={[
+                        styles.pickerInput,
+                        { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
+                      ]}
+                    />
+                    {suggestions.length === 0 ? (
+                      <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('recipe.noCanonicalResults')}</AppText>
+                    ) : (
+                      suggestions.map((s) => (
+                        <Pressable
+                          key={s.id}
+                          onPress={() => applySuggestion(row.id, s)}
+                          accessibilityRole="button"
+                          accessibilityLabel={s.name}
+                          style={[styles.pickerOption, { borderColor: theme.border }]}
+                        >
+                          <AppText variant="body">{s.name}</AppText>
+                          {s.category ? (
+                            <AppText variant="caption" style={{ color: theme.textSecondary }}>{s.category}</AppText>
+                          ) : null}
+                        </Pressable>
+                      ))
+                    )}
+                  </View>
+                ) : null}
+              </View>
+              );
+            })}
+          </View>
+          <Input
+            placeholder="Method, one step per line"
+            value={methodText}
+            onChangeText={(v) => { setMethodText(v); if (v.trim()) setSaveIssues((s) => ({ ...s, steps: false })); }}
+            multiline
+            accessibilityLabel="Method"
+            style={styles.method}
+            error={saveIssues.steps ? 'Write at least one step (one per line).' : undefined}
           />
-          <Input placeholder="Method, one step per line" value={methodText} onChangeText={setMethodText} multiline accessibilityLabel="Method" style={styles.multiline} />
           {draftRestored ? <Meta>Draft restored — tap Save to keep it.</Meta> : null}
           {stepCount > 0 ? (
             <View style={styles.timerBlock}>
@@ -568,12 +907,15 @@ export default function RecipeEditScreen() {
               ))}
             </View>
           ) : null}
-          <Input placeholder="Notes (optional)" value={notes} onChangeText={setNotes} multiline accessibilityLabel="Notes" style={styles.multiline} />
+          <Input placeholder="Notes (optional)" value={notes} onChangeText={setNotes} multiline accessibilityLabel="Notes" style={styles.method} />
         </Card>
       </Reveal>
 
       {/* The screen's one filled plate. */}
-      <Button label={saving ? 'Saving…' : 'Save recipe'} variant="action" loading={saving} onPress={save} />
+      {/* The screen's ONE save control: the filled plate. The AI sheet fills
+          the form instead of saving it, so there is never a second way to
+          store the same recipe. */}
+      <Button label={saving ? 'Saving…' : t('recipe.saveRecipe')} variant="action" loading={saving} onPress={() => void save()} />
     </Screen>
 
     {/* The AI button: small, bottom right, out of the way of the form. It
@@ -590,7 +932,7 @@ export default function RecipeEditScreen() {
           elevation(3, theme, theme.mode),
         ]}
       >
-        <Icon name="sparkles" size={22} color={theme.onAi} />
+        <Icon name="sparkles" size={22} color={theme.onFilled} />
       </MotionPressable>
     )}
 
@@ -634,6 +976,19 @@ export default function RecipeEditScreen() {
               <AppText variant="caption" style={styles.aiErrorText}>{aiError}</AppText>
             </View>
           ) : null}
+          {/* The no-model path is offered whenever the pasted text can be read
+              locally — not only after a failure. When the AI is slow, rate
+              limited or down, one tap still turns the paste into rows. */}
+          {parsePastedRecipe(aiText).ingredients.length > 0 ? (
+            <Button
+              label={translateLiteral('Read the lines myself')}
+              variant="outline"
+              small
+              hitSlop={4}
+              disabled={aiBusy}
+              onPress={applyLocalExtraction}
+            />
+          ) : null}
           <View style={styles.sheetActions}>
             <Button label="Cancel" variant="quiet" small hitSlop={4} onPress={() => setAiOpen(false)} />
             <Button
@@ -656,23 +1011,52 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   heading: { gap: spacing[2] },
   section: { gap: spacing[3] },
-  input: { marginTop: spacing[3] },
+  // Fields inside a form card share one rhythm; the card's own gap carries it.
+  detailsCard: { gap: spacing[3] },
   importButton: { marginTop: spacing[3] },
-  multiline: { minHeight: 96, marginTop: spacing[2], height: 96 },
+  // Multiline fields are a floor, not a fixed box: a long method or notes
+  // entry grows instead of clipping behind a 96pt window.
+  description: { minHeight: 72 },
+  method: { minHeight: 110 },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[3], padding: spacing[3], borderRadius: radius.control },
   noteText: { flex: 1 },
   cover: { width: '100%', height: 160, borderRadius: radius.card, marginTop: spacing[2] },
   coverReplace: { marginTop: spacing[2], alignSelf: 'flex-start' },
   coverPick: { height: 96, borderRadius: radius.control, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: spacing[1], marginTop: spacing[2] },
   uploadedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  // One ingredient = one row: the name takes the room, the amount and the
-  // unit sit next to it, and the remove control ends the row.
-  ingredientList: { gap: spacing[2], marginTop: spacing[3] },
-  ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  ingredientName: { flex: 1.6 },
-  ingredientQty: { flex: 0.8 },
-  ingredientUnit: { flex: 0.8 },
-  addIngredient: { marginTop: spacing[3], alignSelf: 'flex-start' },
+  // One ingredient = one block, two aligned lines:
+  //   name (grows) · canonical search · remove
+  //   qty · unit
+  // A single line could not hold four controls and still leave the name
+  // field wide enough to read its placeholder on a 412pt phone. The block
+  // separates from its neighbour with a hairline, and every row is the
+  // same shape, so the list reads as a stack of equal units.
+  ingredientHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ingredientList: {},
+  ingredientRow: { paddingVertical: spacing[2], gap: spacing[2] },
+  // A linked row is tinted and inset by a hair so the state reads even at the
+  // edge of the card.
+  ingredientRowLinked: { paddingHorizontal: spacing[2], borderRadius: radius.control },
+  ingredientLinkedNote: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingLeft: spacing[1] },
+  ingredientLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  ingredientName: { flex: 1, minWidth: 0 },
+  canonicalButton: {
+    width: 48, height: 48, flexShrink: 0, borderRadius: radius.control,
+    borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+  },
+  ingredientAmounts: { flexDirection: 'row', gap: spacing[2], paddingLeft: 0 },
+  pickerPanel: { gap: spacing[1], padding: spacing[2], borderTopWidth: 1 },
+  pickerInput: {
+    borderWidth: 1, borderRadius: radius.control,
+    paddingHorizontal: spacing[3], paddingVertical: spacing[2],
+  },
+  pickerOption: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: spacing[2], paddingVertical: spacing[2], paddingHorizontal: spacing[2],
+    borderBottomWidth: 1,
+  },
+  ingredientQty: { flex: 1 },
+  ingredientUnit: { flex: 1 },
   aiFab: {
     position: 'absolute', right: spacing[5], bottom: 104,
     width: 52, height: 52, borderRadius: radius.pill,
@@ -691,11 +1075,11 @@ const styles = StyleSheet.create({
   aiError: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2], padding: spacing[3], borderRadius: radius.control },
   aiErrorText: { flex: 1 },
   sheetActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing[3] },
-  inlineRow: { flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] },
+  inlineRow: { flexDirection: 'row', gap: spacing[2] },
   third: { flex: 1 },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[3] },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   dietTag: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.control, borderWidth: 1 },
   stepLabel: { width: 64, textAlignVertical: 'center' },
-  timerBlock: { gap: spacing[2], marginTop: spacing[3] },
+  timerBlock: { gap: spacing[2] },
   bulkChip: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.control, borderWidth: 1, justifyContent: 'center' },
 });

@@ -82,7 +82,7 @@ export default function BudgetScreen() {
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</AppText>
         <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
-          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
+          <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
           <AppText style={{ color: theme.textSecondary }}>{t('shopping.backToShopping')}</AppText>

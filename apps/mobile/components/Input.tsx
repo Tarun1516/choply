@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, TextInput, StyleSheet, type TextInputProps } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform, View, TextInput, StyleSheet, type TextInputProps } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { fontFamily, typeScale } from '@/lib/theme/type';
@@ -36,19 +36,60 @@ export default function Input({
   // inside an auto-width box instead of the box itself. Three fields then grew
   // to their placeholder width and ran off the right edge of every phone.
   // Layout belongs to the wrapper; typography stays on the input.
+  //
+  // Focus is drawn on the box for the same reason: on web the browser put its
+  // default square outline around the inner text element, which sits inset
+  // inside the rounded field and read as a stray box inside the input. The
+  // field is the focusable surface, so the field carries the ring.
+  const [focused, setFocused] = useState(false);
+  const inputRef = useRef<TextInput>(null);
+  // The whole field is the control: a press anywhere in the rounded box
+  // (its 16pt gutter, the icon, the empty space beside a short value) puts
+  // the caret in the text, the way a native field behaves. Without this only
+  // the text element itself was focusable, and the padding around it read as
+  // dead surface.
+  //
+  // Scoped to web: there the DOM input is a small element inside the padded
+  // box. On iOS/Android the TextInput already fills the wrapper, so the native
+  // touch path is left exactly as it was.
+  const focusInput = () => inputRef.current?.focus();
+  const webFocus = Platform.OS === 'web'
+    ? {
+        onStartShouldSetResponder: () => true,
+        onResponderRelease: focusInput,
+      }
+    : {};
   const field = (
-    <View style={[styles.wrapper, { backgroundColor: theme.surfaceMuted, borderColor }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }, style]}>
-      {icon ? <View style={styles.icon}>{icon}</View> : null}
+    <View
+      style={[styles.wrapper, {
+        backgroundColor: theme.surfaceMuted,
+        borderColor: focused && !error ? theme.primary : borderColor,
+        borderWidth: focused ? 2 : 1,
+      }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }, style]}
+      {...webFocus}
+    >
+      {icon ? <View style={styles.icon} pointerEvents="none">{icon}</View> : null}
       <TextInput
         {...props}
+        ref={inputRef}
         style={[
           styles.input,
           { color: theme.text },
+          // The web draws its own focus ring around this element; the wrapper
+          // above is the visible focus state instead.
+          { outlineStyle: 'none' } as object,
           locale === 'ta' ? { fontFamily: fontFamily.tamil } : null,
         ]}
+        onFocus={(e) => { setFocused(true); props.onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
         placeholder={placeholder}
         accessibilityLabel={accessibilityLabel}
         placeholderTextColor={placeholderTextColor ?? theme.textSecondary}
+        // Caret and selection take the action hue in both platforms: the
+        // browser's default blue is a colour that exists nowhere in the app.
+        selectionColor={theme.primarySoft}
+        cursorColor={theme.primary}
+        selectionHandleColor={theme.primary}
         multiline={multiline}
       />
       {trailing}
@@ -67,7 +108,7 @@ export default function Input({
 
 const styles = StyleSheet.create({
   wrapper: {
-    height: 48, borderRadius: radius.control, borderWidth: 1,
+    minHeight: 48, borderRadius: radius.control, borderWidth: 1,
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: spacing[3], gap: spacing[2],
   },

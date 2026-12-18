@@ -21,6 +21,7 @@ import Button from '@/components/Button';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import { IconButton, Meta, Screen } from '@/components/ui';
 import { api } from '@/lib/client';
 import { sendChatMessage } from '@/lib/endpoints';
@@ -348,7 +349,7 @@ export default function ChatScreen() {
           );
         }}
         ListEmptyComponent={
-          busy ? null : <EmptyState icon="sparkles" title={t('ai.emptyChatHint')} body={t('ai.emptyChatBody')} />
+          busy ? null : <EmptyState image={Illustrations.aiChatEmpty} title={t('ai.emptyChatHint')} body={t('ai.emptyChatBody')} />
         }
       />
 

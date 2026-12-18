@@ -5,6 +5,10 @@
 import { SignJWT, importPKCS8 } from 'jose';
 import { randomUUID, generateKeyPairSync, createPublicKey } from 'crypto';
 import { createServer } from 'http';
+import type { ChildProcess } from 'child_process';
+
+// The spawned local-stack process, killed in stopLocalStack()/signal handlers.
+let localStackProcess: ChildProcess | undefined;
 
 // Honours LOCAL_STACK_PORT so parallel stacks don't fight over 8787
 // (scripts/local-stack.ts documents the env).
@@ -235,16 +239,25 @@ async function main() {
   }
   console.log('\n✅ All E2E tests passed');
   stopLocalStack();
+  // Explicit exit: even with the server closed, the spawned child's stdio
+  // pipes can hold the loop open. Exit code 0 is the pass result.
+  process.exit(0);
 }
 
 function stopLocalStack() {
-  if (!localStackProcess?.pid) return;
-  try {
-    if (process.platform !== 'win32') process.kill(-localStackProcess.pid, 'SIGTERM');
-    else localStackProcess.kill('SIGTERM');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  if (localStackProcess?.pid) {
+    try {
+      if (process.platform !== 'win32') process.kill(-localStackProcess.pid, 'SIGTERM');
+      else localStackProcess.kill('SIGTERM');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    }
   }
+  // An open JWKS server (and the child's stdio pipes) keeps the event loop
+  // alive forever, so the runner used to hang after "All E2E tests passed"
+  // until an external timeout killed it. Close the server, then exit.
+  jwksServer?.close();
+  jwksServer = null;
 }
 
 process.on('exit', () => {

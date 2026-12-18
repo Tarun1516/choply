@@ -8,11 +8,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Pressable, ActivityIndicator, ScrollView, Linking, Alert } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
 import { listPlans, createRazorpaySubscription, type PlanView } from '@/lib/endpoints';
+import { planPriceLabel } from '@/lib/planPrice';
 import { purchasePlan, purchasesConfigured } from '@/lib/purchases';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import AppText from '@/components/AppText';
+import SheetClose from '@/components/SheetClose';
 
 /** Tier display names reuse billing.* keys (product names stay consistent
  *  across locales without new strings). */
@@ -88,13 +90,27 @@ export default function PaywallSheet({
         // next launch. Amounts above UPI AutoPay's ₹15,000 per-debit cap
         // (team yearly) must be authorised with a card on the same page.
         const url = sub.paymentUrl;
-        if (url) await Linking.openURL(url);
-        else Alert.alert(t('common.saved'), sub.subscriptionId);
+        if (!url) {
+          // A created subscription with no hosted page is a server/config
+          // problem (Razorpay keys present but the response had no short_url).
+          // Saying "saved" here would claim a purchase the cook never made.
+          Alert.alert(t('paywall.noPaymentPageTitle'), t('paywall.noPaymentPageBody'));
+          return;
+        }
+        await Linking.openURL(url);
         track(ANALYTICS_EVENTS.planPurchased, { plan: plan.id, term, rail: 'razorpay' });
         onClose();
       } catch (e) {
+        // The most common failure is that payment keys are not configured on
+        // the API (Razorpay answers 502 PROVIDER_ERROR). A bare "Razorpay not
+        // configured" reads like a bug in the app, so name the cause and what
+        // to do instead of dead-ending the upgrade button.
         const message = e instanceof Error ? e.message : t('errors.unknown');
-        Alert.alert(t('common.error'), message);
+        if (/razorpay|payment|provider/i.test(message) && /not configured|provider error|502/i.test(message)) {
+          Alert.alert(t('paywall.paymentsUnavailableTitle'), t('paywall.paymentsUnavailableBody'));
+        } else {
+          Alert.alert(t('common.error'), message);
+        }
       } finally {
         setPurchasing(null);
       }
@@ -113,7 +129,10 @@ export default function PaywallSheet({
             backgroundColor: theme.bg, padding: 20, gap: 16,
           }}
         >
-          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+            <AppText style={{ ...typeScale.title, color: theme.text, flex: 1 }}>{t('paywall.capHit', { limit: '', feature: '' })}</AppText>
+            <SheetClose onClose={onClose} />
+          </View>
           <AppText style={{ color: theme.textSecondary }}>{t('paywall.features')}</AppText>
 
           <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceMuted, borderRadius: 10, padding: 4 }}>
@@ -135,21 +154,25 @@ export default function PaywallSheet({
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                     <AppText style={{ ...typeScale.titleMedium, color: theme.text }}>{planTitle(p.id)}</AppText>
                     <AppText style={{ ...typeScale.titleMedium, color: theme.primaryText }}>
-                      {p[term as 'monthlyInr' | 'yearlyInr'] === -1 ? t('common.unknown') : `₹${p[term as 'monthlyInr' | 'yearlyInr']}${term === 'monthly' ? t('billing.perMonth') : t('billing.perYear')}`}
+                      {planPriceLabel(p, term, {
+                        custom: t('common.unknown'),
+                        perMonth: t('billing.perMonth'),
+                        perYear: t('billing.perYear'),
+                      })}
                     </AppText>
                   </View>
                   <AppText style={{ color: theme.textSecondary, marginTop: 4 }}>
-                    {p.features.slice(0, 3).join(' · ').replaceAll(/([A-Z])|PerMonth|PerDay|Max/g, '')}
+                    {t('paywall.features')}
                   </AppText>
                   <Pressable
                     onPress={() => void choose(p)}
                     disabled={purchasing !== null}
-                    style={{ marginTop: 12, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: p.id === 'ai_pro_plus' ? theme.primary : theme.ai }}
+                    style={{ marginTop: 12, padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary }}
                   >
                     {purchasing === p.id ? (
                       <ActivityIndicator color={theme.onPrimary} />
                     ) : (
-                      <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</AppText>
+                      <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('paywall.upgradeTo', { plan: planTitle(p.id) })}</AppText>
                     )}
                   </Pressable>
                 </View>

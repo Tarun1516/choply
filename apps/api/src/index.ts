@@ -34,6 +34,11 @@ import { inboxRoutes } from './routes/inbox';
 import { memoryRoutes } from './routes/memory';
 import { communityRoutes } from './routes/community';
 import { communitySpaceRoutes } from './routes/communitySpaces';
+import { e2eRoutes } from './routes/e2e';
+import { moderationRoutes } from './routes/moderation';
+import { subscriptionRoutes } from './routes/subscriptions';
+import { learningRoutes } from './routes/learning';
+import { linkPreviewRoutes } from './routes/linkPreview';
 import { ondcRoutes } from './routes/ondc';
 import { samlRoutes } from './routes/saml';
 import { scimRoutes } from './routes/scim';
@@ -211,6 +216,21 @@ api.route('/', communityRoutes);
 // Community spaces (Discord/Slack-shaped): communities, groups and DMs.
 // Mounted before the generic root mount so its explicit paths are unambiguous.
 api.route('/', communitySpaceRoutes);
+// Community E2E key exchange (device public keys + sealed conversation keys).
+api.route('/', e2eRoutes);
+// Moderation queue, sanctions, rules and audit (Phase 4).
+api.route('/moderation', moderationRoutes);
+// Creator subscriptions: paid channels, checkout and the creator dashboard.
+api.route('/', subscriptionRoutes);
+// Learning layer (Phase 6): courses, lessons, progress, events, leaderboard,
+// member directory. Its literal paths (/courses, /lessons, /events) sit under
+// the same root mount as community, so they are declared before any generic
+// `/:id` family would swallow them.
+api.route('/', learningRoutes);
+// Link previews for E2E messages: the device sends only the URL it found in
+// text it decrypted; the server fetches public OG metadata through the SSRF
+// guards and never sees the message.
+api.route('/', linkPreviewRoutes);
 api.route('/billing', billingRoutes);
 api.route('/usage', usageRoutes);
 api.route('/audit', auditRoutes);
@@ -237,11 +257,27 @@ const PG_UNIQUE_VIOLATION = '23505';
 const PG_FK_VIOLATION = '23503';
 const PG_CHECK_VIOLATION = '23514';
 const PG_NOT_NULL_VIOLATION = '23502';
+/** A business-rule refusal raised by a definer function (e.g. "nothing
+ *  pending to pay out"): the request was well-formed, the state says no. */
+const PG_RAISE_EXCEPTION = 'P0001';
+
+/** Drizzle wraps driver errors (DrizzleQueryError) with the PostgresError as
+ *  `cause`; the SQLSTATE we branch on lives there, not on the wrapper. */
+function pgError(error: unknown): { code?: unknown; constraint?: unknown; message?: unknown } {
+  const seen = new Set<unknown>();
+  let cur: any = error;
+  while (cur && typeof cur === 'object' && !seen.has(cur)) {
+    seen.add(cur);
+    if (typeof cur.code === 'string') return cur;
+    cur = cur.cause;
+  }
+  return (error ?? {}) as { code?: unknown; constraint?: unknown; message?: unknown };
+}
 
 app.onError((error, c) => {
   if (error instanceof ApiError) return sendError(c, error);
 
-  const pg = error as { code?: unknown; constraint?: unknown };
+  const pg = pgError(error);
   if (typeof pg.code === 'string') {
     switch (pg.code) {
       case PG_UNIQUE_VIOLATION:
@@ -254,12 +290,24 @@ app.onError((error, c) => {
       case PG_NOT_NULL_VIOLATION:
         console.error('PG constraint violation', String(pg.constraint), error);
         return sendError(c, err.validation('Request failed a database constraint'));
+      case PG_RAISE_EXCEPTION:
+        // The definer's own message is safe business text, not a driver dump.
+        return sendError(c, err.conflict(String(pg.message ?? 'Request conflicts with the current state')));
       default:
         break;
     }
   }
 
   console.error('Unhandled error', error);
+  // Unhandled = a real defect, so it also goes to Sentry when a DSN is set,
+  // tagged with the request id the client saw in the error envelope.
+  const requestId = (c.get('requestId') as string | undefined) ?? undefined;
+  void (async () => {
+    const { initServerSentry, captureServerError, flushServerSentry } = await import('./lib/sentry');
+    await initServerSentry(c.env);
+    captureServerError(error, { requestId, code: 'INTERNAL', route: `${c.req.method} ${c.req.path}` });
+    await flushServerSentry();
+  })().catch(() => undefined);
   return sendError(c, new ApiError('INTERNAL', 'Internal error'));
 });
 

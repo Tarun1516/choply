@@ -1,7 +1,9 @@
 // Welcome: sign-in/sign-up entry when signed out.
-// Logo-free by design: the surface leads with the product name and a one-line
-// promise, then the two auth actions. Safe-area padded, width-capped column.
-import { View, ScrollView } from 'react-native';
+// The first screen a cook sees leads with the app's own mark, then the
+// product name and a one-line promise, then the two auth actions. It used to
+// open with an illustration; the logo is what the brand is, and the
+// illustration belongs to empty states inside the app, not to the front door.
+import { View, ScrollView, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/lib/i18n';
@@ -9,6 +11,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
+import { AppIcon } from '@/lib/illustrations';
 
 const MAX_CONTENT_WIDTH = 420;
 
@@ -30,9 +33,13 @@ export default function WelcomeScreen() {
       }}
     >
       <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignItems: 'center', gap: 16 }}>
-        <View style={{ width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <AppText style={[typeScale.title, { color: theme.primaryText }]}>C</AppText>
-        </View>
+        <Image
+          source={AppIcon.icon}
+          style={{ width: 112, height: 112, borderRadius: 28 }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+          accessibilityLabel={t('common.appName')}
+        />
         <AppText style={[typeScale.display, { color: theme.text, textAlign: 'center' }]}>
           {t('auth.welcomeTitle')}
         </AppText>

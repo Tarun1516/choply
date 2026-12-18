@@ -16,6 +16,7 @@ import { typeScale } from '@/lib/theme/type';
 import { listInbox, markInboxRead, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import { inboxAction, isActionable, inboxLabelKey, actionTargetId } from '@/lib/inboxKinds';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import AppText from '@/components/AppText';
@@ -101,7 +102,7 @@ export default function InboxScreen() {
         </View>
       }
       ListEmptyComponent={
-        loading ? null : <EmptyState icon="check-circle" title={t('inbox.allCaughtUp')} />
+        loading ? null : <EmptyState image={Illustrations.workspaces} title={t('inbox.allCaughtUp')} />
       }
       renderItem={({ item }) => {
         const unread = !item.readAt;

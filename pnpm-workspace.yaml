@@ -1,3 +1,49 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# pnpm 12 reads these from here, not from package.json's "pnpm" field.
+overrides:
+  "@opentelemetry/core": "^2.8.0"
+  sharp: "^0.35.6"
+  undici: "^7.30.3"
+  vitest: "^5.1.2"
+  vite: "^8.4.1"
+  tinypool: "^2.2.0"
+  ws: "^8.23.1"
+  cross-spawn: "^7.1.0"
+  shell-quote: "^1.11.0"
+  "@xmldom/xmldom": "^0.9.12"
+  zod: "^4.6.7"
+  "brace-expansion@<2.1.7": "2.1.7"
+  "brace-expansion@>=3.0.0 <3.0.9": "3.0.9"
+  "brace-expansion@>=5.0.0 <5.0.12": "5.0.12"
+  compression: "^1.8.2"
+  decode-uri-component: "^0.5.1"
+  engine.io: "^6.6.12"
+  image-size: "^2.0.3"
+  js-yaml: "^4.3.2"
+  nanoid: "^3.3.18"
+  node-forge: "^1.4.4"
+  source-map-js: "^1.2.2"
+  systeminformation: "^5.33.16"
+
+patchedDependencies:
+  xml-crypto@6.4.0: patches/xml-crypto@6.4.0.patch
+
+# pnpm 12 refuses to run dependency build scripts unless they are approved.
+# These are all real native/postinstall builds in this project's tree
+# (esbuild binaries, workerd, the local-stack Postgres, libsodium, ...).
+allowBuilds:
+  "@clerk/shared": true
+  "@embedded-postgres/linux-x64": true
+  "@sentry/cli": true
+  "@trigger.dev/sdk": true
+  browser-tabs-lock: true
+  bufferutil: true
+  core-js: true
+  esbuild: true
+  msgpackr-extract: true
+  react-native-libsodium: true
+  utf-8-validate: true
+  workerd: true

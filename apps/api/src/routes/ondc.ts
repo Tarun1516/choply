@@ -29,14 +29,37 @@ async function enqueueFanout(workspaceId: string, event: string, payload: Record
 
 export const ondcRoutes = new Hono<{ Bindings: Env }>();
 
+/** HMAC-SHA256 hex over the raw body, via WebCrypto. */
+async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Constant-time compare of two hex strings (no early exit on mismatch). */
+function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 ondcRoutes.post('/ondc', async (c) => {
   const raw = await c.req.text();
   const sig = c.req.header('X-ONDC-Signature') ?? c.req.header('Authorization') ?? '';
-  const expected = process.env.ONDC_WEBHOOK_SECRET;
+  // Runtime secrets arrive on c.env on Workers; process.env is empty there,
+  // which made this endpoint NACK every call in production.
+  const expected = c.env.ONDC_WEBHOOK_SECRET;
   if (!expected) {
     return c.json({ ack: { status: 'NACK' } }, 400);
   }
-  if (!sig.includes(expected)) {
+  // Real MAC over the raw body (constant-time), never substring containment:
+  // the old `sig.includes(expected)` passed for any header carrying the secret
+  // as text and never verified the payload at all.
+  const hex = sig.match(/([0-9a-f]{64})\s*$/i)?.[1]?.toLowerCase() ?? '';
+  const bodyOk = hex ? await hmacSha256Hex(expected, raw).then((want) => constantTimeEqualHex(want, hex)) : false;
+  if (!bodyOk) {
     return c.json({ ack: { status: 'NACK' } }, 401);
   }
   let body: Record<string, unknown> = {};

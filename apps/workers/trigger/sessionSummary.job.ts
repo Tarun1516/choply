@@ -18,7 +18,7 @@ export const sessionSummary = task({
     if (!session) throw new Error(`session ${payload.sessionId} not found`);
 
     const [recipe] = await d
-      .select({ title: recipes.title, servings: recipes.servings })
+      .select({ title: recipes.title, servings: recipes.servings, ownerId: recipes.ownerId, workspaceId: recipes.workspaceId })
       .from(recipes)
       .where(eq(recipes.id, session.recipeId));
 
@@ -122,7 +122,15 @@ export const sessionSummary = task({
       await tasks.trigger('memory-embed', { memoryId: memory.id });
     }
 
-    if (session.endedAt) {
+    // The worker runs as service role (no RLS backstop), so the recipe must be
+    // proven to belong to the session owner (or their workspace) before its
+    // counters are touched: a stale/injected recipeId must not mutate another
+    // tenant's recipe.
+    const ownsRecipe =
+      recipe != null &&
+      (recipe.ownerId === session.ownerId ||
+        (session.workspaceId != null && recipe.workspaceId === session.workspaceId));
+    if (session.endedAt && ownsRecipe) {
       const cookedAt = session.endedAt;
       await d
         .update(recipes)

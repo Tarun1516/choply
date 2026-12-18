@@ -80,6 +80,15 @@ describe('keyword pre-filter + thresholds (pure)', () => {
     expect(MODERATION_HIDE_THRESHOLD).toBeGreaterThanOrEqual(0.8);
     expect(MODERATION_FLAG_THRESHOLD).toBeGreaterThanOrEqual(0.6);
   });
+
+  it('an allow never clears a flagged post when the image was not fully submitted', () => {
+    // The model only saw part of the post, so its "clean" verdict is no
+    // evidence at all: a flagged post stays flagged, a hidden one stays hidden.
+    expect(resolveModerationVerdict('flag', { verdict: 'allow', confidence: 0.99, reason: 'x', imagesIncomplete: true })).toBe('flag');
+    expect(resolveModerationVerdict('hide', { verdict: 'allow', confidence: 0.99, reason: 'x', imagesIncomplete: true })).toBe('hide');
+    // With a complete view the allow may clear.
+    expect(resolveModerationVerdict('flag', { verdict: 'allow', confidence: 0.99, reason: 'x', imagesIncomplete: false })).toBe('allow');
+  });
 });
 
 describe('runCommunityModeration with Gemini (mocked fetch)', () => {

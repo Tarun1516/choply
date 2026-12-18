@@ -140,6 +140,10 @@ export class ApiClientError extends Error {
   get isEntitlement() {
     return this.code === ERROR_CODES.ENTITLEMENT_LIMIT;
   }
+  /** The paid-channel gate: this content needs a creator subscription. */
+  get isSubscriptionRequired() {
+    return this.code === ERROR_CODES.ENTITLEMENT_PLAN_REQUIRED;
+  }
   get isRateLimited() {
     return this.code === ERROR_CODES.RATE_LIMITED;
   }

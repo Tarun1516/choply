@@ -54,6 +54,8 @@ export interface ModerationClassification {
   verdict: ModerationVerdict;
   confidence: number;
   reason: string;
+  /** True when at least one attached image could not be submitted whole. */
+  imagesIncomplete?: boolean;
 }
 
 /** Keyword pre-filter — cheap deterministic first pass, also the fallback. */
@@ -69,6 +71,11 @@ export function keywordVerdictForText(body: string | null): { verdict: Moderatio
  * Merge the keyword pre-filter with the Gemini verdict using confidence
  * thresholds: a high-confidence model verdict wins, otherwise the keyword
  * verdict stands (human review stays in the loop on uncertainty).
+ *
+ * An `allow` can never LOWER the outcome when the model did not see the whole
+ * post (truncated/missing image): the best it may do is leave the keyword
+ * verdict as-is, so a hidden-by-keyword or flagged post is never cleared on
+ * partial evidence.
  */
 export function resolveModerationVerdict(
   keyword: ModerationVerdict,
@@ -76,7 +83,10 @@ export function resolveModerationVerdict(
 ): ModerationVerdict {
   if (gemini.verdict === 'hide' && gemini.confidence >= MODERATION_HIDE_THRESHOLD) return 'hide';
   if (gemini.verdict === 'flag' && gemini.confidence >= MODERATION_FLAG_THRESHOLD) return 'flag';
-  if (gemini.verdict === 'allow' && gemini.confidence >= MODERATION_ALLOW_THRESHOLD) return 'allow';
+  if (gemini.verdict === 'allow' && gemini.confidence >= MODERATION_ALLOW_THRESHOLD) {
+    if (gemini.imagesIncomplete) return keyword === 'hide' ? 'hide' : 'flag';
+    return 'allow';
+  }
   return keyword;
 }
 
@@ -96,7 +106,23 @@ export async function classifyPostWithGemini(
   const model = getModerationModel();
   const media = post.mediaUrls ?? [];
   const httpMedia = media.filter((u) => !u.startsWith('data:')).slice(0, 4);
-  const dataUrlMedia = media.find((u) => u.startsWith('data:image/'));
+  // Cap by ENCODED size BEFORE slicing so the base64 stays valid: a slice cut
+  // mid-stream makes Gemini reject the whole request (or judge half an image),
+  // and the resulting fallback could clear a post the model never saw.
+  const MAX_INLINE_BASE64 = 4_000_000; // ~3 MB of image bytes
+  let imagesIncomplete = media.some((u) => u.startsWith('data:') && !u.startsWith('data:image/'));
+  const inlineImages: Array<{ mimeType: string; data: string }> = [];
+  for (const u of media.filter((m) => m.startsWith('data:image/'))) {
+    const m = u.match(/^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i);
+    if (!m) { imagesIncomplete = true; continue; }
+    const data = m[2]!.replace(/\s+/g, '');
+    // Whole image only: drop (and mark incomplete) rather than truncate.
+    if (inlineImages.reduce((n, x) => n + x.data.length, 0) + data.length > MAX_INLINE_BASE64) {
+      imagesIncomplete = true;
+      continue;
+    }
+    inlineImages.push({ mimeType: m[1]!, data });
+  }
 
   const parts: Array<Record<string, unknown>> = [
     {
@@ -110,10 +136,7 @@ export async function classifyPostWithGemini(
         (httpMedia.length > 0 ? `attached images (urls, vision-hint): ${httpMedia.join(', ')}\n` : 'attached images: none\n'),
     },
   ];
-  if (dataUrlMedia) {
-    const m = dataUrlMedia.match(/^data:(image\/[a-z+]+);base64,(.+)$/is);
-    if (m) parts.push({ inlineData: { mimeType: m[1], data: m[2]!.slice(0, 4_000_000) } });
-  }
+  for (const img of inlineImages) parts.push({ inlineData: img });
 
   const res = await http(`${MODERATION_API_BASE}/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
@@ -144,6 +167,7 @@ export async function classifyPostWithGemini(
     verdict: p.verdict,
     confidence: Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0,
     reason: String(p.reason ?? '').slice(0, 200),
+    imagesIncomplete,
   };
 }
 

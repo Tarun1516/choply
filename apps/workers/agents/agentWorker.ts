@@ -24,6 +24,7 @@ import { startAudioBridge, type AudioBridge } from './audioBridge';
 import { maybeEnqueueVisionDiff, resetVisionTicker } from './visionTicker';
 import { startNudgeWatcher, resetNudgeWatcher } from './nudgeWatcher';
 import { routeModel } from '@choply/ai';
+import { initWorkerSentry, captureWorkerError } from '../src/lib/sentry';
 import { eq, inArray } from 'drizzle-orm';
 
 interface ActiveSupervision {
@@ -252,7 +253,10 @@ async function superviseSession(sessionId: string): Promise<void> {
       ].filter(Boolean).join('\n');
       if (!conversation) return s.compressedState;
       try {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent', {
+        // docs/09 §1: model ids are config-driven. This pass is the
+        // 'summarize' task (session compression); a hardcoded id here would
+        // silently ignore a deprecation or price change routed elsewhere.
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${routeModel('summarize')}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
@@ -395,6 +399,9 @@ async function superviseSession(sessionId: string): Promise<void> {
   supervised.set(sessionId, { supervisor, startedAt: Date.now(), bridge, audioBridge, audio: audioPublisher, stopNudges });
 }
 
+/** Re-exported for the supervisor audit probe and tests: supervise one session. */
+export const superviseSessionForAudit = superviseSession;
+
 /** Poll for newly-active sessions and reap ended ones (light-touch registry). */
 async function tick(): Promise<void> {
   try {
@@ -407,6 +414,9 @@ async function tick(): Promise<void> {
     for (const { id } of active) await superviseSession(id);
   } catch (e) {
     console.warn('[supervisor] poll failed:', e instanceof Error ? e.message : e);
+    // A failed poll is either a DB outage or a supervisor bug; report it with
+    // the error message as context. No-op without SENTRY_DSN.
+    void initWorkerSentry().then(() => captureWorkerError(e, { task: 'agents:poll' }));
   }
 }
 

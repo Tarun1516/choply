@@ -16,12 +16,15 @@ import { useDisplayFont } from '@/lib/theme/useDisplayFont';
 import { isAuthViewActive } from '@/lib/auth-view-state';
 import { I18nProvider, useAppLanguage, hydrateStoredLocale, applyRtlLayout, hasChosenLanguage } from '@/lib/i18n';
 import { getStartupDestination } from '@/lib/startupNavigation';
+import { captureInstallPrompt } from '@/lib/homeAgents';
 import { initAnalytics, setAnalyticsConsent } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
 import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
 import { initSentry, tagRequestId } from '@/lib/sentry';
 import { useIsOffline, onReconnect } from '@/lib/network';
 import AppText from '@/components/AppText';
+import ErrorBoundary from '@/components/ErrorBoundary';
+import WebDocumentStyles from '@/components/WebDocumentStyles';
 import { FloatingDock } from './(tabs)/_layout';
 
 const CLERK_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
@@ -100,6 +103,12 @@ function Shell() {
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
       <StatusBar style="dark" />
+      {/* Themed selection / caret / scrollbar on the web only. */}
+      <WebDocumentStyles />
+      {/* Crash safety: a render-time error in ANY screen used to take the whole
+          app down (white screen, no recovery). The boundary catches it, reports
+          it to Sentry, and shows a retry affordance instead. */}
+      <ErrorBoundary>
       {/* The router subtree is keyed on the active language so EVERY screen,
           including ones that cache or memoize their copy, re-reads t() on the
           first frame after a change. This is what makes the switcher visible
@@ -114,6 +123,12 @@ function Shell() {
         <Stack.Screen name="recipe/share" options={{ headerShown: false }} />
         <Stack.Screen name="imports/index" options={{ headerShown: false }} />
         <Stack.Screen name="agents/index" options={{ headerShown: false }} />
+        {/* Every agent sub-route the hub can open must be declared here:
+            an undeclared dynamic route (/agents/<type>/index) resolved to
+            +not-found, so tapping an available agent said "page doesn't exist". */}
+        <Stack.Screen name="agents/[type]/index" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/kitchen" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/history" options={{ headerShown: false }} />
         <Stack.Screen name="agents/run/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="inbox/index" options={{ headerShown: false }} />
         <Stack.Screen name="memory/index" options={{ headerShown: false }} />
@@ -131,6 +146,7 @@ function Shell() {
         <Stack.Screen name="partner/setup" options={{ headerShown: false }} />
         <Stack.Screen name="partner/session/[id]" options={{ headerShown: false }} />
       </Stack>
+      </ErrorBoundary>
       <OfflineBanner />
       {/* Navigation opens only once setup is done — see showDock above. */}
       {showDock ? <FloatingDock /> : null}
@@ -251,6 +267,13 @@ export default function RootLayout() {
   // starts exactly as before.
   useEffect(() => {
     initSentry();
+  }, []);
+
+  // Keep the browser's PWA install prompt, if it offers one, so "Add to home
+  // screen" can trigger a real install instead of only explaining where the
+  // menu is. No-op off the web.
+  useEffect(() => {
+    captureInstallPrompt();
   }, []);
 
   const inner = (

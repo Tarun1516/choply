@@ -4,7 +4,7 @@
 // Presentation: one plate for the three fields, one rule for the photo step, one
 // filled plate for Save. The avatar preview is the only mark on the screen, so
 // the empty-state letter is ink on paper rather than a coloured disc.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -18,17 +18,20 @@ import Button from '@/components/Button';
 import Card from '@/components/Card';
 import Input from '@/components/Input';
 import ProfileAvatar from '@/components/ProfileAvatar';
+import ProviderGlyph from '@/components/ProviderGlyph';
 import { Meta, Screen } from '@/components/ui';
 import { typeScale } from '@/lib/theme/type';
 import Reveal from '@/lib/motion/Reveal';
 
 /** One read-only account fact. Values are selectable text, because an account
  *  id is the thing people copy when support asks for it. */
-function AccountRow({ label, value, first, mono }: {
+function AccountRow({ label, value, first, mono, glyph }: {
   label: string;
   value: string;
   first?: boolean;
   mono?: boolean;
+  /** Optional brand mark shown before the value (e.g. the Google sign-in). */
+  glyph?: ReactNode;
 }) {
   const theme = useTheme();
   return (
@@ -39,17 +42,20 @@ function AccountRow({ label, value, first, mono }: {
       ]}
     >
       <Meta>{label}</Meta>
-      <AppText
-        selectable
-        numberOfLines={1}
-        style={[
-          typeScale.body,
-          { color: theme.text, flexShrink: 1, textAlign: 'right' },
-          mono && { fontVariant: ['tabular-nums'] },
-        ]}
-      >
-        {value}
-      </AppText>
+      <View style={styles.accountValue}>
+        {glyph}
+        <AppText
+          selectable
+          numberOfLines={1}
+          style={[
+            typeScale.body,
+            { color: theme.text, flexShrink: 1, textAlign: 'right' },
+            mono && { fontVariant: ['tabular-nums'] },
+          ]}
+        >
+          {value}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -73,6 +79,11 @@ export default function ProfileScreen() {
         /* profile fetch already handled by the session */
       }
     })();
+    // Community standing: karma from received votes. Best-effort, like the
+    // rest of this block; a failure just leaves the rows out.
+    void import('@/lib/endpoints').then((m) => m.getKarma())
+      .then((k) => setKarma(k))
+      .catch(() => undefined);
   }, [user]);
 
   // Pick a photo from the library and upload it (POST /me/avatar → R2).
@@ -115,6 +126,10 @@ export default function ProfileScreen() {
     }
   };
 
+  // Community standing (karma from votes received), shown with the account
+  // facts. Null until the fetch lands, so the rows simply appear.
+  const [karma, setKarma] = useState<{ karma: number; upvotes: number; downvotes: number } | null>(null);
+
   // "Member since Mar 2025" from Clerk's createdAt; the raw ISO date is not
   // something to show a cook.
   const memberSinceLabel = user?.memberSince
@@ -153,8 +168,18 @@ export default function ProfileScreen() {
             <Meta>{t('settings.accountDetailsHint')}</Meta>
           </View>
           <AccountRow label={t('settings.accountEmail')} value={user?.email ?? t('settings.notSignedIn')} first />
-          <AccountRow label={t('settings.accountProvider')} value={user?.provider ?? t('settings.notSignedIn')} />
+          <AccountRow
+            label={t('settings.accountProvider')}
+            value={user?.provider ?? t('settings.notSignedIn')}
+            glyph={user?.provider ? <ProviderGlyph provider={user.provider} size={18} /> : null}
+          />
           <AccountRow label={t('settings.accountMemberSince')} value={memberSinceLabel} />
+          {karma ? (
+            <AccountRow
+              label={t('settings.communityKarma')}
+              value={`${karma.karma >= 0 ? '+' : ''}${karma.karma} · ${karma.upvotes}▲ ${karma.downvotes}▼`}
+            />
+          ) : null}
           {user?.username ? <AccountRow label={t('settings.accountUsername')} value={user.username} /> : null}
           {user?.id ? <AccountRow label={t('settings.accountUserId')} value={user.id} mono /> : null}
         </Card>
@@ -220,6 +245,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
   },
+  accountValue: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   headerCopy: { flex: 1, gap: spacing[1] },
   identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexWrap: 'wrap' },

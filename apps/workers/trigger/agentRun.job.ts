@@ -27,6 +27,7 @@ import {
   shoppingCartItems,
   substitutions,
   teamTasks,
+  workspaceMembers,
 } from '@choply/db';
 import { LIMITS } from '@choply/shared';
 import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
@@ -164,6 +165,13 @@ export async function execTeamWrite(
     const kind = typeof args.kind === 'string' && ['prep', 'restock', 'cleanup', 'other'].includes(args.kind) ? args.kind : 'prep';
     const priority = typeof args.priority === 'string' && ['low', 'normal', 'high'].includes(args.priority) ? args.priority : 'normal';
     if (!assignee || !label) return { detail: 'rejected: missing args', observation: 'team.assignTask needs assigneeId + label.' };
+    // The worker runs as service role (no RLS backstop), so the assignee is
+    // re-validated here: a model-chosen id must be a member of THIS workspace.
+    const [member] = await d
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, run.workspaceId), eq(workspaceMembers.userId, assignee)));
+    if (!member) return { detail: 'rejected: assignee not in workspace', observation: 'That user is not a member of this workspace.' };
     const dueAt = typeof args.dueAt === 'string' ? new Date(args.dueAt) : null;
     await d.insert(teamTasks).values({
       workspaceId: run.workspaceId,
@@ -182,6 +190,14 @@ export async function execTeamWrite(
     const pid = typeof args.pantryItemId === 'string' ? args.pantryItemId : '';
     const qty = Number(args.quantity) || 0;
     if (!pid || qty <= 0) return { detail: 'rejected: missing args', observation: 'team.logWastage needs pantryItemId + positive quantity.' };
+    // Service role has no RLS backstop: the pantry item must belong to the run
+    // owner or the run's workspace, never to a stranger named by the model.
+    const [item] = await d
+      .select({ id: pantryItems.id, ownerId: pantryItems.ownerId, workspaceId: pantryItems.workspaceId })
+      .from(pantryItems)
+      .where(eq(pantryItems.id, pid));
+    const owned = item && (item.ownerId === run.ownerId || (run.workspaceId != null && item.workspaceId === run.workspaceId));
+    if (!owned) return { detail: 'rejected: pantry item not found', observation: 'No such pantry item for this user.' };
     await d.insert(pantryTransactions).values({
       pantryItemId: pid as never,
       delta: -Math.abs(qty) as never,
@@ -197,7 +213,13 @@ export const agentRun = task({
   id: 'agent-run',
   machine: 'small-1x',
   retry: { maxAttempts: 2, minTimeoutInMs: 5_000, factor: 2 },
-  run: async (payload: { runId: string }) => {
+  run: runAgent,
+});
+
+/** The run itself, exported so a host without Trigger.dev (the local stack)
+ *  can execute a queued run in-process instead of leaving it queued forever.
+ *  `agentRun` above is the deployed scheduler; this is the same work. */
+export async function runAgent(payload: { runId: string }) {
     const d = db();
     const [run] = await d.select().from(agentRuns).where(eq(agentRuns.id, payload.runId));
     if (!run) throw new Error(`run ${payload.runId} not found`);
@@ -847,14 +869,19 @@ export const agentRun = task({
 
       // Meter the run against the caller's plan cap (PRD §9.4) — jsonb_set
       // increments just this agent's key, leaving sibling counters intact.
+      //
+      // Every use of `type` is cast to text: jsonb_build_object is variadic
+      // "any", so an untyped parameter there has no inferable type and
+      // Postgres rejects the whole statement ("could not determine data type
+      // of parameter $2") AFTER the run has already done its model work.
       await d.execute(sql`
         insert into usage_counters (user_id, period_kind, period_start, agent_runs)
-        values (${run.ownerId}::uuid, 'monthly', date_trunc('month', now()), jsonb_build_object(${type}, 1))
+        values (${run.ownerId}::uuid, 'monthly', date_trunc('month', now()), jsonb_build_object(${type}::text, 1))
         on conflict (user_id, period_start, period_kind) do update set
           agent_runs = jsonb_set(
             usage_counters.agent_runs,
-            array[${type}],
-            to_jsonb(coalesce((usage_counters.agent_runs ->> ${type})::int, 0) + 1)
+            array[${type}::text],
+            to_jsonb(coalesce((usage_counters.agent_runs ->> ${type}::text)::int, 0) + 1)
           )
       `);
 
@@ -878,5 +905,4 @@ export const agentRun = task({
         .where(eq(agentRuns.id, run.id));
       throw e;
     }
-  },
-});
+}

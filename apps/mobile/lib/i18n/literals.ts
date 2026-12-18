@@ -46,6 +46,7 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Close booking sheet': 'முன்பதிவு தாளை மூடு',
   Connected: 'இணைக்கப்பட்டது',
   'Connected apps': 'இணைக்கப்பட்ட செயலிகள்',
+  'Linked apps': 'இணைக்கப்பட்ட செயலிகள்',
   'Could not load': 'ஏற்ற முடியவில்லை',
   Description: 'விவரம்',
   Draft: 'வரைவு',

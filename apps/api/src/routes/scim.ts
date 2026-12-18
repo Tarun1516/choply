@@ -46,6 +46,7 @@ import { validate } from '../middleware/validate';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
+import { getPrivilegedDb } from '../db';
 
 export const scimRoutes = new Hono<{ Bindings: Env }>();
 
@@ -103,6 +104,12 @@ scimRoutes.use('*', async (c, next) => {
     throw err.forbidden('SCIM token is scoped to a different workspace');
   }
   c.set('scimWorkspaceId', workspaceId);
+  // SCIM lists tenant members with their emails, so this request runs on the
+  // SEPARATE privileged connection (DATABASE_URL_PRIVILEGED) instead of the
+  // ordinary one. It is a distinct credential, not a role switch the ordinary
+  // session could perform (see db.ts getPrivilegedDb).
+  const privileged = getPrivilegedDb(c.env);
+  if (privileged) c.set('db', privileged);
   await next();
 });
 
@@ -383,7 +390,15 @@ scimRoutes.patch('/v2/Users/:id', validate(scimPatchSchema), async (c) => {
         : `${parts[0] ?? ''} ${op.value}`.trim();
     }
   }
-  if (email) await db.update(s.profiles).set({ email }).where(eq(s.profiles.id, id));
+  // userName is the IdP's login identifier for this tenant, but profiles.email
+  // is the GLOBAL identity that invite acceptance and account deletion compare
+  // against. A tenant-scoped SCIM token must not rewrite it: doing so lets one
+  // workspace's IdP redirect another user's invites or disrupt their account
+  // deletion. The tenant sees the IdP value in its SCIM response only; the
+  // global profile email is left untouched.
+  if (email) {
+    console.warn('[scim] userName change ignored (tenant token cannot rewrite the global login email)', { userId: id });
+  }
   if (displayName) await db.update(s.profiles).set({ displayName }).where(eq(s.profiles.id, id));
   if (role) {
     await db.update(s.workspaceMembers).set({ roleKey: role }).where(
@@ -401,7 +416,7 @@ scimRoutes.patch('/v2/Users/:id', validate(scimPatchSchema), async (c) => {
   return c.json(
     toScimUser({
       id: p.id,
-      email: p.email ?? email ?? '',
+      email: p.email ?? '',
       displayName: p.displayName ?? displayName,
       role: role ?? currentRole,
       active: active ?? true,

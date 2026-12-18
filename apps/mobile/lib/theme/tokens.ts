@@ -118,6 +118,10 @@ export const light = {
   primaryPressed: hue.emberDeep,
   primarySoft: hue.emberSoft,
   onPrimary: ramp.n0,
+  // The label on ANY filled plate (ember, ink, teal, error), in either theme.
+  // A filled surface is dark enough that white is the one colour that holds
+  // on all of them; per-plate `on*` tokens only agree by coincidence.
+  onFilled: '#FFFFFF',
   // 6.26:1 on the page wash, where the raw ember measures 4.4 — under the AA
   // floor for the 13pt labels it is used for (section actions, links).
   primaryText: hue.emberDeep,
@@ -185,6 +189,8 @@ export const dark = {
   primaryPressed: hue.emberDeep,
   primarySoft: 'rgba(219, 26, 26, 0.18)',
   onPrimary: ramp.n0,
+  // White on every filled plate, same as light: the plates stay dark.
+  onFilled: '#FFFFFF',
   primaryText: hue.emberLight,
 
   secondary: hue.sage,

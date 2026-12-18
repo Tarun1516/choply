@@ -6,7 +6,7 @@
 // and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState } from 'react-native';
+import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   fetchPartnerSession,
@@ -39,6 +39,7 @@ import SubtitleOverlay from '@/components/SubtitleOverlay';
 import SessionCostHud from '@/components/SessionCostHud';
 import TimerPill from '@/components/TimerPill';
 import TaskListItem from '@/components/TaskListItem';
+import { Illustrations } from '@/lib/illustrations';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import NotificationToast, { type NotificationToastTone } from '@/components/NotificationToast';
 import SyncedRecipeVideo from '@/components/SyncedRecipeVideo';
@@ -1134,6 +1135,17 @@ export default function PartnerSessionScreen() {
             </View>
 
             <AppText variant="titleMedium">{t('partner.sessionTasks')}</AppText>
+            {/* The illustration is for an EMPTY list. It used to render when
+                tasks existed, so a session with a checklist showed the empty
+                art and a session with none showed nothing. */}
+            {tasks.length === 0 ? (
+              <Image
+                source={Illustrations.liveChecklist}
+                style={styles.taskArt}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+            ) : null}
           </View>
         }
         ListEmptyComponent={<AppText style={{ color: theme.textSecondary }}>{t('partner.noTasksYet')}</AppText>}
@@ -1229,7 +1241,7 @@ export default function PartnerSessionScreen() {
                 opacity: ending ? 0.7 : 1,
               }}
             >
-              {ending ? <ActivityIndicator color={theme.onInverseSurface} /> : <AppText style={{ color: theme.onInverseSurface, ...typeScale.titleMedium }}>{t('partner.endRecipe')}</AppText>}
+              {ending ? <ActivityIndicator color={theme.onFilled} /> : <AppText style={{ color: theme.onFilled, ...typeScale.titleMedium }}>{t('partner.endRecipe')}</AppText>}
             </Pressable>
           </View>
         }
@@ -1277,6 +1289,12 @@ export default function PartnerSessionScreen() {
             <AppText variant="title">{t('partner.summary')}</AppText>
             {summaryCard ? (
               <>
+                <Image
+                  source={Illustrations.cookComplete}
+                  style={styles.summaryArt}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                />
                 <AppText style={{ color: theme.text, ...typeScale.titleMedium }}>
                   {summaryCard.cookedTitle ?? t('memory.cookedDish')}
                 </AppText>
@@ -1496,6 +1514,9 @@ function ActionChip({
 // the forced-dark kitchen stage and the light stage both read correctly.
 const styles = StyleSheet.create({
   stateScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing[4], padding: spacing[6] },
+  // Transparent-line-art slots: contained, never cropped, on both themes.
+  taskArt: { width: '100%', height: 140 },
+  summaryArt: { width: '100%', height: 160 },
   stateCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
     padding: spacing[4], borderRadius: radius.card, borderWidth: 1,

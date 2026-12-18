@@ -29,7 +29,7 @@ import { LoadError, LoadingLine } from '@/components/LoadError';
 import Toggle from '@/components/Toggle';
 import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import {
-  listRecipes, startPartnerSession, fetchMinutesBalance,
+  listRecipes, startPartnerSession, fetchMinutesBalance, fetchRecipe,
   type RecipeSummary,
 } from '@/lib/endpoints';
 import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
@@ -42,6 +42,8 @@ import { haptics } from '@/lib/haptics';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { t } from '@/lib/i18n';
+import { isVaultEncrypted, readVaultRecipe } from '@/lib/vaultRead';
+import { Illustrations } from '@/lib/illustrations';
 
 /** The language list for the partner voice, in the product's picker order.
  *  Free-tier voice only covers EN + HI; the server enforces that, and the
@@ -109,6 +111,32 @@ export default function PartnerSetupScreen() {
     setStarting(true);
     setActionError(null);
     try {
+      // Vault recipes (docs/10 §2.9): the server cannot read sealed content,
+      // so decrypt on-device and send the compiled per-run payload. Without
+      // this the session would compile an empty task list from the wiped rows.
+      let clientRecipe: Parameters<typeof startPartnerSession>[0]['clientRecipe'];
+      const recipeDetail = await fetchRecipe(selectedRecipe);
+      if (isVaultEncrypted(recipeDetail)) {
+        const [{ api }, secureStore] = await Promise.all([import('@/lib/client'), import('expo-secure-store')]);
+        const vault = await readVaultRecipe(recipeDetail, { api, secureStore });
+        if (!vault.ok) throw new Error(t('recipe.vaultLockedTitle'));
+        const b = vault.body;
+        clientRecipe = {
+          title: vault.title ?? recipeDetail.title,
+          servings,
+          ingredients: (b.ingredients ?? []).map((i) => ({
+            name: i.name,
+            quantity: i.quantity ?? undefined,
+            unit: i.unit ?? undefined,
+            group: i.group ?? undefined,
+          })),
+          steps: (b.steps ?? []).map((st) => ({
+            position: st.position ?? 1,
+            text: st.text,
+            timerMinutes: st.timerMinutes ?? undefined,
+          })),
+        };
+      }
       const session = await startPartnerSession({
         recipeId: selectedRecipe,
         servings,
@@ -116,6 +144,7 @@ export default function PartnerSetupScreen() {
         camera,
         frameMode: mode,
         dietaryTweaks: diet.length ? diet.join(', ') : undefined,
+        ...(clientRecipe ? { clientRecipe } : {}),
       });
       router.push({ pathname: '/partner/session/[id]', params: { id: session.id, micOn: String(mic) } });
     } catch (e) {
@@ -133,6 +162,12 @@ export default function PartnerSetupScreen() {
 
       <Reveal>
         <View style={styles.heading}>
+          <Image
+            source={Illustrations.partnerStart}
+            style={styles.heroArt}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
           <AppText variant="display">{t('partner.setup')}</AppText>
           <Meta>{t('partner.setupSubtitle')}</Meta>
         </View>
@@ -364,6 +399,9 @@ function SettingRow({ icon, label, detail, value, onValueChange }: {
 
 const styles = StyleSheet.create({
   heading: { gap: spacing[1] },
+  // The art is drawn on true transparency with indigo outlines, so it reads on
+  // both the light page and this screen's transient dark stage.
+  heroArt: { width: 180, height: 120, marginBottom: spacing[2] },
   section: { gap: spacing[3] },
   hero: {
     minHeight: 220, borderRadius: radius.card, overflow: 'hidden',

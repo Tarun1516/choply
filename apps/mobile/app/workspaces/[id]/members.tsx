@@ -242,7 +242,7 @@ export default function WorkspaceMembersScreen() {
               ))}
             </View>
             <Pressable onPress={invite} accessibilityRole="button" accessibilityLabel={t('workspaces.sendInvite')} style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai }}>
-              <AppText style={{ color: theme.onAi, fontWeight: '600' }}>{t('workspaces.sendInvite')}</AppText>
+              <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('workspaces.sendInvite')}</AppText>
             </Pressable>
             <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.inviteFootnote')}</AppText>
           </>
@@ -284,7 +284,7 @@ export default function WorkspaceMembersScreen() {
                 style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, backgroundColor: theme.bg, color: theme.text }}
               />
               <Pressable onPress={() => void doTransfer()} disabled={!password.trim()} style={{ padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: password.trim() ? theme.primary : theme.surfaceMuted }}>
-                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('workspaces.transferConfirm')}</AppText>
+                <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('workspaces.transferConfirm')}</AppText>
               </Pressable>
             </Pressable>
           </Pressable>

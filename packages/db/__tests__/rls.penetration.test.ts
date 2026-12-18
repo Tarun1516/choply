@@ -94,6 +94,10 @@ beforeAll(async () => {
       'drizzle/0012_schema_drift_columns.sql',
       'drizzle/0014_vault_archives.sql',
       'sql/hardening.sql',
+      // 0021 adds addon_purchases.provider_reference (+ its unique index) and
+      // is referenced by rls/service.sql's invoice-ownership definer, so the
+      // abbreviated harness list must include it or the RLS apply aborts.
+      'drizzle/0021_addon_purchase_crediting.sql',
       // 0032 references community tables (cook_along_events FK) that the
       // abbreviated harness list only creates via hardening.sql — so it runs
       // AFTER hardening here. In production the full migration set (0025)
@@ -109,17 +113,49 @@ beforeAll(async () => {
       // the community policies with to_regclass, so this is also safe on an
       // older database.
       'drizzle/0039_community_spaces.sql',
+      // 0036 defines can_view_channel / is_channel_moderator (the harness
+      // otherwise only gets them from personal.sql, which runs after these
+      // migrations) and 0047's policies call can_view_channel, so the helpers
+      // must exist first. 0036 is idempotent (create or replace / if exists).
+      'drizzle/0036_community_rls.sql',
+      // 0047 adds channels.paid and the subscription tables that
+      // can_view_channel's paid gate (in personal.sql) now reads: without it
+      // the gate function fails to compile and the whole RLS apply aborts.
+      'drizzle/0047_creator_subscriptions.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));
     }
-    for (const f of ['rls/personal.sql', 'rls/workspaces.sql', 'rls/public.sql', 'rls/service.sql']) {
-      await superPool.query(sqlFile(resolve(dbDir, f)));
-    }
+    // Roles BEFORE the RLS files: rls/service.sql grants EXECUTE on its
+    // definer functions to app_user, and personal.sql sets column grants for
+    // app_user / app_user_privileged, so both roles must already exist (in
+    // production the login roles are created before migrations run).
     await superPool.query(`create role app_user with nologin;
       grant authenticated to app_user;
       grant app_user to postgres;
-      grant all privileges on all tables in schema public to app_user;`);
+      create role app_user_privileged with nologin noinherit;
+      grant authenticated to app_user_privileged;
+      grant app_user to app_user_privileged;
+      grant app_user_privileged to postgres;`);
+    for (const f of ['rls/personal.sql', 'rls/workspaces.sql', 'rls/public.sql', 'rls/service.sql']) {
+      await superPool.query(sqlFile(resolve(dbDir, f)));
+    }
+    // The app role's table grants normally come from neon-app-role.ts BEFORE
+    // db:rls (which then narrows profiles). Re-apply the same order here so
+    // the harness cannot mask a column-privilege bug by granting after.
+    await superPool.query(`grant all privileges on all tables in schema public to app_user;
+      grant all privileges on all tables in schema public to app_user_privileged;`);
+    await superPool.query(`revoke select on profiles from app_user;`);
+    await superPool.query(`do $$
+      declare cols text;
+      begin
+        select string_agg(quote_ident(attname), ', ' order by attnum) into cols
+        from pg_attribute
+        where attrelid = 'public.profiles'::regclass and attnum > 0 and not attisdropped and attname <> 'email';
+        execute format('grant select (%s) on profiles to app_user', cols);
+      end $$;`);
+    await superPool.query(`grant insert, update, delete on profiles to app_user;
+      grant select on profiles to app_user_privileged;`);
 
     // Seed as superuser (bypasses RLS — exactly what we want for fixtures).
     await superPool.query(`insert into profiles (id, display_name) values ('${USER_A}', 'User A'), ('${USER_B}', 'User B');`);
@@ -148,9 +184,18 @@ afterAll(async () => {
  *  Uses SET ROLE (superuser pool grants membership once) so no role-login
  *  credentials are needed; RLS applies to app_user as a non-superuser. */
 async function asUser<T>(userId: string, fn: (q: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>) => Promise<T>): Promise<T> {
+  return asRole('app_user', userId, fn);
+}
+
+/** Like asUser but on the privileged sibling (email column readable). */
+async function asPrivileged<T>(userId: string, fn: (q: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>) => Promise<T>): Promise<T> {
+  return asRole('app_user_privileged', userId, fn);
+}
+
+async function asRole<T>(role: string, userId: string, fn: (q: (text: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>) => Promise<T>): Promise<T> {
   const client = await superPool!.connect();
   try {
-    await client.query('SET ROLE app_user');
+    await client.query(`SET ROLE ${role}`);
     await client.query(`SELECT set_config('app.user_id', '${userId}', false)`);
     return await fn(async (text, params) => {
       const r = await client.query(text, (params ?? []) as unknown[]);
@@ -204,6 +249,20 @@ describe('RLS penetration (C5) — live cross-user isolation on embedded Postgre
     expect(prof).toHaveLength(0);
     const inbox = await asUser(USER_B, async (q) => (await q(`select id from inbox_items where user_id = '${USER_A}'`)).rows);
     expect(inbox).toHaveLength(0);
+  });
+
+  it('profile email is a column privilege: ordinary role denied, privileged role allowed', async () => {
+    // Even a caller who can read the row (here: their own) cannot select email
+    // on the ordinary connection...
+    await expect(
+      asUser(USER_A, async (q) => q(`select email from profiles where id = '${USER_A}'`)),
+    ).rejects.toThrow(/permission denied/i);
+    // ...but the non-email columns still work...
+    const safe = await asUser(USER_A, async (q) => (await q(`select id, display_name from profiles where id = '${USER_A}'`)).rows);
+    expect(safe).toHaveLength(1);
+    // ...and the privileged role (SCIM/admin/billing) may read email.
+    const privileged = await asPrivileged(USER_A, async (q) => (await q(`select email from profiles where id = '${USER_A}'`)).rows);
+    expect(privileged).toHaveLength(1);
   });
 
   it('workspace isolation: non-member B sees nothing, member B reads but cannot delete', async () => {

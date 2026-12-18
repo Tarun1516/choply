@@ -13,8 +13,19 @@ import { useLayout } from '@/lib/theme/layout';
 import AppText from './AppText';
 import Icon from './Icon';
 import { haptics } from '@/lib/haptics';
+import MotionPressable from '@/lib/motion/MotionPressable';
 import { translateLiteral } from '@/lib/i18n';
 
+
+/** The floating dock's height (app/(tabs)/_layout.tsx DOCK_HEIGHT). */
+const DOCK_PILL_HEIGHT = 60;
+/** Breathing room between the dock's top edge and the last control. */
+const DOCK_GAP = 16;
+/** Space a scrolling screen must leave at the bottom so nothing lands behind
+ *  the dock pill. Mirrors the dock's own placement: bottom = max(inset, 12) + 2. */
+function dockClearance(bottomInset: number): number {
+  return DOCK_PILL_HEIGHT + Math.max(bottomInset, 12) + 2 + DOCK_GAP;
+}
 
 /** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
  *
@@ -46,8 +57,12 @@ export function Screen({
       {children}
       {/* Only the scrolling scaffold owns dock clearance. A scroll={false}
           screen manages its own bottom inset (e.g. the AI composer), and a
-          hard-coded 92pt spacer here pushed its input below the fold. */}
-      {scroll ? <View style={{ height: 92 }} /> : null}
+          hard-coded 92pt spacer here pushed its input below the fold.
+          The height is derived from the dock's real geometry, not a guess:
+          the pill is 60pt tall and floats at `max(inset, 12) + 2` from the
+          bottom, so a fixed 92 left the last control (Settings' sign-out)
+          half-hidden behind it on phones with a home indicator. */}
+      {scroll ? <View style={{ height: dockClearance(insets.bottom) }} /> : null}
     </View>
   );
   // The wash sits behind the scroll, not inside it, so it stays put while the
@@ -87,7 +102,12 @@ export function Screen({
   );
 }
 
-/** Section heading with optional text action on the right. */
+/** Section heading with an optional action on the right.
+ *
+ *  The action is a small filled button in the action hue with a white label
+ *  and a plus glyph, not a bare text link: "New" as plain words read as a
+ *  caption, and the same shape now appears everywhere a section can gain an
+ *  item (channels, direct messages, groups, folders). */
 export function SectionHeader({ title, action, onAction }: {
   title: string; action?: string; onAction?: () => void;
 }) {
@@ -96,16 +116,17 @@ export function SectionHeader({ title, action, onAction }: {
     <View style={styles.sectionHeader}>
       <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{translateLiteral(title)}</AppText>
       {action && onAction ? (
-        <Pressable
-          onPress={onAction}
+        <MotionPressable
+          onPress={() => { haptics.selection(); onAction(); }}
           accessibilityRole="button"
           accessibilityLabel={translateLiteral(action)}
           hitSlop={8}
-          style={styles.sectionAction}
+          scale={0.96}
+          style={[styles.sectionAction, { backgroundColor: theme.primary }]}
         >
-          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{translateLiteral(action)}</AppText>
-          <Icon name="chevron-right" size={14} color={theme.primary} />
-        </Pressable>
+          <Icon name="plus" size={14} color={theme.onPrimary} />
+          <AppText style={[typeScale.captionStrong, { color: theme.onFilled }]}>{translateLiteral(action)}</AppText>
+        </MotionPressable>
       ) : null}
     </View>
   );
@@ -197,7 +218,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 44, gap: spacing[3],
   },
-  sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44 },
+  sectionAction: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    minHeight: 32, paddingHorizontal: spacing[3],
+    borderRadius: radius.pill,
+  },
   iconButton: {
     width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',

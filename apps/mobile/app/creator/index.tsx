@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import {
   applyAsCreator, fetchCreatorMe, createCreatorProduct, purchaseCreatorProduct,
   listMyPurchases, fetchCreatorEarnings, type CreatorProduct,
+  fetchCreatorDashboard, fetchCreatorPayouts, type CreatorDashboard,
 } from '@/lib/endpoints';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -50,6 +51,10 @@ export default function CreatorScreen() {
   const [collectionId, setCollectionId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Phase 5: paid-channel revenue. Null until the server answers (it needs an
+  // approved creator profile, so a non-creator never sees the block).
+  const [dashboard, setDashboard] = useState<CreatorDashboard | null>(null);
+  const [payouts, setPayouts] = useState<Array<{ id: string; amountMinor: number; status: string; paidAt: string | null }>>([]);
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +67,14 @@ export default function CreatorScreen() {
       setProducts(me.products);
       setDueMinor(earnings.dueMinor);
       setPurchases(mine.data);
+      if (me.profile?.status === 'approved') {
+        const [dash, paid] = await Promise.all([
+          fetchCreatorDashboard().catch(() => null),
+          fetchCreatorPayouts().catch(() => ({ data: [], pendingPayoutMinor: 0 })),
+        ]);
+        setDashboard(dash);
+        setPayouts(paid.data);
+      }
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load');
@@ -240,6 +253,75 @@ export default function CreatorScreen() {
         </Reveal>
       ) : null}
 
+      {/* Paid channels (Phase 5): the subscription business, separate from
+          one-off product sales above. Payouts are manual in v1, so this is
+          read-only: it shows what is owed, never a "pay me" button. */}
+      {dashboard ? (
+        <Reveal index={2}>
+          <View style={styles.section}>
+            <SectionHeader title={t('community.creatorRevenue')} />
+            <Card level={2} style={styles.plate}>
+              <View style={styles.statRow}>
+                <View style={styles.stat}>
+                  <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
+                    ₹{(dashboard.mrrMinor / 100).toLocaleString('en-IN')}
+                  </AppText>
+                  <Meta>{t('community.mrr')}</Meta>
+                </View>
+                <View style={styles.stat}>
+                  <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
+                    {dashboard.activeSubscribers}
+                  </AppText>
+                  <Meta>{t('community.activeSubscribers')}</Meta>
+                </View>
+                <View style={styles.stat}>
+                  <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
+                    {dashboard.churnedThisMonth}
+                  </AppText>
+                  <Meta>{t('community.churned')}</Meta>
+                </View>
+              </View>
+              <View style={[styles.statRow, styles.ruledTop, { borderTopColor: theme.border }]}>
+                <View style={styles.stat}>
+                  <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
+                    ₹{(dashboard.pendingPayoutMinor / 100).toLocaleString('en-IN')}
+                  </AppText>
+                  <Meta>{t('community.pendingPayout')}</Meta>
+                </View>
+                <View style={styles.stat}>
+                  <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
+                    ₹{(dashboard.paidOutMinor / 100).toLocaleString('en-IN')}
+                  </AppText>
+                  <Meta>{t('community.paidOut')}</Meta>
+                </View>
+              </View>
+              {dashboard.plans.length > 0 ? (
+                <View style={styles.chipRail}>
+                  {dashboard.plans.map((p) => (
+                    <Tag key={p.id} label={`${p.name} · ₹${(p.priceMinor / 100).toLocaleString('en-IN')}`} selected={p.active} />
+                  ))}
+                </View>
+              ) : (
+                <Meta>{t('community.noPlansYet')}</Meta>
+              )}
+              {payouts.length > 0 ? (
+                <View style={{ gap: spacing[1] }}>
+                  {payouts.slice(0, 3).map((p) => (
+                    <View key={p.id} style={styles.row}>
+                      <View style={styles.rowCopy}>
+                        <AppText style={[typeScale.body, { color: theme.text }]}>₹{(p.amountMinor / 100).toLocaleString('en-IN')}</AppText>
+                        <Meta>{p.paidAt ? new Date(p.paidAt).toLocaleDateString() : p.status}</Meta>
+                      </View>
+                      <StatusPill icon={p.status === 'paid' ? 'circle-check' : 'hourglass'} label={p.status} tone={p.status === 'paid' ? 'ok' : 'warn'} />
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </Card>
+          </View>
+        </Reveal>
+      ) : null}
+
       {/* New product — only once approved. */}
       {profile?.status === 'approved' ? (
         <Reveal index={2}>
@@ -368,6 +450,9 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, gap: 2 },
   tabular: { fontVariant: ['tabular-nums'] },
   stretch: { alignSelf: 'stretch' },
+  statRow: { flexDirection: 'row', gap: spacing[4] },
+  stat: { flex: 1, gap: spacing[1] },
+  ruledTop: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing[3] },
   errorRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
     padding: spacing[3], borderRadius: radius.control, borderWidth: 1,

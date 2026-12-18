@@ -68,9 +68,8 @@ samlRoutes.post('/saml/callback', validate(samlAssertionSchema), async (c) => {
   }
 
   if (!samlResponse) throw err.validation('SAMLResponse is required');
-  if (!org) throw err.validation('org is required');
 
-  const result = validateSamlAssertion(org, samlResponse, {
+  const result = validateSamlAssertion(org ?? '', samlResponse, {
     idpCert: envOf(c as never, 'SAML_IDP_CERT') ?? envOf(c as never, 'SAML_IDP_CERTIFICATE'),
     allowUnsigned:
       (envOf(c as never, 'ALLOW_UNSIGNED_SAML_FOR_TESTS') ?? process.env.ALLOW_UNSIGNED_SAML_FOR_TESTS) === '1',
@@ -100,8 +99,18 @@ samlRoutes.post('/saml/callback', validate(samlAssertionSchema), async (c) => {
   // subscription and returns the user id. Previously the callback parsed
   // claims and stopped — no user was ever created and no session existed, so
   // SAML "worked" without ever signing anyone in (P0-11).
+  // The org attributed to the enterprise subscription must come from the
+  // VERIFIED assertion, never from the request: the callback is public, so a
+  // caller-supplied `org` string would let a user of IdP A be granted
+  // enterprise under tenant B's name. The request `org` is only a hint kept in
+  // the response for debugging; a mismatch with the assertion is logged.
+  const verifiedOrg = result.orgClaim ?? result.org ?? undefined;
+  if (!verifiedOrg) throw err.validation('SAML assertion carries no organization claim');
+  if (org && org !== verifiedOrg) {
+    console.warn('[saml] request org differs from verified assertion org', { requestOrg: org, verifiedOrg });
+  }
   const enqueued = await triggerTask(c.env, 'saml-assertion', {
-    org,
+    org: verifiedOrg,
     email: result.email,
     attributes: result.attributes ?? {},
   });

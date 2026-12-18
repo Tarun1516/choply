@@ -116,7 +116,7 @@ export default function ClerkAuthView({
                 backgroundColor: pressed ? theme.primaryPressed : theme.primary,
               })}
             >
-              <AppText style={[typeScale.titleMedium, { color: theme.onPrimary }]}>Go back</AppText>
+              <AppText style={[typeScale.titleMedium, { color: theme.onFilled }]}>Go back</AppText>
             </Pressable>
           ) : null}
         </View>

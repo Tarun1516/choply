@@ -22,13 +22,17 @@ import { markDisplayReady } from './type';
 
 export const INTER_REGULAR = 'Inter_400Regular';
 export const INTER_SEMIBOLD = 'Inter_600SemiBold';
-export const TAMIL_REGULAR = 'ELCOT_Vellore_400Regular';
+// Tamizh body face. The previous file, named "ELCOT Vellore", shipped NO Tamil
+// glyphs at all (its cmap is Latin-only), so every Tamil character rendered as
+// a missing-glyph box. Noto Sans Tamil covers the Tamil block and carries the
+// GSUB shaping Tamil needs (contextual substitutions, reordering marks).
+export const TAMIL_REGULAR = 'NotoSansTamil_400Regular';
 
 export function useDisplayFont(): { ready: boolean } {
   const [loaded, error] = useFonts({
     [INTER_REGULAR]: require('../../assets/fonts/Inter-Regular.otf'),
     [INTER_SEMIBOLD]: require('../../assets/fonts/Inter-SemiBold.otf'),
-    [TAMIL_REGULAR]: require('../../assets/fonts/elcot-vellore/ELCOT-Vellore-Regular.ttf'),
+    [TAMIL_REGULAR]: require('../../assets/fonts/NotoSansTamil-Regular.ttf'),
   });
   const [forced, setForced] = useState(false);
 

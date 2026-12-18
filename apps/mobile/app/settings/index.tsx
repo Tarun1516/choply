@@ -7,7 +7,7 @@
 //
 // There is no appearance picker: v5 ships one theme.
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { t } from '@/lib/i18n';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
               ) : null}
               <Meta numberOfLines={1}>
                 {user
-                  ? [identityLine, `${user.plan} plan`].filter(Boolean).join(' · ')
+                  ? [`Signed in as ${user.email ?? name ?? t('settings.accountDetails')}`, identityLine, `${user.plan} plan`].filter(Boolean).join(' · ')
                   : t('settings.noAccountDetails')}
               </Meta>
             </View>
@@ -86,10 +86,12 @@ export default function SettingsScreen() {
           <SettingRow icon="sliders-horizontal" label={t('settings.usageLink')} detail={t('settings.usageLinkDesc')} onPress={() => router.push('/settings/usage')} />
           <SettingRow icon="languages" label="Language" detail="36 languages · RTL supported" onPress={() => router.push('/settings/language')} />
           <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
+          <SettingRow icon="shield-check" label="Security" detail="What Choply can and cannot see" onPress={() => router.push('/settings/security')} />
+          <SettingRow icon="sliders-horizontal" label="Privacy controls" detail="Memory, export and account deletion" onPress={() => router.push('/settings/privacy')} />
           <SettingRow icon="brain" label="Cooking memory" detail="Recall recipes from past sessions" onPress={() => router.push('/memory')} />
           <SettingRow icon="bell" label="Notifications" detail="Meal reminders and expiring stock" onPress={() => router.push('/settings/notifications')} />
           <SettingRow icon="shopping-cart" label="Auto-buy settings" detail="Caps and confirmation policy" onPress={() => router.push('/settings/autobuy')} />
-          <SettingRow icon="link" label="Connected apps" detail="Zepto, Blinkit, Instamart, Swiggy, Zomato" onPress={() => router.push('/settings/linked-accounts')} />
+          <SettingRow icon="link" label="Linked apps" detail="Zepto, Blinkit, Instamart, Swiggy, Zomato, BigBasket, Amazon, Flipkart" onPress={() => router.push('/settings/linked-accounts')} />
         </Card>
       </Reveal>
 
@@ -106,7 +108,22 @@ export default function SettingsScreen() {
       </Reveal>
 
 
-      {user ? <Button label="Sign out" variant="quiet" onPress={() => { void session.signOut(); }} /> : null}
+      {/* Sign out is destructive and final for the session, so it is a real
+          control with the maximum-contrast danger rule and a confirm step,
+          not a quiet text line a thumb can hit by accident. */}
+      {user ? (
+        <Button
+          label={t('settings.signOut')}
+          variant="danger"
+          icon={<Icon name="arrow-right" size={18} color={theme.error} />}
+          onPress={() => {
+            Alert.alert(t('settings.signOut'), t('settings.signOutConfirm'), [
+              { text: t('common.cancel'), style: 'cancel' },
+              { text: t('settings.signOut'), style: 'destructive', onPress: () => { void session.signOut(); } },
+            ]);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }

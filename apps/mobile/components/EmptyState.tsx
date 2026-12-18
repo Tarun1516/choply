@@ -14,7 +14,7 @@ interface EmptyStateProps {
   title: string;
   body?: string;
   icon?: React.ComponentProps<typeof import('./Icon').default>['name'];
-  /** Optional illustration above the title (legacy screens pass one). */
+  /** Optional hand-drawn illustration above the title (see lib/illustrations). */
   image?: React.ComponentProps<typeof Image>['source'];
   actionLabel?: string;
   onAction?: () => void;
@@ -34,7 +34,10 @@ export default function EmptyState({ title, body, icon = 'chef-hat', image, acti
     <Reveal>
       <View style={styles.container}>
         {image ? (
-          <Image source={image} style={styles.image} resizeMode="cover" accessibilityIgnoresInvertColors />
+          // The illustration family ships on true transparency with a 10% clear
+          // margin, so it is contained (never cropped) and sits straight on the
+          // page in both themes.
+          <Image source={image} style={styles.image} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
           <View style={styles.markWrap}>
             <View pointerEvents="none" style={[styles.halo, { backgroundColor: theme.secondarySoft }]} />
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
   markWrap: { alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: 152, height: 152, borderRadius: radius.pill },
   mark: { width: 72, height: 72, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  image: { width: 220, height: 150, borderRadius: radius.card },
+  image: { width: 240, height: 190 },
   copy: { alignItems: 'center', gap: spacing[2], maxWidth: 320 },
   title: { textAlign: 'center' },
   body: { textAlign: 'center' },

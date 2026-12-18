@@ -6,7 +6,7 @@
 // On success the UMK persists ONLY under this account's scoped SecureStore key
 // so the migration loop can resolve it (no globals).
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, View, Image } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from '@/lib/crypto';
 import { api } from '@/lib/client';
@@ -19,6 +19,7 @@ import { pickConfirmIndices } from '@/lib/recoveryPhrase';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import { Illustrations } from '@/lib/illustrations';
 
 export default function VaultSetupScreen() {
   const theme = useTheme();
@@ -73,6 +74,12 @@ export default function VaultSetupScreen() {
       <AppText style={[typeScale.title, { color: theme.text }]}>{t('vault.title')}</AppText>
       {!phrase ? (
         <>
+          <Image
+            source={Illustrations.vault}
+            style={{ width: '100%', height: 180 }}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
           <AppText style={[typeScale.body, { color: theme.textSecondary }]}>
             {t('vault.recoveryPhraseWarning')}
           </AppText>

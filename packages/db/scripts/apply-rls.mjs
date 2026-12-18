@@ -15,7 +15,7 @@ import pg from 'pg';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../..');
-const FILES = ['personal.sql', 'workspaces.sql', 'public.sql', 'service.sql'];
+const FILES = ['personal.sql', 'workspaces.sql', 'public.sql', 'service.sql', 'moderation.sql'];
 
 const databaseUrl = process.env.DATABASE_URL?.trim();
 if (!databaseUrl) {

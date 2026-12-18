@@ -38,6 +38,97 @@ export function serializeIngredientLines(
   return lines.join('\n');
 }
 
+/**
+ * A line pasted from a recipe, split into the same three fields the editor
+ * shows: quantity, unit and name.
+ *
+ * This is the offline fallback for the AI extractor: when the model is
+ * unreachable, the pasted text is still worth reading. It deliberately only
+ * claims a unit it recognises as a unit word ("2 large onions" keeps "large"
+ * in the name), because a wrong unit is worse than no unit.
+ */
+export interface ParsedAmountLine {
+  name: string;
+  quantity: string;
+  unit: string;
+}
+
+const UNIT_ALIASES: Record<string, string> = {
+  g: 'g', gm: 'g', gms: 'g', gram: 'g', grams: 'g',
+  kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg',
+  mg: 'mg', milligram: 'mg', milligrams: 'mg',
+  ml: 'ml', milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml',
+  l: 'l', liter: 'l', liters: 'l', litre: 'l', litres: 'l',
+  tsp: 'tsp', teaspoon: 'tsp', teaspoons: 'tsp',
+  tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp',
+  cup: 'cup', cups: 'cup',
+  oz: 'oz', ounce: 'oz', ounces: 'oz',
+  lb: 'lb', lbs: 'lb', pound: 'lb', pounds: 'lb',
+  pcs: 'pcs', pc: 'pcs', piece: 'pcs', pieces: 'pcs',
+  dozen: 'dozen', pinch: 'pinch', bunch: 'bunch', can: 'can', cans: 'can',
+  packet: 'packet', packets: 'packet', slice: 'slice', slices: 'slice',
+  clove: 'clove', cloves: 'clove', sprig: 'sprig', sprigs: 'sprig', handful: 'handful',
+};
+
+export function parseIngredientAmountLine(raw: string): ParsedAmountLine {
+  const text = raw
+    .replace(/^[-*•·–]\s*/, '')
+    .replace(/^\d+[.)]\s+/, '')
+    .trim();
+  const m = text.match(/^((?:\d+\s+)?\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔⅛])\s*(.*)$/);
+  if (!m) return { name: text, quantity: '', unit: '' };
+  const quantity = m[1]!.replace(',', '.').replace(/\s+/g, ' ').trim();
+  const rest = m[2]!.trim();
+  const unitMatch = rest.match(/^([a-zA-Z]+)\.?\s+(.*)$/);
+  if (unitMatch) {
+    const alias = UNIT_ALIASES[unitMatch[1]!.toLowerCase()];
+    if (alias) return { name: unitMatch[2]!.trim(), quantity, unit: alias };
+  }
+  return { name: rest, quantity, unit: '' };
+}
+
+/**
+ * Read a pasted recipe without the model: split it into ingredients and steps
+ * by section heading, and fall back to line shape when there is no heading.
+ */
+export function parsePastedRecipe(text: string): { ingredients: ParsedAmountLine[]; steps: string[] } {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  let section: 'ingredients' | 'steps' | null = null;
+  const ingredients: ParsedAmountLine[] = [];
+  const steps: string[] = [];
+  const looksLikeStep = (line: string) =>
+    line.length > 40 ||
+    /^(mix|heat|add|fry|simmer|boil|chop|stir|serve|cook|bake|sauté|saute|whisk|knead|rest|drain|season|preheat|combine|transfer|garnish|pressure|toss|blend|grind)/i.test(line);
+  const hasIngredientHeading = lines.some((l) =>
+    /^(ingredients?|you.?ll need|what you.?ll need)$/i.test(l.toLowerCase().replace(/[:\-–]+$/g, '').trim()),
+  );
+  for (const [index, line] of lines.entries()) {
+    const heading = line.toLowerCase().replace(/[:\-–]+$/g, '').trim();
+    if (/^(ingredients?|you.?ll need|what you.?ll need)$/.test(heading)) { section = 'ingredients'; continue; }
+    if (/^(method|steps?|instructions?|directions?|preparation|how to (make|cook).*)$/.test(heading)) { section = 'steps'; continue; }
+    if (section === 'steps') {
+      steps.push(line.replace(/^(step\s*)?\d+[.)]\s*/i, ''));
+      continue;
+    }
+    if (section === 'ingredients') {
+      const parsed = parseIngredientAmountLine(line);
+      if (parsed.name) ingredients.push(parsed);
+      continue;
+    }
+    const parsed = parseIngredientAmountLine(line);
+    // A first line with no amount, followed by an "Ingredients" heading, is
+    // the recipe's title, not an ingredient.
+    if (
+      index === 0 && hasIngredientHeading && section === null &&
+      !parsed.quantity && !looksLikeStep(line)
+    ) continue;
+    if (parsed.quantity) ingredients.push(parsed);
+    else if (looksLikeStep(line)) steps.push(line);
+    else ingredients.push(parsed);
+  }
+  return { ingredients, steps };
+}
+
 // ── Structured ingredient rows ───────────────────────────────────────────
 // The editor used to take the whole ingredient list as one paragraph of
 // text, which meant the cook had to write "name — amount" by hand and the
@@ -49,6 +140,10 @@ export interface IngredientRow {
   name: string;
   quantity: string;
   unit: string;
+  /** FR-9.3 — the canonical ingredient this line links to, when the cook
+   *  picked it from the ontology. This id is what makes allergen data,
+   *  nutrition, unit conversion and localized names correct for the line. */
+  ingredientId?: string;
 }
 
 let rowSeq = 0;
@@ -94,13 +189,14 @@ export function parseQuantityValue(raw: string): number | undefined {
 
 /** The API's ingredient shape → editor rows. */
 export function rowsFromIngredients(
-  items: Array<{ name: string; quantity?: number | null; unit?: string | null }>,
+  items: Array<{ name: string; quantity?: number | null; unit?: string | null; ingredientId?: string | null }>,
 ): IngredientRow[] {
   return items.map((item) =>
     makeIngredientRow({
       name: item.name ?? '',
       quantity: item.quantity != null ? String(item.quantity) : '',
       unit: item.unit ?? '',
+      ...(item.ingredientId ? { ingredientId: item.ingredientId } : {}),
     }),
   );
 }
@@ -114,8 +210,8 @@ export function rowsFromIngredients(
  */
 export function ingredientsFromRows(
   rows: IngredientRow[],
-): Array<{ name: string; quantity?: number; unit?: string }> {
-  const out: Array<{ name: string; quantity?: number; unit?: string }> = [];
+): Array<{ name: string; quantity?: number; unit?: string; ingredientId?: string }> {
+  const out: Array<{ name: string; quantity?: number; unit?: string; ingredientId?: string }> = [];
   for (const row of rows) {
     const name = row.name.trim();
     const rawAmount = row.quantity.trim();
@@ -137,6 +233,7 @@ export function ingredientsFromRows(
       name,
       ...(quantity !== undefined ? { quantity } : {}),
       ...(unit ? { unit } : {}),
+      ...(row.ingredientId ? { ingredientId: row.ingredientId } : {}),
     });
   }
   return out;

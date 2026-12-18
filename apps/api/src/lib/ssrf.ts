@@ -174,3 +174,49 @@ export function assertPublicHttpUrl(rawUrl: string): URL | null {
   }
   return u;
 }
+
+/** True when a resolved address (v4 or v6 literal) is in a denied range. */
+export function isDeniedAddress(address: string): boolean {
+  const host = address.replace(/^\[|\]$/g, '').toLowerCase();
+  if (host.includes(':')) return deniedV6(host);
+  return deniedV4(host);
+}
+
+/**
+ * Resolve a hostname over DNS-over-HTTPS (Workers has fetch but no node:dns)
+ * and reject it if ANY answer is private/metadata. A public hostname whose A
+ * record points at 169.254.169.254 or 127.0.0.1 would otherwise pass the
+ * literal-only check above and be fetched normally.
+ *
+ * Injected `dohFetch` keeps it testable and lets callers reuse one resolver.
+ * Fail-closed: a resolver error, empty answer, or non-JSON body denies.
+ * Note: a rebinding attacker can still answer differently on the second
+ * lookup; Workers egress isolation remains the backstop for that.
+ */
+export async function assertResolvesPublic(
+  hostname: string,
+  dohFetch: typeof fetch = fetch,
+): Promise<boolean> {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  // IP literals were already checked by assertPublicHttpUrl.
+  if (host.includes(':') || /^[0-9.]+$/.test(host) || /^0[xX]/.test(host)) return !isDeniedAddress(host);
+
+  const query = async (type: 'A' | 'AAAA'): Promise<string[]> => {
+    const res = await dohFetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, {
+      headers: { accept: 'application/dns-json' },
+    });
+    if (!res.ok) throw new Error(`doh ${res.status}`);
+    const body = (await res.json()) as { Answer?: Array<{ type: number; data: string }> };
+    // type 1 = A, type 28 = AAAA (the Answer may also carry CNAMEs).
+    return (body.Answer ?? []).filter((a) => a.type === (type === 'A' ? 1 : 28)).map((a) => a.data);
+  };
+
+  let answers: string[];
+  try {
+    answers = [...(await query('A')), ...(await query('AAAA'))];
+  } catch {
+    return false;
+  }
+  if (answers.length === 0) return false;
+  return answers.every((a) => !isDeniedAddress(a));
+}

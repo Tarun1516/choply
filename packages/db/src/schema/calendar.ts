@@ -1,5 +1,5 @@
 // Calendar schema (FR-5) — split out of ops.ts (C3).
-import { pgTable, uuid, text, jsonb, boolean, numeric, timestamp, varchar, date } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, jsonb, boolean, numeric, timestamp, varchar, date, integer } from 'drizzle-orm/pg-core';
 import { profiles } from './users';
 import { recipes } from './recipes';
 
@@ -10,6 +10,11 @@ export const calendarEntries = pgTable('calendar_entries', {
   recipeId: uuid('recipe_id').notNull().references(() => recipes.id),
   date: date('date').notNull(),
   slot: varchar('slot', { length: 10 }).notNull(),
+  /** The time frame the cook picked ("7:30–8:15 am"), as minutes from
+   *  midnight on `date`. NULL means the slot's default mealtime, which is
+   *  what every entry booked before this column existed has. */
+  startMinute: integer('start_minute'),
+  endMinute: integer('end_minute'),
   servings: numeric('servings').notNull(),
   note: text('note'),
   inventoryFlags: jsonb('inventory_flags'),

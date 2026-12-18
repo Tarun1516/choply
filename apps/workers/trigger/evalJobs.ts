@@ -227,7 +227,11 @@ async function runExtractionSuite(): Promise<SuiteOutcome> {
       });
     }
     const report = runExtractionEval(cases);
-    return { status: 'fail', passed: report.passed, failed: report.failed, accuracy: report.fieldAccuracy };
+    // FR-1.2 acceptance gate: >= 90 % field accuracy passes. Previously this
+    // returned a hardcoded 'fail' regardless of accuracy, making the gate
+    // structurally unreachable (implementation-status report defect #5).
+    const accuracyGate = report.fieldAccuracy >= 0.9;
+    return { status: accuracyGate ? 'pass' : 'fail', passed: report.passed, failed: report.failed, accuracy: report.fieldAccuracy };
   } catch (e) {
     return { status: 'skipped', reason: `extraction live run failed: ${e instanceof Error ? e.message : String(e)}` };
   }

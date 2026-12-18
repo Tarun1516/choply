@@ -12,6 +12,36 @@ create policy profiles_select_ws_members on profiles for select using (
          join workspaces w on w.id = wm.workspace_id
          where wm.user_id = app_current_user_id())
 );
+-- Email is a credential-adjacent identifier (invite acceptance and account
+-- deletion compare against it), not directory data. RLS is row-level and
+-- cannot hide one column, so this is enforced with COLUMN PRIVILEGES:
+--   * app_user (every ordinary request) has SELECT on every profiles column
+--     EXCEPT email;
+--   * app_user_privileged (SCIM, admin console, billing webhooks) has SELECT
+--     on email too.
+-- Both roles share the row policies above, so the privileged role reads no
+-- extra ROWS, only the email column of rows it may already see. Direct access
+-- with a member's ordinary session (a leaked DB credential, an injection) can
+-- therefore never select email. See scripts/neon-app-role.ts for the grants.
+revoke select on profiles from app_user;
+-- Grant every profiles column except email, whatever the schema currently has:
+-- naming a column that does not exist (an old DB, the abbreviated test
+-- harness) would abort the whole RLS apply, and a hand-kept list silently
+-- misses columns added later (vault_enabled_at, purge_at).
+do $$
+declare cols text;
+begin
+  select string_agg(quote_ident(attname), ', ' order by attnum) into cols
+  from pg_attribute
+  where attrelid = 'public.profiles'::regclass
+    and attnum > 0 and not attisdropped
+    and attname <> 'email';
+  execute format('grant select (%s) on profiles to app_user', cols);
+end $$;
+-- Revoking SELECT also drops the table-wide grant, so re-grant the other
+-- verbs explicitly (INSERT for JIT provisioning, UPDATE for the self policy).
+grant insert, update, delete on profiles to app_user;
+grant select on profiles to app_user_privileged;
 
 alter table user_settings enable row level security;
 create policy user_settings_select_self on user_settings for select using (user_id = app_current_user_id());
@@ -192,15 +222,27 @@ create policy pantry_items_select on pantry_items for select using (
 );
 create policy pantry_items_insert on pantry_items for insert with check (
   (owner_id = app_current_user_id() and owner_id is not null and workspace_id is null)
-  or exists (select 1 from workspace_members wm where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id())
+  -- Workspace adds require pantry.write (editor+), same as update/delete.
+  or exists (select 1 from workspace_members wm
+             join workspace_roles r on r.workspace_id = wm.workspace_id and r.key = wm.role_key
+             where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id()
+               and 'pantry.write' = any(r.permissions))
 );
 create policy pantry_items_update on pantry_items for update using (
   (owner_id = app_current_user_id())
-  or exists (select 1 from workspace_members wm where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id())
+  -- Workspace writes require pantry.write (editor+), the same rule the API
+  -- enforces; plain members are read-only (FR-8.6).
+  or exists (select 1 from workspace_members wm
+             join workspace_roles r on r.workspace_id = wm.workspace_id and r.key = wm.role_key
+             where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id()
+               and 'pantry.write' = any(r.permissions))
 );
 create policy pantry_items_delete on pantry_items for delete using (
   (owner_id = app_current_user_id())
-  or exists (select 1 from workspace_members wm where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id())
+  or exists (select 1 from workspace_members wm
+             join workspace_roles r on r.workspace_id = wm.workspace_id and r.key = wm.role_key
+             where wm.workspace_id = pantry_items.workspace_id and wm.user_id = app_current_user_id()
+               and 'pantry.write' = any(r.permissions))
 );
 
 alter table pantry_transactions enable row level security;
@@ -408,17 +450,40 @@ create policy inbox_items_update on inbox_items for update using (user_id = app_
 -- private channel world-readable to any authenticated caller. Visibility is
 -- resolved through one SECURITY DEFINER helper so posts/comments/likes all
 -- share exactly the same rule as `channels_select_public`.
+-- First of two definitions in this file (the later one is authoritative and
+-- carries the ban and paid checks); kept in sync here so the two never
+-- disagree. See the note on the second definition.
 create or replace function can_view_channel(ch_id uuid)
 returns boolean language sql stable security definer set search_path = public as
-$$ select exists (
-  select 1 from channels c
-  where c.id = ch_id
-    and c.deleted_at is null
-    and (c.visibility = 'public' or c.owner_id = app_current_user_id())
+$$ select (
+  exists (
+    select 1 from channels c
+    where c.id = ch_id
+      and c.deleted_at is null
+      and (c.visibility = 'public' or c.owner_id = app_current_user_id())
+  )
+  or exists (
+    select 1 from channel_members m
+    join channels c on c.id = m.channel_id
+    where m.channel_id = ch_id
+      and m.user_id = app_current_user_id()
+      and m.role <> 'pending'
+      and (
+        not c.paid
+        or m.role in ('owner', 'moderator')
+        or exists (
+          select 1 from channel_subscriptions cs
+          where cs.channel_id = ch_id
+            and cs.subscriber_id = app_current_user_id()
+            and cs.status in ('active', 'trialing')
+            and cs.current_period_end > now()
+        )
+      )
+  )
 )
-or exists (
-  select 1 from channel_members m
-  where m.channel_id = ch_id and m.user_id = app_current_user_id()
+and not exists (
+  select 1 from channel_bans b
+  where b.channel_id = ch_id and b.user_id = app_current_user_id()
 ) $$;
 
 alter table channels enable row level security;
@@ -454,6 +519,80 @@ create policy likes_insert on likes for insert with check (
   and exists (select 1 from posts p where p.id = likes.post_id and can_view_channel(p.channel_id))
 );
 create policy likes_delete on likes for delete using (user_id = app_current_user_id());
+
+-- Reactions are part of the encrypted conversation: readable exactly when the
+-- post is, writable only for yourself, removable only by yourself.
+-- Guarded: the table ships in migration 0043. An older database that has not
+-- run it yet must not fail the whole policy file (the migration adds these).
+do $message_reactions_rls$
+begin
+  if to_regclass('public.message_reactions') is null then
+    raise notice 'message_reactions table not present yet — skipping reaction RLS';
+    return;
+  end if;
+  alter table message_reactions enable row level security;
+  drop policy if exists message_reactions_select on message_reactions;
+  create policy message_reactions_select on message_reactions for select using (
+    exists (select 1 from posts p where p.id = message_reactions.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists message_reactions_insert on message_reactions;
+  create policy message_reactions_insert on message_reactions for insert with check (
+    user_id = app_current_user_id()
+    and exists (select 1 from posts p where p.id = message_reactions.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists message_reactions_delete on message_reactions;
+  create policy message_reactions_delete on message_reactions for delete using (user_id = app_current_user_id());
+end
+$message_reactions_rls$;
+
+-- Encrypted attachments (0044). Same shape as reactions: part of the message,
+-- so readable exactly when its post is, insertable only by the post's author.
+do $message_attachments_rls$
+begin
+  if to_regclass('public.message_attachments') is null then
+    raise notice 'message_attachments table not present yet — skipping attachment RLS';
+    return;
+  end if;
+  alter table message_attachments enable row level security;
+  drop policy if exists message_attachments_select on message_attachments;
+  create policy message_attachments_select on message_attachments for select using (
+    exists (select 1 from posts p where p.id = message_attachments.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists message_attachments_insert on message_attachments;
+  create policy message_attachments_insert on message_attachments for insert with check (
+    exists (
+      select 1 from posts p
+      where p.id = message_attachments.post_id
+        and p.author_id = app_current_user_id()
+        and can_view_channel(p.channel_id)
+    )
+  );
+  drop policy if exists message_attachments_delete on message_attachments;
+  create policy message_attachments_delete on message_attachments for delete using (
+    exists (select 1 from posts p where p.id = message_attachments.post_id and p.author_id = app_current_user_id())
+  );
+end
+$message_attachments_rls$;
+
+-- Per-person read state (0044): only you can see or write yours.
+do $channel_read_state_rls$
+begin
+  if to_regclass('public.channel_read_state') is null then
+    raise notice 'channel_read_state table not present yet — skipping read-state RLS';
+    return;
+  end if;
+  alter table channel_read_state enable row level security;
+  drop policy if exists channel_read_state_select on channel_read_state;
+  create policy channel_read_state_select on channel_read_state for select using (user_id = app_current_user_id());
+  drop policy if exists channel_read_state_insert on channel_read_state;
+  create policy channel_read_state_insert on channel_read_state for insert with check (
+    user_id = app_current_user_id() and can_view_channel(channel_id)
+  );
+  drop policy if exists channel_read_state_update on channel_read_state;
+  create policy channel_read_state_update on channel_read_state for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+end
+$channel_read_state_rls$;
+
 
 -- sharing & vault
 alter table user_public_keys enable row level security;
@@ -574,6 +713,11 @@ $$ select exists (
     and m.role in ('owner','moderator')
 ) $$;
 
+-- The paid gate belongs HERE, not only in migration 0048: this file is applied
+-- after the drizzle journal on every deploy, so a definition without it would
+-- overwrite the migration's on the next deploy and a lapsed subscriber would
+-- keep reading a paid channel's ciphertext and sealed keys. Keep the two in
+-- sync (0048_creator_subscriptions_hardening.sql).
 create or replace function can_view_channel(ch_id uuid)
 returns boolean language sql stable security definer set search_path = public as
 $$ select (
@@ -585,9 +729,23 @@ $$ select (
   )
   or exists (
     select 1 from channel_members m
+    join channels c on c.id = m.channel_id
     where m.channel_id = ch_id
       and m.user_id = app_current_user_id()
       and m.role <> 'pending'
+      -- Paid channels: staff always read; everyone else only while a paid
+      -- period is live (a cancelled one keeps access until its period ends).
+      and (
+        not c.paid
+        or m.role in ('owner', 'moderator')
+        or exists (
+          select 1 from channel_subscriptions cs
+          where cs.channel_id = ch_id
+            and cs.subscriber_id = app_current_user_id()
+            and cs.status in ('active', 'trialing')
+            and cs.current_period_end > now()
+        )
+      )
   )
 )
 and not exists (
@@ -607,10 +765,27 @@ create policy channel_members_delete on channel_members for delete using (
 -- they just created (the row is inserted by the same request that created the
 -- channel). Without the owner branch every channel create failed under FORCE
 -- RLS — the API inserted role='owner' and the policy denied it.
+-- A community OWNER/MANAGER may add someone else to a channel of their
+-- community (invites into a private community). Without this branch the
+-- insert below matched zero rows under FORCE RLS while the route answered 201
+-- — the invitee simply never got access. Ownership is derived from the parent
+-- channel, never from the row being inserted.
+create or replace function is_community_manager(ch_id uuid)
+returns boolean language sql stable security definer set search_path = public as
+$$ select exists (
+  select 1
+  from channels c
+  join communities cm on cm.id = c.community_id
+  left join community_members m on m.community_id = cm.id and m.user_id = app_current_user_id()
+  where c.id = ch_id
+    and (cm.owner_id = app_current_user_id() or m.role in ('owner','moderator'))
+) $$;
+
 drop policy if exists channel_members_insert on channel_members;
 create policy channel_members_insert on channel_members for insert with check (
   (user_id = app_current_user_id() and role in ('owner','member','pending'))
   or is_channel_moderator(channel_id)
+  or is_community_manager(channel_id)
 );
 
 -- ── Communities (Discord/Slack-style servers) + groups + direct messages ─────
@@ -653,3 +828,397 @@ begin
   create policy community_members_delete on community_members for delete using (user_id = app_current_user_id());
 end
 $community_rls$;
+
+-- Scheduled-agent switchboard (0040, NF16). One row per user, self-scoped.
+-- Registered here as well as in the migration because the RLS gate treats
+-- rls/*.sql as the authoritative policy layer (see check-rls-coverage.ts).
+-- Guarded with to_regclass like the communities block above: an older database
+-- that has not run migration 0040 yet must not fail the whole policy file.
+do $agent_schedules_rls$
+begin
+  if to_regclass('public.agent_schedules') is null then
+    raise notice 'agent_schedules table not present yet — skipping scheduled-agent RLS';
+    return;
+  end if;
+  alter table agent_schedules enable row level security;
+  drop policy if exists agent_schedules_owner on agent_schedules; -- replaced below by the canonical self policies
+  create policy agent_schedules_select_self on agent_schedules for select using (user_id = app_current_user_id());
+  create policy agent_schedules_insert_self on agent_schedules for insert with check (user_id = app_current_user_id());
+  create policy agent_schedules_update_self on agent_schedules for update using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+  create policy agent_schedules_delete_self on agent_schedules for delete using (user_id = app_current_user_id());
+end
+$agent_schedules_rls$;
+
+-- recipe children: INSERT/UPDATE/DELETE policies, restated here because
+-- 0011 is a numbered migration and this file is applied AFTER it without
+-- re-running it. A database that predates 0011 (or whose ledger was repaired
+-- past it) kept SELECT-only policies, so saving a recipe inserted the recipes
+-- row and then silently lost every ingredient, step and version under FORCE
+-- RLS. Idempotent (drop if exists) so re-applying is safe, and guarded
+-- through the parent recipe row exactly like the SELECT policies above.
+drop policy if exists recipe_children_insert on recipe_ingredients;
+create policy recipe_children_insert on recipe_ingredients for insert with check (
+  exists (select 1 from recipes where recipes.id = recipe_ingredients.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_insert_steps on recipe_steps;
+create policy recipe_children_insert_steps on recipe_steps for insert with check (
+  exists (select 1 from recipes where recipes.id = recipe_steps.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_insert_media on recipe_media;
+create policy recipe_children_insert_media on recipe_media for insert with check (
+  exists (select 1 from recipes where recipes.id = recipe_media.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_insert_versions on recipe_versions;
+create policy recipe_children_insert_versions on recipe_versions for insert with check (
+  exists (select 1 from recipes where recipes.id = recipe_versions.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_update on recipe_ingredients;
+create policy recipe_children_update on recipe_ingredients for update using (
+  exists (select 1 from recipes where recipes.id = recipe_ingredients.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_update_steps on recipe_steps;
+create policy recipe_children_update_steps on recipe_steps for update using (
+  exists (select 1 from recipes where recipes.id = recipe_steps.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_update_media on recipe_media;
+create policy recipe_children_update_media on recipe_media for update using (
+  exists (select 1 from recipes where recipes.id = recipe_media.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_update_versions on recipe_versions;
+create policy recipe_children_update_versions on recipe_versions for update using (
+  exists (select 1 from recipes where recipes.id = recipe_versions.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_delete on recipe_ingredients;
+create policy recipe_children_delete on recipe_ingredients for delete using (
+  exists (select 1 from recipes where recipes.id = recipe_ingredients.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_delete_steps on recipe_steps;
+create policy recipe_children_delete_steps on recipe_steps for delete using (
+  exists (select 1 from recipes where recipes.id = recipe_steps.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_delete_media on recipe_media;
+create policy recipe_children_delete_media on recipe_media for delete using (
+  exists (select 1 from recipes where recipes.id = recipe_media.recipe_id and recipes.owner_id = app_current_user_id())
+);
+drop policy if exists recipe_children_delete_versions on recipe_versions;
+create policy recipe_children_delete_versions on recipe_versions for delete using (
+  exists (select 1 from recipes where recipes.id = recipe_versions.recipe_id and recipes.owner_id = app_current_user_id())
+);
+
+-- ── Community social layer (0045) ──────────────────────────────────────────
+-- Invites, votes, mentions, saves, mutes, notifications. Guarded with
+-- to_regclass like the blocks above: an older database that has not run
+-- migration 0045 must not fail the whole policy file.
+do $community_social_rls$
+begin
+  if to_regclass('public.community_invites') is null then
+    raise notice 'community_invites table not present yet — skipping social RLS';
+    return;
+  end if;
+
+  alter table community_invites enable row level security;
+  drop policy if exists community_invites_select on community_invites;
+  create policy community_invites_select on community_invites for select using (can_view_community(community_id));
+  drop policy if exists community_invites_insert on community_invites;
+  create policy community_invites_insert on community_invites for insert with check (
+    created_by = app_current_user_id()
+    and exists (select 1 from communities c where c.id = community_invites.community_id and (c.owner_id = app_current_user_id() or can_view_community(c.id)))
+  );
+  drop policy if exists community_invites_update on community_invites;
+  create policy community_invites_update on community_invites for update using (
+    exists (select 1 from communities c where c.id = community_invites.community_id and c.owner_id = app_current_user_id())
+  );
+
+  alter table post_votes enable row level security;
+  drop policy if exists post_votes_select on post_votes;
+  create policy post_votes_select on post_votes for select using (
+    exists (select 1 from posts p where p.id = post_votes.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists post_votes_insert on post_votes;
+  create policy post_votes_insert on post_votes for insert with check (
+    user_id = app_current_user_id()
+    and exists (select 1 from posts p where p.id = post_votes.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists post_votes_update on post_votes;
+  create policy post_votes_update on post_votes for update using (user_id = app_current_user_id());
+  drop policy if exists post_votes_delete on post_votes;
+  create policy post_votes_delete on post_votes for delete using (user_id = app_current_user_id());
+
+  alter table post_mentions enable row level security;
+  drop policy if exists post_mentions_select on post_mentions;
+  create policy post_mentions_select on post_mentions for select using (
+    mentioned_user_id = app_current_user_id()
+    or exists (select 1 from posts p where p.id = post_mentions.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists post_mentions_insert on post_mentions;
+  create policy post_mentions_insert on post_mentions for insert with check (
+    exists (select 1 from posts p where p.id = post_mentions.post_id and p.author_id = app_current_user_id())
+  );
+
+  alter table saved_posts enable row level security;
+  drop policy if exists saved_posts_select on saved_posts;
+  create policy saved_posts_select on saved_posts for select using (user_id = app_current_user_id());
+  drop policy if exists saved_posts_insert on saved_posts;
+  create policy saved_posts_insert on saved_posts for insert with check (user_id = app_current_user_id());
+  drop policy if exists saved_posts_delete on saved_posts;
+  create policy saved_posts_delete on saved_posts for delete using (user_id = app_current_user_id());
+
+  alter table channel_mutes enable row level security;
+  drop policy if exists channel_mutes_select on channel_mutes;
+  create policy channel_mutes_select on channel_mutes for select using (user_id = app_current_user_id());
+  drop policy if exists channel_mutes_insert on channel_mutes;
+  create policy channel_mutes_insert on channel_mutes for insert with check (user_id = app_current_user_id());
+  drop policy if exists channel_mutes_update on channel_mutes;
+  create policy channel_mutes_update on channel_mutes for update using (user_id = app_current_user_id());
+  drop policy if exists channel_mutes_delete on channel_mutes;
+  create policy channel_mutes_delete on channel_mutes for delete using (user_id = app_current_user_id());
+
+  alter table notifications enable row level security;
+  drop policy if exists notifications_select on notifications;
+  create policy notifications_select on notifications for select using (user_id = app_current_user_id());
+  drop policy if exists notifications_insert on notifications;
+  create policy notifications_insert on notifications for insert with check (actor_id = app_current_user_id());
+  drop policy if exists notifications_update on notifications;
+  create policy notifications_update on notifications for update using (user_id = app_current_user_id());
+
+  -- Cross-user notifications are the one sanctioned exception to the
+  -- self-scoped insert policies; the definer function re-checks the caller.
+  create or replace function notify_channel_member(
+    ch_id uuid, recipient_id uuid, notif_kind text, p_post_id uuid, actor_id uuid
+  ) returns void language plpgsql security definer set search_path = public as
+  $fn$
+  begin
+    if actor_id <> app_current_user_id() then
+      raise exception 'cannot notify on behalf of another cook' using errcode = '42501';
+    end if;
+    if not can_view_channel(ch_id) then
+      raise exception 'not a member of this channel' using errcode = '42501';
+    end if;
+    if recipient_id = app_current_user_id() then
+      return;
+    end if;
+    insert into notifications (user_id, kind, channel_id, post_id, actor_id)
+    values (recipient_id, notif_kind, ch_id, p_post_id, actor_id);
+    insert into inbox_items (user_id, type, payload)
+    values (recipient_id,
+            case when notif_kind = 'mention' then 'community_mention' else 'community_reply' end,
+            jsonb_build_object('channelId', ch_id, 'postId', p_post_id));
+  end;
+  $fn$;
+end
+$community_social_rls$;
+
+-- ── Community moderation (0046) ────────────────────────────────────────────
+-- Sanctions, the audit trail and rules. Guarded with to_regclass like the
+-- blocks above: an older database that has not run 0046 must not fail.
+do $community_moderation_rls$
+begin
+  if to_regclass('public.user_sanctions') is null then
+    raise notice 'user_sanctions table not present yet — skipping moderation RLS';
+    return;
+  end if;
+
+  alter table user_sanctions enable row level security;
+  drop policy if exists user_sanctions_select on user_sanctions;
+  create policy user_sanctions_select on user_sanctions for select using (
+    user_id = app_current_user_id()
+    or (channel_id is not null and exists (
+      select 1 from channel_members m
+      where m.channel_id = user_sanctions.channel_id and m.user_id = app_current_user_id() and m.role in ('owner','moderator')
+    ))
+    or (community_id is not null and exists (
+      select 1 from communities c where c.id = user_sanctions.community_id and c.owner_id = app_current_user_id()
+    ))
+  );
+  -- Lifting writes lifted_at; without this the write is silently denied.
+  drop policy if exists user_sanctions_update on user_sanctions;
+  create policy user_sanctions_update on user_sanctions for update using (
+    (channel_id is not null and exists (
+      select 1 from channel_members m
+      where m.channel_id = user_sanctions.channel_id and m.user_id = app_current_user_id() and m.role in ('owner','moderator')
+    ))
+    or (community_id is not null and exists (
+      select 1 from communities c where c.id = user_sanctions.community_id and c.owner_id = app_current_user_id()
+    ))
+  );
+
+  alter table moderation_actions enable row level security;
+  drop policy if exists moderation_actions_select on moderation_actions;
+  create policy moderation_actions_select on moderation_actions for select using (moderator_id = app_current_user_id());
+  drop policy if exists moderation_actions_insert on moderation_actions;
+  create policy moderation_actions_insert on moderation_actions for insert with check (moderator_id = app_current_user_id());
+
+  alter table community_rules enable row level security;
+  drop policy if exists community_rules_select on community_rules;
+  create policy community_rules_select on community_rules for select using (can_view_community(community_id));
+  drop policy if exists community_rules_insert on community_rules;
+  create policy community_rules_insert on community_rules for insert with check (
+    exists (select 1 from communities c where c.id = community_rules.community_id and c.owner_id = app_current_user_id())
+  );
+  drop policy if exists community_rules_update on community_rules;
+  create policy community_rules_update on community_rules for update using (
+    exists (select 1 from communities c where c.id = community_rules.community_id and c.owner_id = app_current_user_id())
+  );
+  drop policy if exists community_rules_delete on community_rules;
+  create policy community_rules_delete on community_rules for delete using (
+    exists (select 1 from communities c where c.id = community_rules.community_id and c.owner_id = app_current_user_id())
+  );
+end
+$community_moderation_rls$;
+
+-- ── Creator subscriptions (0047) ──────────────────────────────────────────
+-- Paid channels: plans, subscriptions, payment ledger, payouts.
+-- Guarded with to_regclass like the blocks above.
+do $creator_subscriptions_rls$
+begin
+  if to_regclass('public.subscription_plans') is null then
+    raise notice 'subscription_plans table not present yet — skipping creator-subscription RLS';
+    return;
+  end if;
+
+  alter table subscription_plans enable row level security;
+  drop policy if exists subscription_plans_select on subscription_plans;
+  create policy subscription_plans_select on subscription_plans for select using (
+    can_view_channel(channel_id)
+    or exists (select 1 from channels c where c.id = subscription_plans.channel_id and c.visibility = 'public')
+  );
+  drop policy if exists subscription_plans_write on subscription_plans;
+  create policy subscription_plans_write on subscription_plans for insert with check (
+    exists (select 1 from channels c where c.id = subscription_plans.channel_id and c.owner_id = app_current_user_id())
+  );
+  drop policy if exists subscription_plans_update on subscription_plans;
+  create policy subscription_plans_update on subscription_plans for update using (
+    exists (select 1 from channels c where c.id = subscription_plans.channel_id and c.owner_id = app_current_user_id())
+  );
+
+  alter table channel_subscriptions enable row level security;
+  drop policy if exists channel_subscriptions_select on channel_subscriptions;
+  create policy channel_subscriptions_select on channel_subscriptions for select using (
+    subscriber_id = app_current_user_id()
+    or exists (select 1 from channels c where c.id = channel_subscriptions.channel_id and c.owner_id = app_current_user_id())
+  );
+
+  alter table subscription_payments enable row level security;
+  drop policy if exists subscription_payments_select on subscription_payments;
+  create policy subscription_payments_select on subscription_payments for select using (
+    exists (
+      select 1 from channel_subscriptions cs
+      join channels c on c.id = cs.channel_id
+      where cs.id = subscription_payments.subscription_id
+        and (cs.subscriber_id = app_current_user_id() or c.owner_id = app_current_user_id())
+    )
+  );
+
+  alter table creator_payouts enable row level security;
+  drop policy if exists creator_payouts_select on creator_payouts;
+  create policy creator_payouts_select on creator_payouts for select using (
+    exists (select 1 from creator_profiles cp where cp.id = creator_payouts.creator_id and cp.user_id = app_current_user_id())
+  );
+
+  -- 0048: checkout orders. Readable by the buyer and the channel owner; no
+  -- client write policy (the definer functions record and settle them).
+  if to_regclass('public.subscription_orders') is not null then
+    alter table subscription_orders enable row level security;
+    drop policy if exists subscription_orders_select on subscription_orders;
+    create policy subscription_orders_select on subscription_orders for select using (
+      subscriber_id = app_current_user_id()
+      or exists (select 1 from channels c where c.id = subscription_orders.channel_id and c.owner_id = app_current_user_id())
+    );
+  end if;
+end
+$creator_subscriptions_rls$;
+
+-- ── Learning layer (0049) ─────────────────────────────────────────────────
+-- Courses, lessons, progress and events follow their channel; drafts stay
+-- with the channel staff. Mirrors 0049_community_learning.sql.
+do $community_learning_rls$
+begin
+  if to_regclass('public.courses') is null then
+    raise notice 'courses table not present yet — skipping learning RLS';
+    return;
+  end if;
+
+  alter table courses enable row level security;
+  drop policy if exists courses_select on courses;
+  create policy courses_select on courses for select using (
+    can_view_channel(channel_id) and (published or is_channel_moderator(channel_id))
+  );
+  drop policy if exists courses_insert on courses;
+  create policy courses_insert on courses for insert with check (
+    exists (select 1 from channels c where c.id = courses.channel_id and c.owner_id = app_current_user_id())
+  );
+  drop policy if exists courses_update on courses;
+  create policy courses_update on courses for update using (
+    exists (select 1 from channels c where c.id = courses.channel_id and c.owner_id = app_current_user_id())
+  );
+
+  alter table lessons enable row level security;
+  drop policy if exists lessons_select on lessons;
+  create policy lessons_select on lessons for select using (
+    exists (
+      select 1 from courses co
+      where co.id = lessons.course_id
+        and can_view_channel(co.channel_id)
+        and (lessons.published or is_channel_moderator(co.channel_id))
+    )
+  );
+  drop policy if exists lessons_insert on lessons;
+  create policy lessons_insert on lessons for insert with check (
+    exists (
+      select 1 from courses co join channels c on c.id = co.channel_id
+      where co.id = lessons.course_id and c.owner_id = app_current_user_id()
+    )
+  );
+  drop policy if exists lessons_update on lessons;
+  create policy lessons_update on lessons for update using (
+    exists (
+      select 1 from courses co join channels c on c.id = co.channel_id
+      where co.id = lessons.course_id and c.owner_id = app_current_user_id()
+    )
+  );
+
+  alter table lesson_progress enable row level security;
+  drop policy if exists lesson_progress_select on lesson_progress;
+  create policy lesson_progress_select on lesson_progress for select using (
+    user_id = app_current_user_id()
+    or exists (
+      select 1 from lessons l join courses co on co.id = l.course_id join channels c on c.id = co.channel_id
+      where l.id = lesson_progress.lesson_id and c.owner_id = app_current_user_id()
+    )
+  );
+
+  alter table community_events enable row level security;
+  drop policy if exists community_events_select on community_events;
+  create policy community_events_select on community_events for select using (can_view_channel(channel_id));
+  drop policy if exists community_events_insert on community_events;
+  create policy community_events_insert on community_events for insert with check (is_channel_moderator(channel_id));
+  drop policy if exists community_events_update on community_events;
+  create policy community_events_update on community_events for update using (is_channel_moderator(channel_id));
+  drop policy if exists community_events_delete on community_events;
+  create policy community_events_delete on community_events for delete using (is_channel_moderator(channel_id));
+
+  -- RSVP: your own row; the channel owner sees who is coming.
+  if to_regclass('public.event_rsvps') is not null then
+    alter table event_rsvps enable row level security;
+    drop policy if exists event_rsvps_select on event_rsvps;
+    create policy event_rsvps_select on event_rsvps for select using (
+      user_id = app_current_user_id()
+      or exists (
+        select 1 from community_events e join channels c on c.id = e.channel_id
+        where e.id = event_rsvps.event_id and c.owner_id = app_current_user_id()
+      )
+    );
+    drop policy if exists event_rsvps_insert on event_rsvps;
+    create policy event_rsvps_insert on event_rsvps for insert with check (
+      user_id = app_current_user_id()
+      and exists (select 1 from community_events e where e.id = event_rsvps.event_id and can_view_channel(e.channel_id))
+    );
+    drop policy if exists event_rsvps_update on event_rsvps;
+    create policy event_rsvps_update on event_rsvps for update
+      using (user_id = app_current_user_id())
+      with check (user_id = app_current_user_id());
+    drop policy if exists event_rsvps_delete on event_rsvps;
+    create policy event_rsvps_delete on event_rsvps for delete using (user_id = app_current_user_id());
+  end if;
+end
+$community_learning_rls$;

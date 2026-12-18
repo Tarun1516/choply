@@ -8,6 +8,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import type { CheckoutPlatform } from '@/lib/shoppingApi';
 import AppText from '@/components/AppText';
+import SheetClose from '@/components/SheetClose';
 
 export const PLATFORMS: CheckoutPlatform[] = ['blinkit', 'zepto', 'instamart', 'bigbasket', 'ondc'];
 
@@ -54,7 +55,10 @@ export default function PlatformPicker({
             gap: 8,
           }}
         >
-          <AppText style={{ ...typeScale.title, color: theme.text }}>{t('shopping.orderVia')}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <AppText style={{ ...typeScale.title, color: theme.text, flex: 1 }}>{t('shopping.orderVia')}</AppText>
+            <SheetClose onClose={onClose} />
+          </View>
           {PLATFORMS.map((p) => (
             <Pressable
               key={p}

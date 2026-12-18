@@ -1,9 +1,10 @@
 // Typed creator-directory endpoints for the community API (FR-12.5). Routes
-// live on the /channels mount (apps/api/src/routes/community.ts):
-//   GET    /channels/creators?limit=N        → page envelope { data: CreatorSummary[] }
-//   GET    /channels/creators/:id            → CreatorProfile (flat)
-//   POST   /channels/creators/:id/follow     → { following: true, followers }  (201)
-//   DELETE /channels/creators/:id/follow     → { following: false, followers }
+// live on the community router mounted at the API root
+// (apps/api/src/routes/community.ts):
+//   GET    /creators?limit=N        → page envelope { data: CreatorSummary[] }
+//   GET    /creators/:id            → CreatorProfile (flat)
+//   POST   /creators/:id/follow     → { following: true, followers }  (201)
+//   DELETE /creators/:id/follow     → { following: false, followers }
 // The follow POST takes body { userId } which MUST equal the path creator id
 // (the server validates this and reads the caller's id from the JWT); a
 // self-follow is refused with 400. api.* paths never carry /v1 (baseUrl does).
@@ -19,7 +20,7 @@ export interface CreatorBadge {
   label: string;
 }
 
-/** Row shape from GET /channels/creators (directory card). */
+/** Row shape from GET /creators (directory card). */
 export interface CreatorSummary {
   id: string;
   displayName: string;
@@ -29,7 +30,7 @@ export interface CreatorSummary {
   isFollowing: boolean;
 }
 
-/** Body of GET /channels/creators/:id (profile screen). */
+/** Body of GET /creators/:id (profile screen). */
 export interface CreatorProfile {
   id: string;
   displayName: string;
@@ -60,21 +61,21 @@ interface PageEnvelope<T> {
 
 /** Top creators ranked by aggregate cooked-count (server caps limit at 48). */
 export function listCreators(limit = 24) {
-  return api.get<PageEnvelope<CreatorSummary>>(`/channels/creators?limit=${encodeURIComponent(String(limit))}`);
+  return api.get<PageEnvelope<CreatorSummary>>(`/creators?limit=${encodeURIComponent(String(limit))}`);
 }
 
 export function fetchCreator(id: string) {
-  return api.get<CreatorProfile>(`/channels/creators/${encodeURIComponent(id)}`);
+  return api.get<CreatorProfile>(`/creators/${encodeURIComponent(id)}`);
 }
 
 /** Follow a creator. The server requires userId === the path id (the follower
  *  identity comes from the caller's JWT), so we echo the creator id back. */
 export function followCreator(id: string) {
-  return api.post<FollowResult>(`/channels/creators/${encodeURIComponent(id)}/follow`, { userId: id }, `follow-${id}-${Date.now()}`);
+  return api.post<FollowResult>(`/creators/${encodeURIComponent(id)}/follow`, { userId: id }, `follow-${id}-${Date.now()}`);
 }
 
 export function unfollowCreator(id: string) {
-  return api.del<FollowResult>(`/channels/creators/${encodeURIComponent(id)}/follow`);
+  return api.del<FollowResult>(`/creators/${encodeURIComponent(id)}/follow`);
 }
 
 /** Localized chip label for a badge id, falling back to the server label for

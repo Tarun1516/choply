@@ -36,7 +36,7 @@
       "package": "app.choply",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#DB1A1A"
+        "backgroundColor": "#C8242B"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -117,7 +117,8 @@
       "expo-splash-screen",
       "@clerk/expo",
       "expo-video",
-      "./plugins/withCertPinning"
+      "./plugins/withCertPinning",
+      "@sentry/react-native"
     ],
     "extra": {
       "router": {

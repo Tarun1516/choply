@@ -218,6 +218,11 @@ Revocation = delete the envelope row (+ rotate RCK and re-encrypt the body if "r
 
 **Consequences to document in-app:** server-side full-text search does not cover vault bodies (search runs client-side over the PowerSync local decrypted cache); AI Discovery's "find similar" uses metadata only for vault recipes; **server-side agents (F4) cannot read vault recipes unless the user grants per-run, on-device decryption** — the agent payload is assembled on the client and sent for that run only. This is a standing product trade-off, not a bug.
 
+**Community messages (Phase 7 additions):**
+- **Search** runs on the device over a local index (`apps/mobile/lib/messageIndex.ts`). The index stores each decrypted message as AES-GCM ciphertext under a per-device key in the keystore-backed store (never plaintext on disk), capped per channel, and is dropped with the app data. The server never receives a query.
+- **Link previews** are the one deliberate disclosure: the server cannot find links in E2E text, so the device extracts the URL and asks `GET /link-preview?url=`. Only the URL leaves the device (the same trade as any chat preview), the message text never does, and the fetch is limited to public http(s) hosts through the SSRF guards.
+- **Calls** carry LiveKit media; the room token is minted server-side for channel members (or active subscribers) only.
+
 ---
 
 ## 3. RBAC (F7)
