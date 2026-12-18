@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, Image } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -17,6 +17,7 @@ import { LoadError, LoadingLine } from '@/components/LoadError';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
+import { readPinnedAgents, type PinnedAgent } from '@/lib/homeAgentPins';
 
 const QUICK = [
   { label: 'Voice note', icon: 'mic' as const, route: '/recipe/voice' },
@@ -31,6 +32,10 @@ const DAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export default function HomeScreen() {
   const theme = useTheme();
   const [refreshing, setRefreshing] = useState(false);
+  // Agents the cook pinned from the hub ("Add to home page"). Re-read on every
+  // focus so a pin made on the hub is here the moment they come back.
+  const [homeAgents, setHomeAgents] = useState<PinnedAgent[]>([]);
+  useFocusEffect(useCallback(() => { void readPinnedAgents().then(setHomeAgents); }, []));
   const loadData = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
     const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
@@ -38,6 +43,9 @@ export default function HomeScreen() {
     return { recipes: (rRes.data || []) as RecipeSummary[], meals: (mRes.data || []) as CalendarEntry[] };
   }, []);
   const { data, loading, error, retry } = useEndpoint(loadData);
+  // Same rule as the library: returning from a save shows the new recipe
+  // instead of the snapshot taken when the tab first mounted.
+  useFocusEffect(useCallback(() => { retry(); }, [retry]));
   const recipes = data?.recipes ?? [];
   const meals = data?.meals ?? [];
   const nextMeal = meals[0];
@@ -184,6 +192,33 @@ export default function HomeScreen() {
           ))}
         </View>
       </Reveal>
+
+      {/* ── Your agents ──────────────────────────────────────────────────
+          Pinned from the Agent Hub. This row is the "home page" half of that
+          prompt; the home-screen half installs the app/shortcut itself. */}
+      {homeAgents.length > 0 ? (
+        <Reveal index={1}>
+          <View style={styles.sectionBlock}>
+            <SectionHeader title="Your agents" action="Agent Hub" onAction={() => router.push('/agents')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+              {homeAgents.map((a) => (
+                <MotionPressable
+                  key={a.type}
+                  onPress={() => { haptics.selection(); router.push(`/agents/${a.type}` as never); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.name}
+                  style={[styles.agentChip, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(1, theme, theme.mode)]}
+                >
+                  <View style={[styles.agentGlyph, { backgroundColor: theme.inkSoft }]}>
+                    <Icon name="bot" size={16} color={theme.text} />
+                  </View>
+                  <AppText style={[typeScale.captionStrong, { color: theme.text }]} numberOfLines={1}>{a.name}</AppText>
+                </MotionPressable>
+              ))}
+            </ScrollView>
+          </View>
+        </Reveal>
+      ) : null}
 
       {/* ── Cooking this week ────────────────────────────────────────── */}
       <Reveal index={2} style={styles.sectionBlock}>
@@ -337,6 +372,11 @@ const styles = StyleSheet.create({
 
   // Sections
   sectionBlock: { gap: spacing[3] },
+  agentChip: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.pill, borderWidth: 1,
+  },
+  agentGlyph: { width: 26, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   rail: { gap: spacing[3], paddingRight: spacing[1], paddingBottom: spacing[1] },
   mealCard: {
     width: 168, minHeight: 136, borderRadius: radius.card, borderWidth: 1,

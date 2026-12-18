@@ -11,7 +11,7 @@
 // than a tinted hairline, which is the same "selected" grammar as the dock.
 import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, RefreshControl, Pressable, Modal, TextInput, Alert, ScrollView, Image } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Input from '@/components/Input';
@@ -34,6 +34,7 @@ import { t } from '@/lib/i18n';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
+import { Illustrations } from '@/lib/illustrations';
 
 type SortKey = 'recent' | 'az' | 'cooked' | 'last_cooked';
 const SORTS: SortKey[] = ['recent', 'az', 'cooked', 'last_cooked'];
@@ -69,6 +70,11 @@ export default function LibraryScreen() {
     load,
     [diet, collectionId, sort, query],
   );
+  // A saved recipe must appear the moment the cook comes back here. The list
+  // loads once on mount, and the tab is kept alive behind the pushed screens,
+  // so without a refetch on focus a save → back left the library showing its
+  // pre-save snapshot.
+  useFocusEffect(useCallback(() => { retry(); }, [retry]));
 
   const loadCollections = useCallback(async () => {
     try { const r = await listCollections(); return r.data; } catch { return [] as CollectionSummary[]; }
@@ -236,7 +242,10 @@ export default function LibraryScreen() {
       {selecting ? (
         <View style={[styles.bulkBar, { backgroundColor: theme.inkSoft, borderColor: theme.border }]}>
           <AppText variant="captionStrong" style={{ color: theme.text }}>
-            {t('library.selectedCount', { count: selected.size })}
+            {/* `n` is the English template's placeholder; every other locale
+                uses `count`. Pass both so the count interpolates in all 36
+                languages instead of leaking `{{n}}` / `{{count}}` raw. */}
+            {t('library.selectedCount', { n: selected.size, count: selected.size })}
           </AppText>
           <View style={styles.bulkActions}>
             <MotionPressable
@@ -265,6 +274,7 @@ export default function LibraryScreen() {
 
       {(recipes ?? []).length === 0 && !loading && !error ? (
         <EmptyState
+          image={query || diet || collectionId ? undefined : Illustrations.libraryEmpty}
           title={query || diet || collectionId ? t('library.noMatch') : t('library.emptyTitle')}
           body={query || diet || collectionId ? t('library.noMatchBody') : t('library.emptyBody')}
           actionLabel={t('library.addRecipe')}

@@ -65,7 +65,7 @@ export default function ConnectedAppsScreen() {
       setConnections(links.data);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your connected apps');
+      setError(e instanceof Error ? e.message : 'Could not load your linked apps');
     }
   }, []);
 
@@ -148,7 +148,7 @@ export default function ConnectedAppsScreen() {
       <ChoplyTopBar />
       <Reveal>
         <View style={styles.header}>
-          <AppText variant="display">Connected apps</AppText>
+          <AppText variant="display">Linked apps</AppText>
           <Meta>Link the apps you already order from. Choply only sends a cart after you confirm it.</Meta>
         </View>
       </Reveal>
@@ -166,7 +166,7 @@ export default function ConnectedAppsScreen() {
       {connected.length > 0 ? (
         <Reveal index={1}>
           <View style={styles.section}>
-            <SectionHeader title="Connected" />
+            <SectionHeader title="Linked" />
             <Card padded={false}>
               {connected.map((p, i) => {
                 const link = connectedByProvider.get(p.id)!;
@@ -239,7 +239,7 @@ export default function ConnectedAppsScreen() {
                 <AppText style={[typeScale.titleMedium, { color: theme.text, marginTop: spacing[2] }]}>
                   {p.name}
                 </AppText>
-                <Meta>{p.category === 'quick_commerce' ? '10-minute delivery' : 'Food delivery'}</Meta>
+                <Meta>{p.category === 'quick_commerce' ? 'Grocery delivery' : p.category === 'marketplace' ? 'Marketplace' : 'Food delivery'}</Meta>
                 <View style={[styles.tileCta, { backgroundColor: theme.secondarySoft }]}>
                   <AppText style={[typeScale.captionStrong, { color: theme.secondaryText }]}>
                     {busy === p.id ? 'Opening…' : 'Connect'}

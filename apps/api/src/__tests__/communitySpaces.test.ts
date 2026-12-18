@@ -118,6 +118,60 @@ describe('communities', () => {
     expect(body.kind).toBe('channel');
     expect(body.communityId).toBe(COMMUNITY_ID);
   });
+
+  // ── Private community access model ─────────────────────────────────────
+  // A private community is invite-only. Self-join used to succeed for anyone
+  // who knew the id, which made "private" a label rather than a boundary.
+
+  it('refuses a self-join to a private community (403)', async () => {
+    const app = buildApp(makeDb({ communities: q({ id: COMMUNITY_ID, ownerId: OTHER, visibility: 'private' }) }));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/join`, json({}), env());
+    expect(res.status).toBe(403);
+  });
+
+  it('still lets strangers join a public community', async () => {
+    const app = buildApp(makeDb({ communities: q({ id: COMMUNITY_ID, ownerId: OTHER, visibility: 'public' }), channels: q(null, []) }));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/join`, json({}), env());
+    expect(res.status).toBe(200);
+  });
+
+  it('only an owner/manager can add members, by role', async () => {
+    // Caller is a plain member of the community → forbidden.
+    const denied = buildApp(makeDb({
+      communities: q({ id: COMMUNITY_ID, ownerId: OTHER, visibility: 'private' }),
+      communityMembers: q({ role: 'member' }, []),
+    }));
+    const res = await denied.request(`/communities/${COMMUNITY_ID}/members`, json({ userId: OTHER }), env());
+    expect(res.status).toBe(403);
+
+    // Owner → allowed, and the role is written as given.
+    const allowed = buildApp(makeDb(
+      {
+        communities: q({ id: COMMUNITY_ID, ownerId: USER, visibility: 'private' }),
+        communityMembers: q(null, []),
+        channels: q(null, []),
+      },
+      { insert: [{ id: 'row-1' }] },
+    ));
+    const ok = await allowed.request(`/communities/${COMMUNITY_ID}/members`, json({ userId: OTHER, role: 'moderator' }), env());
+    expect(ok.status).toBe(201);
+    expect(((await ok.json()) as Record<string, unknown>).role).toBe('moderator');
+  });
+
+  it('rejects an unknown role and a non-uuid user', async () => {
+    const app = buildApp(makeDb({ communities: q({ id: COMMUNITY_ID, ownerId: USER, visibility: 'private' }) }));
+    expect((await app.request(`/communities/${COMMUNITY_ID}/members`, json({ userId: OTHER, role: 'admin' }), env())).status).toBe(400);
+    expect((await app.request(`/communities/${COMMUNITY_ID}/members`, json({ userId: 'nobody' }), env())).status).toBe(400);
+  });
+
+  it('hides the roster of a private community from outsiders', async () => {
+    const app = buildApp(makeDb({
+      communities: q({ id: COMMUNITY_ID, ownerId: OTHER, visibility: 'private' }),
+      communityMembers: q(null, []),
+    }));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/members`, {}, env());
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('groups and direct messages', () => {
@@ -175,5 +229,64 @@ describe('cook search', () => {
     const res = await app.request('/users/search?q=a', {}, env());
     expect(res.status).toBe(200);
     expect(((await res.json()) as { data: unknown[] }).data).toEqual([]);
+  });
+});
+describe('invite links', () => {
+  it('a manager creates an invite and the token is returned once', async () => {
+    const app = buildApp(makeDb(
+      { communities: q({ id: COMMUNITY_ID, ownerId: USER, visibility: 'private' }) },
+      { insert: [{ id: 'invite-1' }] },
+    ));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/invites`, json({ maxUses: 5 }), env());
+    expect(res.status).toBe(201);
+    const body = await res.json() as { token: string; id: string };
+    expect(body.id).toBe('invite-1');
+    // 32 random bytes, base64url: long and URL-safe.
+    expect(body.token.length).toBeGreaterThanOrEqual(40);
+    expect(body.token).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it('a plain member cannot create an invite (403)', async () => {
+    const app = buildApp(makeDb({
+      communities: q({ id: COMMUNITY_ID, ownerId: OTHER, visibility: 'public' }),
+      communityMembers: q({ role: 'member' }),
+    }));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/invites`, json({}), env());
+    expect(res.status).toBe(403);
+  });
+
+  it('accepts a valid invite and joins the community', async () => {
+    const app = buildApp(makeDb({
+      communityInvites: q({ id: 'invite-1', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: null, revokedAt: null }),
+      channels: q(null, []),
+    }));
+    const res = await app.request('/communities/join/some-token', { method: 'POST' }, env());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, unknown>).communityId).toBe(COMMUNITY_ID);
+  });
+
+  it('refuses an expired, used-up or revoked invite with the same 404', async () => {
+    for (const invite of [
+      { id: 'i', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: new Date(Date.now() - 1000), revokedAt: null },
+      { id: 'i', communityId: COMMUNITY_ID, uses: 5, maxUses: 5, expiresAt: null, revokedAt: null },
+      { id: 'i', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: null, revokedAt: new Date() },
+      null,
+    ]) {
+      const app = buildApp(makeDb({ communityInvites: q(invite) }));
+      const res = await app.request('/communities/join/some-token', { method: 'POST' }, env());
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it('lists invites without ever exposing the token hash', async () => {
+    const app = buildApp(makeDb({
+      communities: q({ id: COMMUNITY_ID, ownerId: USER, visibility: 'public' }),
+      communityInvites: q(null, [{ id: 'invite-1', tokenHash: 'deadbeef', uses: 2, maxUses: 5, expiresAt: null, createdAt: new Date() }]),
+    }));
+    const res = await app.request(`/communities/${COMMUNITY_ID}/invites`, {}, env());
+    expect(res.status).toBe(200);
+    const body = await res.json() as { data: Array<Record<string, unknown>> };
+    expect(body.data[0]?.id).toBe('invite-1');
+    expect(JSON.stringify(body)).not.toContain('deadbeef');
   });
 });

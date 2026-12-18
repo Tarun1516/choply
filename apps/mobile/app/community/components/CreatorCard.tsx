@@ -1,22 +1,20 @@
-// CreatorCard (FR-12.5): presentational list card for the top-creators
-// directory. Avatar (image or initials fallback), display name, localized
-// badge chips, cooked-times line, and a Follow/Following toggle button —
-// the parent owns the optimistic follow state and passes it in via
-// `creator.isFollowing`. Tap → profile (parent's onPress).
+// CreatorCard (FR-12.5): presentational row for the top-creators directory.
+// Avatar (image or initials fallback), display name, localized badge chips,
+// cooked-times line, and a Follow/Following toggle — the parent owns the
+// optimistic follow state and passes it in via `creator.isFollowing`.
+// Tap → profile (parent's onPress).
 //
-// Presentation — "Paper & Ink". The card is a quiet plate: the portrait or the
-// initials disc leads, the name is the only serif line, badges are hairlines.
-// Follow is a rule rather than a fill — with a list of creators, a filled plate
-// per row would be a wall of ink pretending to be a hierarchy.
+// Presentation: Slack's people directory. A row, not a card: avatar, name and
+// one caption line, then the follow control. Rows are separated by a hairline
+// (the list draws it), so the directory reads as one roster.
 import { View, Image, StyleSheet } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
 import { creatorBadgeLabel, type CreatorBadge, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { elevation } from '@/lib/theme/surfaces';
 import AppText from '@/components/AppText';
-import Button from '@/components/Button';
+import Icon from '@/components/Icon';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import { haptics } from '@/lib/haptics';
 
@@ -36,7 +34,7 @@ export function CreatorBadges({ badges }: { badges: CreatorBadge[] }) {
       {badges.map((b) => (
         <View
           key={b.id}
-          style={[styles.badge, { backgroundColor: theme.surface, borderColor: theme.border }]}
+          style={[styles.badge, { backgroundColor: theme.surfaceMuted }]}
         >
           <AppText style={[typeScale.overline, { color: theme.textSecondary }]}>{creatorBadgeLabel(b)}</AppText>
         </View>
@@ -52,11 +50,7 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
       onPress={() => { haptics.selection(); onPress(); }}
       accessibilityRole="button"
       accessibilityLabel={`${creator.displayName} — ${t('community.viewProfile')}`}
-      style={[
-        styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.border },
-        elevation(1, theme, theme.mode),
-      ]}
+      style={styles.row}
     >
       {creator.avatarUrl ? (
         <Image
@@ -65,41 +59,60 @@ export default function CreatorCard({ creator, followBusy = false, onPress, onTo
           style={styles.avatar}
         />
       ) : (
-        <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.surfaceMuted }]}>
-          <AppText style={[typeScale.subtitle, { color: theme.text }]}>
+        <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.primarySoft }]}>
+          <AppText style={[typeScale.subtitle, { color: theme.primaryText }]}>
             {creator.displayName.slice(0, 1).toUpperCase() || '?'}
           </AppText>
         </View>
       )}
 
       <View style={styles.body}>
-        <AppText variant="titleMedium" numberOfLines={1}>{creator.displayName}</AppText>
-        <CreatorBadges badges={creator.badges} />
-        <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>
-          {t('community.cookedTimes', { count: creator.cookedCount })}
-        </AppText>
+        <AppText variant="captionStrong" numberOfLines={1}>{creator.displayName}</AppText>
+        <View style={styles.metaLine}>
+          <CreatorBadges badges={creator.badges} />
+          <AppText style={[typeScale.caption, { color: theme.textSecondary }]} numberOfLines={1}>
+            {t('community.cookedTimes', { count: creator.cookedCount })}
+          </AppText>
+        </View>
       </View>
 
-      <Button
-        label={creator.isFollowing ? t('community.following') : t('community.follow')}
-        variant={creator.isFollowing ? 'quiet' : 'support'}
-        small
+      {/* Follow is a quiet outline, never a filled plate per row: a roster of
+          filled buttons would outrank every name on it. */}
+      <MotionPressable
+        onPress={() => { haptics.selection(); onToggleFollow(); }}
         disabled={followBusy}
-        onPress={onToggleFollow}
-      />
+        accessibilityRole="button"
+        accessibilityState={{ selected: creator.isFollowing, disabled: followBusy }}
+        accessibilityLabel={creator.isFollowing ? t('community.following') : t('community.follow')}
+        style={[
+          styles.follow,
+          creator.isFollowing
+            ? { borderColor: 'transparent' }
+            : { borderColor: theme.border },
+        ]}
+      >
+        <Icon name={creator.isFollowing ? 'check' : 'plus'} size={14} color={creator.isFollowing ? theme.textSecondary : theme.text} />
+        <AppText style={[typeScale.captionStrong, { color: creator.isFollowing ? theme.textSecondary : theme.text }]}>
+          {creator.isFollowing ? t('community.following') : t('community.follow')}
+        </AppText>
+      </MotionPressable>
     </MotionPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
-    paddingHorizontal: spacing[4], paddingVertical: spacing[3],
-    borderRadius: radius.card, borderWidth: 1, minHeight: 84,
+    paddingHorizontal: spacing[2], paddingVertical: spacing[2], minHeight: 56,
   },
-  avatar: { width: 48, height: 48, borderRadius: radius.pill },
+  avatar: { width: 40, height: 40, borderRadius: radius.pill },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, gap: spacing[1] },
+  body: { flex: 1, gap: 2 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexWrap: 'wrap' },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[1] },
-  badge: { paddingHorizontal: spacing[2], paddingVertical: 2, borderRadius: radius.control, borderWidth: 1 },
+  badge: { paddingHorizontal: spacing[2], paddingVertical: 1, borderRadius: radius.control },
+  follow: {
+    flexDirection: 'row', alignItems: 'center', gap: 2,
+    minHeight: 32, paddingHorizontal: spacing[2], borderRadius: radius.control, borderWidth: 1,
+  },
 });

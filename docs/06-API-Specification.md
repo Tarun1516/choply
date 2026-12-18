@@ -101,6 +101,7 @@ HTTP status is always consistent with `code`. Full code table:
 | `AGENT_CAP_REACHED` | 402 | Per-plan agent run hard cap (FR-4.9) |
 | `VAULT_KEY_MISSING` | 428 | Client must supply/unlock vault key material before reading E2E content (F6) |
 | `VAULT_PREVIEW_REQUIRED` | 400 | Sharing a vault recipe requires the client-encrypted previewBlob so accountless viewers can render it (F6) |
+| `VAULT_RECIPE_LOCKED` | 409 | Editing a sealed recipe's content must go through the client re-seal flow (`POST /recipes/:id/reseal`); a plaintext PATCH would re-introduce plaintext columns (F6) |
 | `NOT_FOUND` | 404 | Resource missing or invisible under RLS |
 | `CONFLICT` | 409 | State conflict (e.g. invite already resolved) |
 | `IDEMPOTENCY_CONFLICT` | 409 | Idempotency key reused with different body |

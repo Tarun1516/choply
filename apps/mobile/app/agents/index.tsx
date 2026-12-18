@@ -7,11 +7,12 @@
 // availability as icon + word. Availability never rides on a tint: `circle-check`
 // opens, `lock` does not, and the reason is spelled out underneath.
 import { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, RefreshControl } from 'react-native';
+import { View, StyleSheet, RefreshControl, Image, Pressable, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { listAgents, type AgentBrief } from '@/lib/endpoints';
-import { t } from '@/lib/i18n';
+import { readPinnedAgents, type PinnedAgent } from '@/lib/homeAgentPins';
+import AddAgentToHomeSheet, { type HomeAgentRequest } from '@/components/AddAgentToHome';import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -25,6 +26,7 @@ import { LoadError } from '@/components/LoadError';
 import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
+import { Illustrations } from '@/lib/illustrations';
 
 const ICONS: Record<string, IconName> = {
   shopping: 'shopping-cart',
@@ -36,12 +38,25 @@ const ICONS: Record<string, IconName> = {
   kitchen_management: 'refrigerator',
 };
 
+// The four agents with their own illustration in the family; the rest keep the
+// icon mark.
+const AGENT_ART: Record<string, ImageSourcePropType> = {
+  shopping: Illustrations.shoppingAgent,
+  nutrition: Illustrations.nutritionCoach,
+  budget: Illustrations.budgetAgent,
+  event_planning: Illustrations.eventPlanning,
+};
+
 export default function AgentsHubScreen() {
   const theme = useTheme();
   const [agents, setAgents] = useState<AgentBrief[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<PinnedAgent[]>([]);
+  const [homeRequest, setHomeRequest] = useState<HomeAgentRequest | null>(null);
+
+  useEffect(() => { void readPinnedAgents().then(setPinned); }, []);
 
   const load = useCallback(async () => {
     try {
@@ -123,7 +138,7 @@ export default function AgentsHubScreen() {
                 <Reveal key={a.type} index={i} distance={8}>
                   <Card padded={false}>
                     <MotionPressable
-                      onPress={() => a.available && router.push(`/agents/${a.type}/index`)}
+                      onPress={() => a.available && router.push(`/agents/${a.type}` as never)}
                       disabled={!a.available}
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${a.name}`}
@@ -131,7 +146,16 @@ export default function AgentsHubScreen() {
                       style={styles.row}
                     >
                       <View style={[styles.mark, { backgroundColor: a.available ? theme.inkSoft : theme.surfaceMuted }]}>
-                        <Icon name={ICONS[a.type] ?? 'bot'} size={20} color={a.available ? theme.ink : theme.textSecondary} />
+                        {AGENT_ART[a.type] ? (
+                          <Image
+                            source={AGENT_ART[a.type]!}
+                            style={styles.markArt}
+                            resizeMode="contain"
+                            accessibilityIgnoresInvertColors
+                          />
+                        ) : (
+                          <Icon name={ICONS[a.type] ?? 'bot'} size={20} color={a.available ? theme.ink : theme.textSecondary} />
+                        )}
                       </View>
                       <View style={styles.rowCopy}>
                         <AppText style={[typeScale.titleMedium, { color: theme.text }]} numberOfLines={2}>
@@ -154,6 +178,23 @@ export default function AgentsHubScreen() {
                         {a.available ? <Icon name="chevron-right" size={18} color={theme.textSecondary} /> : null}
                       </View>
                     </MotionPressable>
+                    {/* Pin the agent to Home (page) or the launcher (home
+                        screen) without opening it. A SIBLING of the row, not a
+                        pressable nested inside it: on RN Web the outer card
+                        swallowed the tap and the pin did nothing. Available
+                        even for a locked agent — pinning shows where you would
+                        start it; the plan gate stays on the run. */}
+                    <Pressable
+                      onPress={() => setHomeRequest({ type: a.type, name: a.name, pinned: pinned.find((p) => p.type === a.type) ?? null })}
+                      accessibilityRole="button"
+                      accessibilityLabel={pinned.some((p) => p.type === a.type) ? t('homeAgents.pinnedTitle', { name: a.name }) : t('homeAgents.addTitle', { name: a.name })}
+                      style={[styles.pinRow, { borderTopColor: theme.border }]}
+                    >
+                      <Icon name={pinned.some((p) => p.type === a.type) ? 'circle-check' : 'plus'} size={14} color={theme.textSecondary} />
+                      <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>
+                        {pinned.some((p) => p.type === a.type) ? t('homeAgents.onHome') : t('homeAgents.addToHome')}
+                      </AppText>
+                    </Pressable>
                   </Card>
                 </Reveal>
               ))}
@@ -161,6 +202,12 @@ export default function AgentsHubScreen() {
           </View>
         </Reveal>
       ) : null}
+
+      <AddAgentToHomeSheet
+        request={homeRequest}
+        onClose={() => setHomeRequest(null)}
+        onDone={(next) => { if (next) setPinned(next); setHomeRequest(null); }}
+      />
     </Screen>
   );
 }
@@ -174,5 +221,11 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, gap: spacing[1] },
   rowEnd: { alignItems: 'flex-end', gap: spacing[1] },
   mark: { width: 44, height: 44, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  markArt: { width: 40, height: 40 },
+  pinButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  pinRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
+    minHeight: 44, paddingHorizontal: spacing[4], borderTopWidth: StyleSheet.hairlineWidth,
+  },
   skeleton: { gap: spacing[3] },
 });

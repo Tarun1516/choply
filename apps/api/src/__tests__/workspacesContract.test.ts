@@ -342,6 +342,7 @@ describe('roles / audit / removal / ownership', () => {
     const app = buildApp(
       ownerDb({
         workspaces: q({ planTier: 'team' }),
+        subscriptions: q({ planTier: 'team', status: 'active', currentPeriodEnd: new Date(Date.now() + 86_400_000), gracePeriodEndsAt: null }),
         workspaceAuditLog: q(null, [{ id: 'a1', actorId: USER, action: 'ws.created', target: null, createdAt: new Date() }]),
       } as Record<string, unknown>),
     );

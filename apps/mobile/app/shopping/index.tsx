@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import CartStateChip from '@/components/shopping/CartStateChip';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import PaywallSheet from '@/components/PaywallSheet';
 import AppText from '@/components/AppText';
 
@@ -75,7 +76,7 @@ export default function ShoppingListScreen() {
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error }}>{error}</AppText>
         <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
-          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('common.retry')}</AppText>
+          <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
       </View>
     );
@@ -106,7 +107,7 @@ export default function ShoppingListScreen() {
           </View>
         }
         ListEmptyComponent={
-          <EmptyState icon="shopping-bag" title={t('shopping.emptyTitle')} body={t('shopping.emptyBody')} />
+          <EmptyState image={Illustrations.shoppingAgent} title={t('shopping.emptyTitle')} body={t('shopping.emptyBody')} />
         }
         renderItem={({ item }) => (
           <Pressable

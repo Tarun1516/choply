@@ -36,6 +36,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { elevation } from '@/lib/theme/surfaces';
+import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { haptics } from '@/lib/haptics';
 import MotionPressable from '@/lib/motion/MotionPressable';
@@ -247,7 +248,7 @@ export default function AiScreen() {
                 read, plain transcript once there is. */}
             {messages.length === 0 && !history.loading && !sending ? (
               <Reveal>
-                <EmptyState icon="sparkles" title={t('ai.askAbout')} body={t('ai.askAboutBody')} />
+                <EmptyState image={Illustrations.aiChatEmpty} title={t('ai.askAbout')} body={t('ai.askAboutBody')} />
                 <View style={styles.suggestions}>
                   {SUGGESTION_KEYS.map((key) => (
                     <Tag

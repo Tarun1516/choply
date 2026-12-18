@@ -491,7 +491,10 @@ export async function compareFrames(opts: {
   liveBase64: string;
   stepOrder: number;
 }): Promise<FrameVerdict> {
-  const model = opts.model ?? process.env.GEMINI_COMPARE_MODEL ?? MODEL_EXTRACT;
+  // Frame-vs-frame comparison is the 'vision_diff' task (docs/09 §1), not
+  // extraction: it used to fall back to MODEL_EXTRACT, so a router change to
+  // the diff model never reached this call.
+  const model = opts.model ?? process.env.GEMINI_COMPARE_MODEL ?? routeModel('vision_diff');
   const out = await geminiFetchWithKey(
     opts.apiKey,
     `/models/${model}:generateContent`,

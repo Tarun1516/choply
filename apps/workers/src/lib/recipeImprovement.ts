@@ -6,12 +6,38 @@
 import { recipes, recipeVersions } from '@choply/db';
 import type { DbClient } from '@choply/db';
 import { eq, sql, desc } from 'drizzle-orm';
+import { z } from 'zod';
 
 export interface ImprovementDiffChange {
   section: 'ingredients' | 'steps' | 'title' | 'description';
   before: string;
   after: string;
   reason?: string;
+}
+
+/** Runtime contract for model-produced diff entries. The model output is
+ *  untrusted: a malformed change (wrong section, empty `before`, huge text)
+ *  must never reach the recipe body. An empty `before` is rejected outright:
+ *  `indexOf('')` is 0, so it would replace the whole step with `after`. */
+export const improvementDiffChangeSchema = z.object({
+  section: z.enum(['ingredients', 'steps', 'title', 'description']),
+  before: z.string().min(1).max(4000),
+  after: z.string().max(4000),
+  reason: z.string().max(500).optional(),
+});
+
+/** Parse an untrusted diff object; invalid entries are dropped, not applied. */
+export function parseImprovementChanges(diff: unknown): { changes: ImprovementDiffChange[]; rejected: number } {
+  const raw = (diff as { changes?: unknown } | null)?.changes;
+  if (!Array.isArray(raw)) return { changes: [], rejected: 0 };
+  const changes: ImprovementDiffChange[] = [];
+  let rejected = 0;
+  for (const entry of raw) {
+    const parsed = improvementDiffChangeSchema.safeParse(entry);
+    if (parsed.success) changes.push(parsed.data);
+    else rejected++;
+  }
+  return { changes, rejected };
 }
 
 export interface ApplyInput {
@@ -73,8 +99,13 @@ export async function applyRecipeImprovement(db: DbClient, input: ApplyInput): P
   if (!recipe) throw new Error(`recipe ${input.recipeId} not found`);
 
   const diff = (input.diff ?? {}) as { changes?: ImprovementDiffChange[]; summary?: string };
-  const changes = Array.isArray(diff.changes) ? diff.changes : [];
-  if (changes.length === 0) throw new Error('diff has no changes to apply');
+  // The diff is model output: coerce it through the schema before it can
+  // rewrite the library. Invalid entries are dropped and recorded.
+  const { changes, rejected } = parseImprovementChanges(input.diff);
+  if (changes.length === 0) throw new Error('diff has no valid changes to apply');
+  if (rejected > 0) {
+    console.warn('[recipe-improvement] dropped invalid diff entries', { runId: input.runId, rejected });
+  }
 
   // Compute the new body by walking each change.
   const baseBody = (recipe.body as Record<string, unknown> | null) ?? {};

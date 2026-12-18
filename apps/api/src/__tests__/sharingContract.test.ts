@@ -238,6 +238,20 @@ describe('co-edit proposals', () => {
     expect(denied.status).toBe(403);
   });
 
+  it('refuses a cook_together link (live-session capability, not write access)', async () => {
+    // createShareLinkSchema only mints view|cook_together, so before this pin a
+    // cook_together link could push arbitrary proposals into the owner's
+    // recipe history.
+    const link = { id: 'l1', recipeId: RECIPE_ID, permission: 'cook_together', revokedAt: null, expiresAt: null };
+    const app = buildApp(makeDb({ shareLinks: q(link) }));
+    const res = await app.request(
+      `/recipes/${RECIPE_ID}/co-edit-proposals`,
+      json({ proposalBody: { a: 1 } }, { 'X-Share-Token': LINK_TOKEN }),
+      baseEnv(),
+    );
+    expect(res.status).toBe(403);
+  });
+
   it('proposes with 201 and resolves apply/reject with 200', async () => {
     const link = { id: 'l1', recipeId: RECIPE_ID, permission: 'co_edit', revokedAt: null, expiresAt: null, createdBy: OTHER };
     const proposer = buildApp(makeDb({ shareLinks: q(link) }), );

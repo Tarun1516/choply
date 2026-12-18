@@ -21,6 +21,7 @@ import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import type { FrameModePref } from '@/lib/partnerMode';
 import AppText from '@/components/AppText';
+import SheetClose from '@/components/SheetClose';
 
 const OPTIONS: Array<{ id: FrameModePref; titleKey: 'partner.modeWatch' | 'partner.modeBalanced' | 'partner.modeSave'; descKey: 'partner.modeWatchDesc' | 'partner.modeBalancedDesc' | 'partner.modeSaveDesc'; burn: number }> = [
   { id: 'continuous', titleKey: 'partner.modeWatch', descKey: 'partner.modeWatchDesc', burn: 1.6 },
@@ -80,7 +81,10 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
             gap: 12,
           }}
         >
-          <AppText style={{ color: theme.text, ...typeScale.title,}}>{t('partner.modeSheetTitle')}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <AppText style={{ color: theme.text, ...typeScale.title, flex: 1 }}>{t('partner.modeSheetTitle')}</AppText>
+            <SheetClose onClose={() => onChoose('phase_auto')} />
+          </View>
           <AppText style={{ color: theme.textSecondary }}>{t('partner.modeSheetBody')}</AppText>
 
           {OPTIONS.map((opt) => (

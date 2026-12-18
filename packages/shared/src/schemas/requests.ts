@@ -1,6 +1,6 @@
 // zod schemas for API request bodies — drives middleware/validate.ts.
 import { z } from 'zod';
-import { recipeSchema } from './recipe';
+import { recipeSchema, recipeIngredientSchema, recipeStepSchema } from './recipe';
 
 // ── Auth & Profile ──
 export const patchProfileSchema = z.object({
@@ -104,6 +104,16 @@ export const variantSchema = z.object({ instruction: z.string().min(1).max(500) 
 export const frameModeSchema = z.enum(['continuous', 'ondemand', 'phase_auto']);
 export const createPartnerSessionSchema = z.object({
   recipeId: z.string().uuid(),
+  // Vault recipes (docs/10 §2.9): the server cannot read sealed content, so
+  // the client assembles the per-run payload from its on-device decryption
+  // and sends the compiled working set. Used only to compile the task list;
+  // never persisted as recipe plaintext.
+  clientRecipe: z.object({
+    title: z.string().min(1).max(200).optional(),
+    servings: z.number().positive().optional(),
+    ingredients: z.array(recipeIngredientSchema).min(1),
+    steps: z.array(recipeStepSchema).min(1),
+  }).optional(),
   servings: z.number().positive().optional(),
   camera: z.boolean(),
   language: z.string(),
@@ -122,7 +132,10 @@ export const endPartnerSessionSchema = z.object({
   rating: z.number().int().min(1).max(5).optional(),
   notes: z.string().optional(),
 });
-export const patchTaskSchema = z.object({ status: z.enum(['done', 'skipped', 'active']) });
+// Canonical task status is `completed` (types/enums.ts TaskStatus, docs/05 §7).
+// `done` stays accepted because docs/06 §2.4 documents it as the REST value;
+// the handler normalises both to `completed` so summary counts agree.
+export const patchTaskSchema = z.object({ status: z.enum(['done', 'completed', 'skipped', 'active']) });
 /** FR-3.11 — post-hoc rating of a finished session. The end call composes the
  *  summary card, but the cook rates it *after* reading that card, so the write
  *  needs its own endpoint rather than riding the `end` body. */
@@ -232,15 +245,24 @@ export const consumeSchema = z.object({
 });
 
 // ── Calendar ──
+/** Minutes from midnight for a planned meal's time frame ("7:30–8:15 am"). */
+const minuteOfDay = z.number().int().min(0).max(1440);
 export const createCalendarEntrySchema = z.object({
   recipeId: z.string().uuid(),
   date: z.string(),
   slot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   servings: z.number().positive(),
   notes: z.string().optional(),
+  // The chosen time frame on `date`. Both or neither; end is exclusive-ish
+  // (a meal ending at 1440 is "until midnight").
+  startMinute: minuteOfDay.optional(),
+  endMinute: minuteOfDay.optional(),
   // RRULE subset (FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=1|COUNT=n) — docs/05 §10.
   recurrence: z.object({ rule: z.string() }).optional(),
-});
+}).refine(
+  (v) => v.startMinute === undefined || v.endMinute === undefined || v.endMinute > v.startMinute,
+  { message: 'endMinute must be after startMinute', path: ['endMinute'] },
+);
 // Drag-move (FR-5.1 / API spec §2.8). `scope` only applies to a recurring
 // series; a one-off entry is always moved outright. `occurrenceDate` is the
 // source occurrence being dragged — required for scope 'this'/'following' on a
@@ -275,7 +297,7 @@ export const cookTogetherSchema = z.object({
   sessionId: z.string().uuid(),
   shareToken: z.string().optional(),
 });
-export const joinCookTogetherSchema = z.object({ joinCode: z.string() });
+export const joinCookTogetherSchema = z.object({ joinCode: z.string().min(4).max(64) });
 // co-edit = propose-back (CONTEXT §Share Link): the co-editor's edited draft.
 export const coEditProposalSchema = z.object({
   note: z.string().max(1000).optional(),
@@ -361,7 +383,51 @@ export const createPostSchema = z.object({
   kind: z.enum(['recipe', 'tip', 'photo', 'text']),
   recipeId: z.string().uuid().optional(),
   text: z.string().optional(),
+  /** Thread parent: a reply lives under one message of the same channel. */
+  parentId: z.string().uuid().optional(),
+  /** Client-generated message id, bound into the sender's AAD so the author
+   *  can decrypt their own message after the server assigns its row id. */
+  clientId: z.string().min(8).max(128).optional(),
+  /** Cooks mentioned in the message. The client parses @name against the
+   *  roster (the server cannot read the encrypted text); the server checks
+   *  each id is a member of the channel and notifies them. */
+  mentionedUserIds: z.array(z.string().uuid()).max(20).optional(),
+  /** E2E envelope (base64 nonce‖ct). When present the server stores it
+   *  instead of `text` and never sees the message content. */
+  ciphertext: z.string().max(64_000).optional(),
+  /** Envelope header as JSON text: { alg, keyGen, senderDeviceId }. */
+  encryptionMeta: z.string().max(2_000).optional(),
   mediaUrls: z.array(z.string()).optional(),
+});
+
+// ── Community E2E ──
+// Device public keys (base64, 32 bytes each: X25519 box + Ed25519 sign).
+export const registerE2eDeviceSchema = z.object({
+  deviceId: z.string().min(8).max(128),
+  boxPublicKey: z.string().min(40).max(64),
+  signPublicKey: z.string().min(40).max(64),
+});
+// One sealed envelope: the channel key sealed to a member device.
+export const grantConversationKeySchema = z.object({
+  channelId: z.string().uuid(),
+  userId: z.string().uuid(),
+  deviceId: z.string().min(8).max(128),
+  sealedKey: z.string().min(48).max(512),
+  authorDeviceId: z.string().min(8).max(128).optional(),
+  generation: z.number().int().min(1).max(1_000_000).optional(),
+});
+
+// ── Messaging core (Phase 1) ──
+// Edit re-encrypts the body; the edit count is bound into the AAD server-side.
+export const editPostSchema = z.object({
+  ciphertext: z.string().max(64_000),
+  encryptionMeta: z.string().max(2_000).optional(),
+});
+// A reaction carries a deterministic tag (HMAC under the conversation key) so
+// the server can group identical emoji, plus the emoji encrypted for members.
+export const reactSchema = z.object({
+  emojiTag: z.string().min(8).max(64).regex(/^[0-9a-f]+$/, 'emojiTag must be lowercase hex'),
+  emojiCiphertext: z.string().min(16).max(2_000),
 });
 export const reportSchema = z.object({
   targetType: z.enum(['post', 'comment', 'channel', 'user']),
@@ -485,16 +551,111 @@ export const vaultRecoveryCheckSchema = z.object({
 });
 
 export const commentCreateSchema = z.object({
-  text: z.string().min(1).max(4000),
-});
+  text: z.string().min(1).max(4000).optional(),
+  /** E2E envelope (base64 nonce‖ct) under the channel key; AAD binds the
+   *  post id + sender id + comment id. When present, `text` is not stored. */
+  ciphertext: z.string().max(64_000).optional(),
+  encryptionMeta: z.string().max(2_000).optional(),
+}).refine((v) => Boolean(v.text?.trim() || v.ciphertext), { message: 'text or ciphertext is required' });
 
 export const channelBanSchema = z.object({
   userId: z.string().min(1),
   reason: z.string().max(500).optional(),
 });
 
+// ── Moderation (Phase 4) ──
+export const sanctionSchema = z.object({
+  userId: z.string().uuid(),
+  channelId: z.string().uuid().optional(),
+  communityId: z.string().uuid().optional(),
+  kind: z.enum(['warn', 'silence', 'suspend', 'ban']),
+  reason: z.string().max(500).optional(),
+  /** ISO date, or omitted for a permanent sanction. */
+  expiresAt: z.string().datetime().optional(),
+}).refine((v) => Boolean(v.channelId || v.communityId), { message: 'channelId or communityId is required' });
+
+export const moderationActionSchema = z.object({
+  action: z.enum(['dismiss', 'remove_content', 'reinstate']),
+  sanction: z.object({
+    kind: z.enum(['warn', 'silence', 'suspend', 'ban']),
+    reason: z.string().max(500).optional(),
+    expiresAt: z.string().datetime().optional(),
+  }).optional(),
+});
+
+export const communityRulesSchema = z.object({
+  rules: z.array(z.string().min(1).max(2000)).max(30),
+});
+
+// ── Creator subscriptions (Phase 5) ──
+export const createPlanSchema = z.object({
+  name: z.string().min(1).max(80),
+  /** The sticker price in paise (₹200 = 20000). */
+  priceMinor: z.number().int().min(100).max(100_000_000),
+  interval: z.enum(['month', 'year']),
+  trialDays: z.number().int().min(0).max(90).optional(),
+});
+// Named distinctly from the shopping `checkoutSchema` above: two exports with
+// one name silently made the last one win, and the shopping cart checkout was
+// being validated against `{ planId }`.
+export const subscriptionCheckoutSchema = z.object({
+  planId: z.string().uuid(),
+});
+/** Plan edits: pause/resume, rename, re-price, change the trial. A price
+ *  change applies to new charges only (existing periods stay as paid). */
+export const updatePlanSchema = z.object({
+  active: z.boolean().optional(),
+  name: z.string().min(1).max(80).optional(),
+  priceMinor: z.number().int().min(100).max(100_000_000).optional(),
+  trialDays: z.number().int().min(0).max(90).optional(),
+});
+export const verifySubscriptionSchema = z.object({
+  planId: z.string().uuid(),
+  razorpayOrderId: z.string().min(4).max(128),
+  razorpayPaymentId: z.string().min(4).max(128),
+  razorpaySignature: z.string().min(16).max(256),
+});
+
 export const cookAlongJoinSchema = z.object({
   wantInteractive: z.boolean().optional(),
+});
+
+// ── Learning layer (Phase 6) ──
+export const createCourseSchema = z.object({
+  title: z.string().min(1).max(120),
+  description: z.string().max(2_000).optional(),
+  coverUrl: z.string().url().max(500).optional(),
+});
+export const updateCourseSchema = z.object({
+  title: z.string().min(1).max(120).optional(),
+  description: z.string().max(2_000).optional(),
+  published: z.boolean().optional(),
+});
+export const createLessonSchema = z.object({
+  /** Client-generated row id: the E2E AAD binds the lesson id, so the author
+   *  must know it before the body is encrypted (same idea as a post's
+   *  clientId). Optional for a lesson with no encrypted body. */
+  id: z.string().uuid().optional(),
+  title: z.string().min(1).max(120),
+  /** E2E envelope; the server never reads it. */
+  bodyCiphertext: z.string().max(200_000).optional(),
+  encryptionMeta: z.string().max(2_000).optional(),
+  estimatedMinutes: z.number().int().min(1).max(600).optional(),
+  orderIndex: z.number().int().min(0).max(10_000).optional(),
+});
+export const updateLessonSchema = createLessonSchema.partial().extend({
+  published: z.boolean().optional(),
+});
+export const eventRsvpSchema = z.object({
+  status: z.enum(['going', 'maybe', 'not_going']),
+  /** Minutes before the start to remind; omit for none. Rejected if past. */
+  remindMinutes: z.number().int().min(5).max(10_080).nullable().optional(),
+});
+export const createEventSchema = z.object({
+  title: z.string().min(1).max(120),
+  description: z.string().max(2_000).optional(),
+  startsAt: z.string().datetime({ offset: true }).or(z.string().datetime()),
+  endsAt: z.string().datetime({ offset: true }).or(z.string().datetime()).optional(),
 });
 
 export const reportAppealSchema = z.object({

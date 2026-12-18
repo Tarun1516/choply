@@ -146,7 +146,7 @@ async function fetchTikTok(url: string): Promise<FetchResult> {
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const exec = promisify(execFile);
-    const { stdout } = await exec('yt-dlp', ['--dump-json', '--no-download', '--match-filter', `duration<=${MAX_VIDEO_SECONDS}`, url]);
+    const { stdout } = await exec('yt-dlp', ['--dump-json', '--no-download', ...YTDLP_SAFE_ARGS, '--match-filter', `duration<=${MAX_VIDEO_SECONDS}`, url], { maxBuffer: YTDLP_MAX_BUFFER });
     const meta = JSON.parse(stdout) as {
       title?: string;
       description?: string;
@@ -187,12 +187,12 @@ async function fetchYouTube(url: string): Promise<FetchResult> {
       '--dump-json',
       '--no-download',
       '--skip-download',
+      ...YTDLP_SAFE_ARGS,
+      // Subtitles are fetched over HTTP from the returned VTT URLs; writing
+      // them into the process CWD (attacker-influenced names) serves nothing.
       '--match-filter', `duration<=${MAX_VIDEO_SECONDS}`, // §6.4.4 60-min rejection
-      '--write-auto-subs',
-      '--sub-langs', 'en,hi,gu,mr',
-      '--write-subs',
       url,
-    ]));
+    ], { maxBuffer: YTDLP_MAX_BUFFER }));
   } catch (e) {
     // A match-filter rejection means "too long" — surface it as an explicit
     // UNSUPPORTED_MEDIA failure instead of a generic fetch error (FR-1 edge).
@@ -237,6 +237,12 @@ function pickVtt(tracks?: Record<string, Array<{ url?: string; ext?: string }>>)
   return any?.url ?? null;
 }
 
+/** Max stdout of a yt-dlp metadata call (execFile buffers it in memory). */
+export const YTDLP_MAX_BUFFER = 16 * 1024 * 1024;
+
+/** Shared yt-dlp flags: no playlists, sanitized filenames, capped stdout. */
+const YTDLP_SAFE_ARGS = ['--no-playlist', '--restrict-filenames'];
+
 /** §6.4.4 worker-memory cap for transient video processing. */
 export const MAX_VIDEO_DOWNLOAD_BYTES = 48 * 1024 * 1024;
 
@@ -255,17 +261,24 @@ export async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; m
 
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
-  const { readFile, unlink } = await import('node:fs/promises');
+  const { readFile, unlink, mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
   const exec = promisify(execFile);
-  const outPath = `/tmp/choply-import-${Date.now()}.mp4`;
+  // A private mkdtemp directory (mode 0700, unpredictable name) instead of a
+  // predictable /tmp path: no pre-planted symlink can redirect the write and
+  // no other local process can read the downloaded video.
+  const workDir = await mkdtemp(join(tmpdir(), 'choply-import-'));
+  const outPath = join(workDir, 'video.mp4');
   try {
     await exec('yt-dlp', [
       '--no-download',
+      ...YTDLP_SAFE_ARGS,
       '--max-filesize', String(MAX_VIDEO_DOWNLOAD_BYTES),
       '-f', 'worst[ext=mp4]/worst*',
       '-o', outPath,
       url,
-    ]);
+    ], { maxBuffer: YTDLP_MAX_BUFFER });
     const stat = await import('node:fs/promises').then((fs) => fs.stat(outPath)).catch(() => null);
     if (!stat || stat.size === 0 || stat.size > MAX_VIDEO_DOWNLOAD_BYTES) return null;
     const bytes = await readFile(outPath);
@@ -274,6 +287,7 @@ export async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; m
     return null; // no fitting rendition or extractor miss → caller falls back to text path
   } finally {
     await unlink(outPath).catch(() => undefined);
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 

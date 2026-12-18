@@ -12,6 +12,7 @@ import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
+import SheetClose from './SheetClose';
 import AppText from '@/components/AppText';
 
 /** Wire values must stay in lockstep with `reportSchema` in @choply/shared. */
@@ -59,9 +60,12 @@ export default function ReportDialog({
             gap: 16,
           }}
         >
-          <AppText style={{ color: theme.text, ...typeScale.subtitle,}}>
-            {targetLabel ? `${t('community.report')} · ${targetLabel}` : t('community.report')}
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <AppText style={{ color: theme.text, ...typeScale.subtitle, flex: 1 }}>
+              {targetLabel ? `${t('community.report')} · ${targetLabel}` : t('community.report')}
+            </AppText>
+            <SheetClose onClose={onClose} />
+          </View>
           <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('community.reportReason')}</AppText>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {REASONS.map((r) => {

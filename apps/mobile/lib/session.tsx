@@ -158,7 +158,20 @@ function getClerkApisSnapshot(): ClerkApis | null {
 function providerLabel(u: UserResource): string | null {
   const accounts = (u.externalAccounts ?? []) as { provider?: string }[];
   const raw = accounts.find((a) => typeof a.provider === 'string')?.provider;
-  if (!raw) return u.passwordEnabled ? 'email' : null;
+  if (!raw) {
+    if (!u.passwordEnabled) {
+      // No linked social account and no password: the identity can still be
+      // told from the verified email's domain (a Google address is a Google
+      // sign-in even when Clerk does not list the account).
+      const email = u.primaryEmailAddress?.emailAddress ?? '';
+      const host = email.split('@')[1]?.toLowerCase() ?? '';
+      if (host === 'gmail.com' || host === 'googlemail.com') return 'Google';
+      if (host === 'icloud.com' || host === 'me.com') return 'Apple';
+      if (host.startsWith('outlook.') || host.startsWith('hotmail.') || host.startsWith('live.')) return 'Microsoft';
+      return null;
+    }
+    return 'email';
+  }
   const name = raw.replace(/^oauth_/, '').replace(/^custom_/, '');
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : null;
 }
@@ -349,28 +362,31 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       const devToken = __DEV__ ? (process.env.EXPO_PUBLIC_DEV_TOKEN ?? '') : '';
       if (devToken) {
         let cancelled = false;
-        void (async () => {
-          setSessionToken(devToken);
+        let retryOff: (() => void) | null = null;
+        const syncDevUser = async () => {
           try {
             const me = await loadMe();
             if (!cancelled) setUser(me);
           } catch {
-            if (!cancelled) {
-              setUser({
-                id: 'dev-local',
-                email: 'dev@local.stack',
-                displayName: 'Dev Cook',
-                avatarUrl: null,
-                plan: 'free',
-                workspaceMemberships: [],
-              });
-            }
-          } finally {
-            if (!cancelled) setLoading(false);
+            // Never invent an identity: a placeholder "Dev Cook" hid the fact
+            // that the backend was unreachable and made the app look signed in
+            // as someone who does not exist. Keep the real token, leave the
+            // user null, and retry the moment the network comes back.
+            if (!cancelled) setUser(null);
+          }
+        };
+        void (async () => {
+          setSessionToken(devToken);
+          await syncDevUser();
+          if (!cancelled) {
+            const { onReconnect } = await import('./network');
+            retryOff = onReconnect(() => { void syncDevUser(); });
+            setLoading(false);
           }
         })();
         return () => {
           cancelled = true;
+          retryOff?.();
         };
       }
       setLoading(false);
@@ -413,6 +429,20 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       void syncSignedIn();
     }
   }, [liveClerk, syncSignedIn, clearLocal]);
+
+  // A boot-time /me miss (network blip, backend restarting) leaves a valid
+  // Clerk session with no user object, and nothing retried it: the app showed
+  // no signed-in identity until the session itself changed. Retry when the
+  // network comes back.
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    void import('./network').then(({ onReconnect }) => {
+      off = onReconnect(() => {
+        if (liveRef.current?.isSignedIn && !userRef.current) void syncSignedIn();
+      });
+    });
+    return () => { off?.(); };
+  }, [syncSignedIn]);
 
   const getToken = useCallback(async (): Promise<string | null> => {
     const c = getClerkApisSnapshot();

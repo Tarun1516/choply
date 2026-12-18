@@ -4,10 +4,11 @@
 // channel feed); and the follow/unfollow button (hidden for yourself, with a
 // community.you chip). Follow toggles optimistically and revert on error.
 //
-// Presentation — "Paper & Ink". One hero plate: portrait or initials disc, the
-// name in the display face, then counts and badges as quiet rules. Follow is the
-// screen's single filled plate; once you follow it becomes a rule, so the state
-// change is visible in the control's weight rather than in a colour.
+// Presentation: Slack's profile view. A glyph-tiled header, then the portrait
+// or initials disc beside the name and its counts, badges and bio as plain
+// text, then the channels they own as # rows. Follow is the screen's single
+// filled plate; once you follow it becomes a rule, so the state change is
+// visible in the control's weight rather than in a colour.
 import { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Image, StyleSheet, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,11 +22,10 @@ import { fetchCreator, followCreator, unfollowCreator, isEntitlementError, type 
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
+import { gradientDirections, gradients } from '@/lib/theme/surfaces';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
-import Card from '@/components/Card';
 import Skeleton, { SkeletonList } from '@/components/Skeleton';
 import { LoadError } from '@/components/LoadError';
 import { Meta } from '@/components/ui';
@@ -122,9 +122,10 @@ export default function CreatorProfileScreen() {
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
 
-          {/* Header: portrait + name + counts, on the one resting plate. */}
+          {/* Header: portrait beside the name, counts, badges and bio as plain
+              text on the page (no plate) — Slack's profile pane. */}
           <Reveal>
-            <Card level={1} style={styles.profileCard}>
+            <View style={styles.profileBlock}>
               <View style={styles.identity}>
                 {profile.avatarUrl ? (
                   <Image
@@ -133,8 +134,8 @@ export default function CreatorProfileScreen() {
                     style={styles.avatar}
                   />
                 ) : (
-                  <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.inkSoft }]}>
-                    <AppText style={[typeScale.title, { color: theme.text }]}>
+                  <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: theme.primarySoft }]}>
+                    <AppText style={[typeScale.title, { color: theme.primaryText }]}>
                       {profile.displayName.slice(0, 1).toUpperCase() || '?'}
                     </AppText>
                   </View>
@@ -165,7 +166,7 @@ export default function CreatorProfileScreen() {
                   style={styles.stretch}
                 />
               )}
-            </Card>
+            </View>
           </Reveal>
 
           {/* Channels this creator owns → channel feed */}
@@ -175,7 +176,7 @@ export default function CreatorProfileScreen() {
                 <View style={styles.ownedHead}>
                   <AppText variant="titleMedium">{t('community.channelsOwned', { count: profile.channelsOwned.length })}</AppText>
                 </View>
-                {profile.channelsOwned.map((ch) => (
+                {profile.channelsOwned.map((ch, i) => (
                   <MotionPressable
                     key={ch.id}
                     onPress={() => { haptics.selection(); router.push(`/community/channels/${ch.id}`); }}
@@ -183,11 +184,11 @@ export default function CreatorProfileScreen() {
                     accessibilityLabel={`${ch.name} — ${t('community.open')}`}
                     style={[
                       styles.channelRow,
-                      { backgroundColor: theme.surface, borderColor: theme.border },
-                      elevation(1, theme, theme.mode),
+                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
                     ]}
                   >
-                    <AppText variant="titleMedium" numberOfLines={1} style={styles.flex}>#{ch.name}</AppText>
+                    <Icon name="hash" size={18} color={theme.textSecondary} />
+                    <AppText style={[typeScale.body, styles.flex, { color: theme.text }]} numberOfLines={1}>{ch.name}</AppText>
                     <View style={styles.openAffordance}>
                       <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('community.open')}</AppText>
                       <Icon name="chevron-right" size={18} color={theme.textSecondary} />
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
   topTitle: { flex: 1 },
   loadingPad: { padding: spacing[4], gap: spacing[3] },
   content: { paddingHorizontal: spacing[4], paddingBottom: spacing[16], gap: spacing[6] },
-  profileCard: { gap: spacing[3] },
+  profileBlock: { gap: spacing[3] },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   avatar: { width: 64, height: 64, borderRadius: radius.pill },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
@@ -227,9 +228,8 @@ const styles = StyleSheet.create({
   ownedBlock: { gap: spacing[3] },
   ownedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   channelRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
-    paddingHorizontal: spacing[4], minHeight: 56,
-    borderRadius: radius.card, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    paddingHorizontal: spacing[2], minHeight: 44,
   },
   openAffordance: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   flex: { flex: 1 },

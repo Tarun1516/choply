@@ -149,14 +149,8 @@ create policy cook_along_insert_host on cook_along_events for insert with check 
 create policy cook_along_update_host on cook_along_events for update using (host_user_id = app_current_user_id());
 
 alter table cook_together_participants enable row level security;
-create policy ctp_select_member on cook_together_participants for select using (
-  user_id = app_current_user_id()
-  or exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id and cts.host_user_id = app_current_user_id())
-  or exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id)
-);
-create policy ctp_insert_host on cook_together_participants for insert with check (
-  exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id and cts.host_user_id = app_current_user_id())
-);
+-- ctp_select_member / ctp_insert_host live in rls/workspaces.sql (re-applied by
+-- db:rls on every deploy); 0025 creates them for fresh databases.
 
 alter table co_edit_proposals enable row level security;
 create policy cep_select_party on co_edit_proposals for select using (

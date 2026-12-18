@@ -1,6 +1,6 @@
 // Route domain: AI Discovery — chats, SSE messages, proposals (API spec §2.3, F2).
 import { Hono } from 'hono';
-import { eq, isNull, and, gt, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -10,7 +10,7 @@ import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, extractRecipeFromText, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL, GeminiProviderError } from '../lib/gemini';
 import { verifyIngredientList } from '@choply/shared';
-import { assertPublicHttpUrl } from '../lib/ssrf';
+import { assertPublicHttpUrl, assertResolvesPublic } from '../lib/ssrf';
 import { trackEvent } from '../lib/metrics';
 import { withDbForUser } from '../db';
 import { PLANS, createChatSchema, sendMessageSchema, variantSchema, pageEnvelope, ANALYTICS_EVENTS } from '@choply/shared';
@@ -348,8 +348,10 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
             : null;
           // A creative proposal needs steps to be cookable; an extraction
           // only needs the ingredients the cook pasted — a pasted list of
-          // ingredients is a legitimate thing to file.
-          const usable = draft.title
+          // ingredients is a legitimate thing to file. An extraction without
+          // a title is still usable (the client shows a fallback title), so
+          // requiring one here silently threw away good extractions.
+          const usable = (isExtraction || draft.title)
             && (isExtraction
               ? Array.isArray(draft.ingredients) && draft.ingredients.length > 0
               : Array.isArray(draft.steps) && draft.steps.length > 0);
@@ -374,7 +376,7 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
                 // act on it (add to the library, fill an ingredient form,
                 // start a session) without another model round-trip.
                 recipe: {
-                  title: draft.title,
+                  title: draft.title || (isExtraction ? 'Pasted recipe' : undefined),
                   summary: draft.summary,
                   servings: draft.servings,
                   ingredients: draft.ingredients ?? [],
@@ -801,6 +803,9 @@ async function fetchPublicResponse(
   // fetch. Fail-closed — a denied URL returns null (no fetch), never a bypass.
   const u = assertPublicHttpUrl(rawUrl);
   if (!u) return null;
+  // Resolve the hostname and reject private/metadata answers: a public name
+  // pointing at 169.254.169.254 or 127.0.0.1 passes the literal check above.
+  if (!(await assertResolvesPublic(u.hostname))) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);

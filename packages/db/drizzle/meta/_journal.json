@@ -288,6 +288,55 @@
       "when": 1796600000000,
       "tag": "0040_agent_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0041_calendar_entry_time_frame",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0042_community_e2e",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0043_community_threads_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0044_community_media_readstate",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0045_community_social",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0046_community_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0047_creator_subscriptions",
+      "breakpoints": true
     }
   ]
 }

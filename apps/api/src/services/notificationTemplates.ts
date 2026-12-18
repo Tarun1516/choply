@@ -58,6 +58,9 @@ const TABLE: Record<string, NotificationCopy> = {
   subscription_expiring: { title: 'Plan expiring', body: 'Your plan is about to expire — renew to keep access.' },
   user_suspended: { title: 'Account suspended', body: 'Your account has been suspended. Contact support.', channelId: CH.security },
   refund_issued: { title: 'Refund issued', body: 'A refund has been issued to your account.', channelId: CH.billing },
+  // Community: content-free, because the message is end-to-end encrypted.
+  community_mention: { title: 'New mention', body: 'Someone mentioned you in a conversation.', channelId: CH.social },
+  community_reply: { title: 'New reply', body: 'Someone replied to your message.', channelId: CH.social },
 };
 
 const DEFAULT_COPY: NotificationCopy = { title: 'Choply', body: 'You have a new update.' };

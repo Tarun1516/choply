@@ -5,14 +5,17 @@ import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 import { validate } from '../middleware/validate';
-import { err } from '../middleware/errors';
+import { ApiError, err } from '../middleware/errors';
+import { withDbForUser } from '../db';
+import { activeSanction } from './moderation';
 import { trackEvent } from '../lib/metrics';
 import { ANALYTICS_EVENTS } from '@choply/shared';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
+import { assertPaidAccess } from '../services/subscriptions';
 import {
-  PLANS, createChannelSchema, createPostSchema, reportSchema, pageEnvelope, followSchema, cookAlongSchema, LIMITS, commentCreateSchema, channelBanSchema, cookAlongJoinSchema, reportAppealSchema,
+  PLANS, createChannelSchema, createPostSchema, reportSchema, pageEnvelope, followSchema, cookAlongSchema, LIMITS, commentCreateSchema, channelBanSchema, cookAlongJoinSchema, reportAppealSchema, editPostSchema, reactSchema, ERROR_CODES,
 } from '@choply/shared';
 
 export const communityRoutes = new Hono<{ Bindings: Env }>();
@@ -223,6 +226,21 @@ communityRoutes.post('/channels/:id/join', async (c) => {
   });
   if (existing) return c.json({ ok: true });
 
+  // A paid channel is entered by subscribing (POST /subscriptions/checkout),
+  // never by joining: a free self-service membership row would grant the feed
+  // and a key envelope without a payment. Staff are the channel's own people.
+  if (ch.paid) {
+    if (ch.ownerId !== user.id) {
+      throw new ApiError(
+        ERROR_CODES.ENTITLEMENT_PLAN_REQUIRED,
+        'This channel is for subscribers',
+        { channelId: ch.id, subscribeAt: `/channels/${ch.id}/subscription` },
+      );
+    }
+    await db.insert(s.channelMembers).values({ channelId: ch.id, userId: user.id, role: 'moderator' });
+    return c.json({ ok: true });
+  }
+
   if (ch.visibility === 'public') {
     await db.insert(s.channelMembers).values({ channelId: ch.id, userId: user.id, role: 'member' });
     return c.json({ ok: true });
@@ -323,9 +341,15 @@ communityRoutes.post('/channels/:id/leave', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
   await db
     .delete(s.channelMembers)
-    .where(and(eq(s.channelMembers.channelId, c.req.param('id')), eq(s.channelMembers.userId, user.id)));
+    .where(and(eq(s.channelMembers.channelId, channelId), eq(s.channelMembers.userId, user.id)));
+  // Key rotation on removal (Phase 8): drop the leaver's sealed envelopes so
+  // the remaining members mint a fresh key. Without this, a cook who left
+  // could still open everything written afterwards with their old key.
+  await db.delete(s.e2eConversationKeys)
+    .where(and(eq(s.e2eConversationKeys.channelId, channelId), eq(s.e2eConversationKeys.userId, user.id)));
   return c.body(null, 204);
 });
 
@@ -350,7 +374,73 @@ async function assertCanViewChannel(db: DbClient, channelId: string, userId: str
   return Boolean(member && member.role !== 'pending');
 }
 
-/** GET /channels/:id/posts — feed. */
+/** Shared shape for one feed row: author identity, encrypted payload,
+ *  reaction chips grouped by tag, thread reply count and the edit marker.
+ *  The server never reads any of the content it passes through here. */
+async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: string) {
+  const author = await db.query.profiles.findFirst({ where: (pr, { eq }) => eq(pr.id, p.authorId), columns: { displayName: true, avatarUrl: true } });
+  const [comments, likes, liked, cooks, reactions, replies, attachments] = await Promise.all([
+    db.query.comments.findMany({ where: (cm, { eq }) => eq(cm.postId, p.id), columns: { id: true } }),
+    db.query.likes.findMany({ where: (l, { eq }) => eq(l.postId, p.id), columns: { userId: true } }),
+    db.query.likes.findFirst({ where: (l, { and, eq }) => and(eq(l.postId, p.id), eq(l.userId, viewerId)) }),
+    // FR-12.5 cooked-count badge (same definition as GET /profile/:id).
+    db.query.memories.findMany({ where: (m, { and, eq }) => and(eq(m.ownerId, p.authorId), eq(m.kind, 'cook_event')), columns: { id: true } }),
+    db.query.messageReactions.findMany({
+      where: (r, { eq }) => eq(r.postId, p.id),
+      columns: { userId: true, emojiTag: true, emojiCiphertext: true },
+    }),
+    db.query.posts.findMany({ where: (r, { and, eq, isNull }) => and(eq(r.parentId, p.id), isNull(r.deletedAt)), columns: { id: true } }),
+    db.query.messageAttachments.findMany({
+      where: (a, { eq }) => eq(a.postId, p.id),
+      columns: { id: true, mimeCiphertext: true, nameCiphertext: true, fileKeySealed: true, byteSize: true },
+      orderBy: (a, { asc }) => [asc(a.createdAt)],
+      limit: 10,
+    }),
+  ]);
+  // Group by tag: the server can count and attribute without knowing the emoji.
+  const byTag = new Map<string, { count: number; mine: boolean; ciphertext: string }>();
+  for (const r of reactions) {
+    const entry = byTag.get(r.emojiTag) ?? { count: 0, mine: false, ciphertext: r.emojiCiphertext };
+    entry.count += 1;
+    entry.mine ||= r.userId === viewerId;
+    byTag.set(r.emojiTag, entry);
+  }
+  return {
+    id: p.id,
+    author: { id: p.authorId, displayName: author?.displayName ?? 'cook', avatarUrl: author?.avatarUrl ?? null, cookedCount: cooks.length },
+    kind: p.kind,
+    recipeId: p.recipeId ?? null,
+    text: p.body ?? null,
+    // E2E payload: opaque to the server and to anyone without the key.
+    // An auto-hidden post shows its author a review notice, not the content.
+    ciphertext: p.hiddenByFlags ? null : (p.ciphertext ?? null),
+    encryptionMeta: p.encryptionMeta ?? null,
+    /** True when reports hid this post pending a moderator decision. */
+    underReview: p.hiddenByFlags,
+    mediaUrls: p.mediaUrls ?? [],
+    likeCount: likes.length,
+    commentCount: comments.length,
+    likedByMe: Boolean(liked),
+    pinned: p.pinned,
+    parentId: p.parentId ?? null,
+    /** The sender's own id for this message: the AAD binds it, so the client
+     *  must read it back to decrypt what it sent. */
+    clientId: p.clientId ?? null,
+    editedAt: p.editedAt ?? null,
+    editCount: p.editCount,
+    replyCount: replies.length,
+    reactions: [...byTag.entries()].map(([tag, v]) => ({ tag, count: v.count, mine: v.mine, ciphertext: v.ciphertext })),
+    // Encrypted attachment metadata (a message may carry several): the server
+    // passes it through, the client decrypts mime/name with the conversation key.
+    attachments: attachments.map((a) => ({
+      id: a.id, mimeCiphertext: a.mimeCiphertext, nameCiphertext: a.nameCiphertext, fileKeySealed: a.fileKeySealed, byteSize: a.byteSize,
+    })),
+    createdAt: p.createdAt,
+  };
+}
+
+/** GET /channels/:id/posts — feed. Thread replies are excluded: they live
+ *  under their parent (GET /posts/:id/replies), like Slack's thread panel. */
 communityRoutes.get('/channels/:id/posts', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -360,38 +450,24 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
   if (!(await assertCanViewChannel(db, channelId, user.id))) {
     throw err.notFound('Channel not found');
   }
-
-  const posts = await db.query.posts.findMany({
-    where: (p, { and, eq, isNull }) => and(eq(p.channelId, channelId), isNull(p.deletedAt)),
-    orderBy: (p, { desc }) => [desc(p.createdAt)],
+  // A paid channel's messages are for subscribers (and its staff) only.
+  await assertPaidAccess(db, channelId, user.id);
+  // recency (a tie never reshuffles between identical requests).
+  const sort = c.req.query('sort');
+  const rows = await db.query.posts.findMany({
+    // Auto-hidden posts leave the public feed; the author still sees theirs
+    // (rendered as "under review") so they know it was not lost.
+    where: (p, { and, or, eq, isNull }) => and(
+      eq(p.channelId, channelId),
+      isNull(p.deletedAt),
+      isNull(p.parentId),
+      or(eq(p.hiddenByFlags, false), eq(p.authorId, user.id)),
+    ),
+    orderBy: (p, { desc }) => (sort === 'top' ? [desc(p.score), desc(p.createdAt)] : [desc(p.createdAt)]),
     limit: 25,
   });
 
-  const data = await Promise.all(
-    posts.map(async (p) => {
-      const author = await db.query.profiles.findFirst({ where: (pr, { eq }) => eq(pr.id, p.authorId), columns: { displayName: true, avatarUrl: true } });
-      const [comments, likes, liked, cooks] = await Promise.all([
-        db.query.comments.findMany({ where: (cm, { eq }) => eq(cm.postId, p.id), columns: { id: true } }),
-        db.query.likes.findMany({ where: (l, { eq }) => eq(l.postId, p.id), columns: { userId: true } }),
-        db.query.likes.findFirst({ where: (l, { and, eq }) => and(eq(l.postId, p.id), eq(l.userId, user.id)) }),
-        // FR-12.5 cooked-count badge (same definition as GET /profile/:id).
-        db.query.memories.findMany({ where: (m, { and, eq }) => and(eq(m.ownerId, p.authorId), eq(m.kind, 'cook_event')), columns: { id: true } }),
-      ]);
-      return {
-        id: p.id,
-        author: { id: p.authorId, displayName: author?.displayName ?? 'cook', avatarUrl: author?.avatarUrl ?? null, cookedCount: cooks.length },
-        kind: p.kind,
-        recipeId: p.recipeId ?? null,
-        text: p.body ?? null,
-        mediaUrls: p.mediaUrls ?? [],
-        likeCount: likes.length,
-        commentCount: comments.length,
-        likedByMe: Boolean(liked),
-        pinned: p.pinned,
-        createdAt: p.createdAt,
-      };
-    }),
-  );
+  const data = await Promise.all(rows.map((p) => feedRow(db, p, user.id)));
   // The viewer's own channel role, so the client can show moderator controls
   // (pin/unpin/remove). The server re-checks on every mutation — this is a UI
   // hint, never the authorization decision.
@@ -403,6 +479,26 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
   return c.json({ ...pageEnvelope(data, null), canModerate, viewerRole: viewer?.role ?? null });
 });
 
+/** GET /posts/:id/replies — the thread under one message, oldest first. */
+communityRoutes.get('/posts/:id/replies', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const parent = await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, c.req.param('id')), columns: { channelId: true } });
+  if (!parent) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, parent.channelId, user.id))) throw err.notFound('Post not found');
+  // Replies carry the same E2E ciphertext as the feed: a paid channel's
+  // subscribers-only rule applies to threads too.
+  await assertPaidAccess(db, parent.channelId, user.id);
+
+  const replies = await db.query.posts.findMany({
+    where: (p, { and, eq, isNull }) => and(eq(p.parentId, c.req.param('id')), isNull(p.deletedAt)),
+    orderBy: (p, { asc }) => [asc(p.createdAt)],
+    limit: 100,
+  });
+  return c.json(pageEnvelope(await Promise.all(replies.map((p) => feedRow(db, p, user.id))), null));
+});
+
 /** POST /channels/:id/posts — auto-screened at creation (FR-12.4): a cheap
  *  keyword + optional Gemini classifier flags NSFW/spam into the moderation
  *  queue synchronously; human review happens in the console endpoints. */
@@ -411,7 +507,42 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const body = c.get('validated') as { kind: string; recipeId?: string; text?: string; mediaUrls?: string[] };
+  const body = c.get('validated') as {
+    kind: string; recipeId?: string; text?: string; parentId?: string; clientId?: string;
+    ciphertext?: string; encryptionMeta?: string; mediaUrls?: string[]; mentionedUserIds?: string[];
+  };
+
+  // A message must carry something. Text may be plaintext (legacy/system) or
+  // an E2E envelope; a payload with neither is an empty post.
+  if (!body.text?.trim() && !body.ciphertext && !body.recipeId && !(body.mediaUrls?.length)) {
+    throw err.validation('A post needs text, ciphertext, a recipe or media', { text: ['required'] });
+  }
+
+  // Trust-level allowance (TL0 caps new accounts at a few posts a day).
+  await enforcePostCap(db, c.req.param('id'), user.id);
+
+  // An active sanction (silence / suspend / ban) stops all writing first.
+  const sanction = await activeSanction(db, c.req.param('id'), user.id);
+  if (sanction) {
+    throw err.forbidden(
+      `You are ${sanction.kind === 'ban' ? 'banned' : sanction.kind === 'suspend' ? 'suspended' : 'silenced'} in this community${sanction.expiresAt ? ` until ${sanction.expiresAt.toISOString().slice(0, 10)}` : ''}`,
+    );
+  }
+
+  // A thread reply must point at a live message in the SAME channel: a
+  // parent from another channel would leak a reply into a conversation the
+  // viewer may not be in. parent_id stores the parent's ROW id; the reply's
+  // ciphertext binds that same row id into its AAD (threadAad), so a reader
+  // rebuilding the AAD from the stored row gets the string the writer used.
+  let parentId: string | null = null;
+  if (body.parentId) {
+    const parent = await db.query.posts.findFirst({
+      where: (p, { and, eq, isNull }) => and(eq(p.id, body.parentId!), isNull(p.deletedAt)),
+      columns: { channelId: true },
+    });
+    if (!parent || parent.channelId !== c.req.param('id')) throw err.validation('parentId is not in this channel', { parentId: ['invalid'] });
+    parentId = body.parentId;
+  }
 
   // Community-publishing gate (CONTEXT §Community — workspace gate): only a
   // recipe the POSTER may publish publicly can enter a post. Vault-encrypted
@@ -444,13 +575,22 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
       kind: body.kind,
       recipeId: body.recipeId ?? null,
       body: body.text ?? null,
+      ciphertext: body.ciphertext ?? null,
+      encryptionMeta: body.encryptionMeta ?? null,
       mediaUrls: body.mediaUrls ?? [],
+      parentId,
+      clientId: body.clientId ?? null,
     })
     .returning({ id: s.posts.id });
 
   // Auto-screening (FR-12.4): flag → nsfw_flag + an open report row feeding
   // the moderation queue. Never blocks posting — review is async.
-  const flagged =
+  //
+  // E2E posts are skipped: the server holds ciphertext it cannot read, so
+  // screening them would only ever produce a false negative. Their safety
+  // comes from report/block (which carry the decrypted context the reporter
+  // saw) and from membership control of the conversation.
+  const flagged = body.ciphertext ? false :
     NSFW_RE.test(body.text ?? '') ||
     (c.env.GEMINI_API_KEY ? await classifyPostUnsafe(c.env.GEMINI_API_KEY, body.text ?? '').catch(() => false) : false);
   if (flagged) {
@@ -464,11 +604,317 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
       state: 'open',
     });
   }
+  // Mentions: ids arrive beside the ciphertext (the server cannot parse the
+  // text). Only channel members are accepted, so a mention cannot leak a
+  // message into someone who has no access, and each gets an inbox row.
+  const channelId = c.req.param('id');
+  const mentionIds = [...new Set(body.mentionedUserIds ?? [])].filter((mid) => mid !== user.id);
+  if (mentionIds.length) {
+    const members = await db.query.channelMembers.findMany({
+      where: (m, { and, eq, inArray }) => and(eq(m.channelId, channelId), inArray(m.userId, mentionIds)),
+      columns: { userId: true },
+    });
+    const allowed = new Set(members.map((m) => m.userId));
+    for (const mid of mentionIds) {
+      if (!allowed.has(mid)) continue;
+      await db.insert(s.postMentions).values({ postId: row!.id, mentionedUserId: mid }).onConflictDoNothing();
+      // Cross-user writes go through the guarded definer function: the direct
+      // insert policies are self-scoped, so writing the recipient's inbox here
+      // would be silently denied under RLS.
+      await db.execute(sql`select notify_channel_member(${channelId}::uuid, ${mid}::uuid, 'mention', ${row!.id}::uuid, ${user.id}::uuid)`);
+    }
+  }
+  // A thread reply also notifies the parent's author (once, and not for a
+  // self-reply or when a mention already notified them).
+  if (parentId) {
+    const parent = await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, parentId), columns: { authorId: true } });
+    const owner = parent?.authorId;
+    if (owner && owner !== user.id && !mentionIds.includes(owner)) {
+      await db.execute(sql`select notify_channel_member(${channelId}::uuid, ${owner}::uuid, 'reply', ${row!.id}::uuid, ${user.id}::uuid)`);
+    }
+  }
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.channelPostAdded, { kind: body.kind });
   return c.json({ id: row!.id, flagged }, 201);
 });
 
+/** PATCH /posts/:id — the AUTHOR edits their message.
+ *
+ *  The body arrives re-encrypted; the server stores the new ciphertext and
+ *  bumps editCount. The client binds the edit count into the AAD, so an old
+ *  ciphertext can never be presented as the latest version. */
+communityRoutes.patch('/posts/:id', validate(editPostSchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const body = c.get('validated') as { ciphertext: string; encryptionMeta?: string };
+
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+  });
+  if (!post) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  if (post.authorId !== user.id) throw err.forbidden('Only the author can edit this message');
+
+  const editCount = post.editCount + 1;
+  await db.update(s.posts)
+    .set({ ciphertext: body.ciphertext, encryptionMeta: body.encryptionMeta ?? null, editCount, editedAt: new Date(), updatedAt: new Date() })
+    .where(eq(s.posts.id, post.id));
+  return c.json({ id: post.id, editCount });
+});
+
+/** DELETE /posts/:id — soft delete by the author or a channel moderator.
+ *
+ *  The ciphertext is cleared, not just hidden: a deleted message must be
+ *  unreadable even to someone who still holds the conversation key. */
+communityRoutes.delete('/posts/:id', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+  });
+  if (!post) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  const member = await db.query.channelMembers.findFirst({
+    where: (m, { and, eq }) => and(eq(m.channelId, post.channelId), eq(m.userId, user.id)),
+    columns: { role: true },
+  });
+  const moderator = Boolean(member && ['owner', 'moderator'].includes(member.role));
+  if (post.authorId !== user.id && !moderator) throw err.forbidden('Only the author or a moderator can delete this message');
+
+  await db.update(s.posts)
+    .set({ deletedAt: new Date(), ciphertext: null, body: null, encryptionMeta: null })
+    .where(eq(s.posts.id, post.id));
+  return c.body(null, 204);
+});
+
+/** React to a message (idempotent; same emoji twice is a no-op here, the
+ *  client toggles by calling DELETE). */
+communityRoutes.post('/posts/:id/reactions', validate(reactSchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const body = c.get('validated') as { emojiTag: string; emojiCiphertext: string };
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+    columns: { channelId: true },
+  });
+  if (!post) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+
+  await db.insert(s.messageReactions)
+    .values({ postId: c.req.param('id'), userId: user.id, emojiTag: body.emojiTag, emojiCiphertext: body.emojiCiphertext })
+    .onConflictDoNothing();
+  const all = await db.query.messageReactions.findMany({
+    where: (r, { and, eq }) => and(eq(r.postId, c.req.param('id')), eq(r.emojiTag, body.emojiTag)),
+    columns: { userId: true },
+  });
+  return c.json({ tag: body.emojiTag, count: all.length });
+});
+
+/** Remove my reaction. */
+communityRoutes.delete('/posts/:id/reactions/:tag', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  await db.delete(s.messageReactions).where(and(
+    eq(s.messageReactions.postId, c.req.param('id')),
+    eq(s.messageReactions.userId, user.id),
+    eq(s.messageReactions.emojiTag, c.req.param('tag')),
+  ));
+  const all = await db.query.messageReactions.findMany({
+    where: (r, { and, eq }) => and(eq(r.postId, c.req.param('id')), eq(r.emojiTag, c.req.param('tag'))),
+    columns: { userId: true },
+  });
+  return c.json({ tag: c.req.param('tag'), count: all.length });
+});
+
+// ── Encrypted attachments (Phase 2) ───────────────────────────────────────
+// The DEVICE encrypts file bytes under a per-file key and posts the encrypted
+// blob here; R2 stores ciphertext only. The per-file key, mime type and name
+// travel encrypted in the metadata fields, so the server never learns what
+// the file is. Downloads stream the ciphertext back to any channel member.
+
+const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+/** POST /posts/:id/attachments — multipart: `media` (encrypted bytes) plus
+ *  the encrypted metadata fields. The author of the post only. */
+communityRoutes.post('/posts/:id/attachments', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  if (!c.env.MEDIA_BUCKET) throw err.provider('Media storage is not configured on this deployment');
+
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+    columns: { authorId: true, channelId: true },
+  });
+  if (!post) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  if (post.authorId !== user.id) throw err.forbidden('Only the author can attach files to this message');
+
+  const form = await c.req.formData().catch(() => null);
+  const file = form?.get('media');
+  const isUpload = (v: unknown): v is { arrayBuffer: () => Promise<ArrayBuffer>; size: number } =>
+    typeof v === 'object' && v !== null && typeof (v as { arrayBuffer?: unknown }).arrayBuffer === 'function';
+  if (!isUpload(file)) throw err.validation('media file is required', { media: ['required'] });
+  if (file.size > MAX_ATTACHMENT_BYTES) throw err.validation('Attachments are capped at 25 MB', { media: ['size'] });
+  const mimeCiphertext = String(form?.get('mimeCiphertext') ?? '');
+  const nameCiphertext = String(form?.get('nameCiphertext') ?? '');
+  const fileKeySealed = String(form?.get('fileKeySealed') ?? '');
+  if (!mimeCiphertext || !nameCiphertext || !fileKeySealed) {
+    throw err.validation('Encrypted metadata is required', { mimeCiphertext: ['required'] });
+  }
+
+  const key = `community/${post.channelId}/${crypto.randomUUID()}`;
+  // Content type stays opaque: the real mime is encrypted in metadata.
+  await c.env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: 'application/octet-stream' } });
+  const [row] = await db.insert(s.messageAttachments)
+    .values({ postId: c.req.param('id'), r2Key: key, mimeCiphertext, nameCiphertext, fileKeySealed, byteSize: file.size })
+    .returning({ id: s.messageAttachments.id });
+  return c.json({ id: row!.id, byteSize: file.size }, 201);
+});
+
+/** GET /attachments/:id — the encrypted bytes, for any channel member. The
+ *  client decrypts with the file key it already holds. R2 stays private. */
+communityRoutes.get('/attachments/:id', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  if (!c.env.MEDIA_BUCKET) throw err.provider('Media storage is not configured');
+  const att = await db.query.messageAttachments.findFirst({
+    where: (a, { eq }) => eq(a.id, c.req.param('id')),
+  });
+  if (!att) throw err.notFound('Attachment not found');
+  const post = await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, att.postId), columns: { channelId: true } });
+  if (!post || !(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Attachment not found');
+  // Media is content too: a lapsed subscriber must not keep downloading it.
+  await assertPaidAccess(db, post.channelId, user.id);
+  const obj = await c.env.MEDIA_BUCKET.get(att.r2Key);
+  if (!obj) throw err.notFound('Attachment not found');
+  c.header('Content-Type', 'application/octet-stream');
+  c.header('Cache-Control', 'private, no-store');
+  return c.body(obj.body);
+});
+
+// ── Read state + typing (Phase 2) ─────────────────────────────────────────
+
+/** GET /channels/:id/read — where the caller left off (for the "new messages"
+ *  divider). Null when they have never opened the channel. */
+communityRoutes.get('/channels/:id/read', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  // Read state is per-channel metadata; a non-member (or a lapsed subscriber)
+  // learns nothing about a channel they cannot read.
+  if (!(await assertCanViewChannel(db, c.req.param('id'), user.id))) throw err.notFound('Channel not found');
+  await assertPaidAccess(db, c.req.param('id'), user.id);
+  const row = await db.query.channelReadState.findFirst({
+    where: (r, { and, eq }) => and(eq(r.channelId, c.req.param('id')), eq(r.userId, user.id)),
+    columns: { lastReadAt: true },
+  });
+  return c.json({ lastReadAt: row?.lastReadAt?.toISOString() ?? null });
+});
+
+/** POST /channels/:id/read — mark the channel read up to now. Drives the
+ *  unread badge; stores no content. */
+communityRoutes.post('/channels/:id/read', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
+  if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+  const now = new Date();
+  await db.insert(s.channelReadState)
+    .values({ channelId, userId: user.id, lastReadAt: now })
+    .onConflictDoUpdate({ target: [s.channelReadState.channelId, s.channelReadState.userId], set: { lastReadAt: now } });
+  return c.json({ ok: true, lastReadAt: now.toISOString() });
+});
+
+/** GET /channels/unread — unread counts for every channel I can see.
+ *  A COUNT of newer posts: the server needs no content for this. */
+communityRoutes.get('/channels/unread', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const rows = await db.execute<{ channel_id: string; unread: number }>(sql`
+    select p.channel_id, count(*)::int as unread
+    from posts p
+    left join channel_read_state r on r.channel_id = p.channel_id and r.user_id = ${user.id}::uuid
+    where p.deleted_at is null
+      and p.author_id <> ${user.id}::uuid
+      and (r.last_read_at is null or p.created_at > r.last_read_at)
+    group by p.channel_id
+  `);
+  const list = Array.isArray(rows) ? rows : ((rows as { rows?: unknown[] }).rows ?? []);
+  return c.json({ data: list });
+});
+
+/** POST /channels/:id/typing — ephemeral presence. Stored in KV with a short
+ *  TTL (never a table): who is typing is metadata that should evaporate. */
+communityRoutes.post('/channels/:id/typing', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
+  if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+  await assertPaidAccess(db, channelId, user.id);
+  await c.env.RATE_LIMIT_KV?.put(`typing:${channelId}:${user.id}`, '1', { expirationTtl: 5 });
+  return c.json({ ok: true });
+});
+
+/** GET /channels/:id/typing — who is typing right now (ids only). */
+communityRoutes.get('/channels/:id/typing', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
+  if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+  await assertPaidAccess(db, channelId, user.id);
+  const listed = await c.env.RATE_LIMIT_KV?.list({ prefix: `typing:${channelId}:` });
+  const ids = (listed?.keys ?? [])
+    .map((k) => k.name.slice(`typing:${channelId}:`.length))
+    .filter((id) => id !== user.id);
+  return c.json({ data: ids });
+});
+
 const NSFW_RE = /\b(porn|xxx|nude|naked|casino|viagra|escort service)\b/i;
+
+/** Trust-level posting limits (Discourse TL0-TL4, docs/community/phase-3-spec.md).
+ *  A brand-new account (TL0) is capped per channel per day; anything above is
+ *  uncapped. Channels without a membership row (public discovery) count as
+ *  TL0. Returns the cap, or null when unlimited. */
+export const TL0_DAILY_POSTS = 3;
+async function dailyPostCap(db: DbClient, channelId: string, userId: string): Promise<number | null> {
+  const member = await db.query.channelMembers.findFirst({
+    where: (m, { and, eq }) => and(eq(m.channelId, channelId), eq(m.userId, userId)),
+    columns: { role: true },
+  });
+  const community = await db.query.channels.findFirst({ where: (ch, { eq }) => eq(ch.id, channelId), columns: { communityId: true } });
+  const trust = community?.communityId
+    ? (await db.query.communityMembers.findFirst({
+        where: (cm, { and, eq }) => and(eq(cm.communityId, community.communityId!), eq(cm.userId, userId)),
+        columns: { trustLevel: true },
+      }))?.trustLevel ?? 0
+    : 0;
+  // Owners/moderators are staff: never capped.
+  if (member && ['owner', 'moderator'].includes(member.role)) return null;
+  return trust >= 1 ? null : TL0_DAILY_POSTS;
+}
+
+/** Throw 429 when a TL0 cook has used today's allowance in this channel. */
+async function enforcePostCap(db: DbClient, channelId: string, userId: string): Promise<void> {
+  const cap = await dailyPostCap(db, channelId, userId);
+  if (cap === null) return;
+  const since = new Date(Date.now() - 86_400_000);
+  const today = await db.query.posts.findMany({
+    where: (p, { and, eq, gte }) => and(eq(p.channelId, channelId), eq(p.authorId, userId), gte(p.createdAt, since)),
+    columns: { id: true },
+  });
+  if (today.length >= cap) {
+    throw err.rateLimited(86_400);
+  }
+}
 
 async function classifyPostUnsafe(apiKey: string, text: string): Promise<boolean> {
   if (!text.trim()) return false;
@@ -612,6 +1058,7 @@ communityRoutes.get('/posts/:id/comments', async (c) => {
   });
   if (!post) throw err.notFound('Post not found');
   if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  await assertPaidAccess(db, post.channelId, user.id);
   const comments = await db.query.comments.findMany({
     where: (cm, { eq }) => eq(cm.postId, c.req.param('id')),
     orderBy: (cm, { asc }) => [asc(cm.createdAt)],
@@ -624,12 +1071,18 @@ communityRoutes.post('/posts/:id/comments', validate(commentCreateSchema), async
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  const body = c.get('validated') as { text: string };
-  if (!body.text) throw err.validation('text is required', { text: ['required'] });
+  const body = c.get('validated') as { text?: string; ciphertext?: string; encryptionMeta?: string };
+  if (!body.text?.trim() && !body.ciphertext) throw err.validation('text or ciphertext is required', { text: ['required'] });
 
   const [row] = await db
     .insert(s.comments)
-    .values({ postId: c.req.param('id'), authorId: user.id, body: body.text })
+    .values({
+      postId: c.req.param('id'),
+      authorId: user.id,
+      body: body.text ?? null,
+      ciphertext: body.ciphertext ?? null,
+      encryptionMeta: body.encryptionMeta ?? null,
+    })
     .returning({ id: s.comments.id });
   return c.json({ id: row!.id }, 201);
 });
@@ -689,6 +1142,20 @@ communityRoutes.post('/reports', validate(reportSchema), async (c) => {
   const rows = Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? []);
   const row = rows[0] as { report_id?: string } | undefined;
   if (!row?.report_id) throw err.internal('Report could not be filed');
+  // Auto-hide: several DISTINCT reporters on one post hide it pending review.
+  // The author then sees "under review" instead of the post, and a moderator
+  // decision (Phase 4 queue) clears or confirms it.
+  if (body.targetType === 'post') {
+    const open = await db.query.reports.findMany({
+      where: (r, { and, eq }) => and(eq(r.targetType, 'post'), eq(r.targetId, body.targetId), eq(r.state, 'open')),
+      columns: { reporterId: true },
+    });
+    // AUTO_HIDE_REPORTS mirrors routes/moderation.ts (imported lazily to keep
+    // this module free of a route-module cycle).
+    if (new Set(open.map((r) => r.reporterId)).size >= 3) {
+      await db.update(s.posts).set({ hiddenByFlags: true }).where(and(eq(s.posts.id, body.targetId), isNull(s.posts.deletedAt)));
+    }
+  }
   // FR-12.4 auto-screening: a fresh report triggers the AI classifier
   // (Gemini Flash-Lite + keyword pre-filter) immediately — the nightly
   // moderation sweep remains the backstop. Fire-and-forget: enqueue
@@ -1123,7 +1590,14 @@ communityRoutes.post('/posts/:id/cook-along/join', validate(cookAlongJoinSchema)
 function assertModerator(c: { env: Env; req: { header: (k: string) => string | undefined } }): void {
   const expected = c.env.MODERATION_API_KEY;
   const provided = (c.req.header('X-Moderation-Key') ?? '').trim();
-  if (!expected || provided.length !== expected.length || provided !== expected) {
+  // Constant-time compare (no early exit on the first differing byte).
+  const same = expected !== undefined && provided.length === expected.length &&
+    (() => {
+      let diff = 0;
+      for (let i = 0; i < provided.length; i++) diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+      return diff === 0;
+    })();
+  if (!expected || !same) {
     throw err.authInvalid('Moderation key required');
   }
 }
@@ -1178,4 +1652,235 @@ communityRoutes.post('/moderation/reports/:id/resolve', validate(reportAppealSch
         : action === 'remove_content' ? 'actioned'
           : 'dismissed';
   return c.json({ ok: true, state });
+});
+
+// ── Phase 3: votes, saved, mutes, notifications ───────────────────────────
+
+/** Resolve a post the caller may see, or 404 (never confirm existence). */
+async function visiblePost(db: DbClient, postId: string, userId: string) {
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, postId), isNull(p.deletedAt)),
+    columns: { id: true, channelId: true, authorId: true },
+  });
+  if (!post || !(await assertCanViewChannel(db, post.channelId, userId))) return null;
+  return post;
+}
+
+/** POST /posts/:id/vote { value: 1 | -1 | 0 } — Reddit-style. Voting the same
+ *  value again toggles it off; 0 clears. posts.score is kept as the sum. */
+communityRoutes.post('/posts/:id/vote', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const body = await c.req.json().catch(() => ({})) as { value?: number };
+  const value = body.value;
+  if (value !== 1 && value !== -1 && value !== 0) throw err.validation('value must be 1, -1 or 0', { value: ['invalid'] });
+  const post = await visiblePost(db, c.req.param('id'), user.id);
+  if (!post) throw err.notFound('Post not found');
+
+  const existing = await db.query.postVotes.findFirst({
+    where: (v, { and, eq }) => and(eq(v.postId, post.id), eq(v.userId, user.id)),
+  });
+  if (value === 0 || (existing && existing.value === value)) {
+    await db.delete(s.postVotes).where(and(eq(s.postVotes.postId, post.id), eq(s.postVotes.userId, user.id)));
+  } else if (existing) {
+    await db.update(s.postVotes).set({ value }).where(and(eq(s.postVotes.postId, post.id), eq(s.postVotes.userId, user.id)));
+  } else {
+    await db.insert(s.postVotes).values({ postId: post.id, userId: user.id, value });
+  }
+  const votes = await db.query.postVotes.findMany({ where: (v, { eq }) => eq(v.postId, post.id), columns: { value: true } });
+  const score = votes.reduce((n, v) => n + v.value, 0);
+  await db.update(s.posts).set({ score }).where(eq(s.posts.id, post.id));
+  const mine = votes.length ? (await db.query.postVotes.findFirst({ where: (v, { and, eq }) => and(eq(v.postId, post.id), eq(v.userId, user.id)) }))?.value ?? 0 : 0;
+  return c.json({ score, myVote: mine });
+});
+
+/** POST /posts/:id/save · DELETE /posts/:id/save */
+communityRoutes.post('/posts/:id/save', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const post = await visiblePost(db, c.req.param('id'), user.id);
+  if (!post) throw err.notFound('Post not found');
+  await db.insert(s.savedPosts).values({ postId: post.id, userId: user.id }).onConflictDoNothing();
+  return c.json({ ok: true, saved: true });
+});
+communityRoutes.delete('/posts/:id/save', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  await db.delete(s.savedPosts).where(and(eq(s.savedPosts.postId, c.req.param('id')), eq(s.savedPosts.userId, user.id)));
+  return c.json({ ok: true, saved: false });
+});
+
+/** GET /me/saved — saved messages, newest first. */
+communityRoutes.get('/me/saved', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const rows = await db.query.savedPosts.findMany({
+    where: (sp, { eq }) => eq(sp.userId, user.id),
+    orderBy: (sp, { desc }) => [desc(sp.createdAt)],
+    limit: 100,
+  });
+  const data: Array<Record<string, unknown>> = [];
+  for (const saved of rows) {
+    const post = await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, saved.postId) });
+    if (post) data.push({ savedAt: saved.createdAt, ...(await feedRow(db, post, user.id)) });
+  }
+  return c.json({ data });
+});
+
+/** GET /me/karma — votes received across all my posts. */
+communityRoutes.get('/me/karma', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const mine = await db.query.posts.findMany({ where: (p, { eq }) => eq(p.authorId, user.id), columns: { id: true } });
+  let up = 0; let down = 0;
+  for (const p of mine) {
+    const votes = await db.query.postVotes.findMany({ where: (v, { eq }) => eq(v.postId, p.id), columns: { value: true } });
+    for (const v of votes) { if (v.value > 0) up += 1; else down += 1; }
+  }
+  return c.json({ karma: up - down, upvotes: up, downvotes: down });
+});
+
+/** POST /channels/:id/mute { until?: ISO | null } · DELETE unmute. A mute
+ *  silences notifications; the channel still counts as unread. */
+communityRoutes.post('/channels/:id/mute', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
+  if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+  const body = await c.req.json().catch(() => ({})) as { until?: string | null };
+  const until = body.until ? new Date(body.until) : null;
+  if (until && Number.isNaN(until.getTime())) throw err.validation('until must be an ISO date', { until: ['invalid'] });
+  await db.insert(s.channelMutes).values({ channelId, userId: user.id, until })
+    .onConflictDoUpdate({ target: [s.channelMutes.channelId, s.channelMutes.userId], set: { until } });
+  return c.json({ ok: true, muted: true, until: until?.toISOString() ?? null });
+});
+communityRoutes.delete('/channels/:id/mute', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  await db.delete(s.channelMutes).where(and(eq(s.channelMutes.channelId, c.req.param('id')), eq(s.channelMutes.userId, user.id)));
+  return c.json({ ok: true, muted: false });
+});
+
+/** GET /notifications · POST /notifications/:id/read · read-all.
+ *  Content-free rows: they point at a message, the client decrypts it. */
+communityRoutes.get('/notifications', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const rows = await db.query.notifications.findMany({
+    where: (n, { eq }) => eq(n.userId, user.id),
+    orderBy: (n, { desc }) => [desc(n.createdAt)],
+    limit: 50,
+  });
+  return c.json({ data: rows, unread: rows.filter((r) => !r.readAt).length });
+});
+communityRoutes.post('/notifications/:id/read', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const row = await db.query.notifications.findFirst({ where: (n, { eq }) => eq(n.id, c.req.param('id')) });
+  if (!row || row.userId !== user.id) throw err.notFound('Notification not found');
+  await db.update(s.notifications).set({ readAt: new Date() }).where(eq(s.notifications.id, row.id));
+  return c.json({ ok: true });
+});
+communityRoutes.post('/notifications/read-all', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  await db.update(s.notifications).set({ readAt: new Date() }).where(and(eq(s.notifications.userId, user.id), isNull(s.notifications.readAt)));
+  return c.json({ ok: true });
+});
+
+/** GET /channels/:id/stream — Server-Sent Events for one channel.
+ *
+ *  The Workers-friendly push path that replaces 10s polling: the connection
+ *  stays open, and every few seconds the route checks for posts newer than the
+ *  last event it sent. Events carry IDS ONLY (never content), because the
+ *  server cannot read the messages anyway; the client refetches and decrypts.
+ *
+ *  `after` starts from a known id. The stream closes itself after ~2 minutes
+ *  so a client reconnects with `after` instead of holding a worker forever.
+ */
+communityRoutes.get('/channels/:id/stream', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const channelId = c.req.param('id');
+  if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+  // The stream pushes ids of new messages; a lapsed subscriber must not keep
+  // watching a paid channel's activity.
+  await assertPaidAccess(db, channelId, user.id);
+
+  const after = c.req.query('after') ?? '';
+  let cursor: Date;
+  const last = after
+    ? await db.query.posts.findFirst({ where: (p, { eq }) => eq(p.id, after), columns: { createdAt: true } })
+    : null;
+  cursor = last?.createdAt ?? new Date();
+
+  // The request's connection binds identity with SET LOCAL, which ends when
+  // the request transaction does; this stream keeps running afterwards, so
+  // each poll re-establishes the identity in its own short transaction.
+  // Otherwise app_current_user_id() is NULL, RLS hides every post, and the
+  // stream silently pushes nothing.
+  const pollOnce = async () => withDbForUser(c.env, user.id, async (scoped) => {
+    const res = await scoped.execute<{ id: string; created_at: string; parent_id: string | null }>(sql`
+      select id, created_at, parent_id
+      from posts
+      where channel_id = ${channelId}::uuid
+        and deleted_at is null
+        and created_at > ${cursor.toISOString()}::timestamptz
+      order by created_at asc
+      limit 50
+    `);
+    return (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])) as Array<{ id: string; created_at: string; parent_id: string | null }>;
+  }).then((rows) => rows ?? []);
+
+  const encoder = new TextEncoder();
+  const started = Date.now();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: string, data: unknown) => {
+        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      };
+      send('hello', { channelId, at: cursor.toISOString() });
+      try {
+        while (Date.now() - started < 120_000) {
+          // A wait between checks keeps the request from spinning the CPU;
+          // that is what makes a long-lived stream affordable on Workers.
+          await new Promise((r) => setTimeout(r, 3_000));
+          // Raw SQL with an explicit cast: the cursor is bound as an ISO
+          // string and compared as timestamptz, which avoids the driver's
+          // Date handling differing from the column's type.
+          const fresh = await pollOnce();
+          if (fresh.length) {
+            cursor = new Date(fresh[fresh.length - 1]!.created_at);
+            for (const p of fresh) send('message', { id: p.id, parentId: p.parent_id, createdAt: p.created_at });
+          } else {
+            // Keep-alive comment: proxies drop idle connections silently.
+            controller.enqueue(encoder.encode(': ping\n\n'));
+          }
+        }
+        send('done', { after: cursor.toISOString() });
+      } catch {
+        /* the client disconnected or the DB failed: end the stream */
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
 });

@@ -66,8 +66,13 @@ export default function CreateChannelScreen() {
     <Screen topInset={false}>
       <ChoplyTopBar />
       <View style={styles.heading}>
-        <AppText variant="display">{t('channel.createChannelTitle')}</AppText>
-        <Meta>{t('channel.visibilityPrefix', { value: visibility })}</Meta>
+        <View style={[styles.headingGlyph, { backgroundColor: theme.surfaceMuted }]}>
+          <Icon name="hash" size={20} color={theme.text} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="title">{t('channel.createChannelTitle')}</AppText>
+          <Meta>{t('channel.visibilityPrefix', { value: visibility })}</Meta>
+        </View>
       </View>
 
       <View style={styles.form}>
@@ -145,7 +150,8 @@ export default function CreateChannelScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { gap: spacing[1] },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  headingGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   form: { gap: spacing[3] },
   group: { gap: spacing[2] },
   coverPlate: {

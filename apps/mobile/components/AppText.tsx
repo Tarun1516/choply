@@ -13,8 +13,13 @@ interface Props extends TextProps {
   tabular?: boolean;
 }
 
-/** Single text primitive — system face, semantic tone, one type scale. */
-export default function AppText({ style, tone = 'primary', variant, tabular, children, ...props }: Props) {
+/** Single text primitive — system face, semantic tone, one type scale.
+ *
+ *  Text is not selectable by default. On web every text node is selectable
+ *  unless it says otherwise, so pressing a label to open a row dragged a
+ *  selection across the whole card and left a highlighted square behind.
+ *  Read-only values that are meant to be copied pass `selectable`. */
+export default function AppText({ style, tone = 'primary', variant, tabular, selectable = false, children, ...props }: Props) {
   const theme = useTheme();
   const locale = useAppLanguage();
   const colors: Record<Tone, string> = {
@@ -28,20 +33,22 @@ export default function AppText({ style, tone = 'primary', variant, tabular, chi
   };
   return (
     <RNText
+      selectable={selectable}
       style={[
         styles.base,
         { color: colors[tone] },
         variant ? typeScale[variant] : null,
         tabular && { fontVariant: ['tabular-nums'] },
         style,
-        // Tamizh is a complete script, not a decorative accent. Use ELCOT
-        // Vellore for every AppText instance while that locale is active so
-        // headings, labels and body copy all render in the same family.
+        // Tamizh is a complete script, not a decorative accent. Use the
+        // bundled Tamil face for every AppText instance while that locale is
+        // active so headings, labels and body copy all render in the same
+        // family.
         //
         // This must come AFTER `style`: screens routinely pass
         // `typeScale.body`, and that object carries fontFamily "Inter". If the
         // locale override ran first, the screen's own style would put Inter
-        // back on top and ELCOT would never actually reach the glyphs.
+        // back on top and the Tamil face would never reach the glyphs.
         locale === 'ta' ? { fontFamily: fontFamily.tamil } : null,
       ]}
       {...props}

@@ -336,6 +336,74 @@ describe('partner tasks / timers / events / messages / replan', () => {
     expect(((await res.json()) as Record<string, any>).autoEndEligible).toBe(true);
   });
 
+  it('task patch normalises the REST `done` to canonical `completed`', async () => {
+    // The worker and the session summary count `completed` (TaskStatus in
+    // shared/types/enums.ts). A REST tick written verbatim as `done` used to
+    // vanish from the summary; the handler must persist the canonical value.
+    let written: Record<string, unknown> | undefined;
+    const db = makeDb({ partnerSessions: q(sessionRow()), sessionTasks: q(null, []) });
+    // The auto-end branch also updates partner_sessions afterwards; keep only
+    // the session_tasks write (the one carrying a `status`).
+    (db as unknown as Record<string, unknown>).update = (t: unknown) => ({
+      set: (v: Record<string, unknown>) => {
+        if ('status' in v) written = v;
+        return {
+          where: (_w: unknown) => ({
+            returning: async () => [{ sessionId: SESSION_ID, taskOrder: 1, status: v.status }],
+          }),
+        };
+      },
+    });
+    (db as unknown as Record<string, unknown>).transaction = async (fn: (tx: unknown) => Promise<unknown>) => fn(db);
+    const app = buildApp(db);
+    const res = await app.request(
+      `/partner/sessions/${SESSION_ID}/tasks/${SESSION_ID}:1`,
+      { ...json({ status: 'done' }), method: 'PATCH' },
+      baseEnv(),
+    );
+    expect(res.status).toBe(200);
+    expect(written?.status).toBe('completed');
+    expect(written?.completedBy).toBe('user');
+  });
+
+  it('end settles the unused part of the create reserve', async () => {
+    // Create charges 1 quota unit up-front; heartbeats add real minutes to
+    // minutesConsumed. On end the unspent reserve is returned. A 0-minute
+    // session must refund the full unit instead of leaking it.
+    const decrements: string[] = [];
+    const db = makeDb({
+      partnerSessions: q(sessionRow({ minutesConsumed: '0' })),
+      subscriptions: q(null),
+      usageCounters: q({ partnerMinutesUsed: '1', addonMinutesBalance: '0' }),
+      sessionTasks: q(null, []),
+      sessionEvents: q(null, []),
+      recipeIngredients: q(null, []),
+    });
+    (db as unknown as Record<string, unknown>).update = (_t: unknown) => ({
+      set: (v: Record<string, unknown>) => {
+        const v2 = v as { partnerMinutesUsed?: { queryChunks?: Array<Record<string, unknown>> } };
+        if (v2.partnerMinutesUsed?.queryChunks) {
+          // Literal SQL arrives as { value: [text] } chunks; the bound amount is
+          // a Param chunk holding the value under numeric keys.
+          decrements.push(
+            v2.partnerMinutesUsed.queryChunks
+              .flatMap((q) => (Array.isArray(q.value) ? q.value : Object.values(q).filter((x) => typeof x === 'string')))
+              .join(''),
+          );
+        }
+        return { where: () => whereResult([]) };
+      },
+    });
+    (db as unknown as Record<string, unknown>).transaction = async (fn: (tx: unknown) => Promise<unknown>) => fn(db);
+    const app = buildApp(db);
+    const res = await app.request(`/partner/sessions/${SESSION_ID}/end`, json({ reason: 'user' }), baseEnv());
+    expect(res.status).toBe(200);
+    expect(decrements).toHaveLength(1);
+    // greatest(0, partner_minutes_used - 1.00): the full reserve came back.
+    expect(decrements[0]).toContain('greatest(0,');
+    expect(decrements[0]).toContain('1.00');
+  });
+
   it('timer create rejects short durations and creates with 201', async () => {
     const app = buildApp(makeDb({ partnerSessions: q(sessionRow()) }));
     const bad = await app.request(`/partner/sessions/${SESSION_ID}/timers`, json({ label: 'x', durationSec: 1 }), baseEnv());

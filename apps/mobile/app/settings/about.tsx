@@ -5,7 +5,7 @@
 // Presentation: the identity plate is the one place on this screen with a large
 // voice — the product name in Fraunces over a quiet tagline — then the practical
 // rows below it, then the one-paragraph description as the footnote.
-import { View, StyleSheet, Linking } from 'react-native';
+import { View, StyleSheet, Linking, Image } from 'react-native';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -15,6 +15,7 @@ import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
 import { Meta, Screen } from '@/components/ui';
+import { AppIcon } from '@/lib/illustrations';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
@@ -29,9 +30,14 @@ export default function AboutScreen() {
 
       <Reveal index={1}>
         <Card level={1} style={styles.identity}>
-          <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
-            <Icon name="chef-hat" size={32} color={theme.ink} />
-          </View>
+          {/* The app's own mark, not a stand-in glyph: this is the one screen
+              whose whole job is to say what the product is. */}
+          <Image
+            source={AppIcon.icon}
+            style={styles.mark}
+            accessibilityIgnoresInvertColors
+            accessibilityLabel={t('common.appName')}
+          />
           <AppText style={[typeScale.title, { color: theme.text }]}>{t('common.appName')}</AppText>
           <Meta>{t('common.tagline')}</Meta>
         </Card>
@@ -86,8 +92,8 @@ function Row({ label, value, onPress, first }: {
 const styles = StyleSheet.create({
   identity: { alignItems: 'center', gap: spacing[2], paddingVertical: spacing[6] },
   mark: {
-    width: 72, height: 72, borderRadius: radius.pill,
-    alignItems: 'center', justifyContent: 'center', marginBottom: spacing[1],
+    width: 72, height: 72, borderRadius: radius.control,
+    marginBottom: spacing[1],
   },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],

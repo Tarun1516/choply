@@ -129,15 +129,19 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'agent_cheap',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    // Probed 2026-12-11 with the deployment key: 2.5-flash is retired for new
+    // keys (404) and 3.5-flash answered 429, while 3.5-flash-lite returned 200.
+    // The lite model leads so an agent run actually executes; the stronger
+    // models stay as fallbacks for keys that can use them.
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash', 'gemini-2.5-flash'],
     approxCostUsd: '$0.005–0.02 / run',
     note: 'Tool-heavy, schema-constrained: shopping, budget, nutrition, kitchen.',
   },
   {
     task: 'agent_complex',
-    model: 'gemini-2.5-pro',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '$0.05–0.25 / run',
     note: 'Frontier reasoning only for Event Planning + Recipe Improvement (docs/03 §6).',
   },

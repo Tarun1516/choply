@@ -344,6 +344,9 @@ sharingRoutes.post('/recipes/:id/co-edit-proposals', validate(coEditProposalSche
     : undefined;
   if (!link) throw err.notFound('Share link not found (send X-Share-Token)');
   if (LINK_STATE(link) !== 'active') throw new ApiError('LINK_REVOKED', 'This link is no longer active');
+  // Only an explicit co-edit link may propose changes. `cook_together` (the
+  // only other mintable permission) is a live-session capability, not write
+  // access to the owner's recipe history.
   if (link.permission !== 'co_edit' && link.permission !== 'view_and_cook') {
     throw err.forbidden('This link does not allow co-editing');
   }
@@ -671,7 +674,7 @@ sharingRoutes.post('/cook-together', validate(cookTogetherSchema), async (c) => 
       hostUserId: user.id,
       partnerSessionId: session.id,
       state: 'lobby',
-      joinCode: randomBytes(3).toString('hex'),
+      joinCode: randomBytes(16).toString('hex'),
     })
     .returning();
 
@@ -688,10 +691,25 @@ sharingRoutes.post('/cook-together/:id/join', validate(joinCookTogetherSchema), 
   if (!db) throw err.provider('Database unavailable');
   const body = c.get('validated') as { joinCode: string };
 
+  // The session id is visible to every link viewer, so the join code is the
+  // only secret. Throttle guesses per (caller, session) before the lookup: a
+  // 128-bit code cannot be brute-forced, but a lockout keeps a leaked-narrow
+  // code or a buggy client from hammering the endpoint.
+  const kv = c.env.RATE_LIMIT_KV;
+  const attemptKey = `ct-join:${c.req.param('id')}:${user.id}`;
+  if (kv) {
+    const attempts = Number((await kv.get(attemptKey)) ?? 0);
+    if (attempts >= 10) throw err.rateLimited(300);
+  }
+
   const ct = await db.query.cookTogetherSessions.findFirst({
     where: (ct, { and, eq }) => and(eq(ct.id, c.req.param('id')), eq(ct.joinCode, body.joinCode)),
   });
-  if (!ct) throw err.notFound('Cook-together session not found');
+  if (!ct) {
+    if (kv) await kv.put(attemptKey, String(Number((await kv.get(attemptKey)) ?? 0) + 1), { expirationTtl: 900 });
+    throw err.notFound('Cook-together session not found');
+  }
+  if (kv) await kv.delete(attemptKey);
   if (ct.state === 'ended') throw err.conflict('This cook-together session has ended');
 
   // participants[] grant — host row exists from create; everyone else joins here.

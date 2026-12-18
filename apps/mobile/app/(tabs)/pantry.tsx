@@ -22,6 +22,7 @@ import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { LoadError } from '@/components/LoadError';
 import { SkeletonList } from '@/components/Skeleton';
 import OfflineBanner from '@/components/OfflineBanner';
+import UnitPicker from '@/components/UnitPicker';
 import { listPantry, addPantryItem, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -32,6 +33,7 @@ import EmptyState from '@/components/EmptyState';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
+import { Illustrations } from '@/lib/illustrations';
 
 const LOCATION_LABELS = { fridge: 'Fridge', pantry: 'Pantry', freezer: 'Freezer' } as const;
 
@@ -80,7 +82,7 @@ export default function PantryScreen() {
       }
       topInset={false}
     >
-      <ChoplyTopBar showBack={false} />
+      <ChoplyTopBar />
 
       {stale ? <OfflineBanner cachedAt={cachedAt} onRetry={retry} /> : null}
       {error ? <LoadError message={error} onRetry={retry} /> : null}
@@ -133,7 +135,7 @@ export default function PantryScreen() {
 
       {!loading && !error && items.length === 0 ? (
         <EmptyState
-          icon="refrigerator"
+          image={Illustrations.inventory}
           title="Nothing here yet"
           body="Add your first ingredient to start tracking stock, quality and expiry."
         />
@@ -228,7 +230,10 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
               <Input placeholder="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="numeric" accessibilityLabel="Quantity" />
             </View>
             <View style={styles.small}>
-              <Input placeholder="Unit" value={unit} onChangeText={setUnit} accessibilityLabel="Unit" />
+              {/* Same unit vocabulary as every other stock screen: free text
+                  made "g", "gram" and "grams" three different units, and the
+                  stock maths could never match them. */}
+              <UnitPicker value={unit} onChange={setUnit} accessibilityLabel="Unit" placeholder="Unit" />
             </View>
           </View>
           <View style={styles.filters}>

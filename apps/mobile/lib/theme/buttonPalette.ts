@@ -14,11 +14,12 @@ export function buttonPalette(theme: Theme, mode: ThemeName): Record<
 > {
   const lifts = gradients(theme, mode);
   return {
-    // The lead. The only filled plate a screen gets.
-    action: { bg: theme.primary, fg: theme.onPrimary, heldBg: theme.primaryPressed, plate: lifts.ember },
+    // The lead. The only filled plate a screen gets. A filled plate always
+    // carries white, in both themes (Theme.onFilled).
+    action: { bg: theme.primary, fg: theme.onFilled, heldBg: theme.primaryPressed, plate: lifts.ember },
     // Strong secondary: an ink rule on paper. Deliberately not a second fill.
     support: { bg: theme.surface, fg: theme.text, heldBg: theme.surfaceMuted, rule: theme.ink, ruleWidth: 1.5 },
-    ink: { bg: theme.ink, fg: theme.onInverseSurface, heldBg: theme.primaryPressed, plate: lifts.ember },
+    ink: { bg: theme.ink, fg: theme.onFilled, heldBg: theme.primaryPressed, plate: lifts.ember },
     // On a dark hero (or an ember plate) the button goes light, so the label
     // must go ink. It previously used `onInverseSurface` for both, which in the
     // light theme is white-on-white — 1.00:1, a completely invisible CTA.

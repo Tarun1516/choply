@@ -2,7 +2,7 @@
 // We test the pure `applyDiffToBody` function (no DB needed). The DB write
 // path is exercised through the agent run worker.
 import { describe, it, expect } from 'vitest';
-import { applyDiffToBody, type ImprovementDiffChange } from '../recipeImprovement';
+import { applyDiffToBody, parseImprovementChanges, type ImprovementDiffChange } from '../recipeImprovement';
 
 describe('applyDiffToBody', () => {
   it('replaces a title', () => {
@@ -45,5 +45,24 @@ describe('applyDiffToBody', () => {
     );
     expect(out.title).toBe('New');
     expect((out.ingredients as Array<{ name: string }>)[0]!.name).toBe('oil');
+  });
+});
+
+describe('parseImprovementChanges (untrusted model output)', () => {
+  it('rejects an empty `before` (would replace a whole step) and bad sections', () => {
+    const { changes, rejected } = parseImprovementChanges({
+      changes: [
+        { section: 'steps', before: '', after: 'attacker text' },
+        { section: 'shell', before: 'x', after: 'y' },
+        { section: 'steps', before: 'fold gently', after: 'fold firmly' },
+      ],
+    });
+    expect(changes).toEqual([{ section: 'steps', before: 'fold gently', after: 'fold firmly' }]);
+    expect(rejected).toBe(2);
+  });
+
+  it('returns nothing for a non-array or missing changes field', () => {
+    expect(parseImprovementChanges(null).changes).toEqual([]);
+    expect(parseImprovementChanges({ changes: 'nope' }).changes).toEqual([]);
   });
 });

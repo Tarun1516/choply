@@ -16,6 +16,7 @@ import Card from '@/components/Card';
 import Chip from '@/components/Chip';
 import Input from '@/components/Input';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import { LoadError } from '@/components/LoadError';
 import { Meta, Screen, SectionHeader } from '@/components/ui';
 import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
@@ -244,7 +245,7 @@ function ShoppingPanel({ recipes, onError }: { recipes: RecipeSummary[]; onError
           ) : null}
         </Card>
       ) : (
-        <EmptyState title={t('kitchen.tabShopping')} body={t('kitchen.shoppingEmpty')} />
+        <EmptyState image={Illustrations.shoppingAgent} title={t('kitchen.tabShopping')} body={t('kitchen.shoppingEmpty')} />
       )}
     </View>
   );

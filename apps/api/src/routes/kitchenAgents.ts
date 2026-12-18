@@ -732,6 +732,17 @@ async function applyStep(db: DbClient, userId: string, wsId: string | null, step
   if (step.kind === 'schedule_meal') {
     const recipeId = typeof payload.recipeId === 'string' ? payload.recipeId : null;
     if (!recipeId) throw new Error('schedule_meal needs a recipeId');
+    // The plan payload is model output: re-validate the id against the caller
+    // (owner or their workspace) instead of trusting whatever uuid it emitted.
+    const owned = await db.query.recipes.findFirst({
+      where: (r, { and, eq, or, isNull }) =>
+        and(
+          eq(r.id, recipeId),
+          or(eq(r.ownerId, userId), wsId ? eq(r.workspaceId, wsId) : isNull(r.ownerId)),
+        ),
+      columns: { id: true },
+    });
+    if (!owned) throw new Error('schedule_meal: recipe not found for this user');
     await db.insert(s.calendarEntries).values({
       ownerId: userId,
       workspaceId: wsId,

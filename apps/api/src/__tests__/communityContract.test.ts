@@ -416,3 +416,252 @@ describe('creator directory + profile (FR-12.5)', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('phase 1: edits, deletion, reactions, threads', () => {
+  const patch = (body: unknown) =>
+    ({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) as RequestInit;
+  const ENVELOPE = { ciphertext: 'A'.repeat(64), encryptionMeta: '{"alg":"aes-256-gcm","v":1}' };
+
+  it('lets the author edit and bumps the edit count', async () => {
+    const app = buildApp(makeDb({
+      posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: USER, editCount: 2, deletedAt: null }),
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }),
+      channelMembers: q({ role: 'member' }),
+    }));
+    const res = await app.request(`/channels/posts/${POST_ID}`, patch(ENVELOPE), baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).editCount).toBe(3);
+  });
+
+  it('refuses an edit by someone else (403)', async () => {
+    const app = buildApp(makeDb({
+      posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: OTHER, editCount: 0, deletedAt: null }),
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }),
+      channelMembers: q({ role: 'member' }),
+    }));
+    const res = await app.request(`/channels/posts/${POST_ID}`, patch(ENVELOPE), baseEnv());
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects an edit without ciphertext (400)', async () => {
+    const app = buildApp(makeDb());
+    const res = await app.request(`/channels/posts/${POST_ID}`, patch({}), baseEnv());
+    expect(res.status).toBe(400);
+  });
+
+  it('deletes for the author and for a moderator, but not a plain member', async () => {
+    const asAuthor = buildApp(makeDb({ posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: USER, deletedAt: null }), channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }), channelMembers: q({ role: 'member' }) }));
+    expect((await asAuthor.request(`/channels/posts/${POST_ID}`, { method: 'DELETE' }, baseEnv())).status).toBe(204);
+
+    const asMod = buildApp(makeDb({ posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: OTHER, deletedAt: null }), channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }), channelMembers: q({ role: 'moderator' }) }));
+    expect((await asMod.request(`/channels/posts/${POST_ID}`, { method: 'DELETE' }, baseEnv())).status).toBe(204);
+
+    const asMember = buildApp(makeDb({ posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: OTHER, deletedAt: null }), channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }), channelMembers: q({ role: 'member' }) }));
+    expect((await asMember.request(`/channels/posts/${POST_ID}`, { method: 'DELETE' }, baseEnv())).status).toBe(403);
+  });
+
+  it('reacts idempotently and removes the reaction', async () => {
+    const db = makeDb({
+      posts: q({ id: POST_ID, channelId: CHANNEL_ID, deletedAt: null }),
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }),
+      channelMembers: q({ role: 'member' }),
+      messageReactions: q(null, [{ userId: USER }, { userId: OTHER }]),
+    });
+    const app = buildApp(db);
+    const res = await app.request(`/channels/posts/${POST_ID}/reactions`, json({ emojiTag: 'a1b2c3d4e5f60708', emojiCiphertext: 'B'.repeat(40) }), baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).count).toBe(2);
+
+    const removed = await app.request(`/channels/posts/${POST_ID}/reactions/a1b2c3d4e5f60708`, { method: 'DELETE' }, baseEnv());
+    expect(removed.status).toBe(200);
+  });
+
+  it('rejects a non-hex reaction tag (400)', async () => {
+    const app = buildApp(makeDb());
+    const res = await app.request(`/channels/posts/${POST_ID}/reactions`, json({ emojiTag: 'not-hex!', emojiCiphertext: 'B'.repeat(40) }), baseEnv());
+    expect(res.status).toBe(400);
+  });
+
+  it('refuses a thread reply whose parent is in another channel (400)', async () => {
+    const app = buildApp(makeDb({
+      posts: q({ id: POST_ID, channelId: 'other-channel', deletedAt: null }),
+      channelMembers: q({ role: 'member' }),
+    }));
+    const res = await app.request(
+      `/channels/channels/${CHANNEL_ID}/posts`,
+      json({ kind: 'text', ciphertext: ENVELOPE.ciphertext, parentId: POST_ID }),
+      baseEnv(),
+    );
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('phase 2: read state, typing, attachments', () => {
+  it('marks a channel read and returns the timestamp', async () => {
+    const app = buildApp(makeDb({
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null }),
+    }));
+    const res = await app.request(`/channels/channels/${CHANNEL_ID}/read`, { method: 'POST' }, baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).ok).toBe(true);
+  });
+
+  it('404s read state for a channel I cannot see', async () => {
+    const app = buildApp(makeDb({ channels: q(null) }));
+    const res = await app.request(`/channels/channels/${CHANNEL_ID}/read`, { method: 'POST' }, baseEnv());
+    expect(res.status).toBe(404);
+  });
+
+  it('typing is accepted for a member and lists other typers', async () => {
+    const app = buildApp(makeDb({
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null }),
+    }));
+    const post = await app.request(`/channels/channels/${CHANNEL_ID}/typing`, { method: 'POST' }, baseEnv());
+    expect(post.status).toBe(200);
+    const get = await app.request(`/channels/channels/${CHANNEL_ID}/typing`, {}, baseEnv());
+    expect(get.status).toBe(200);
+    expect(Array.isArray(((await get.json()) as Record<string, any>).data)).toBe(true);
+  });
+
+  it('refuses attaching to someone else\'s message (403)', async () => {
+    const app = buildApp(makeDb({
+      posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: OTHER, deletedAt: null }),
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: OTHER, deletedAt: null }),
+    }));
+    const res = await app.request(`/channels/posts/${POST_ID}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=x' },
+      body: '--x\r\nContent-Disposition: form-data; name="media"; filename="a.bin"\r\n\r\nbytes\r\n--x--\r\n',
+    }, baseEnv());
+    expect(res.status).toBe(403);
+  });
+
+  it('404s an attachment on a post that does not exist', async () => {
+    const app = buildApp(makeDb({ posts: q(null) }));
+    const res = await app.request(`/channels/posts/${POST_ID}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'multipart/form-data; boundary=x' },
+      body: '--x\r\nContent-Disposition: form-data; name="media"; filename="a.bin"\r\n\r\nbytes\r\n--x--\r\n',
+    }, baseEnv());
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('phase 3: votes, saved, mutes, notifications', () => {
+  const visible = {
+    posts: q({ id: POST_ID, channelId: CHANNEL_ID, authorId: USER, deletedAt: null }),
+    channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null }),
+  };
+
+  it('votes toggle and the score is summed', async () => {
+    const app = buildApp(makeDb({ ...visible, postVotes: q(null, [{ value: 1 }, { value: 1 }]) }));
+    const up = await app.request(`/channels/posts/${POST_ID}/vote`, json({ value: 1 }), baseEnv());
+    expect(up.status).toBe(200);
+    expect(((await up.json()) as Record<string, any>).score).toBe(2);
+    const bad = await app.request(`/channels/posts/${POST_ID}/vote`, json({ value: 5 }), baseEnv());
+    expect(bad.status).toBe(400);
+  });
+
+  it('404s a vote on a post I cannot see', async () => {
+    const app = buildApp(makeDb({ posts: q(null) }));
+    const res = await app.request(`/channels/posts/${POST_ID}/vote`, json({ value: 1 }), baseEnv());
+    expect(res.status).toBe(404);
+  });
+
+  it('saves and unsaves a visible message', async () => {
+    const app = buildApp(makeDb(visible));
+    const save = await app.request(`/channels/posts/${POST_ID}/save`, { method: 'POST' }, baseEnv());
+    expect(save.status).toBe(200);
+    expect(((await save.json()) as Record<string, any>).saved).toBe(true);
+    const unsave = await app.request(`/channels/posts/${POST_ID}/save`, { method: 'DELETE' }, baseEnv());
+    expect(((await unsave.json()) as Record<string, any>).saved).toBe(false);
+  });
+
+  it('lists saved messages', async () => {
+    const app = buildApp(makeDb({
+      savedPosts: q(null, [{ postId: POST_ID, createdAt: new Date() }]),
+      ...visible,
+    }));
+    const res = await app.request('/channels/me/saved', {}, baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).data.length).toBe(1);
+  });
+
+  it('mutes and unmutes a channel', async () => {
+    const app = buildApp(makeDb(visible));
+    const mute = await app.request(`/channels/channels/${CHANNEL_ID}/mute`, json({ until: null }), baseEnv());
+    expect(mute.status).toBe(200);
+    expect(((await mute.json()) as Record<string, any>).muted).toBe(true);
+    const unmute = await app.request(`/channels/channels/${CHANNEL_ID}/mute`, { method: 'DELETE' }, baseEnv());
+    expect(((await unmute.json()) as Record<string, any>).muted).toBe(false);
+  });
+
+  it('lists notifications with an unread count', async () => {
+    const app = buildApp(makeDb({
+      notifications: q(null, [
+        { id: 'n1', userId: USER, readAt: null },
+        { id: 'n2', userId: USER, readAt: new Date() },
+      ]),
+    }));
+    const res = await app.request('/channels/notifications', {}, baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).unread).toBe(1);
+  });
+
+  it('marks one notification read only for its owner', async () => {
+    const mine = buildApp(makeDb({ notifications: q({ id: 'n1', userId: USER, readAt: null }) }));
+    expect((await mine.request('/channels/notifications/n1/read', { method: 'POST' }, baseEnv())).status).toBe(200);
+    const other = buildApp(makeDb({ notifications: q({ id: 'n1', userId: OTHER, readAt: null }) }));
+    expect((await other.request('/channels/notifications/n1/read', { method: 'POST' }, baseEnv())).status).toBe(404);
+  });
+
+  it('karma is the net of votes on my posts', async () => {
+    const app = buildApp(makeDb({
+      posts: q(null, [{ id: POST_ID }]),
+      postVotes: q(null, [{ value: 1 }, { value: 1 }, { value: -1 }]),
+    }));
+    const res = await app.request('/channels/me/karma', {}, baseEnv());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Record<string, any>).karma).toBe(1);
+  });
+});
+
+describe('phase 3: trust-level posting cap', () => {
+  it('a TL0 cook who already posted today is rate limited', async () => {
+    // posts.findMany answers both the cap check (many) and the parent lookup.
+    const app = buildApp(makeDb({
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null, communityId: null }),
+      channelMembers: q({ role: 'member' }),
+      posts: q(null, [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }]),
+    }, { insert: [{ id: POST_ID }] }));
+    const res = await app.request(`/channels/channels/${CHANNEL_ID}/posts`, json({ kind: 'text', text: 'fourth' }), baseEnv());
+    expect(res.status).toBe(429);
+  });
+
+  it('a moderator posts freely', async () => {
+    const app = buildApp(makeDb({
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null, communityId: null }),
+      channelMembers: q({ role: 'moderator' }),
+      posts: q(null, [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }]),
+    }, { insert: [{ id: POST_ID }] }));
+    const res = await app.request(`/channels/channels/${CHANNEL_ID}/posts`, json({ kind: 'text', text: 'mod message' }), baseEnv());
+    expect(res.status).toBe(201);
+  });
+});
+
+describe('phase 3: thread replies share the channel cap', () => {
+  it('a capped TL0 cook cannot post a reply either', async () => {
+    const app = buildApp(makeDb({
+      channels: q({ id: CHANNEL_ID, visibility: 'public', ownerId: USER, deletedAt: null, communityId: null }),
+      channelMembers: q({ role: 'member' }),
+      // The cap check runs before the parent lookup; three posts today.
+      posts: q({ id: POST_ID, channelId: CHANNEL_ID, deletedAt: null }, [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }]),
+    }, { insert: [{ id: POST_ID }] }));
+    const res = await app.request(
+      `/channels/channels/${CHANNEL_ID}/posts`,
+      json({ kind: 'text', ciphertext: 'A'.repeat(64), parentId: POST_ID }),
+      baseEnv(),
+    );
+    expect(res.status).toBe(429);
+  });
+});

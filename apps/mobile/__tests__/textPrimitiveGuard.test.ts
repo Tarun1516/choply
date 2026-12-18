@@ -2,7 +2,7 @@
 // language the cook picks, its font and its words must reach every string).
 //
 // The app renders copy through AppText / Input because those two apply the
-// locale font (ELCOT Vellore for Tamizh) and run the literal table. A screen
+// locale font (Noto Sans Tamil for Tamizh) and run the literal table. A screen
 // that imports react-native's Text instead renders Inter with English copy
 // even in a Tamizh session, and nothing else would catch it.
 import { describe, expect, it } from 'vitest';

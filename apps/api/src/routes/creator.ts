@@ -357,7 +357,12 @@ creatorRoutes.get('/earnings', async (c) => {
  *  console bearer, FR-12.4 pattern — no in-app approver account exists). */
 creatorRoutes.patch('/:userId/status', validate(creatorStatusSchema), async (c) => {
   const expected = c.env.MODERATION_API_KEY;
-  if (!expected || c.req.header('Authorization') !== `Bearer ${expected}`) {
+  // The console secret rides in X-Moderation-Key (the FR-12.4 pattern used by
+  // the community moderation routes), never Authorization: that header is the
+  // caller's Clerk JWT, checked before this handler runs, so a Bearer secret
+  // could never reach here and approval was impossible over HTTP.
+  const provided = (c.req.header('X-Moderation-Key') ?? '').trim();
+  if (!expected || provided !== expected) {
     throw err.forbidden('Creator approval requires the moderation console');
   }
   const db = c.get('db');

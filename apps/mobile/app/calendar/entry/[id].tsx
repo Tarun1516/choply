@@ -6,16 +6,22 @@ import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
-import { moveCalendarEntry, deleteCalendarEntry, updateCalendarEntryNotes, type MoveScope } from '@/lib/endpoints';
+import { bookMeal, moveCalendarEntry, deleteCalendarEntry, updateCalendarEntryNotes, type MoveScope } from '@/lib/endpoints';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { syncMealReminders, cancelMealReminders } from '@/lib/notifications';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
+import CalendarPicker from '@/components/CalendarPicker';
 
 const SLOT_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type Slot = (typeof SLOT_KEYS)[number];
 
-interface Entry { id: string; date: string; slot: string; servings: number; notes?: string | null; recipeTitle?: string; inventoryFlags: { kind: string; ingredientName: string }[] }
+interface Entry {
+  id: string; recipeId?: string; date: string; slot: string; servings: number;
+  startMinute?: number | null; endMinute?: number | null;
+  notes?: string | null; recipeTitle?: string; inventoryFlags: { kind: string; ingredientName: string }[];
+}
 interface InventoryCheck { flags: { ingredientName: string; kind: string; have?: { value: number; unit: string }; need: { value: number; unit: string }; expiryDate?: string }[]; shoppingDraftHint: { items: { name: string; quantity: number; unit: string }[] } }
 interface Reminders { data: Array<{ id: string; offsetMinutes: number }> }
 
@@ -38,6 +44,12 @@ export default function CalendarEntryScreen() {
   const [moving, setMoving] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
+  // FR-5.1 — put this same meal on more days without re-picking it: the
+  // recipe, slot, servings and time frame come from the entry; only the
+  // dates are new.
+  const [multiOpen, setMultiOpen] = useState(false);
+  const [multiDates, setMultiDates] = useState<string[]>([]);
+  const [multiBusy, setMultiBusy] = useState(false);
 
   // FR-5.5: servings editor — PATCH recomputes inventory flags server-side,
   // then the check reloads so flags/shopping hints reflect the new scale.
@@ -104,6 +116,40 @@ export default function CalendarEntryScreen() {
       setSavingNotes(false);
     }
   }, [id, entry, notesDraft]);
+
+  // Put this meal on every chosen date. One request per date, sequenced, and
+  // each is reported: a partial success must not read as a full one.
+  const addToDates = useCallback(async () => {
+    if (!entry?.recipeId || multiDates.length === 0) return;
+    setMultiBusy(true);
+    let added = 0;
+    const failed: string[] = [];
+    for (const d of multiDates) {
+      try {
+        await bookMeal({
+          recipeId: entry.recipeId,
+          date: d,
+          slot: entry.slot as Slot,
+          servings: entry.servings,
+          ...(entry.startMinute != null && entry.endMinute != null
+            ? { startMinute: entry.startMinute, endMinute: entry.endMinute }
+            : {}),
+        });
+        added++;
+      } catch {
+        failed.push(d);
+      }
+    }
+    setMultiBusy(false);
+    setMultiOpen(false);
+    setMultiDates([]);
+    if (failed.length) {
+      Alert.alert(
+        t('calendar.couldNotUpdate'),
+        `${added} added · could not add ${failed.join(', ')}`,
+      );
+    }
+  }, [entry, multiDates]);
 
   // FR-5.1 — remove the planned meal from the calendar.
   const doDelete = useCallback(() => {
@@ -244,7 +290,7 @@ export default function CalendarEntryScreen() {
                 </View>
               ))}
               <Pressable onPress={addToShopping} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.ai }}>
-                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</AppText>
+                <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('calendar.addMissingToShoppingCount', { count: check.shoppingDraftHint.items.length })}</AppText>
               </Pressable>
             </>
           ) : (
@@ -276,7 +322,7 @@ export default function CalendarEntryScreen() {
               style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.surface }}
             />
             <Pressable onPress={addReminder} disabled={saving} style={{ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: theme.primary }}>
-              <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</AppText>
+              <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{saving ? t('common.saving') : t('calendar.addReminder')}</AppText>
             </Pressable>
           </View>
         </View>
@@ -299,7 +345,7 @@ export default function CalendarEntryScreen() {
         </View>
 
         <Pressable onPress={markCooked} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary }}>
-          <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('calendar.iCookedThisToday')}</AppText>
+          <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('calendar.iCookedThisToday')}</AppText>
         </Pressable>
 
         {/* FR-5.1 — move to another date/slot, or remove the plan. */}
@@ -311,6 +357,14 @@ export default function CalendarEntryScreen() {
             style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
           >
             <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('calendar.moveEntry')}</AppText>
+          </Pressable>
+          <Pressable
+            onPress={() => { setMultiDates([]); setMultiOpen(true); }}
+            accessibilityRole="button"
+            accessibilityLabel="Add to more days"
+            style={{ flex: 1, padding: 12, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
+          >
+            <AppText style={{ color: theme.text, fontWeight: '600' }}>Add to days</AppText>
           </Pressable>
           <Pressable
             onPress={doDelete}
@@ -371,7 +425,77 @@ export default function CalendarEntryScreen() {
                 ))}
               </View>
               <Pressable onPress={() => void doMove()} disabled={moving || !moveDate} style={{ padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: moving ? theme.surfaceMuted : theme.primary, opacity: moveDate ? 1 : 0.5 }}>
-                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{moving ? t('common.saving') : t('calendar.moveConfirm')}</AppText>
+                <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{moving ? t('common.saving') : t('calendar.moveConfirm')}</AppText>
+              </Pressable>
+            </Pressable>
+          </Pressable>
+        </Modal>
+        <Modal visible={multiOpen} transparent animationType="slide" onRequestClose={() => setMultiOpen(false)}>
+          <Pressable style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' }} onPress={() => setMultiOpen(false)}>
+            <Pressable
+              style={{ backgroundColor: theme.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12, borderWidth: 1, borderColor: theme.border, maxHeight: '85%' }}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <AppText style={{ ...typeScale.title, color: theme.text }}>Add to more days</AppText>
+              <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
+                {entry.recipeTitle ?? slotLabel(entry.slot)} · {slotLabel(entry.slot)} · same time frame
+              </AppText>
+
+              {/* Shortcuts fill the picker, they do not bypass it: the chosen
+                  dates are always visible below and can be edited one by one. */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {[2, 7].map((n) => (
+                  <Pressable
+                    key={n}
+                    onPress={() => setMultiDates(nextDays(entry.date, n))}
+                    accessibilityRole="button"
+                    style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
+                  >
+                    <AppText style={{ color: theme.text, fontWeight: '600' }}>{n} days</AppText>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() => setMultiDates([])}
+                  accessibilityRole="button"
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.bg }}
+                >
+                  <AppText style={{ color: theme.textSecondary, fontWeight: '600' }}>Clear</AppText>
+                </Pressable>
+              </View>
+
+              <ScrollView style={{ maxHeight: 360 }}>
+                <CalendarPicker
+                  value={entry.date}
+                  initialMonth={entry.date}
+                  onChange={(iso) => setMultiDates((prev) => (prev.includes(iso) ? prev.filter((d) => d !== iso) : [...prev, iso].sort()))}
+                />
+              </ScrollView>
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {multiDates.length === 0 ? (
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>Tap days above to add them.</AppText>
+                ) : multiDates.map((d) => (
+                  <Pressable
+                    key={d}
+                    onPress={() => setMultiDates((prev) => prev.filter((x) => x !== d))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${d}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.surfaceMuted, borderWidth: 1, borderColor: theme.border }}
+                  >
+                    <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{d}</AppText>
+                    <Icon name="x" size={12} color={theme.textSecondary} />
+                  </Pressable>
+                ))}
+              </View>
+
+              <Pressable
+                onPress={() => void addToDates()}
+                disabled={multiBusy || multiDates.length === 0}
+                style={{ padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary, opacity: multiBusy || multiDates.length === 0 ? 0.5 : 1 }}
+              >
+                <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>
+                  {multiBusy ? t('common.saving') : `Add to ${multiDates.length || ''} ${multiDates.length === 1 ? 'day' : 'days'}`.trim()}
+                </AppText>
               </Pressable>
             </Pressable>
           </Pressable>
@@ -379,4 +503,16 @@ export default function CalendarEntryScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/** The n days after `iso`, inclusive of it (2 → the day itself and the next). */
+function nextDays(iso: string, n: number): string[] {
+  const out: string[] = [];
+  const [y, m, d] = iso.split('-').map(Number);
+  for (let i = 0; i < n; i++) {
+    const dt = new Date(Date.UTC(y!, (m ?? 1) - 1, d ?? 1));
+    dt.setUTCDate(dt.getUTCDate() + i);
+    out.push(dt.toISOString().slice(0, 10));
+  }
+  return out;
 }

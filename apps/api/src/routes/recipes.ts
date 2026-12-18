@@ -117,6 +117,11 @@ export async function materializeRecipe(db: DbClient, id: string, userId: string
     // changes.md §8 — where the name came from (video / generated / user).
     titleSource: recipe.titleSource ?? 'generated',
     description: (recipe.body as { description?: string } | null)?.description ?? undefined,
+    // Notes and free-form tags live in the recipe body/tags columns; the read
+    // path used to drop them, so a saved note vanished from the detail screen
+    // and from the editor that hydrates from it.
+    notes: (recipe.body as { notes?: string } | null)?.notes ?? undefined,
+    tags: recipe.tags ?? [],
     servings: recipe.servings ? Number(recipe.servings) : undefined,
     prepMinutes: recipe.prepMinutes ?? undefined,
     cookMinutes: recipe.cookMinutes ?? undefined,
@@ -435,10 +440,18 @@ recipeRoutes.patch('/:id', validate(createRecipeSchema.partial()), async (c) => 
   if (existing.workspaceId && existing.workspaceId !== workspaceId) {
     throw err.forbidden('Recipe belongs to a different workspace');
   }
+  // Vault integrity (docs/10 §2.9): a sealed recipe has its plaintext columns
+  // wiped. Accepting a PATCH would silently re-introduce plaintext (title,
+  // ingredient names, step text) — exactly what the vault exists to prevent.
+  // Edits to a sealed recipe go through the on-device decrypt → edit →
+  // re-seal flow committed via POST /recipes/:id/reseal below.
+  if (existing.vaultEncrypted) {
+    throw err.vaultRecipeLocked('Sealed recipes are edited on-device — decrypt, edit, then re-seal via POST /recipes/:id/reseal');
+  }
   const body = c.get('validated') as Partial<{
     title: string; description?: string; servings: number; prepMinutes?: number; cookMinutes?: number;
     ingredients: { name: string; quantity?: number; unit?: string; group?: string; ingredientId?: string }[];
-    steps: { position: number; text: string; timerMinutes?: number }[];
+    steps: { position: number; text: string; timerMinutes?: number; mediaUrl?: string }[];
     cuisine?: string; course?: string; dietTags?: string[]; tags?: string[]; notes?: string; coverUrl?: string;
   }>;
   // Workspace RBAC: editor+ required for workspace-owned recipes
@@ -462,9 +475,16 @@ recipeRoutes.patch('/:id', validate(createRecipeSchema.partial()), async (c) => 
   if (body.prepMinutes !== undefined) patch.prepMinutes = body.prepMinutes;
   if (body.cookMinutes !== undefined) patch.cookMinutes = body.cookMinutes;
   if (body.coverUrl !== undefined) patch.thumbnailUrl = body.coverUrl;
-  if (body.description !== undefined) {
+  if (body.description !== undefined || body.notes !== undefined) {
     const currentBody = (existing.body as Record<string, unknown> | null) ?? {};
-    patch.body = { ...currentBody, description: body.description } as unknown as Record<string, unknown>;
+    // Both live in the recipe body JSON. Merging them in one write keeps a
+    // second field from overwriting the first: PATCH used to drop `notes`
+    // entirely, so editing a recipe silently lost its notes.
+    patch.body = {
+      ...currentBody,
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.notes !== undefined ? { notes: body.notes } : {}),
+    } as unknown as Record<string, unknown>;
   }
   if (Object.keys(patch).length) {
     patch.updatedAt = new Date();
@@ -492,6 +512,9 @@ recipeRoutes.patch('/:id', validate(createRecipeSchema.partial()), async (c) => 
         stepOrder: step.position,
         text: step.text,
         timerSeconds: step.timerMinutes ? step.timerMinutes * 60 : null,
+        // Per-step media is part of the step; dropping it on PATCH lost the
+        // photo every time the cook edited the recipe.
+        mediaUrl: step.mediaUrl ?? null,
       });
     }
   }
@@ -509,6 +532,108 @@ recipeRoutes.patch('/:id', validate(createRecipeSchema.partial()), async (c) => 
     diffSummary: `Edited via PATCH — fields: ${Object.keys(body).join(', ')}`,
   });
   return c.json(await materializeRecipe(db, id, user.id));
+});
+
+/**
+ * Vault re-seal (docs/10 §2.8 + re-edit flow): the client decrypted the recipe
+ * on-device, the user edited it, and the device re-sealed the FULL snapshot
+ * (body + ingredients + steps + preserved history) under a fresh RCK. The
+ * server never receives key material — only ciphertext and the concurrency
+ * token computed over the PRE-EDIT ciphertext, which it can verify without
+ * deriving any plaintext:
+ *
+ *   token = sha256(currentArchiveCiphertextB64 + '\n' + currentWrappedRckB64)
+ *
+ * so a concurrent edit (or a stale editor) fails closed with 409 instead of
+ * silently dropping either side's changes.
+ */
+const resealSchema = z.strictObject({
+  archiveCiphertextB64: z.string().min(1),
+  wrappedArchiveKeyB64: z.string().min(1),
+  titleCiphertextB64: z.string().min(1).optional(),
+  token: z.string().length(64).regex(/^[0-9a-f]+$/),
+});
+
+recipeRoutes.post('/:id/reseal', validate(resealSchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const recipe = await db.query.recipes.findFirst({
+    where: (r, { and, eq }) => and(eq(r.id, c.req.param('id')), eq(r.ownerId, user.id)),
+  });
+  if (!recipe) throw err.notFound('Recipe not found');
+  const tier = await resolveTier(db, user.id);
+  if (!PLANS[tier].vaultEncryption) throw err.entitlementPlan('Recipe encryption (Vault) requires Pro or higher');
+  if (!recipe.vaultEncrypted) throw err.conflict('Recipe is not vault-sealed — edit it directly via PATCH');
+  if (recipe.workspaceId || recipe.deletedAt) throw err.forbidden('Workspace/deleted recipes use a different flow');
+
+  const payload = c.get('validated') as {
+    archiveCiphertextB64: string; wrappedArchiveKeyB64: string; titleCiphertextB64?: string; token: string;
+  };
+
+  // ── Concurrency token over the CURRENT sealed state (no plaintext needed).
+  const [archive, envelope] = await Promise.all([
+    db.query.recipeVaultArchives.findFirst({ where: (a, { eq }) => eq(a.recipeId, recipe.id) }),
+    db.query.recipeKeyEnvelopes.findFirst({
+      where: (e, { and, eq }) => and(eq(e.recipeId, recipe.id), eq(e.principalType, 'user'), eq(e.principalId, user.id)),
+    }),
+  ]);
+  const currentCiphertext = toB64(recipe.bodyCiphertext) ?? archive?.archiveCiphertext ?? null;
+  const currentWrapped = toB64(envelope?.wrappedRck) ?? null;
+  if (!currentCiphertext || !currentWrapped) throw err.notFound('Recipe archive missing — restore it from the migration flow');
+  const expectedToken = createHash('sha256').update(`${currentCiphertext}\n${currentWrapped}`).digest('hex');
+  if (expectedToken !== payload.token) {
+    throw err.conflict('Recipe changed on another device since it was decrypted — reload and try again');
+  }
+
+  // Idempotent replay: the same ciphertext already committed → read-only 200.
+  if (payload.archiveCiphertextB64 === currentCiphertext
+    && payload.wrappedArchiveKeyB64 === currentWrapped) {
+    return c.json({ recipeId: recipe.id, resealed: true, unchanged: true }, 200);
+  }
+
+  const outcome = await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(s.recipes)
+      .set({
+        bodyCiphertext: payload.archiveCiphertextB64 as never,
+        titleCiphertext: (payload.titleCiphertextB64 ?? null) as never,
+        title: null, // the plaintext title is now sealed in the archive
+        updatedAt: new Date(),
+      })
+      .where(and(eq(s.recipes.id, recipe.id), eq(s.recipes.vaultEncrypted, true)))
+      .returning({ id: s.recipes.id });
+    if (updated.length === 0) return 'elsewhere' as const;
+    // Replace the archive + envelope pair: the new archive carries the full
+    // history (the client re-sealed from the decrypted snapshot), so the old
+    // sealed blob and its retired key are removed atomically.
+    await tx.delete(s.recipeVaultArchives).where(eq(s.recipeVaultArchives.recipeId, recipe.id));
+    await tx.delete(s.recipeKeyEnvelopes).where(
+      and(eq(s.recipeKeyEnvelopes.recipeId, recipe.id), eq(s.recipeKeyEnvelopes.principalType, 'user')),
+    );
+    await tx.insert(s.recipeVaultArchives).values({
+      recipeId: recipe.id, archiveCiphertext: payload.archiveCiphertextB64, createdBy: user.id,
+    });
+    await tx.insert(s.recipeKeyEnvelopes).values({
+      recipeId: recipe.id, principalType: 'user', principalId: user.id,
+      wrappedRck: payload.wrappedArchiveKeyB64 as never, algorithm: 'aes-256-gcm', createdBy: user.id,
+    } as never);
+    return 'committed' as const;
+  }) as 'committed' | 'elsewhere';
+
+  if (outcome === 'elsewhere') {
+    // Another device won the write between the token check and this commit —
+    // its edit is safe, this one is stale. Reported exactly like finalize.
+    return c.json({ recipeId: recipe.id, resealed: true, unresolved: true }, 200);
+  }
+  await logAudit(db, {
+    workspaceId: null,
+    actorId: user.id,
+    action: 'recipe.updated',
+    target: { targetId: recipe.id, detail: 'vault reseal' },
+    ip: c.req.header('CF-Connecting-IP') ?? null,
+  });
+  return c.json(await materializeRecipe(db, recipe.id, user.id), 200);
 });
 
 recipeRoutes.delete('/:id', async (c) => {

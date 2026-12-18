@@ -44,7 +44,7 @@ export default function RolesScreen() {
         <AppText style={{ fontWeight:'600', marginTop:8 }}>{t('workspaces.newRoleLabel')}</AppText>
         <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.roleNamePlaceholder')} placeholderTextColor={theme.textSecondary} style={{ borderWidth:1, borderColor:theme.border, borderRadius:10, padding:12, color: theme.text, backgroundColor: theme.surface }} />
         <TextInput value={perms} onChangeText={setPerms} placeholder={t('workspaces.permsPlaceholder')} placeholderTextColor={theme.textSecondary} style={{ borderWidth:1, borderColor:theme.border, borderRadius:10, padding:12, color: theme.text, backgroundColor: theme.surface }} />
-        <Pressable onPress={create} style={{ padding:16, borderRadius:10, alignItems:'center', backgroundColor:theme.primary }}><AppText style={{ color: theme.onPrimary, fontWeight:'600' }}>{t('workspaces.createRoleAction')}</AppText></Pressable>
+        <Pressable onPress={create} style={{ padding:16, borderRadius:10, alignItems:'center', backgroundColor:theme.primary }}><AppText style={{ color: theme.onFilled, fontWeight:'600' }}>{t('workspaces.createRoleAction')}</AppText></Pressable>
       </View>
     </View>
   );

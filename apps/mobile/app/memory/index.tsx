@@ -30,6 +30,7 @@ import Toggle from '@/components/Toggle';
 import { Meta, SectionHeader } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
+import { Illustrations } from '@/lib/illustrations';
 
 const CATEGORIES = ['preference', 'cook_history', 'pantry', 'partner_summary', 'ingredient_note'];
 
@@ -374,7 +375,7 @@ export default function MemoryScreen() {
         </View>
       }
       ListEmptyComponent={
-        loading ? null : <EmptyState icon="brain" title={t('memory.nothingStoredYet')} />
+        loading ? null : <EmptyState image={Illustrations.memoryRecall} title={t('memory.nothingStoredYet')} />
       }
       renderItem={({ item, index }) => {
         const editing = editingId === item.id;

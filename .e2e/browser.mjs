@@ -103,7 +103,7 @@ function spawnExpo(token) {
     EXPO_PUBLIC_SUPABASE_URL: '',
     EXPO_PUBLIC_POWERSYNC_URL: '',
   };
-  const expoArgs = ['../../node_modules/expo/bin/cli', 'start', '--web', '--localhost', '--port', String(WEB_PORT)];
+  const expoArgs = ['node_modules/expo/bin/cli', 'start', '--web', '--localhost', '--port', String(WEB_PORT)];
   if (process.env.E2E_CLEAR === '1') expoArgs.push('--clear');
   expo = spawn(process.execPath, expoArgs, {
     cwd: resolve(ROOT, 'apps/mobile'),
@@ -278,7 +278,22 @@ async function main() {
         await page.getByLabel('Recipe title').fill('E2E Paneer Bowl');
         await page.getByLabel('Description').fill('A browser-driven requirement test.');
         await page.getByLabel('Servings').fill('2');
-        await page.getByLabel('Ingredients').fill('200 g paneer\n1 tsp butter\n2 tomatoes');
+        // Ingredients are one row per ingredient since the form redesign.
+        await page.getByLabel('Ingredient name').first().fill('paneer');
+        await page.getByLabel(/Quantity/).first().fill('200');
+        // Unit is a picker (one unit vocabulary), not a text field: open it,
+        // then choose the unit by its "short — label" accessible name.
+        // Each ingredient row mounts its own unit sheet, so only the open
+        // (visible) dialog is the one to pick from.
+        await page.getByLabel(/Unit/).first().click();
+        await page.getByRole('dialog').last().getByRole('button', { name: 'g — gram' }).click();
+        await page.getByRole('button', { name: 'Add ingredient' }).click();
+        await page.getByLabel('Ingredient name').nth(1).fill('butter');
+        await page.getByLabel(/Quantity/).nth(1).fill('1');
+        await page.getByLabel(/Unit/).nth(1).click();
+        // The picker lists a unit by its "short — label" name; the row may be
+        // a fresh ingredient with no unit yet, so choose only when offered.
+        await page.getByRole('dialog').last().getByRole('button', { name: 'tsp — teaspoon' }).click();
         await page.getByLabel('Method').fill('Brown the paneer.\nSimmer the tomato base.\nFold together.');
         await page.getByRole('button', { name: 'Save recipe' }).click();
         await page.getByText('E2E Paneer Bowl', { exact: true }).first().waitFor({ timeout: 30_000 });
@@ -312,7 +327,8 @@ async function main() {
         await page.getByPlaceholder(/^Item name/).waitFor({ timeout: 20_000 });
         await page.getByPlaceholder(/^Item name/).fill('E2E Tomatoes');
         await page.getByPlaceholder(/^(Quantity|Qty)$/).fill('3');
-        await page.getByPlaceholder(/^Unit$/).fill('pcs');
+        await page.getByLabel(/Unit/).click();
+        await page.getByRole('button', { name: 'pcs — piece' }).click();
         await page.screenshot({ path: resolve(LOG_DIR, '05-pantry-add.png'), fullPage: true });
         await page.getByRole('button', { name: 'Add to pantry' }).click();
         await page.getByText('E2E Tomatoes', { exact: true }).waitFor({ timeout: 20_000 });

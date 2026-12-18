@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch trigger/expirySweep.job.ts",
+    "start:bullmq": "tsx bullmq/index.ts",
+    "start:agents": "tsx agents/agentWorker.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

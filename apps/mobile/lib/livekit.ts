@@ -25,6 +25,11 @@ export interface RoomHandle {
   /** A2 — push a 1 FPS JPEG frame into the room. Returns false when the
    *  native module is missing. Frames are transient; never persisted. */
   publishFrame?(base64Jpeg: string): Promise<boolean>;
+  /** Who else is in the room right now (ids only, no media). A huddle screen
+   *  needs to show the other cooks, not just its own mute state. */
+  participants?(): Array<{ identity: string; speaking?: boolean }>;
+  /** Subscribe to roster changes; returns an unsubscribe function. */
+  onParticipantsChanged?(handler: (list: Array<{ identity: string; speaking?: boolean }>) => void): () => void;
 }
 
 export interface JoinOptions {
@@ -89,6 +94,16 @@ export async function joinRoom(opts: JoinOptions): Promise<RoomHandle> {
       }
     }
 
+    /** Who is in the room now, read from the SDK's participant map. */
+    const roster = () => {
+      const r = room as unknown as { remoteParticipants?: Map<string, { identity?: string; isSpeaking?: boolean }> };
+      try {
+        return [...(r.remoteParticipants?.values() ?? [])].map((p) => ({ identity: String(p.identity ?? ''), speaking: Boolean(p.isSpeaking) }));
+      } catch {
+        return [];
+      }
+    };
+
     return {
       isLive: true,
       async enableMic() {
@@ -121,6 +136,22 @@ export async function joinRoom(opts: JoinOptions): Promise<RoomHandle> {
         } catch {
           /* no-op when track absent */
         }
+      },
+      // The roster, for a huddle screen: ids only (the SDK's participant
+      // objects are opaque here on purpose, and no media ever leaves them).
+      participants: roster,
+      onParticipantsChanged(handler) {
+        const events = ['ParticipantConnected', 'ParticipantDisconnected', 'ActiveSpeakersChanged'] as const;
+        const emit = () => handler(roster());
+        for (const name of events) {
+          try { room.on(mod.RoomEvent[name] ?? name, emit); } catch { /* older SDK: skip */ }
+        }
+        return () => {
+          const off = (room as unknown as { off?: (event: string, fn: () => void) => void }).off;
+          for (const name of events) {
+            try { off?.(mod.RoomEvent[name] ?? name, emit); } catch { /* already gone */ }
+          }
+        };
       },
       async publishFrame(base64Jpeg: string): Promise<boolean> {
         try {

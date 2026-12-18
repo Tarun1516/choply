@@ -3,7 +3,7 @@
 // the state is readable without a hue. One filled plate on the screen: Turn
 // into recipe.
 import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -19,6 +19,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import Reveal from '@/lib/motion/Reveal';
+import { Illustrations } from '@/lib/illustrations';
 
 export default function VoiceRecipeScreen() {
   const theme = useTheme();
@@ -85,6 +86,14 @@ export default function VoiceRecipeScreen() {
 
       <Reveal index={1}>
         <View style={styles.recorder}>
+          {!recording && !recordedUri ? (
+            <Image
+              source={Illustrations.voiceRecipe}
+              style={styles.hero}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+          ) : null}
           {/* Idle is a hairline plate; listening is a block of ink. */}
           <View
             style={[
@@ -134,6 +143,7 @@ export default function VoiceRecipeScreen() {
 const styles = StyleSheet.create({
   heading: { gap: spacing[2] },
   recorder: { alignItems: 'center', gap: spacing[3], paddingVertical: spacing[5] },
+  hero: { width: 220, height: 220 },
   mic: { width: 88, height: 88, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, borderWidth: 1 },
   noteText: { flex: 1 },

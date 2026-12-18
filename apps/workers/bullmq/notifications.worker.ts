@@ -8,6 +8,7 @@ import { inArray } from 'drizzle-orm';
 import { inboxItems, devices } from '@choply/db';
 import { db } from '../trigger/_db';
 import { redisConnection } from './connection';
+import { initWorkerSentry, captureWorkerError } from '../src/lib/sentry';
 import type { NotificationJob } from './queues';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -71,4 +72,9 @@ const worker = new Worker<NotificationJob>(
   { connection: redisConnection() },
 );
 
-worker.on('error', (e) => console.error('notifications worker error', e));
+// Crash reporting: worker errors were console-only. With no SENTRY_DSN this
+// is a no-op (src/lib/sentry.ts), so the worker behaves exactly as before.
+worker.on('error', (e) => {
+  console.error('notifications worker error', e);
+  void initWorkerSentry().then(() => captureWorkerError(e, { task: 'bullmq:notifications' }));
+});

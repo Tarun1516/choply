@@ -43,7 +43,15 @@ profileRoutes.patch('/', validate(z.object({
       updatedAt: new Date(),
     })
     .where(eq(s.profiles.id, user.id))
-    .returning();
+    // Return only the editable, non-sensitive columns: the row also holds the
+    // account email, which no profile response should echo back.
+    .returning({
+      id: s.profiles.id,
+      displayName: s.profiles.displayName,
+      avatarUrl: s.profiles.avatarUrl,
+      bio: s.profiles.bio,
+      updatedAt: s.profiles.updatedAt,
+    });
   return c.json(p);
 });
 

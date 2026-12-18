@@ -159,9 +159,9 @@ export default function WorkspaceDetailScreen() {
                 <Pressable
                   onPress={() => void doRename()}
                   disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
-                  style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.success, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
+                  style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.successText, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
                 >
-                  <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.saveName')}</AppText>
+                  <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('workspaces.saveName')}</AppText>
                 </Pressable>
               </View>
             ) : null}
@@ -189,7 +189,11 @@ export default function WorkspaceDetailScreen() {
                 style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }}
               />
               <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
-                <AppText style={{ color: theme.text, fontWeight: '600' }}>{t('workspaces.deleteAction')}</AppText>
+                {/* Filled red plate → white label, always. In dark mode
+                    theme.error is the LIGHT ember step meant for text, so ink
+                    labels there would sit ink-on-red; white is the one pair
+                    that holds on both themes' filled red. */}
+                <AppText style={{ color: '#FFFFFF', fontWeight: '600' }}>{t('workspaces.deleteAction')}</AppText>
               </Pressable>
             </View>
           ) : null

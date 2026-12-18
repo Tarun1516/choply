@@ -10,7 +10,7 @@ import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
 import {
-  PLANS, createCalendarEntrySchema, moveCalendarEntrySchema, remindersSchema, calendarExceptionSchema, materializeOccurrences, convertToUnit, calendarEntryPatchSchema, ANALYTICS_EVENTS,
+  PLANS, createCalendarEntrySchema, moveCalendarEntrySchema, remindersSchema, calendarExceptionSchema, materializeOccurrences, parseRrule, convertToUnit, calendarEntryPatchSchema, ANALYTICS_EVENTS,
 } from '@choply/shared';
 
 export const calendarRoutes = new Hono<{ Bindings: Env }>();
@@ -45,10 +45,15 @@ function toView(entry: typeof s.calendarEntries.$inferSelect) {
   return {
     id: entry.id,
     recipeId: entry.recipeId,
-    title: null,
-    coverUrl: null,
+    // Filled by decorateEntry from the recipe row; the booking itself stores
+    // only the id, so these are widened here rather than inferred as literal null.
+    title: null as string | null,
+    coverUrl: null as string | null,
     date: entry.date,
     slot: entry.slot,
+    // Minutes from midnight; null means the slot's default mealtime.
+    startMinute: entry.startMinute ?? null,
+    endMinute: entry.endMinute ?? null,
     servings: Number(entry.servings),
     notes: entry.note ?? undefined,
     inventoryFlags: (entry.inventoryFlags as never[]) ?? [],
@@ -84,12 +89,17 @@ async function decorateEntry(db: DbClient, userId: string, entry: typeof s.calen
   const view = toView(entry);
   const recipe = await db.query.recipes.findFirst({
     where: (r, { eq }) => eq(r.id, entry.recipeId),
-    columns: { deletedAt: true, flaggedContent: true },
+    columns: { deletedAt: true, flaggedContent: true, title: true, thumbnailUrl: true },
   });
   if (!recipe || recipe.deletedAt) {
     view.recipeAvailable = false;
     return view;
   }
+  // The slot card is about a DISH, so it must name it: `title` was hardcoded
+  // null, so every planned meal rendered as "Planned recipe" even though the
+  // booking is for a real recipe the cook can open.
+  view.title = recipe.title ?? null;
+  view.coverUrl = recipe.thumbnailUrl ?? null;
   // Flagged-content badge rides into calendar surfaces (CONTEXT §Community).
   if (recipe.flaggedContent) view.driftFlags = [...view.driftFlags, 'flagged_content'];
   const current = await recipeFingerprint(db, entry.recipeId);
@@ -213,6 +223,8 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
     slot: string;
     servings: number;
     notes?: string;
+    startMinute?: number;
+    endMinute?: number;
     recurrence?: { rule: string };
   };
 
@@ -227,6 +239,20 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
   const recipe = await db.query.recipes.findFirst({ where: (r, { eq }) => eq(r.id, body.recipeId) });
   if (!recipe) throw err.notFound('Recipe not found');
 
+  // Recurrence is validated BEFORE the row is written: a malformed rule used
+  // to be accepted, stored nowhere, and the meal silently booked once. The
+  // parser is the same one the read path materializes with, so a rule that
+  // saves is a rule that expands.
+  if (body.recurrence?.rule) {
+    try {
+      parseRrule(body.recurrence.rule);
+    } catch (e) {
+      throw err.validation('Invalid recurrence rule', {
+        recurrence: [e instanceof Error ? e.message : 'malformed rule'],
+      });
+    }
+  }
+
   const [row] = await db
     .insert(s.calendarEntries)
     .values({
@@ -235,8 +261,15 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
       recipeId: body.recipeId,
       date: body.date,
       slot: body.slot,
+      // The cook's chosen time frame; NULL is the slot's default mealtime.
+      startMinute: body.startMinute ?? null,
+      endMinute: body.endMinute ?? null,
       servings: String(body.servings),
       note: body.notes ?? null,
+      // FR-5.1: the series anchor. GET / materializes occurrences from this
+      // rule; without persisting it the "repeat weekly" switch in the booking
+      // sheet was a no-op and every recurring plan was a single meal.
+      recurrenceRule: body.recurrence?.rule ?? null,
       // FR-5.3 at booking time + drift baseline (CONTEXT §Calendar Entry).
       inventoryFlags: (await computeInventoryFlags(db, user.id, body.recipeId, Number(body.servings))) as never,
       recipeFingerprint: await recipeFingerprint(db, body.recipeId),
@@ -271,8 +304,10 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
     workspace: !!c.get('workspaceId'),
   });
 
+  // Same view as GET /: the booking card on screen is built from this
+  // response, so it must carry the recipe's title/cover too.
   return c.json(
-    { ...toView(row!), ...(capped ? { reminderCapReached: true, reminderCap } : {}) },
+    { ...(await decorateEntry(db, user.id, row!)), ...(capped ? { reminderCapReached: true, reminderCap } : {}) },
     201,
   );
 });

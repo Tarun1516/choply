@@ -32,6 +32,9 @@ function routeFor(type: string): string {
     case 'subscription_expiring':
     case 'refund_issued': return '/settings/billing';
     case 'moderation_action': return '/community';
+    // Community mentions and replies open the conversation they point at.
+    case 'community_mention':
+    case 'community_reply': return '/community';
     default: return '/inbox';
   }
 }
@@ -78,6 +81,12 @@ function copyFor(type: string): { title: string; body: string; channelId?: strin
       return { title: 'Plan expiring', body: 'Your plan is about to expire — renew to keep access.' };
     case 'refund_issued':
       return { title: 'Refund issued', body: 'A refund has been issued to your account.' };
+    // Community: content-free on purpose. The message is end-to-end
+    // encrypted, so the push can only say that something happened.
+    case 'community_mention':
+      return { title: 'New mention', body: 'Someone mentioned you in a conversation.' };
+    case 'community_reply':
+      return { title: 'New reply', body: 'Someone replied to your message.' };
     default:
       return { title: 'Choply', body: 'You have a new update.' };
   }

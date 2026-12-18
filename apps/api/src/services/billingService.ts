@@ -499,13 +499,44 @@ export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promis
   if (inactiveTypes.includes(eventType)) {
     // Cancellation keeps access until expiry; expiration ends it now.
     const status = eventType === 'EXPIRATION' ? 'expired' : 'cancelled';
-    await db
-      .update(s.subscriptions)
-      .set({ status, gracePeriodEndsAt: null, graceReminderSentAt: null })
-      .where(and(eq(s.subscriptions.userId, profile.id), eq(s.subscriptions.rail, 'revenuecat'), inArray(s.subscriptions.status, ['active', 'trialing', 'past_due'])));
+    await db.execute(sql`
+      select public.transition_subscription_webhook(${profile.id}::uuid, ${'revenuecat'}, ${status})`);
     return { applied: true };
   }
   return { applied: false };
+}
+
+/**
+ * Activate a creator subscription from a captured Razorpay payment.
+ *
+ * Trust: unlike the client verify path, no signature check is needed here
+ * because the webhook's HMAC over the raw body already proved the event came
+ * from Razorpay. Amount and identity still come from the database (the plan's
+ * price, the order's subscriber) rather than from the payload's notes, and
+ * activateSubscription is idempotent by payment id, so a webhook that races the
+ * client's verify call cannot double-charge the ledger or extend the period
+ * twice.
+ */
+export async function applyCreatorSubscriptionPayment(db: DbClient, payment: RzpPayment): Promise<{ applied: boolean }> {
+  const planId = payment.notes?.planId;
+  const subscriberId = payment.notes?.subscriberId;
+  if (!planId || !subscriberId || !payment.id) return { applied: false };
+  const plan = await db.query.subscriptionPlans.findFirst({ where: (p, { eq }) => eq(p.id, planId) });
+  if (!plan || !plan.active) return { applied: false };
+  // The captured amount must cover the plan; a tampered order note cannot
+  // buy a plan with a cheaper payment.
+  if ((payment.amount ?? 0) < plan.priceMinor) return { applied: false };
+  const { activateSubscription } = await import('./subscriptions');
+  await activateSubscription(db, {
+    plan: {
+      id: plan.id, channelId: plan.channelId, creatorId: plan.creatorId, name: plan.name,
+      priceMinor: plan.priceMinor, feeBps: plan.feeBps, gatewayBps: plan.gatewayBps,
+      interval: plan.interval, trialDays: plan.trialDays, active: plan.active,
+    },
+    subscriberId,
+    paymentId: payment.id,
+  });
+  return { applied: true };
 }
 
 type RzpPayment = { id?: string; status?: string; amount?: number; notes?: Record<string, string>; email?: string };
@@ -526,6 +557,19 @@ export async function applyRazorpayEvent(
   // revoke access even when the original attribution came from the profile.
   if (event === 'refund.processed' || event === 'payment.refunded') {
     return applyRazorpayRefund(db, { event, payment, refund });
+  }
+
+  // Creator-subscription orders (Phase 5) are a different product from the
+  // Choply plan: their notes carry kind=creator_subscription and no planTier,
+  // so they used to fall through to `applied: false` and only the client's
+  // verify call ever activated them. The webhook is the durable path when the
+  // app never returns from checkout.
+  if (
+    (event === 'payment.captured' || event === 'order.paid')
+    && payment?.status === 'captured'
+    && payment.notes?.kind === 'creator_subscription'
+  ) {
+    return applyCreatorSubscriptionPayment(db, payment);
   }
 
   const notes = payment?.notes ?? subEntity?.notes ?? {};
@@ -571,6 +615,18 @@ export async function applyRazorpayEvent(
   };
   if (subEntity && subEvents[event] && profile) {
     const tier = normalizeTier(subEntity.notes?.planTier ?? notes.planTier);
+    // A stale/replayed event for an older, cheaper plan must not downgrade a
+    // paying customer: keep the tier already on the row unless this event is
+    // for a newer period. (Notes are echoed from the original create call, so
+    // their tier can lag the subscription's actual plan.)
+    const existing = await db.query.subscriptions.findFirst({
+      where: (row, { and, eq }) => and(eq(row.userId, profile!.id), eq(row.rail, 'razorpay')),
+      orderBy: (row, { desc }) => [desc(row.createdAt)],
+    });
+    const staleEvent = existing?.currentPeriodEnd != null && subEntity.current_end != null
+      && subEntity.current_end * 1000 < existing.currentPeriodEnd.getTime()
+      && tier != null && tier !== existing.planTier;
+    const effectiveTier = (staleEvent ? (existing!.planTier as PlanTier) : tier) ?? (existing?.planTier as PlanTier | undefined) ?? 'pro';
     const periodEnd = subEntity.current_end ? new Date(subEntity.current_end * 1000) : addPeriod(new Date(), 'monthly');
     // Mid-period cancellations keep access until current_period_end; only
     // mark the row cancelled once the paid window has actually elapsed.
@@ -578,7 +634,7 @@ export async function applyRazorpayEvent(
     const status = pendingCancel ? 'active' : subEvents[event];
     const result = await upsertSubscription(db, {
       userId: profile.id,
-      planTier: tier ?? 'pro',
+      planTier: effectiveTier,
       rail: 'razorpay',
       status,
       term: (subEntity.notes?.term ?? notes.term) === 'yearly' ? 'yearly' : 'monthly',
@@ -606,7 +662,7 @@ export async function applyRazorpayEvent(
 /** Razorpay refund handling: full refunds revoke immediately; partials are
  *  audit-only. Attribution falls back from payment/subscription notes to the
  *  customer email and finally to the subscription carrying the payment id. */
-async function applyRazorpayRefund(
+export async function applyRazorpayRefund(
   db: DbClient,
   input: { event: string; payment?: RzpPayment; refund?: RzpRefund },
 ): Promise<{ applied: boolean }> {
@@ -616,6 +672,35 @@ async function applyRazorpayRefund(
   const refundAmount = Number(refund?.amount ?? 0);
   const paymentAmount = Number(payment?.amount ?? 0);
   const full = paymentAmount > 0 && refundAmount >= paymentAmount;
+
+  // A refunded creator-subscription payment revokes that channel at once: the
+  // money is gone, so the membership and sealed key must go with it. A partial
+  // refund leaves access (the subscriber still paid for most of the period).
+  if (full && paymentId) {
+    // Best-effort like the audit below: these tables are not guaranteed in
+    // unit fakes, and a failed revoke must never stop the buyer's notice.
+    try {
+      const line = await db.query.subscriptionPayments.findFirst({
+        where: (p, { eq }) => eq(p.providerPaymentId, paymentId!),
+        columns: { subscriptionId: true },
+      });
+      const sub = line
+        ? await db.query.channelSubscriptions.findFirst({ where: (cs, { eq }) => eq(cs.id, line.subscriptionId) })
+        : null;
+      if (sub) {
+        await db.update(s.channelSubscriptions)
+          .set({ status: 'expired', cancelAtPeriodEnd: true, currentPeriodEnd: new Date(), updatedAt: new Date() })
+          .where(sql`id = ${sub.id}::uuid`);
+        await db.delete(s.channelMembers)
+          .where(sql`channel_id = ${sub.channelId}::uuid and user_id = ${sub.subscriberId}::uuid and role = 'subscriber'`);
+        await db.delete(s.e2eConversationKeys)
+          .where(sql`channel_id = ${sub.channelId}::uuid and user_id = ${sub.subscriberId}::uuid`);
+        return { applied: true };
+      }
+    } catch (e) {
+      console.error('creator subscription refund revoke failed', e);
+    }
+  }
 
   let profile: typeof s.profiles.$inferSelect | null = null;
   const notesUserId = notes.userId;
@@ -637,20 +722,9 @@ async function applyRazorpayRefund(
   if (!profile) return { applied: false };
 
   if (full) {
-    await db
-      .update(s.subscriptions)
-      .set({
-        status: 'cancelled',
-        currentPeriodEnd: new Date(),
-        gracePeriodEndsAt: null,
-        graceReminderSentAt: null,
-        updatedAt: new Date(),
-      })
-      .where(and(
-        eq(s.subscriptions.userId, profile.id),
-        eq(s.subscriptions.rail, 'razorpay'),
-        inArray(s.subscriptions.status, ['active', 'trialing', 'past_due']),
-      ));
+    await db.execute(sql`
+      select public.transition_subscription_webhook(
+        ${profile.id}::uuid, ${'razorpay'}, ${'cancelled'}, ${new Date()})`);
   }
 
   // Best-effort side effects: these tables are not guaranteed in unit fakes.
@@ -711,36 +785,16 @@ async function upsertSubscription(
     : subscriptionGraceEnd(v.status, v.currentPeriodEnd, now);
   const graceReminderSentAt = keepsGrace ? existing.graceReminderSentAt ?? null : null;
 
-  if (existing) {
-    await db
-      .update(s.subscriptions)
-      .set({
-        planTier: v.planTier,
-        status: v.status,
-        term: v.term,
-        currentPeriodEnd: v.currentPeriodEnd,
-        railSubscriptionId: v.railSubscriptionId ?? existing.railSubscriptionId,
-        gracePeriodEndsAt,
-        graceReminderSentAt,
-        // A successful charge/renewal clears a pending cancellation.
-        cancelAtPeriodEnd: v.cancelAtPeriodEnd ?? false,
-        updatedAt: now,
-      })
-      .where(eq(s.subscriptions.id, existing.id));
-  } else {
-    await db.insert(s.subscriptions).values({
-      userId: v.userId,
-      planTier: v.planTier,
-      rail: v.rail,
-      status: v.status,
-      term: v.term,
-      currentPeriodEnd: v.currentPeriodEnd,
-      railSubscriptionId: v.railSubscriptionId ?? null,
-      gracePeriodEndsAt,
-      graceReminderSentAt,
-      cancelAtPeriodEnd: v.cancelAtPeriodEnd ?? false,
-    });
-  }
+  // The subscriptions table has no client write policy (only the owner SELECT):
+  // provider-driven writes go through a definer that checks the target user
+  // exists. Grace bookkeeping travels with the same call so nothing updates the
+  // row under the caller's (absent) identity.
+  await db.execute(sql`
+    select public.upsert_subscription_webhook(
+      ${v.userId}::uuid, ${v.planTier}, ${v.rail}, ${v.status}, ${v.term},
+      ${v.currentPeriodEnd}, ${v.railSubscriptionId ?? null}, ${v.cancelAtPeriodEnd ?? false},
+      ${gracePeriodEndsAt}, ${graceReminderSentAt}
+    )`);
 
   return {
     newlyHalted: v.status === 'past_due' && !keepsGrace,
@@ -758,7 +812,7 @@ type BillingRailForSub = 'revenuecat' | 'razorpay';
  * Returns null when Razorpay credentials are not configured.
  */
 export async function verifyRazorpayPayment(
-  opts: { keyId?: string; keySecret?: string },
+  opts: { keyId?: string; keySecret?: string; apiBase?: string },
   paymentId: string,
   expectedMinor: number,
 ): Promise<{ ok: boolean; reason?: string }> {
@@ -766,7 +820,10 @@ export async function verifyRazorpayPayment(
     return { ok: false, reason: 'Razorpay verification not configured' };
   }
   const auth = Buffer.from(`${opts.keyId}:${opts.keySecret}`).toString('base64');
-  const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+  // apiBase lets a test or the local stack point the same code at a stand-in
+  // gateway; it is unset in production, so the real API is the default.
+  const base = (opts.apiBase?.trim() || 'https://api.razorpay.com').replace(/\/$/, '');
+  const res = await fetch(`${base}/v1/payments/${encodeURIComponent(paymentId)}`, {
     headers: { Authorization: `Basic ${auth}` },
   });
   if (!res.ok) return { ok: false, reason: `razorpay ${res.status}` };

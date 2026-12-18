@@ -1,6 +1,6 @@
 // Route domain: pantry — items CRUD, status views, consume, voice add (API spec §2.7, F8).
 import { Hono } from 'hono';
-import { eq, or } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -86,6 +86,59 @@ function assertPantryWrite(c: import('hono').Context): void {
     throw err.wsRoleRequired('pantry.write');
   }
 }
+
+/**
+ * FR-9.3 — canonical ingredient autocomplete.
+ *
+ * The canonical ontology (`ingredients` + `ingredient_names`, ~500 entries ×
+ * 36 locales) was seeded and used for READ-side localization, but nothing
+ * exposed it to the client, so a cook typing "onion" could never link a line
+ * to the canonical row. That link is what makes allergen data, nutrition,
+ * unit conversion and localized names work — a wrongly-linked ingredient
+ * silently corrupts all four.
+ *
+ * GET /pantry/ingredients/search?q=…&locale=…&limit=…
+ *   → { data: [{ id, name, locale, canonicalKey, category }] }
+ *
+ * Matching is prefix-first on the localized name, then canonical key, and it
+ * is scoped to the caller's locale with the English name as a fallback (the
+ * same rule the pantry read path uses) so the picker never returns a row the
+ * user cannot read.
+ */
+pantryRoutes.get('/ingredients/search', async (c) => {
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const q = (c.req.query('q') ?? '').trim();
+  const limit = Math.min(50, Math.max(1, Number(c.req.query('limit') ?? 20) || 20));
+  if (q.length < 1) return c.json({ data: [] });
+
+  const locale = (c.req.query('locale') ?? 'en').slice(0, 5);
+  const prefix = `${q}%`;
+  const contains = `%${q}%`;
+  const rows = await db.execute(sql`
+    SELECT i.id::text            AS id,
+           n.name                AS name,
+           n.locale              AS locale,
+           i.canonical_key       AS "canonicalKey",
+           i.category            AS category,
+           CASE WHEN n.name ILIKE ${prefix} THEN 0 ELSE 1 END AS rank
+    FROM ingredient_names n
+    JOIN ingredients i ON i.id = n.ingredient_id
+    WHERE n.name ILIKE ${contains}
+      AND (n.locale = ${locale} OR n.locale = 'en')
+      AND (n.is_user_defined = false OR n.owner_id = ${c.get('user').id}::uuid)
+    ORDER BY rank, length(n.name), n.name
+    LIMIT ${limit}
+  `);
+  const data = (rows as Array<Record<string, unknown>>).map((r) => ({
+    id: r.id as string,
+    name: r.name as string,
+    locale: r.locale as string,
+    canonicalKey: r.canonicalKey as string,
+    category: (r.category as string) ?? null,
+  }));
+  return c.json({ data });
+});
 
 pantryRoutes.get('/items', async (c) => {
   const user = c.get('user');

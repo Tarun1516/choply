@@ -617,14 +617,19 @@ workspaceRoutes.get('/:id/audit-log', workspaceRole({ permission: 'audit.read', 
   const wsId = c.req.param('id');
 
   const ws = await db.query.workspaces.findFirst({ where: (w, { eq }) => eq(w.id, wsId), columns: { planTier: true } });
-  // FR-7.7 + PRD §9.7: audit log is a Team+ surface. Free/Pro/home tiers
-  // have no audit retention — reads are gated, and the retention sweep
-  // purges their rows (see auditRetentionSweep.job.ts).
-  const planTier = (ws?.planTier ?? 'free') as keyof typeof PLANS;
-  if (planTier !== 'team' && planTier !== 'enterprise') {
+  // FR-7.7 + PRD §9.7: audit log is a Team+ surface. The gate must follow the
+  // caller's LIVE subscription, not the workspace's stored planTier: that column
+  // is stamped from the creator's tier at creation and never downgraded, so a
+  // lapsed Team subscription would keep exporting the full dispute trail.
+  // Free/Pro/home tiers have no audit retention — reads are gated, and the
+  // retention sweep purges their rows (see auditRetentionSweep.job.ts).
+  const user = c.get('user');
+  const liveTier = await resolveTier(db, user.id);
+  if (liveTier !== 'team' && liveTier !== 'enterprise') {
     throw err.entitlementPlan('Audit log requires the Team plan');
   }
-  const retentionDays = PLANS[planTier]?.auditRetentionDays ?? 0;
+  const planTier = (ws?.planTier ?? liveTier) as keyof typeof PLANS;
+  const retentionDays = PLANS[liveTier]?.auditRetentionDays ?? 0;
   const cutoff = retentionDays > 0 ? new Date(Date.now() - retentionDays * 86_400_000) : null;
 
   const rows = await db.query.workspaceAuditLog.findMany({

@@ -56,7 +56,10 @@ for (const m of allSql.matchAll(/create\s+policy\s+"?([a-z0-9_]+)"?\s+on\s+(?:pu
 // Service-role-only tables: no client may read them, so zero policies is correct.
 // addon_purchases gained owner-scoped policies in 0021 (it was deny-all,
 // which broke add-on purchases and made every invoice list read as empty).
-const DENY_ALL = new Set(['eval_history', 'reports']);
+// billing_events: full provider payloads; no client-facing policy. The webhook
+// ledger and the invoice route reach it only through SECURITY DEFINER functions
+// in rls/service.sql (ledger_record_billing_event / billing_event_owned_by_caller).
+const DENY_ALL = new Set(['eval_history', 'reports', 'billing_events']);
 
 const errors: string[] = [];
 

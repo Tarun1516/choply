@@ -97,15 +97,16 @@ describe('community creation lives on the channels page', () => {
   });
 });
 
-describe('legacy illustrations are gone', () => {
-  it('removes the illustration map usage from screens', () => {
-    for (const f of [
-      'app/cook-together/[id].tsx', 'app/inbox/index.tsx', 'app/memory/index.tsx',
-      'app/pantry/index.tsx', 'app/recipe/index.tsx', 'app/shopping/index.tsx',
-      'app/workspaces/index.tsx',
-    ]) {
-      expect(read(f), f).not.toContain('Illustrations.');
-    }
+describe('illustration family', () => {
+  it('drops the legacy ILL set and uses the new semantic map', () => {
+    // The old hand-drawn set was removed and replaced by the 20-piece family
+    // in assets/illustrations/new/ (product owner, 2026-12). The map is
+    // semantic, so screens never reference a file number.
     expect(read('lib/illustrations.ts')).not.toContain('ILL-01');
+    expect(read('lib/illustrations.ts')).toContain('export const Illustrations');
+    // At least the main empty states carry art from the new family.
+    for (const f of ['app/(tabs)/library.tsx', 'app/(tabs)/ai.tsx', 'app/(tabs)/pantry.tsx']) {
+      expect(read(f), f).toContain('Illustrations.');
+    }
   });
 });

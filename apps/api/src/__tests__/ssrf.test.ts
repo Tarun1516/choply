@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertPublicHttpUrl } from '../lib/ssrf';
+import { assertPublicHttpUrl, assertResolvesPublic } from '../lib/ssrf';
 
 describe('SSRF URL guard', () => {
   it.each([
@@ -27,5 +27,40 @@ describe('SSRF URL guard', () => {
   it('accepts a normal public HTTPS URL', () => {
     const parsed = assertPublicHttpUrl('https://example.com/recipe?id=1');
     expect(parsed?.hostname).toBe('example.com');
+  });
+});
+
+describe('assertResolvesPublic (DoH, injected fetch)', () => {
+  const doh = (answers: Record<string, string[]>) =>
+    (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const type = /type=AAAA/.test(url) ? 'AAAA' : 'A';
+      const rows = (answers[type] ?? []).map((data) => ({ type: type === 'A' ? 1 : 28, data }));
+      return new Response(JSON.stringify({ Answer: rows }), { status: 200 });
+    }) as typeof fetch;
+
+  it('accepts a hostname resolving only to public addresses', async () => {
+    expect(await assertResolvesPublic('example.com', doh({ A: ['93.184.215.14'] }))).toBe(true);
+  });
+
+  it('rejects a public hostname whose A record is metadata/loopback/private', async () => {
+    expect(await assertResolvesPublic('evil.example', doh({ A: ['169.254.169.254'] }))).toBe(false);
+    expect(await assertResolvesPublic('evil.example', doh({ A: ['127.0.0.1'] }))).toBe(false);
+    expect(await assertResolvesPublic('evil.example', doh({ A: ['10.0.0.5'] }))).toBe(false);
+    expect(await assertResolvesPublic('evil.example', doh({ A: ['93.184.215.14'], AAAA: ['::1'] }))).toBe(false);
+  });
+
+  it('fails closed on resolver error or an empty answer', async () => {
+    const failing = (async () => new Response('boom', { status: 500 })) as typeof fetch;
+    expect(await assertResolvesPublic('example.com', failing)).toBe(false);
+    expect(await assertResolvesPublic('example.com', doh({}))).toBe(false);
+  });
+
+  it('checks IP literals without a DNS query', async () => {
+    let called = false;
+    const spy = (async () => { called = true; return new Response('{}'); }) as typeof fetch;
+    expect(await assertResolvesPublic('127.0.0.1', spy)).toBe(false);
+    expect(await assertResolvesPublic('93.184.215.14', spy)).toBe(true);
+    expect(called).toBe(false);
   });
 });

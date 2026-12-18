@@ -4,8 +4,8 @@
 // surface is plan-gated upstream even though the current route isn't — we
 // handle both). Tap a card → the creator profile screen.
 //
-// Presentation — "Paper & Ink". A directory: a quiet back row, a display
-// heading with the roster size under it, then one plate per creator. No filled
+// Presentation: Slack's people directory. A glyph-tiled header (title + one
+// quiet meta line), then one roster of rows separated by hairlines. No filled
 // plates here on purpose — a row of Follow buttons must not outrank the names.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, RefreshControl, View, StyleSheet } from 'react-native';
@@ -18,10 +18,11 @@ import CreatorCard from '@/app/community/components/CreatorCard';
 import { listCreators, followCreator, unfollowCreator, isEntitlementError, type CreatorSummary } from '@/lib/communityApi';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { spacing } from '@/lib/theme/tokens';
+import { radius, spacing } from '@/lib/theme/tokens';
 
 import { gradientDirections, gradients } from '@/lib/theme/surfaces';
 import AppText from '@/components/AppText';
+import Icon from '@/components/Icon';
 import EmptyState from '@/components/EmptyState';
 import { LoadError } from '@/components/LoadError';
 import { SkeletonList } from '@/components/Skeleton';
@@ -103,10 +104,15 @@ export default function CreatorsDirectoryScreen() {
           <View style={styles.header}>
             <Reveal>
               <View style={styles.titleCopy}>
-                <AppText variant="display">{t('community.creatorsTitle')}</AppText>
-                {creators.length > 0 ? (
-                  <Meta tabular>{`${creators.length} ${creators.length === 1 ? 'creator' : 'creators'}`}</Meta>
-                ) : null}
+                <View style={[styles.titleGlyph, { backgroundColor: theme.surfaceMuted }]}>
+                  <Icon name="users" size={20} color={theme.text} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="title">{t('community.creatorsTitle')}</AppText>
+                  {creators.length > 0 ? (
+                    <Meta tabular>{`${creators.length} ${creators.length === 1 ? 'creator' : 'creators'}`}</Meta>
+                  ) : null}
+                </View>
               </View>
             </Reveal>
             {loading ? <SkeletonList rows={5} /> : null}
@@ -116,6 +122,7 @@ export default function CreatorsDirectoryScreen() {
         ListEmptyComponent={
           loading || error ? null : <EmptyState icon="users" title={t('community.noCreators')} />
         }
+        ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: theme.border }]} />}
         renderItem={({ item, index }) => (
           <Reveal index={index} distance={8}>
             <CreatorCard
@@ -140,7 +147,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing[1],
     alignSelf: 'flex-start', minHeight: 44,
   },
-  content: { paddingHorizontal: spacing[4], paddingBottom: spacing[16], gap: spacing[3] },
-  header: { gap: spacing[4], paddingBottom: spacing[2] },
-  titleCopy: { gap: spacing[1] },
+  content: { paddingHorizontal: spacing[2], paddingBottom: spacing[16] },
+  header: { gap: spacing[4], paddingBottom: spacing[2], paddingHorizontal: spacing[2] },
+  titleCopy: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  titleGlyph: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  separator: { height: StyleSheet.hairlineWidth, marginLeft: spacing[2] + 40 + spacing[3] },
 });

@@ -123,3 +123,41 @@ export function groupByDay<T extends { date: string }>(entries: T[]): Map<string
   }
   return out;
 }
+
+// ── Day timeline (FR-5.1 day view) ─────────────────────────────────────────
+// A day is an hour grid, not a filtered week strip: the cook asks "what does
+// today look like", and the answer is where each meal sits between 00:00 and
+// 24:00. Slots have conventional meal hours (the same ones the API uses for
+// reminder defaults), so a booked meal lands on the timeline at a believable
+// time until per-entry times exist.
+
+export const HOURS_IN_DAY = 24;
+
+/** Conventional hour for each meal slot (24h). Mirrors the API's
+ *  SLOT_MEAL_HOUR in routes/calendar.ts so reminders and the timeline agree. */
+export const SLOT_HOUR: Record<string, number> = { breakfast: 8, lunch: 12, dinner: 19, snack: 17 };
+
+export interface TimelineItem<T> {
+  entry: T;
+  /** 0-based hour row (0 = 00:00–01:00). */
+  hour: number;
+  slot: string;
+}
+
+/** The 24 hour labels a day view renders, "00:00" … "23:00". */
+export function hourLabels(): string[] {
+  return Array.from({ length: HOURS_IN_DAY }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+}
+
+/** Bucket one day's entries into the hour grid, sorted by hour then slot.
+ *  An entry with a chosen time frame sits at its real start hour; one without
+ *  falls back to the slot's conventional mealtime. */
+export function dayTimeline<T extends { slot: string; startMinute?: number | null }>(entries: T[]): Array<TimelineItem<T>> {
+  return entries
+    .map((entry) => {
+      const slot = entry.slot.toLowerCase();
+      const hour = entry.startMinute != null ? Math.floor(entry.startMinute / 60) : (SLOT_HOUR[slot] ?? 12);
+      return { entry, hour: Math.min(Math.max(hour, 0), HOURS_IN_DAY - 1), slot };
+    })
+    .sort((a, b) => a.hour - b.hour || a.slot.localeCompare(b.slot));
+}

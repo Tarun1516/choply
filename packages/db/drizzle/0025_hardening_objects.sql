@@ -148,10 +148,13 @@ create policy cook_along_insert_host on cook_along_events for insert with check 
 create policy cook_along_update_host on cook_along_events for update using (host_user_id = app_current_user_id());
 
 alter table cook_together_participants enable row level security;
+-- Only the host or the participant themselves may read a row. (The third
+-- branch, a bare `exists (... session_id)`, leaked every participant row of
+-- every session; rls/workspaces.sql re-applies the correct version on deploy.)
+drop policy if exists ctp_select_member on cook_together_participants;
 create policy ctp_select_member on cook_together_participants for select using (
   user_id = app_current_user_id()
   or exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id and cts.host_user_id = app_current_user_id())
-  or exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id)
 );
 create policy ctp_insert_host on cook_together_participants for insert with check (
   exists (select 1 from cook_together_sessions cts where cts.id = cook_together_participants.session_id and cts.host_user_id = app_current_user_id())

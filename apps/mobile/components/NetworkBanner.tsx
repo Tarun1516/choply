@@ -34,7 +34,7 @@ export default function NetworkBanner({
       accessibilityRole="alert"
       accessibilityLabel={resolvedMessage}
     >
-      <AppText style={{ color: theme.onSecondary, ...typeScale.body, flex: 1 }}>
+      <AppText style={{ color: theme.warningText, ...typeScale.body, flex: 1 }}>
         {resolvedMessage}
       </AppText>
       {onDismiss ? (
@@ -44,7 +44,7 @@ export default function NetworkBanner({
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
         >
-          <AppText style={{ color: theme.onSecondary, ...typeScale.body,}}>{t('common.close')}</AppText>
+          <AppText style={{ color: theme.warningText, ...typeScale.body,}}>{t('common.close')}</AppText>
         </Pressable>
       ) : null}
     </View>

@@ -87,11 +87,11 @@ export default function ChannelCard({
           style={{
             paddingHorizontal: 12,
             paddingVertical: 8,
-            borderRadius: 8,
+            borderRadius: 999,
             backgroundColor: theme.primary,
           }}
         >
-          <AppText style={{ color: theme.onPrimary, ...typeScale.captionStrong }}>{t('community.join')}</AppText>
+          <AppText style={{ color: theme.onFilled, ...typeScale.captionStrong }}>{t('community.join')}</AppText>
         </Pressable>
       ) : null}
     </Pressable>

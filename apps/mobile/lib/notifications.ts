@@ -199,7 +199,9 @@ export async function syncMealReminders(input: {
 }
 
 export async function cancelMealReminders(entryId: string): Promise<void> {
-  for (const i of [0, 1, 2]) await cancelScheduled(`${MEAL_PREFIX}${entryId}-${i}`);
+  // The booking sheet allows any number of offsets, so the cancel sweep must
+  // cover more than the three slots the old fixed pair used.
+  for (let i = 0; i < 8; i++) await cancelScheduled(`${MEAL_PREFIX}${entryId}-${i}`);
 }
 
 /** FR-3.8 persistent alarm: named timer fires even on a locked screen. */

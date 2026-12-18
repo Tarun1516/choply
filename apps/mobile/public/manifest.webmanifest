@@ -1,0 +1,19 @@
+{
+  "name": "Choply",
+  "short_name": "Choply",
+  "description": "Your cooking partner: recipes, pantry, meal plans and AI guidance.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7EDE9",
+  "theme_color": "#DB1A1A",
+  "icons": [
+    {
+      "src": "/assets/assets/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

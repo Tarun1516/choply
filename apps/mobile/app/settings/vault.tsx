@@ -22,10 +22,9 @@ import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
-import EmptyState from '@/components/EmptyState';
+import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import Icon from '@/components/Icon';
 import Skeleton from '@/components/Skeleton';
-import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
@@ -45,20 +44,12 @@ interface MigrationResponse {
   batches: number;
 }
 
-interface SessionEntry {
-  id: string;
-  device: string;
-  lastActiveAt: string;
-  current?: boolean;
-}
-
 export default function VaultSettingsScreen() {
   const theme = useTheme();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [plan, setPlan] = useState<string>('free');
   const [migrating, setMigrating] = useState(false);
   const [lastMigration, setLastMigration] = useState<MigrationResponse | null>(null);
-  const [sessions, setSessions] = useState<SessionEntry[]>([]);
   // changes.md §9.2: day 1/3/7 recovery-phrase nag. Dismissible permanently after day 7.
   const [showNag, setShowNag] = useState(false);
   const [meId, setMeId] = useState<string | null>(null);
@@ -85,12 +76,6 @@ export default function VaultSettingsScreen() {
       }
     } catch {
       setEnabled(false);
-    }
-    try {
-      const res = await api.get<{ data: SessionEntry[] }>('/me/sessions');
-      setSessions(res.data ?? []);
-    } catch {
-      setSessions([]);
     }
   }, []);
 
@@ -131,15 +116,6 @@ export default function VaultSettingsScreen() {
       setMigrating(false);
     }
   }, [migrating]);
-
-  const revokeSession = useCallback(async (sessionId: string) => {
-    try {
-      await api.post(`/me/sessions/${sessionId}/revoke`, {}, `revoke-${sessionId}-${Date.now()}`);
-      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-    } catch (e) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : t('errors.unknown'));
-    }
-  }, []);
 
   return (
     <Screen topInset={false}>
@@ -274,40 +250,9 @@ export default function VaultSettingsScreen() {
         </Reveal>
       ) : null}
 
-      {/* Section 4 — Per-device session list */}
-      <Reveal index={5}>
-        <View style={styles.section}>
-          <SectionHeader title={t('inbox.activity')} />
-          <Meta>{t('workspaces.auditSubtitle')}</Meta>
-          {sessions.length === 0 ? (
-            <EmptyState icon="users" title={t('common.empty')} />
-          ) : (
-            <Card padded={false}>
-              {sessions.map((s, i) => (
-                <View
-                  key={s.id}
-                  style={[styles.sessionRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
-                >
-                  <View style={styles.sessionCopy}>
-                    <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{s.device}</AppText>
-                    <Meta>{t('recipe.lastCooked', { date: new Date(s.lastActiveAt).toLocaleString() })}</Meta>
-                  </View>
-                  {!s.current ? (
-                    <MotionPressable
-                      onPress={() => void revokeSession(s.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t('sharing.revoke')} ${s.device}`}
-                      style={styles.revoke}
-                    >
-                      <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('sharing.revoke')}</AppText>
-                    </MotionPressable>
-                  ) : <StatusPill icon="circle-check" label={s.device} tone="ok" />}
-                </View>
-              ))}
-            </Card>
-          )}
-        </View>
-      </Reveal>
+      {/* Per-device session list was removed: the API has no session model
+          (no /me/sessions route or table), so the list could never populate.
+          Restore this section together with the backend that tracks them. */}
 
       <Reveal index={6}>
         <View style={styles.footer}>
@@ -336,11 +281,5 @@ const styles = StyleSheet.create({
     padding: spacing[4], borderRadius: radius.card, borderWidth: 1, minHeight: 64,
   },
   upsellCopy: { flex: 1, gap: 2 },
-  sessionRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
-    minHeight: 64, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
-  },
-  sessionCopy: { flex: 1, gap: 2 },
-  revoke: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

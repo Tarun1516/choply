@@ -9,6 +9,7 @@
 // workspace change endpoints); no third-party realtime provider is used.
 import { Worker } from 'bullmq';
 import { redisConnection } from './connection';
+import { initWorkerSentry, captureWorkerError } from '../src/lib/sentry';
 import type { FanoutJob } from './queues';
 
 const worker = new Worker<FanoutJob>(
@@ -22,4 +23,8 @@ const worker = new Worker<FanoutJob>(
   { connection: redisConnection() },
 );
 
-worker.on('error', (e) => console.error('fanout worker error', e));
+// Crash reporting: no-op without SENTRY_DSN (src/lib/sentry.ts).
+worker.on('error', (e) => {
+  console.error('fanout worker error', e);
+  void initWorkerSentry().then(() => captureWorkerError(e, { task: 'bullmq:fanout' }));
+});

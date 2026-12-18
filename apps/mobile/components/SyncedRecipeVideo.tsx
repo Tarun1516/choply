@@ -133,7 +133,7 @@ export default function SyncedRecipeVideo({ sessionId, recipeId, currentStepRef 
         accessibilityLabel={t('nf.videoSyncReplay')}
         style={{ padding: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center', backgroundColor: theme.ai }}
       >
-        <AppText style={{ color: theme.onAi, ...typeScale.captionStrong }}>{t('nf.videoSyncReplay')}</AppText>
+        <AppText style={{ color: theme.onFilled, ...typeScale.captionStrong }}>{t('nf.videoSyncReplay')}</AppText>
       </Pressable>
     </View>
   );

@@ -5,6 +5,12 @@
 
 export interface Env {
   DATABASE_URL?: string;
+  /** Separate runtime login (role app_user_privileged) for the few requests
+   *  that may read profiles.email: SCIM, the admin console and billing
+   *  webhooks/invoices. Unset → those requests keep the ordinary connection
+   *  and only lose email access. Never a role the ordinary connection can
+   *  assume (see db.ts getPrivilegedDb). */
+  DATABASE_URL_PRIVILEGED?: string;
   /** Transactional email (FR-7.3 workspace invites). Resend HTTP API; when
    *  unset the invite still exists in-app and the route reports emailSent:false. */
   RESEND_API_KEY?: string;
@@ -44,6 +50,11 @@ export interface Env {
    *  never an error. */
   ELEVENLABS_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  /** Giphy key for the community GIF picker (Phase 7). Unset → the picker
+   *  reports it is unavailable instead of silently doing nothing. */
+  GIPHY_API_KEY?: string;
+  /** Overrides the Giphy REST base. Only tests set it (to a stand-in). */
+  GIPHY_API_BASE?: string;
   /** B11.1 — pgvector SQL path for memory recall. When set, the
    *  /memories/recall route issues a SQL `<=>` query and ranks in Postgres;
    *  when unset, the route falls back to in-app JS cosine. */
@@ -57,9 +68,19 @@ export interface Env {
   /** Webhook auth (§4): money paths fail closed when unset. */
   REVENUECAT_WEBHOOK_AUTH?: string;
   RAZORPAY_WEBHOOK_SECRET?: string;
+  /** ONDC Beckn callback signing secret (HMAC-SHA256 over the raw body).
+   *  Unset → /webhooks/ondc answers NACK; it never trusts an unsigned call. */
+  ONDC_WEBHOOK_SECRET?: string;
   /** Razorpay REST (orders + payment verification, §2.14/§5). */
   RAZORPAY_KEY_ID?: string;
   RAZORPAY_KEY_SECRET?: string;
+  /** Overrides https://api.razorpay.com. Only tests and the local stack set
+      it (to a stand-in gateway); production leaves it unset. */
+  RAZORPAY_API_BASE?: string;
+  /** Paid-channel platform fee in basis points. Default 1000 = the agreed 10%
+   *  (@choply/shared DEFAULT_PLATFORM_FEE_BPS); separate from the 15% on
+   *  creator_profiles.fee_bps, which prices one-off products. */
+  SUBSCRIPTION_FEE_BPS?: string;
   /** Optional pre-created Razorpay plan IDs (reusable resources). When unset
    *  the API lazily creates and caches a plan per tier/term/price. */
   RAZORPAY_PLAN_PRO_MONTHLY?: string;

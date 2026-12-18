@@ -23,6 +23,7 @@ import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import Icon, { type IconName } from '@/components/Icon';
 import Input from '@/components/Input';
 import Skeleton from '@/components/Skeleton';
@@ -157,7 +158,7 @@ export default function DietaryScreen() {
               ))}
             </View>
           ) : profiles.length === 0 ? (
-            <EmptyState icon="salad" title={t('nf.dietaryEmpty')} />
+            <EmptyState image={Illustrations.nutritionCoach} title={t('nf.dietaryEmpty')} />
           ) : (
             <View style={styles.list}>
               {profiles.map((p, i) => (

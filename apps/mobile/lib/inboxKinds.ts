@@ -60,6 +60,10 @@ export const INBOX_KINDS: Record<string, InboxKindSpec> = {
   import_done: { group: 'info', labelKey: 'inbox.kindImportDone' },
   cart_ready: { group: 'info', labelKey: 'inbox.kindCartReady' },
   agent_confirmation: { group: 'info', labelKey: 'inbox.kindAgentConfirmation' },
+
+  // F12 community mentions and replies (content-free: the message is E2E).
+  community_mention: { group: 'info', labelKey: 'inbox.kindCommunityMention' },
+  community_reply: { group: 'info', labelKey: 'inbox.kindCommunityReply' },
 };
 
 /** Which action (if any) the row's Accept/Decline buttons drive. */

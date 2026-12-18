@@ -68,6 +68,24 @@ export const auth: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
   }
   const internalId = await resolveInternalUserId(db, sub, email);
   c.set('user', { id: internalId, email, emailVerified, role, clerkSub: sub });
+  // Presence: record last-seen at most once per 5 minutes per cook (a KV
+  // throttle, not a write per request). Presence is metadata by nature; it is
+  // never tied to message content. Best-effort: a presence write must NEVER
+  // fail or delay the request it rides on (c.executionCtx throws when absent,
+  // as in the contract harness).
+  try {
+    const presenceKey = `presence:${internalId}`;
+    const seenRecently = await c.env.RATE_LIMIT_KV?.get(presenceKey);
+    if (!seenRecently) {
+      await c.env.RATE_LIMIT_KV?.put(presenceKey, new Date().toISOString(), { expirationTtl: 300 });
+      const touch = db.execute(sql`update devices set last_seen_at = now() where user_id = ${internalId}::uuid`);
+      const ctx = c.executionCtx as ExecutionContext | undefined;
+      if (ctx?.waitUntil) ctx.waitUntil(touch.catch(() => undefined));
+      else await touch.catch(() => undefined);
+    }
+  } catch {
+    /* presence is a nicety, not part of auth */
+  }
   await db.transaction(async (tx) => {
     await bindRlsUser(tx as unknown as DbClient, internalId);
     c.set('db', tx as unknown as DbClient);

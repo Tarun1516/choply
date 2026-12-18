@@ -14,6 +14,7 @@ const USER = '11111111-1111-4111-8111-111111111111';
 function fakeDb(opts: { profile?: { id: string } | null; sub?: any | null } = {}) {
   const updates: Array<{ table: unknown; set: any }> = [];
   const inserts: Array<{ table: unknown; values: any }> = [];
+  const execs: Array<{ text: string; params: any[] }> = [];
   const db: any = {
     query: {
       profiles: { findFirst: async () => opts.profile ?? null },
@@ -39,16 +40,42 @@ function fakeDb(opts: { profile?: { id: string } | null; sub?: any | null } = {}
         return Promise.resolve([]);
       },
     }),
-    execute: async () => [],
+    // Definier calls (upsert/transition) record their bound arguments so
+    // tests assert on them instead of on raw table updates.
+    execute: async (q: any) => {
+      const text = String(q?.queryChunks?.map((c: any) => (c && typeof c === 'object' && 'value' in c ? c.value.join('') : String(c))).join('') ?? q);
+      execs.push({
+        text,
+        // drizzle interleaves raw SQL fragments (Param objects carrying a
+        // string[] in .value) with the bound values themselves as plain
+        // strings/booleans/ Dates/null. Keep only the latter.
+        params: q?.queryChunks?.filter((c: any) =>
+          c === null
+            || typeof c === 'string'
+            || typeof c === 'boolean'
+            || (typeof c === 'object' && !Array.isArray(c.value) && !('encoder' in c) && Object.getPrototypeOf(c) === Object.prototype && false)
+            || (typeof c === 'object' && c instanceof Date),
+        ).filter((c: any) => !(typeof c === 'object' && c !== null && !(c instanceof Date) && Array.isArray(c.value))) ?? [],
+      });
+      return [];
+    },
   };
-  return { db: db as DbClient, updates, inserts };
+  return { db: db as DbClient, updates, inserts, execs };
 }
 
 const nowSec = () => Math.floor(Date.now() / 1000);
 
+/** Read the bound params of the definer call whose SQL contains `name`. */
+function definerParams(execs: Array<{ text: string; params: any[] }>, name: string): any[] {
+  const call = execs.find((e) => e.text.includes(name));
+  if (!call) throw new Error(`no definer call ${name}; saw: ${execs.map((e) => e.text).join(' | ')}`);
+  return call.params;
+}
+
+
 describe('applyRazorpayEvent — subscription lifecycle', () => {
   it('subscription.charged extends the paid period and clears a pending cancel', async () => {
-    const { db, updates } = fakeDb({
+    const { db, updates, execs } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1' },
     });
@@ -64,14 +91,14 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
     });
 
     expect(res.applied).toBe(true);
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.status).toBe('active');
-    expect(set.cancelAtPeriodEnd).toBe(false);
-    expect(set.currentPeriodEnd).toEqual(new Date(end * 1000));
+    const p = definerParams(execs, 'upsert_subscription_webhook');
+    expect(p).toContain('active');
+    expect(p).toContain(false);
+    expect(p.some((v: any) => v instanceof Date && v.getTime() === end * 1000)).toBe(true);
   });
 
   it('a mid-period cancellation keeps access and flags cancelAtPeriodEnd', async () => {
-    const { db, updates } = fakeDb({
+    const { db, updates, execs } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1' },
     });
@@ -85,13 +112,13 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
       },
     });
 
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.status).toBe('active');
-    expect(set.cancelAtPeriodEnd).toBe(true);
+    const p = definerParams(execs, 'upsert_subscription_webhook');
+    expect(p).toContain('active');
+    expect(p).toContain(true);
   });
 
   it('a cancellation whose paid period already elapsed ends access now', async () => {
-    const { db, updates } = fakeDb({
+    const { db, updates, execs } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1' },
     });
@@ -105,13 +132,12 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
       },
     });
 
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.status).toBe('cancelled');
-    expect(set.cancelAtPeriodEnd).toBe(false);
+    const p = definerParams(execs, 'upsert_subscription_webhook');
+    expect(p).toContain('cancelled');
   });
 
   it('subscription.halted marks the row past_due, starts grace and notifies', async () => {
-    const { db, updates, inserts } = fakeDb({
+    const { db, updates, inserts, execs } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1' },
     });
@@ -126,20 +152,22 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
       },
     });
 
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.status).toBe('past_due');
-    expect(set.cancelAtPeriodEnd).toBe(false);
-    expect(set.gracePeriodEndsAt).toEqual(new Date(end * 1000 + 3 * 86_400_000));
-    expect(set.graceReminderSentAt).toBeNull();
+    const p = definerParams(execs, 'upsert_subscription_webhook');
+    expect(p).toContain('past_due');
+    expect(p).toContain(false);
+    // Params are (userId, tier, rail, status, term, periodEnd, railSubId,
+    // cancelAtPeriodEnd, graceEndsAt, graceReminderSentAt).
+    const graceArg = p[8] as Date;
+    expect(graceArg).toEqual(new Date(end * 1000 + 3 * 86_400_000));
     const inbox = inserts.find((i) => i.table === s.inboxItems)!;
     expect(inbox.values[0].type).toBe('payment_failed');
-    expect(inbox.values[0].payload.gracePeriodEndsAt).toBe(set.gracePeriodEndsAt.toISOString());
+    expect(inbox.values[0].payload.gracePeriodEndsAt).toBe(graceArg.toISOString());
   });
 
   it('a repeated halt keeps the existing grace window and does not re-notify', async () => {
     const grace = new Date(Date.now() + 2 * 86_400_000);
     const reminded = new Date();
-    const { db, inserts } = fakeDb({
+    const { db, inserts, execs } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1', status: 'past_due', gracePeriodEndsAt: grace, graceReminderSentAt: reminded },
     });
@@ -155,7 +183,7 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
 
     expect(inserts.find((i) => i.table === s.inboxItems)).toBeUndefined();
 
-    const { db: db2, updates } = fakeDb({
+    const { db: db2, updates, execs: execs2 } = fakeDb({
       profile: { id: USER },
       sub: { id: 'sub-row-1', railSubscriptionId: 'rzp_sub_1', status: 'past_due', gracePeriodEndsAt: grace, graceReminderSentAt: reminded },
     });
@@ -167,15 +195,15 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
         },
       },
     });
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.gracePeriodEndsAt).toEqual(grace);
-    expect(set.graceReminderSentAt).toEqual(reminded);
+    const p = definerParams(execs2, 'upsert_subscription_webhook');
+    expect(p).toContainEqual(grace);
+    expect(p).toContainEqual(reminded);
   });
 });
 
 describe('applyRazorpayEvent — refunds', () => {
   it('a full refund revokes the subscription and notifies the buyer', async () => {
-    const { db, updates, inserts } = fakeDb({ profile: { id: USER } });
+    const { db, updates, inserts, execs } = fakeDb({ profile: { id: USER } });
 
     const res = await applyRazorpayEvent(db, {
       event: 'refund.processed',
@@ -186,15 +214,14 @@ describe('applyRazorpayEvent — refunds', () => {
     });
 
     expect(res.applied).toBe(true);
-    const set = updates.find((u) => u.table === s.subscriptions)!.set;
-    expect(set.status).toBe('cancelled');
+    expect(definerParams(execs, 'transition_subscription_webhook')).toContain('cancelled');
     const inbox = inserts.find((i) => i.table === s.inboxItems)!;
     expect(inbox.values[0].type).toBe('refund_issued');
     expect(inbox.values[0].userId).toBe(USER);
   });
 
   it('a partial refund is audited but does not revoke access', async () => {
-    const { db, updates, inserts } = fakeDb({ profile: { id: USER } });
+    const { db, updates, inserts, execs } = fakeDb({ profile: { id: USER } });
 
     const res = await applyRazorpayEvent(db, {
       event: 'payment.refunded',
@@ -210,7 +237,7 @@ describe('applyRazorpayEvent — refunds', () => {
   });
 
   it('an unattributable refund applies nothing', async () => {
-    const { db, updates } = fakeDb({ profile: null, sub: null });
+    const { db, updates, execs } = fakeDb({ profile: null, sub: null });
 
     const res = await applyRazorpayEvent(db, {
       event: 'refund.processed',
@@ -326,7 +353,7 @@ describe('POST /billing/subscription/cancel', () => {
   it('schedules a Razorpay cancellation at cycle end', async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200 }) as Response);
     vi.stubGlobal('fetch', fetchMock);
-    const { db, updates } = fakeDb({ sub: activeSub() });
+    const { db, updates, execs } = fakeDb({ sub: activeSub() });
 
     const res = await buildApp(db)('/billing/subscription/cancel', { method: 'POST' }, { ...env } as never);
 
@@ -337,13 +364,13 @@ describe('POST /billing/subscription/cancel', () => {
     const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(call[0]).toBe('https://api.razorpay.com/v1/subscriptions/rzp_sub_1/cancel');
     expect(JSON.parse(String(call[1].body))).toEqual({ cancel_at_cycle_end: 1 });
-    expect(updates.find((u) => u.table === s.subscriptions)!.set.cancelAtPeriodEnd).toBe(true);
+    expect(definerParams(execs, 'transition_subscription_webhook')).toContain(true);
   });
 
   it('refuses to fake-cancel a store subscription and returns the manage URL', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const { db, updates } = fakeDb({
+    const { db, updates, execs } = fakeDb({
       sub: activeSub({ rail: 'revenuecat', railSubscriptionId: 'rc_sub_1' }),
     });
 

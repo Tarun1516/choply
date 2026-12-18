@@ -57,6 +57,11 @@ const borrowedFromMobile: string[] = [];
     process.env,
   );
   for (const [key, value] of Object.entries(env)) {
+    // DATABASE_URL is resolved below: the root .env holds the DEPLOYED
+    // database for backend parity, and copying it into process.env here made
+    // the API (and every worker) write to production while the embedded
+    // Postgres sat empty. It is only used when LOCAL_STACK_USE_EXTERNAL_DB=1.
+    if (key === 'DATABASE_URL') continue;
     if (value !== undefined) process.env[key] = value;
   }
   borrowedFromMobile.push(...borrowed);
@@ -163,6 +168,15 @@ async function bootPostgres() {
       CREATE ROLE app_user WITH LOGIN PASSWORD 'local_dev_pass';
       GRANT authenticated TO app_user;
       GRANT app_user TO postgres;
+      -- Privileged sibling for the requests that may read profiles.email
+      -- (SCIM/admin/billing). NOLOGIN; only app_user can assume it.
+      CREATE ROLE app_user_privileged WITH LOGIN PASSWORD 'local_dev_pass_privileged' NOINHERIT;
+      GRANT authenticated TO app_user_privileged;
+      -- app_user is the PARENT: a role inherits what is granted TO it, so the
+      -- privileged role must never be a parent of app_user (that would hand
+      -- the email column to everyone).
+      GRANT app_user TO app_user_privileged;
+      GRANT app_user_privileged TO postgres;
     `);
     console.log('✅ Roles created');
 
@@ -193,6 +207,7 @@ async function bootPostgres() {
       'packages/db/rls/workspaces.sql',
       'packages/db/rls/public.sql',
       'packages/db/rls/service.sql',
+      'packages/db/rls/moderation.sql',
     ];
     for (const f of rlsFiles) {
       try {
@@ -211,6 +226,12 @@ async function bootPostgres() {
     // Grant app_user privileges on all tables/sequences (so it can read/write under RLS)
     await pool.query('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO app_user');
     await pool.query('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO app_user');
+    await pool.query('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO app_user_privileged');
+    await pool.query('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO app_user_privileged');
+    // rls/personal.sql already ran and narrowed app_user to every profiles
+    // column EXCEPT email; the privileged role keeps the email column.
+    await pool.query('GRANT INSERT, UPDATE, DELETE ON profiles TO app_user');
+    await pool.query('GRANT SELECT ON profiles TO app_user_privileged');
     await pool.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO app_user');
     await pool.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO app_user');
     // This login is used exclusively by the trusted API, not client SQL/sync.
@@ -270,6 +291,36 @@ async function seedIngredients() {
 
 async function startApiServer() {
   console.log('🚀 Starting API server...');
+  // E2E stand-in for the Razorpay REST API (orders + payments): when the
+  // harness points RAZORPAY_API_BASE here, the app's REAL payment code runs
+  // against this gateway instead of the network. Nothing is faked inside the
+  // app; without the env var the real API is used.
+  if (process.env.RAZORPAY_API_BASE) {
+    const realFetch = globalThis.fetch.bind(globalThis);
+    const payments = new Map<string, { amount: number }>();
+    let orderSeq = 0;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const base = new URL(process.env.RAZORPAY_API_BASE!);
+      if (url.origin !== base.origin) return realFetch(input as never, init);
+      if (url.pathname === '/v1/orders' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body ?? '{}')) as { amount?: number };
+        orderSeq += 1;
+        // The harness "pays" an order by naming its payment as
+        // `pay_<orderId>`; the amount this order was for is what the payment
+        // then reports as captured (the same way Razorpay would).
+        payments.set(`pay_order_local_${orderSeq}`, { amount: body.amount ?? 0 });
+        return new Response(JSON.stringify({ id: `order_local_${orderSeq}`, amount: body.amount, status: 'created' }), { status: 200 });
+      }
+      const pay = /^\/v1\/payments\/([^/]+)$/.exec(url.pathname);
+      if (pay && (!init?.method || init.method === 'GET')) {
+        const known = payments.get(pay[1]!);
+        if (!known) return new Response('not found', { status: 404 });
+        return new Response(JSON.stringify({ id: pay[1], status: 'captured', amount: known.amount }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+  }
   // Import the Hono app from apps/api/src/index.ts
   const { default: app } = await import('../apps/api/src/index.js');
 
@@ -291,6 +342,11 @@ async function startApiServer() {
     'ELEVENLABS_VOICE_ID', 'LIVEKIT_URL', 'LIVEKIT_API_KEY',
     'LIVEKIT_API_SECRET', 'TRIGGER_SECRET_KEY', 'TRIGGER_API_URL',
     'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET',
+    // The stand-in gateway's address (unset in production) and the
+    // paid-channel fee override.
+    'RAZORPAY_API_BASE', 'SUBSCRIPTION_FEE_BPS',
+    // The platform-admin allowlist (an E2E stack may name its own admin).
+    'PLATFORM_ADMIN_USER_IDS', 'PLATFORM_ADMIN_EMAILS',
     'REVENUECAT_API_KEY', 'REVENUECAT_WEBHOOK_AUTH', 'REVENUECAT_WEBHOOK_SECRET',
     'RESEND_API_KEY', 'EMAIL_FROM', 'SERP_API_KEY', 'BRAVE_API_KEY',
     'APIFY_TOKEN', 'GROCERY_DATA_API_KEY', 'MODERATION_API_KEY',
@@ -304,6 +360,11 @@ async function startApiServer() {
   const env = {
     ...forwarded,
     DATABASE_URL,
+    // Local development has no Trigger.dev deployment. The API's queue helper
+    // then reports "not enqueued" and a run would sit `queued` forever, so the
+    // stack runs agent jobs in-process instead (see inlineAgentRuns below).
+    // An explicit TRIGGER_API_URL means a deploy is targeted: keep the real path.
+    TRIGGER_SECRET_KEY: process.env.TRIGGER_API_URL?.trim() ? process.env.TRIGGER_SECRET_KEY?.trim() || '' : '',
     // The API verifies real Clerk session JWTs (RS256) against the issuer's
     // JWKS. No HS256/dev gate exists any more — by design.
     CLERK_ISSUER: CLERK_ISSUER,
@@ -404,6 +465,42 @@ async function startApiServer() {
       res.end(JSON.stringify({ error: 'Internal server error' }));
     }
   });
+
+  // Local development has no Trigger.dev deployment, so agent runs would stay
+  // `queued` forever. Execute them in-process instead: the worker's own
+  // runAgent() does the real work (tool loop, model calls, confirm-before-act)
+  // against this stack's database. Deployed environments keep Trigger.dev.
+  //
+  // The worker connection is the SERVICE connection, exactly like production
+  // (apps/workers is an RLS-exempt service path): `agent_runs` is under FORCE
+  // RLS with owner-only policies, so a worker with no user identity cannot see
+  // the run it was asked to execute. SUPERUSER has BYPASSRLS, which is the
+  // local equivalent of the workers' service role. It is used ONLY by this
+  // runner, never by the API.
+  if (!process.env.TRIGGER_API_URL?.trim()) {
+    process.env.DATABASE_URL = `postgresql://postgres:postgres@localhost:${PG_PORT}/postgres`;
+    let busy = false;
+    setInterval(() => {
+      if (busy) return;
+      busy = true;
+      void (async () => {
+        try {
+          const { rows } = await pool.query("select id from agent_runs where status = 'queued' order by created_at limit 3");
+          for (const row of rows) {
+            const { runAgent } = await import('../apps/workers/trigger/agentRun.job.js');
+            await runAgent({ runId: row.id }).catch((e: unknown) => {
+              console.error('[local agent-run]', row.id, e instanceof Error ? e.message : e);
+            });
+          }
+        } catch {
+          /* worker not ready / no queued runs */
+        } finally {
+          busy = false;
+        }
+      })();
+    }, 3000);
+    console.log('   Agent runs: executed in-process as the service role (no Trigger.dev deployment configured)');
+  }
 
   // A failed bind must explain itself. Without this the process dies on an
   // unhandled 'error' event with a bare EADDRINUSE, which is indistinguishable

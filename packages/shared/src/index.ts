@@ -21,6 +21,7 @@ export * from './schemas/requests';
 
 // Utils
 export * from './utils/units';
+export * from './utils/creatorSplit';
 export * from './utils/gst';
 export * from './utils/cursor';
 export * from './utils/time';

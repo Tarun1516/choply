@@ -357,3 +357,13 @@ export async function openRecipeBody(bodyCiphertextB64: string, wrappedRckB64: s
   const rck = await unwrapRck(wrappedRckB64, dekB64);
   return decryptWithRck(bodyCiphertextB64, rck);
 }
+
+/** sha256 over a message string, hex-encoded — the concurrency token the vault
+ *  reseal flow computes over the PRE-EDIT ciphertext. Must byte-match the
+ *  server's `createHash('sha256')` over the same string (see
+ *  POST /recipes/:id/reseal): both sides see the identical base64 text, so no
+ *  plaintext ever crosses the wire for a conflict check. */
+export async function sha256Hex(message: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', te.encode(message) as BufferSource);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}

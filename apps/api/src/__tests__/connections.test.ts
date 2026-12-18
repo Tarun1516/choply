@@ -24,7 +24,7 @@ const CONSENT_ID = '223e4567-e89b-42d3-a456-426614174000';
 const CONNECTION_ID = '323e4567-e89b-42d3-a456-426614174000';
 const KEK = 'ab'.repeat(32);
 
-const PROVIDER_IDS = ['zepto', 'blinkit', 'instamart', 'swiggy', 'zomato'];
+const PROVIDER_IDS = ['zepto', 'blinkit', 'instamart', 'swiggy', 'zomato', 'bigbasket', 'amazon', 'flipkart'];
 
 const TABLE_NAMES = new Map<unknown, string>([
   [s.providerConnections, 'providerConnections'],
@@ -170,7 +170,7 @@ describe('GET /connections/providers', () => {
       expect(p.brandColor).toMatch(/^#[0-9A-F]{6}$/);
       expect(p.brandColor).toBe(p.brandColor.toUpperCase());
       expect(p.monogram).toHaveLength(1);
-      expect(['quick_commerce', 'food_delivery']).toContain(p.category);
+      expect(['quick_commerce', 'food_delivery', 'marketplace']).toContain(p.category);
       expect(p.scopes.map((x: any) => x.key)).toEqual(['catalog.read', 'orders.write', 'history.read']);
       expect(p.scopes.filter((x: any) => x.required).map((x: any) => x.key)).toEqual([
         'catalog.read',
@@ -205,7 +205,10 @@ describe('GET /connections/providers', () => {
     );
     const body = await json(await app.request('/connections/providers', {}, baseEnv()));
     const byId = Object.fromEntries(body.data.map((p: any) => [p.id, p.connected]));
-    expect(byId).toEqual({ zepto: false, blinkit: false, instamart: false, swiggy: true, zomato: false });
+    expect(byId).toEqual({
+      zepto: false, blinkit: false, instamart: false, swiggy: true, zomato: false,
+      bigbasket: false, amazon: false, flipkart: false,
+    });
   });
 });
 
@@ -273,7 +276,7 @@ describe('POST /connections/:provider/authorize', () => {
   });
 
   it('rejects an unknown provider with 400 VALIDATION_FAILED', async () => {
-    const res = await buildApp(makeDb()).request('/connections/bigbasket/authorize', post({}), baseEnv());
+    const res = await buildApp(makeDb()).request('/connections/unknownmart/authorize', post({}), baseEnv());
     expect(res.status).toBe(400);
     const body = await json(res);
     expect(body.error.code).toBe('VALIDATION_FAILED');
@@ -412,7 +415,7 @@ describe('POST /connections/:provider/consent', () => {
 
   it('rejects an unknown provider with 400', async () => {
     const res = await buildApp(makeDb()).request(
-      '/connections/amazon/consent',
+      '/connections/unknownmart/consent',
       post({ consentId: CONSENT_ID, granted: true }),
       baseEnv(),
     );

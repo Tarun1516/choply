@@ -1,6 +1,6 @@
 // Route domain: inbox & devices (API spec §2.11).
 import { Hono } from 'hono';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import * as s from '@choply/db';
 import {
@@ -103,6 +103,23 @@ inboxRoutes.delete('/devices/:id', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  await db.delete(s.devices).where(and(eq(s.devices.id, c.req.param('id')), eq(s.devices.userId, user.id)));
+  const device = await db.query.devices.findFirst({
+    where: (d, { and, eq }) => and(eq(d.id, c.req.param('id')), eq(d.userId, user.id)),
+    columns: { id: true },
+  });
+  if (!device) return c.body(null, 204);
+  await db.delete(s.devices).where(and(eq(s.devices.id, device.id), eq(s.devices.userId, user.id)));
+  // Revoking a device must revoke what it could READ, not just its push
+  // token: drop this cook's sealed E2E key envelopes for that device, or a
+  // lost phone keeps opening every message it already holds a key for.
+  // Remaining devices keep their envelopes; rotation on the next member
+  // change mints a fresh key for the rest.
+  await db.execute(sql`
+    delete from e2e_conversation_keys
+    where user_id = ${user.id}::uuid and device_id = (
+      select device_id from e2e_keys where user_id = ${user.id}::uuid
+        and device_id = ${c.req.param('id')}
+    )
+  `);
   return c.body(null, 204);
 });

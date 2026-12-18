@@ -33,8 +33,10 @@ export const connectionsRoutes = new Hono<{ Bindings: Env }>();
  *  actually shown, not one from an hour ago. */
 const CONSENT_TTL_MS = 10 * 60_000;
 
-export type ProviderId = 'zepto' | 'blinkit' | 'instamart' | 'swiggy' | 'zomato';
-export type ProviderCategory = 'quick_commerce' | 'food_delivery';
+export type ProviderId =
+  | 'zepto' | 'blinkit' | 'instamart' | 'swiggy' | 'zomato'
+  | 'bigbasket' | 'amazon' | 'flipkart';
+export type ProviderCategory = 'quick_commerce' | 'food_delivery' | 'marketplace';
 
 export interface ProviderScope {
   key: string;
@@ -113,6 +115,37 @@ export const PROVIDER_CATALOG: readonly CatalogProvider[] = Object.freeze([
     domain: 'zomato.com',
     scopes: CONNECTION_SCOPES,
   }),
+  // Full-basket grocery. BigBasket is grocery-first; Amazon and Flipkart are
+  // marketplaces where groceries are one department, so their category says
+  // `marketplace` and the client labels them as such rather than claiming
+  // 10-minute delivery they do not offer.
+  Object.freeze({
+    id: 'bigbasket',
+    name: 'BigBasket',
+    category: 'quick_commerce',
+    brandColor: '#84C225',
+    monogram: 'B',
+    domain: 'bigbasket.com',
+    scopes: CONNECTION_SCOPES,
+  }),
+  Object.freeze({
+    id: 'amazon',
+    name: 'Amazon',
+    category: 'marketplace',
+    brandColor: '#FF9900',
+    monogram: 'A',
+    domain: 'amazon.in',
+    scopes: CONNECTION_SCOPES,
+  }),
+  Object.freeze({
+    id: 'flipkart',
+    name: 'Flipkart',
+    category: 'marketplace',
+    brandColor: '#2874F0',
+    monogram: 'F',
+    domain: 'flipkart.com',
+    scopes: CONNECTION_SCOPES,
+  }),
 ]);
 
 function providerById(id: string): CatalogProvider | null {
@@ -160,6 +193,9 @@ const SYNC_ITEM_COUNT: Record<ProviderId, number> = {
   instamart: 7,
   swiggy: 5,
   zomato: 4,
+  bigbasket: 14,
+  amazon: 11,
+  flipkart: 8,
 };
 
 /** ── GET /connections/providers ──

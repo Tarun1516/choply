@@ -10,6 +10,7 @@ import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
+import { Illustrations } from '@/lib/illustrations';
 
 /** FR-7.1 — the four workspace types the API accepts. */
 type WorkspaceType = 'home' | 'cloud_kitchen' | 'hotel' | 'restaurant';
@@ -163,7 +164,7 @@ export default function WorkspacesScreen() {
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput value={name} onChangeText={setName} placeholder={t('workspaces.newNamePlaceholder')} placeholderTextColor={theme.textSecondary} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surface }} />
               <Pressable onPress={create} disabled={creating} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' }}>
-                <AppText style={{ color: theme.onPrimary, ...typeScale.body }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</AppText>
+                <AppText style={{ color: theme.onFilled, ...typeScale.body }}>{creating ? t('workspaces.creating') : t('workspaces.createAction')}</AppText>
               </Pressable>
             </View>
             {error ? (
@@ -176,7 +177,7 @@ export default function WorkspacesScreen() {
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TextInput value={search} onChangeText={setSearch} placeholder={t('workspaces.searchPlaceholder')} placeholderTextColor={theme.textSecondary} onSubmitEditing={() => void doSearch()} style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, color: theme.text, backgroundColor: theme.surface }} />
               <Pressable onPress={() => void doSearch()} disabled={searching} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center', opacity: searching ? 0.6 : 1 }}>
-                <AppText style={{ color: theme.onPrimary, fontWeight: '600' }}>{t('workspaces.searchAction')}</AppText>
+                <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('workspaces.searchAction')}</AppText>
               </Pressable>
             </View>
             {results.map((r) => (
@@ -186,13 +187,13 @@ export default function WorkspacesScreen() {
                   <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{r.type} · {r.memberCount} {t('workspaces.members')}</AppText>
                 </View>
                 <Pressable onPress={() => void doRequestJoin(r.id, r.name)} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <AppText style={{ color: theme.onPrimary, ...typeScale.body }}>{t('workspaces.requestJoin')}</AppText>
+                  <AppText style={{ color: theme.onFilled, ...typeScale.body }}>{t('workspaces.requestJoin')}</AppText>
                 </Pressable>
               </View>
             ))}
           </View>
         }
-        ListEmptyComponent={<EmptyState icon="users" title={t('workspaces.noWorkspaces')} />}
+        ListEmptyComponent={<EmptyState image={Illustrations.workspaces} title={t('workspaces.noWorkspaces')} />}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push(`/workspaces/${item.id}`)}

@@ -1,6 +1,6 @@
-// AppLogo: the Choply brand lockup. The mark is the sliced-disc icon
-// (assets/logo/App_logo.png master, bundled as assets/icon.png): an ink tile
-// cut by a saffron blade. Next to it, a typographic wordmark.
+// AppLogo: the Choply brand lockup. The mark is the stamped-disc icon
+// (assets/logo/Choply_logo.png master, bundled as assets/icon.png): a red tile
+// carrying the cream Choply wordmark. Next to it, a typographic wordmark.
 //
 // Type follows DESIGN.md: the scale caps at weight 600 and there are no
 // tracked display wordmarks, so the lockup is 600 with normal tracking. The

@@ -22,6 +22,7 @@ import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import UnitPicker from '@/components/UnitPicker';
 import Skeleton from '@/components/Skeleton';
 import { Meta, Screen } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
@@ -206,9 +207,9 @@ export default function PantryItemScreen() {
             />
           </View>
           <View style={styles.flex}>
-            <Input
+            <UnitPicker
               value={unit}
-              onChangeText={setUnit}
+              onChange={setUnit}
               placeholder={t('pantry.unitPlaceholder')}
               accessibilityLabel={t('pantry.unitPlaceholder')}
             />

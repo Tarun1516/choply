@@ -16,6 +16,7 @@ import Button from '@/components/Button';
 import Icon from '@/components/Icon';
 import Input from '@/components/Input';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import { Meta, Screen, SectionHeader } from '@/components/ui';
 import { api } from '@/lib/client';
 import { listChats, listProposals, type ChatBrief, type ProposalBrief } from '@/lib/endpoints';
@@ -100,7 +101,7 @@ export default function ChatHistoryScreen() {
       ) : null}
 
       {filtered.length === 0 && !error ? (
-        <EmptyState icon="message-circle" title={t('ai.noChatsYet')} />
+        <EmptyState image={Illustrations.aiChatEmpty} title={t('ai.noChatsYet')} />
       ) : null}
 
       {filtered.map((item, index) => (

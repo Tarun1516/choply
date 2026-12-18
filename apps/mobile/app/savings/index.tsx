@@ -24,6 +24,7 @@ import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import EmptyState from '@/components/EmptyState';
+import { Illustrations } from '@/lib/illustrations';
 import Icon from '@/components/Icon';
 import Skeleton from '@/components/Skeleton';
 import { LoadError } from '@/components/LoadError';
@@ -124,7 +125,7 @@ export default function SavingsScreen() {
       {loading ? <HeroSkeleton /> : null}
 
       {!loading && !latest && !error ? (
-        <EmptyState icon="wallet" title={t('nf.savingsEmpty')} />
+        <EmptyState image={Illustrations.budgetAgent} title={t('nf.savingsEmpty')} />
       ) : null}
 
       {/* ── The headline: one big counting figure over its own trend ────── */}

@@ -123,7 +123,7 @@ export function useOfflineEndpoint<T>(
   return { data, loading, error, retry, setData, stale, cachedAt };
 }
 
-export function errorMessage(e: unknown): string {
-  if (e instanceof ApiClientError) return e.message;
-  return 'Something went wrong. Please try again.';
-}
+// The phrasing of a failure lives in ./errorMessage (alias-free so it is
+// testable); re-exported here because every screen already imports it from
+// this hook module.
+export { errorMessage } from './errorMessage';
