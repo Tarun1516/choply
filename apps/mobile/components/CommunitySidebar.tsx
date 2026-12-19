@@ -25,7 +25,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import AppText from '@/components/AppText';
 import Icon, { type IconName } from '@/components/Icon';
-import EmptyState from '@/components/EmptyState';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import { Meta } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
@@ -39,7 +38,6 @@ import {
   listDirectConversations, listUnreadCounts,
   type CommunityBrief, type SpaceChannelBrief,
 } from '@/lib/endpoints';
-import { Illustrations } from '@/lib/illustrations';
 import { t } from '@/lib/i18n';
 
 export interface CommunitySidebarProps {
@@ -73,6 +71,10 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
   const [unreadByChannel, setUnreadByChannel] = useState<Record<string, number>>({});
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [openCommunity, setOpenCommunity] = useState<string | null>(communityId ?? null);
+  // Bumped after a creation is submitted so the next focus refetches: the hub
+  // closes the sheet after the API call resolves, and a drawer that still shows
+  // the pre-creation list is exactly the "my channel is not there" bug.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const load = useCallback(async () => {
     const [hubs, discover, dms] = await Promise.all([
@@ -100,7 +102,7 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
 
   // Opening a community in the drawer swaps the channel list under it for
   // that community's channels; the home space restores the full directory.
-  // Unmounting the drawer keeps nothing stale: every open refetches.
+  // `reloadKey` forces a refetch after a creation was submitted.
   useEffect(() => {
     if (!openCommunity) { void load(); return; }
     let alive = true;
@@ -108,7 +110,7 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
       .then((r) => { if (alive) setChannels(r.data); })
       .catch(() => { if (alive) setChannels([]); });
     return () => { alive = false; };
-  }, [openCommunity, load]);
+  }, [openCommunity, load, reloadKey]);
 
   const toggle = useCallback((section: Section) => {
     haptics.selection();
@@ -130,12 +132,17 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
   const goHub = useCallback(() => { onClose(); router.push('/(tabs)/community' as never); }, [onClose]);
   const goSearch = useCallback(() => { onClose(); router.push('/community/search' as never); }, [onClose]);
   /** Creation opens the hub's composer: it owns the sheets and the API calls,
-   *  so the drawer hands off with a param instead of duplicating them. */
+   *  so the drawer hands off with a param instead of duplicating them. The
+   *  open community travels with it (a channel belongs to a community), and
+   *  `created` tells the next open to refetch instead of showing the old list. */
   const create = useCallback((kind: 'community' | 'channel' | 'group' | 'dm') => {
     haptics.selection();
     onClose();
-    router.push({ pathname: '/(tabs)/community', params: { sheet: kind } } as never);
-  }, [onClose]);
+    router.push({
+      pathname: '/(tabs)/community',
+      params: { sheet: kind, ...(openCommunity ? { communityId: openCommunity } : {}), created: String(Date.now()) },
+    } as never);
+  }, [onClose, openCommunity]);
 
   const openCommunityBrief = useMemo(
     () => communities.find((c) => c.id === openCommunity) ?? null,
@@ -326,13 +333,6 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
                 t(g.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: g.memberCount }),
               )) : <Hint>{t('community.noGroupsYet')}</Hint>}
             </Section>
-            {direct.length === 0 && channels.length === 0 && communities.length === 0 ? (
-              <EmptyState
-                image={Illustrations.community}
-                title={t('community.emptyHubTitle')}
-                body={t('community.emptyHubBody')}
-              />
-            ) : null}
           </>
         ) : null}
       </ScrollView>

@@ -119,17 +119,27 @@ export default function CommunityScreen() {
   }, [selection]);
 
   // Creation lives beside the lists, and the lists are in the drawer now: its
-  // section "+" navigates here with `sheet=<kind>`, which opens the same
-  // composer this page always owned. The param is consumed once per focus so
+  // section "+" navigates here with `sheet=<kind>`, `communityId` (the space it
+  // was browsing, so a channel lands where the cook expected) and `created`
+  // (a fresh stamp on every hand-off, so a second creation from the same space
+  // is still a new navigation). The params are consumed once per focus so
   // returning to the tab later does not reopen a sheet.
-  const { sheet: sheetParam } = useLocalSearchParams<{ sheet?: string }>();
+  const { sheet: sheetParam, communityId: communityParam, created: createdParam } =
+    useLocalSearchParams<{ sheet?: string; communityId?: string; created?: string }>();
   useFocusEffect(
     useCallback(() => {
       if (sheetParam === 'community' || sheetParam === 'channel' || sheetParam === 'group' || sheetParam === 'dm') {
+        // Adopt the drawer's space first: creating a channel while the hub is
+        // on "home" used to make it a top-level channel, not a community one.
+        if (communityParam) {
+          setSelection((prev) => (
+            prev.kind === 'community' && prev.id === communityParam ? prev : { kind: 'community', id: communityParam }
+          ));
+        }
         setSheet(sheetParam);
-        router.setParams({ sheet: undefined } as never);
+        router.setParams({ sheet: undefined, communityId: undefined } as never);
       }
-    }, [sheetParam]),
+    }, [sheetParam, communityParam, createdParam]),
   );
 
   /** The roster of the open community (also tells the UI if we may invite). */

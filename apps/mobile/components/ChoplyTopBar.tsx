@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Icon from './Icon';
@@ -20,16 +20,27 @@ interface ChoplyTopBarProps {
   showBack?: boolean;
   /** The channel this bar sits over, so the sidebar can mark it as current. */
   channelId?: string;
-  /** Draw the menu control under the back button. Off on the tab roots, where
-   *  the community tab already IS the full hub. */
+  /**
+   * Draw the sidebar control under the back button. Defaults to whether this
+   * screen is part of the community: the drawer lists channels, communities
+   * and DMs, so a hash on the pantry or settings would be a door to somewhere
+   * unrelated. Pass explicitly only to override.
+   */
   showSidebar?: boolean;
 }
 
+/** True for the community hub and everything routed under /community. */
+function isCommunityRoute(pathname: string): boolean {
+  return pathname === '/community' || pathname === '/(tabs)/community' || pathname.startsWith('/community/');
+}
+
 /** SVG-derived chrome: 37x38 squircle, 88x40 frosted pill, 36x36 avatar. */
-export default function ChoplyTopBar({ onBack, showBack = true, channelId, showSidebar = true }: ChoplyTopBarProps) {
+export default function ChoplyTopBar({ onBack, showBack = true, channelId, showSidebar }: ChoplyTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { user } = useSession();
+  const pathname = usePathname() ?? '';
+  const sidebarVisible = showSidebar ?? isCommunityRoute(pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Every glyph in the chrome is full ink: it is the only value with enough
   // contrast against both the glass pill and the page wash.
@@ -65,7 +76,7 @@ export default function ChoplyTopBar({ onBack, showBack = true, channelId, showS
             <Icon name="chevron-left" size={22} color={iconColor} />
           </MotionPressable>
         ) : null}
-        {showSidebar ? (
+        {sidebarVisible ? (
           <MotionPressable
             onPress={() => { haptics.selection(); setSidebarOpen(true); }}
             accessibilityRole="button"

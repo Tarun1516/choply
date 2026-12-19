@@ -124,6 +124,17 @@ async function main() {
     const channelId = channel.json?.id;
     check('seed community + channel', Boolean(communityId && channelId), `${communityId} / ${channelId}`);
 
+    // Creation must reflect: both lists the drawer reads have to return what
+    // was just created, not a stale snapshot.
+    const communitiesAfter = await apiCall('/communities', token);
+    check('created community is listed',
+      (communitiesAfter.json?.data ?? []).some((cm) => cm.id === communityId),
+      `status ${communitiesAfter.status}`);
+    const channelsAfter = await apiCall(`/communities/${communityId}/channels`, token);
+    check('created channel is listed in its community',
+      (channelsAfter.json?.data ?? []).some((ch) => ch.id === channelId),
+      `status ${channelsAfter.status}`);
+
     spawnExpo(token);
     // Metro compiles the whole app on the first request; a bare fetch of the
     // dev server's index is cheaper than waiting on a browser navigation.

@@ -1,4 +1,4 @@
-// SlideInPanel — a panel that slides in from an edge and lifts the page behind
+// SlideInPanel — a panel that slides in from an edge and dims the page behind
 // it, the way Discord's server drawer moves on a phone.
 //
 // Why not expo-router's Drawer: it needs react-native-gesture-handler, which
@@ -7,12 +7,12 @@
 // overlay over a page that is already routed, so it is built here from
 // Reanimated (already a dependency for every press spring) and plain Views.
 //
-// Behaviour:
-//   • slides from `side` ('left' or 'right'), 280ms settle on open,
-//     200ms on close, ease-out both ways
-//   • the dimmed page behind fades with it and swallows a tap (onClose)
-//   • Reduce Motion is honoured: the panel appears at its final place and the
-//     scrim goes straight to its final opacity, no travel
+// Motion:
+//   • open  — the panel springs in from the edge (no overshoot: a drawer that
+//     bounces past its edge reads as broken), the scrim fades up with it
+//   • close — a short, eased exit, faster than the entrance: leaving should
+//     feel instant, arriving should feel placed
+//   • Reduce Motion is honoured: final position and opacity, no travel
 //   • the panel is `accessibilityViewIsModal`, so a screen reader stays inside
 //     it while it is open
 //   • content is unmounted when closed, so a drawer holding a list costs
@@ -22,7 +22,7 @@ import {
   Modal, Pressable, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
 import Animated, {
-  Easing, useAnimatedStyle, useSharedValue, withTiming,
+  Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -39,9 +39,11 @@ export interface SlideInPanelProps {
   children: React.ReactNode;
 }
 
-const OPEN_MS = 280;
-const CLOSE_MS = 200;
-const EASE = Easing.out(Easing.cubic);
+const CLOSE_MS = 180;
+// A grounded spring: stiff enough to settle quickly, high damping so it never
+// overshoots the edge.
+const OPEN_SPRING = { damping: 22, stiffness: 260, mass: 0.9 } as const;
+const CLOSE_EASE = Easing.in(Easing.cubic);
 
 export default function SlideInPanel({ visible, onClose, side = 'left', width, children }: SlideInPanelProps) {
   const theme = useTheme();
@@ -58,18 +60,14 @@ export default function SlideInPanel({ visible, onClose, side = 'left', width, c
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      if (reduceMotion) {
-        progress.value = 1;
-        return;
-      }
-      progress.value = withTiming(1, { duration: OPEN_MS, easing: EASE });
+      progress.value = reduceMotion ? 1 : withSpring(1, OPEN_SPRING);
     } else if (mounted) {
       if (reduceMotion) {
         progress.value = 0;
         setMounted(false);
         return;
       }
-      progress.value = withTiming(0, { duration: CLOSE_MS, easing: EASE });
+      progress.value = withTiming(0, { duration: CLOSE_MS, easing: CLOSE_EASE });
       const timer = setTimeout(() => setMounted(false), CLOSE_MS);
       return () => clearTimeout(timer);
     }
