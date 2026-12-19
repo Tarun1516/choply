@@ -139,7 +139,15 @@ export default function CommunityScreen() {
         setSheet(sheetParam);
         router.setParams({ sheet: undefined, communityId: undefined } as never);
       }
-    }, [sheetParam, communityParam, createdParam]),
+      // Always refetch on focus: the hub is a summary of data other surfaces
+      // (the drawer, channel screens, sheets) change, and showing the copy
+      // from before the last creation is exactly the "it is not reflecting"
+      // bug. Both lists are cheap and the page is visible while this runs.
+      void loadCommunities();
+      // `selection` is read but not a dependency on purpose: adopting a space
+      // above sets it, and the load for that space runs when the tab refocuses.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sheetParam, communityParam, createdParam, loadCommunities]),
   );
 
   /** The roster of the open community (also tells the UI if we may invite). */

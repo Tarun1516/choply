@@ -118,23 +118,35 @@ async function bootPostgres() {
   try {
     const { default: EmbeddedPostgres } = await import('embedded-postgres');
     const { Pool } = await import('pg');
+    const { mkdirSync, existsSync } = await import('node:fs');
 
     // Per-port data dir: parallel stacks (see LOCAL_STACK_PG_PORT above)
     // must never share or re-initialize one another's cluster.
     const dataDir = resolve(ROOT, `.local-stack/pgdata-${PG_PORT}`);
-    // A previous run may have left a populated dir (initdb refuses those).
-    rmSync(dataDir, { recursive: true, force: true });
+    // The cluster is PERSISTENT: communities, channels, messages and every
+    // other row survive a restart of the stack and of the app, so nothing a
+    // cook created disappears on its own. Only an explicit reset removes it:
+    // LOCAL_STACK_RESET=1, or deleting the data dir by hand. (It used to be
+    // wiped on every boot, which looked exactly like the app losing data.)
+    const resetRequested = process.env.LOCAL_STACK_RESET === '1';
+    const freshCluster = resetRequested || !existsSync(dataDir);
+    if (resetRequested) {
+      console.log('♻️  LOCAL_STACK_RESET=1: starting from an empty database');
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+    mkdirSync(dataDir, { recursive: true });
     pg = new EmbeddedPostgres({
       databaseDir: dataDir,
       user: 'postgres',
       password: 'postgres',
       port: PG_PORT,
-      persistent: false,
+      persistent: true,
     });
 
-    await pg.initialise();
+    // `initialise()` is initdb: it only applies to a brand-new cluster.
+    if (freshCluster) await pg.initialise();
     await pg.start();
-    console.log(`✅ Postgres running on port ${PG_PORT}`);
+    console.log(`✅ Postgres running on port ${PG_PORT}${freshCluster ? ' (fresh)' : ' (kept from the last run)'}`);
 
     // Connect as superuser to setup schema
     const superUrl = `postgresql://postgres:postgres@localhost:${PG_PORT}/postgres`;
@@ -156,21 +168,21 @@ async function bootPostgres() {
     await pool.query(sqlFile('packages/db/drizzle/0007_neon_rls_session_var.sql'));
     console.log('✅ RLS identity helper installed');
 
-    // Roles: anon/authenticated/service_role (policies reference them)
-    await pool.query(`
-      CREATE ROLE anon WITH NOLOGIN;
-      CREATE ROLE authenticated WITH NOLOGIN;
-      CREATE ROLE service_role WITH NOLOGIN;
-    `);
+    // Roles: anon/authenticated/service_role (policies reference them).
+    // On a kept cluster they already exist, so each is guarded rather than
+    // aborting the boot with "role already exists".
+    for (const role of ['anon', 'authenticated', 'service_role']) {
+      await pool.query(`DO $$ BEGIN CREATE ROLE ${role} WITH NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
+    }
 
     // app_user: the role the API connects as (non-superuser, so RLS enforces)
     await pool.query(`
-      CREATE ROLE app_user WITH LOGIN PASSWORD 'local_dev_pass';
+      DO $$ BEGIN CREATE ROLE app_user WITH LOGIN PASSWORD 'local_dev_pass'; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       GRANT authenticated TO app_user;
       GRANT app_user TO postgres;
       -- Privileged sibling for the requests that may read profiles.email
       -- (SCIM/admin/billing). NOLOGIN; only app_user can assume it.
-      CREATE ROLE app_user_privileged WITH LOGIN PASSWORD 'local_dev_pass_privileged' NOINHERIT;
+      DO $$ BEGIN CREATE ROLE app_user_privileged WITH LOGIN PASSWORD 'local_dev_pass_privileged' NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
       GRANT authenticated TO app_user_privileged;
       -- app_user is the PARENT: a role inherits what is granted TO it, so the
       -- privileged role must never be a parent of app_user (that would hand
