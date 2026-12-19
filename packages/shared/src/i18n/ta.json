@@ -1387,7 +1387,11 @@
     "keySharedTitle": "Key shared",
     "keySharedBody": "Sealed to {{count}} device(s). They can read the channel now.",
     "keyNothingToShare": "Every member device already has the key.",
-    "keyShareFailedTitle": "Could not share the key"
+    "keyShareFailedTitle": "Could not share the key",
+    "sidebar": "பக்கப்பட்டி",
+    "openSidebar": "பக்கப்பட்டியைத் திற",
+    "openSidebarHint": "சேனல்கள், சமூகங்கள் மற்றும் நேரடி செய்திகள்",
+    "hub": "சமூக மையம்"
   },
   "settings": {
     "communityKarma": "Community karma",

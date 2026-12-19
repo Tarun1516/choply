@@ -135,7 +135,7 @@ export default function CalendarScreen() {
         />
       }
           >
-      <ChoplyTopBar showBack={false} />
+      <ChoplyTopBar />
 
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {actionError ? <LoadError message={actionError} onRetry={() => setActionError(null)} /> : null}

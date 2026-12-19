@@ -1427,7 +1427,11 @@
     "keySharedTitle": "Key shared",
     "keySharedBody": "Sealed to {{count}} device(s). They can read the channel now.",
     "keyNothingToShare": "Every member device already has the key.",
-    "keyShareFailedTitle": "Could not share the key"
+    "keyShareFailedTitle": "Could not share the key",
+    "sidebar": "Боковая панель",
+    "openSidebar": "Открыть боковую панель",
+    "openSidebarHint": "Каналы, сообщества и личные сообщения",
+    "hub": "Центр сообщества"
   },
   "settings": {
     "communityKarma": "Community karma",

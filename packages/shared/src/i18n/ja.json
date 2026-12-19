@@ -1387,7 +1387,11 @@
     "keySharedTitle": "Key shared",
     "keySharedBody": "Sealed to {{count}} device(s). They can read the channel now.",
     "keyNothingToShare": "Every member device already has the key.",
-    "keyShareFailedTitle": "Could not share the key"
+    "keyShareFailedTitle": "Could not share the key",
+    "sidebar": "サイドバー",
+    "openSidebar": "サイドバーを開く",
+    "openSidebarHint": "チャンネル、コミュニティ、ダイレクトメッセージ",
+    "hub": "コミュニティホーム"
   },
   "settings": {
     "communityKarma": "Community karma",

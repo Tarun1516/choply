@@ -1,27 +1,36 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Icon from './Icon';
 import ProfileAvatar from './ProfileAvatar';
+import CommunitySidebar from './CommunitySidebar';
+import SlideInPanel from '@/lib/motion/SlideInPanel';
 import { useSession } from '@/lib/session';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius } from '@/lib/theme/tokens';
 import { elevation } from '@/lib/theme/surfaces';
 import MotionPressable from '@/lib/motion/MotionPressable';
+import { t } from '@/lib/i18n';
 
 interface ChoplyTopBarProps {
   onBack?: () => void;
   showBack?: boolean;
+  /** The channel this bar sits over, so the sidebar can mark it as current. */
+  channelId?: string;
+  /** Draw the menu control under the back button. Off on the tab roots, where
+   *  the community tab already IS the full hub. */
+  showSidebar?: boolean;
 }
 
 /** SVG-derived chrome: 37x38 squircle, 88x40 frosted pill, 36x36 avatar. */
-export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarProps) {
+export default function ChoplyTopBar({ onBack, showBack = true, channelId, showSidebar = true }: ChoplyTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { user } = useSession();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   // Every glyph in the chrome is full ink: it is the only value with enough
   // contrast against both the glass pill and the page wash.
   const iconColor = theme.ink;
@@ -35,12 +44,16 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 12) }]}>
-      <View style={styles.leftContainer}>
+      {/* Left stack: the way out on top, the way around under it. A back
+          control is never absent from a screen that can be deeper than the
+          tabs, and the sidebar is the one control that reaches every channel,
+          community and DM from anywhere in the product. */}
+      <View style={styles.leftStack}>
         {showBack ? (
           <MotionPressable
             onPress={handleBack}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
+            accessibilityLabel={t('common.back')}
             accessibilityHint="Returns to the previous screen"
             hitSlop={6}
             style={[
@@ -51,7 +64,23 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
           >
             <Icon name="chevron-left" size={22} color={iconColor} />
           </MotionPressable>
-        ) : <View style={{ width: 38 }} />}
+        ) : null}
+        {showSidebar ? (
+          <MotionPressable
+            onPress={() => { haptics.selection(); setSidebarOpen(true); }}
+            accessibilityRole="button"
+            accessibilityLabel={t('community.openSidebar')}
+            accessibilityHint={t('community.openSidebarHint')}
+            hitSlop={6}
+            style={[
+              styles.backButton,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+              elevation(1, theme, theme.mode),
+            ]}
+          >
+            <Icon name="hash" size={20} color={iconColor} />
+          </MotionPressable>
+        ) : null}
       </View>
 
       <View style={styles.rightContainer}>
@@ -88,16 +117,24 @@ export default function ChoplyTopBar({ onBack, showBack = true }: ChoplyTopBarPr
           <ProfileAvatar uri={user?.avatarUrl} size={36} name={user?.displayName} />
         </Pressable>
       </View>
+
+      <SlideInPanel visible={sidebarOpen} onClose={() => setSidebarOpen(false)} side="left">
+        <CommunitySidebar
+          onClose={() => setSidebarOpen(false)}
+          currentChannelId={channelId}
+        />
+      </SlideInPanel>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingBottom: 12,
   },
-  leftContainer: { alignItems: 'flex-start' },
+  // Two controls stacked: back above, sidebar below, both 44pt plates.
+  leftStack: { alignItems: 'flex-start', gap: 8 },
   rightContainer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   // A solid plate, not glass. The previous version was 80%-transparent white
   // over a #F7EDE9 page — a 1.06:1 difference, which is why nobody could see

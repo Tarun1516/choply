@@ -141,7 +141,7 @@ export default function LibraryScreen() {
     <Screen topInset={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); retry(); setTimeout(() => setRefreshing(false), 200); }} tintColor={theme.primary} />}
           >
-      <ChoplyTopBar showBack={false} />
+      <ChoplyTopBar />
 
       {stale ? (
         <View style={[styles.offlineBanner, { borderColor: theme.warning, backgroundColor: theme.warningSoft }]}>

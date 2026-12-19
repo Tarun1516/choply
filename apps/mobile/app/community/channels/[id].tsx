@@ -811,13 +811,16 @@ export default function ChannelFeedScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      {/* The wash sits behind everything, the bar above it: an absolute fill
+          rendered after the top bar used to paint over the chrome, which is
+          why the navbar disappeared inside a channel. */}
       <LinearGradient
         colors={gradients(theme, theme.mode).page}
         {...gradientDirections.toBottom}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
+      <ChoplyTopBar channelId={id} />
       <FlatList
         style={styles.root}
         contentContainerStyle={[styles.content, { paddingTop: spacing[3] }]}

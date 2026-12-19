@@ -1387,7 +1387,11 @@
     "keySharedTitle": "Key shared",
     "keySharedBody": "Sealed to {{count}} device(s). They can read the channel now.",
     "keyNothingToShare": "Every member device already has the key.",
-    "keyShareFailedTitle": "Could not share the key"
+    "keyShareFailedTitle": "Could not share the key",
+    "sidebar": "ਸਾਈਡਬਾਰ",
+    "openSidebar": "ਸਾਈਡਬਾਰ ਖੋਲ੍ਹੋ",
+    "openSidebarHint": "ਚੈਨਲ, ਕਮਿਊਨਿਟੀ ਅਤੇ ਸਿੱਧੇ ਸੁਨੇਹੇ",
+    "hub": "ਕਮਿਊਨਿਟੀ ਹੱਬ"
   },
   "settings": {
     "communityKarma": "Community karma",

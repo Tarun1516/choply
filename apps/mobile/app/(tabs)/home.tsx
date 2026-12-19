@@ -78,7 +78,7 @@ export default function HomeScreen() {
         />
       }
           >
-      <ChoplyTopBar showBack={false} />
+      <ChoplyTopBar />
 
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {loading ? <LoadingLine label="Loading your recipes…" /> : null}

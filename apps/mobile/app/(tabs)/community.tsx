@@ -1,21 +1,14 @@
 // Community tab — the chat home, laid out on Discord's mobile model.
 //
-// Discord on a phone opens on the DM home: a header with the account, then a
-// flat list of conversations. Servers (communities here) are a list you open,
-// not a strip of icons. The page follows that structure:
+// The conversation list itself lives in the sidebar drawer (the control under
+// the back button, components/CommunitySidebar.tsx), so this page is a summary
+// of where you are, not a second copy of the list:
 //
 //   1. the head       — the account, then the app's own name and one line of
 //      state; bell and "+" on the right
 //   2. quick actions  — Search · Saved · Direct messages, one row, glyph + word
-//   3. Communities    — a normal vertical list, one community per row, exactly
-//      like Channels (never a row of monogram icons); each row opens that
-//      community and the section's "+" creates a new one
-//   4. Channels, Direct messages and Groups, each a collapsible section whose
-//      rows are Discord's: a leading glyph, a name bold when unread, a muted
-//      trailing count, and an unread dot at the far edge
-//
-// Rows are flat, 48pt, tinted when selected. The page reads as one continuous
-// conversation list, not a stack of plates.
+//   3. the open space — join state or the members block with its management
+//      entry points (rules, moderation queue, invite links)
 //
 // Creation happens IN this page (bottom sheet), never on a separate route.
 // The sheet is shared by channel/community/group; a DM starts from a cook
@@ -25,7 +18,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
@@ -47,25 +40,20 @@ import {
   getCommunityRules,
   joinChannel,
   joinCommunity,
-  listChannels,
   listCommunities,
   listCommunityChannels,
   listCommunityInvites,
   listCommunityMembers,
-  listDirectConversations,
   listNotifications,
   listUnreadCounts,
   openDirectMessage,
   revokeCommunityInvite,
   searchCooks,
-  type ChannelBrief,
   type CommunityBrief,
   type CommunityInvite,
   type CommunityMember,
-  type SpaceChannelBrief,
 } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/useEndpoint';
-import { ApiClientError } from '@/lib/api';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { Illustrations } from '@/lib/illustrations';
@@ -87,8 +75,6 @@ export default function CommunityScreen() {
   const viewerId = user?.id ?? '';
   const [communities, setCommunities] = useState<CommunityBrief[]>([]);
   const [selection, setSelection] = useState<RailSelection>({ kind: 'home' });
-  const [channels, setChannels] = useState<SpaceChannelBrief[]>([]);
-  const [direct, setDirect] = useState<SpaceChannelBrief[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -99,16 +85,6 @@ export default function CommunityScreen() {
   const [invitesOpen, setInvitesOpen] = useState(false);
   // Unread notifications: shown as a dot on the bell, refreshed with the hub.
   const [unread, setUnread] = useState(0);
-  // Unread message counts per channel, for the row badges.
-  const [unreadByChannel, setUnreadByChannel] = useState<Record<string, number>>({});
-  // Collapsed sections, like a sidebar's disclosure triangles. Everything is
-  // open by default: a first-time cook should see what exists.
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-
-  const toggle = useCallback((section: string) => {
-    haptics.selection();
-    setCollapsed((prev) => ({ ...prev, [section]: !prev[section] }));
-  }, []);
 
   const loadCommunities = useCallback(async () => {
     try {
@@ -120,26 +96,14 @@ export default function CommunityScreen() {
     }
   }, []);
 
+  // The hub is a summary page now: the channel, community and DM lists live
+  // in the sidebar drawer, so this only needs the data the page itself shows
+  // (members, welcome, join state). The community channel fetch stays as the
+  // reachability probe the loading and error states hang off.
   const loadSpace = useCallback(async (sel: RailSelection) => {
     setLoading(true);
     try {
-      if (sel.kind === 'home') {
-        const [discover, dms] = await Promise.all([listChannels(), listDirectConversations()]);
-        // The directory returns DMs and groups too (they are channels on the
-        // server, and a DM is even visibility 'public'). Conversations belong
-        // in their own DM/Groups sections, so they are removed by id.
-        const conversationIds = new Set(dms.data.map((d) => d.id));
-        setChannels(
-          discover.data
-            .filter((c) => !conversationIds.has(c.id))
-            .map((c) => ({ ...c, kind: 'channel' as const, communityId: null })),
-        );
-        setDirect(dms.data);
-      } else {
-        const res = await listCommunityChannels(sel.id);
-        setChannels(res.data);
-        setDirect([]);
-      }
+      if (sel.kind === 'community') await listCommunityChannels(sel.id);
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
@@ -152,10 +116,21 @@ export default function CommunityScreen() {
   useEffect(() => { void loadSpace(selection); }, [selection, loadSpace]);
   useEffect(() => {
     void listNotifications().then((r) => setUnread(r.unread)).catch(() => setUnread(0));
-    void listUnreadCounts()
-      .then((r) => setUnreadByChannel(Object.fromEntries(r.data.map((row) => [row.channel_id, row.unread]))))
-      .catch(() => setUnreadByChannel({}));
   }, [selection]);
+
+  // Creation lives beside the lists, and the lists are in the drawer now: its
+  // section "+" navigates here with `sheet=<kind>`, which opens the same
+  // composer this page always owned. The param is consumed once per focus so
+  // returning to the tab later does not reopen a sheet.
+  const { sheet: sheetParam } = useLocalSearchParams<{ sheet?: string }>();
+  useFocusEffect(
+    useCallback(() => {
+      if (sheetParam === 'community' || sheetParam === 'channel' || sheetParam === 'group' || sheetParam === 'dm') {
+        setSheet(sheetParam);
+        router.setParams({ sheet: undefined } as never);
+      }
+    }, [sheetParam]),
+  );
 
   /** The roster of the open community (also tells the UI if we may invite). */
   const loadRoster = useCallback(async (communityId: string) => {
@@ -195,38 +170,21 @@ export default function CommunityScreen() {
     setWelcome(null);
   }, [viewerId, welcome]);
 
-  const openChannel = useCallback(async (ch: ChannelBrief) => {
-    haptics.selection();
-    if (!ch.isMember && ch.visibility !== 'private') {
-      try {
-        await joinChannel(ch.id);
-        await loadSpace(selection);
-      } catch (e) {
-        // A paid channel refuses a free join (402): the shop window is where
-        // that tap leads, not a feed that would only show a paywall.
-        if (e instanceof ApiClientError && e.isSubscriptionRequired) {
-          router.push({ pathname: '/community/channels/subscribe', params: { id: ch.id, name: ch.name } } as never);
-          return;
-        }
-        /* anything else: the channel screen surfaces the join state */
-      }
-    }
-    router.push({ pathname: '/community/channels/[id]', params: { id: ch.id, name: ch.name } } as never);
-  }, [loadSpace, selection]);
-
   const onCreated = useCallback(async (kind: 'community' | 'channel' | 'group' | 'dm') => {
     setSheet(null);
     if (kind === 'community') await loadCommunities();
     await loadSpace(selection);
   }, [loadCommunities, loadSpace, selection]);
 
-  const dms = direct.filter((d) => d.kind === 'dm');
-  const groups = direct.filter((d) => d.kind === 'group');
   const spaceLabel = selectedCommunity ? selectedCommunity.name : t('community.home');
   const memberCount = selectedCommunity?.isMember ? roster?.data.length : undefined;
 
   return (
     <Screen topInset={false}>
+      {/* The back plate stays on the hub too: it is the one screen that can be
+          reached from anywhere (a notification, a deep link), so it must always
+          offer a way out. The sidebar control sits under it, matching every
+          other screen in the product. */}
       <ChoplyTopBar />
 
 
@@ -314,117 +272,16 @@ export default function CommunityScreen() {
 
       {loading ? <SkeletonList rows={4} /> : null}
 
-      {!loading && selection.kind === 'home' && channels.length === 0 && direct.length === 0 ? (
+      {/* With the channel list living in the sidebar, "empty" means no
+          communities yet: that is the one thing this page still starts. */}
+      {!loading && communities.length === 0 ? (
         <EmptyState
           image={Illustrations.community}
           title={t('community.emptyHubTitle')}
           body={t('community.emptyHubBody')}
+          actionLabel={t('community.createCommunity')}
+          onAction={() => setSheet('community')}
         />
-      ) : null}
-
-      {/* Communities ────────────────────────────────────────────────────
-          Discord's server list, as rows: a normal vertical list, one
-          community below another, exactly like Channels. It is never a strip
-          of monogram icons. Each row opens that community; the section's "+"
-          creates a new one. */}
-      {!loading ? (
-        <SidebarSection
-          title={t('community.communities')}
-          count={communities.length}
-          open={!collapsed.communities}
-          onToggle={() => toggle('communities')}
-          onAdd={() => setSheet('community')}
-          addLabel={t('community.createCommunity')}
-          variant="server"
-        >
-          {communities.length ? communities.map((c) => (
-            <ServerRow
-              key={c.id}
-              name={c.name}
-              privateSpace={c.visibility === 'private'}
-              joined={c.isMember}
-              selected={selection.kind === 'community' && selection.id === c.id}
-              onPress={() => setSelection({ kind: 'community', id: c.id })}
-            />
-          )) : <SidebarHint>{t('community.noCommunitiesYet')}</SidebarHint>}
-        </SidebarSection>
-      ) : null}
-
-      {/* Channels ─────────────────────────────────────────────────────── */}
-      {!loading && channels.length > 0 ? (
-        <SidebarSection
-          title={selectedCommunity ? selectedCommunity.name : t('community.channels')}
-          count={channels.length}
-          open={!collapsed.channels}
-          onToggle={() => toggle('channels')}
-          onAdd={() => setSheet('channel')}
-          addLabel={t('community.addShort')}
-          onSearch={selection.kind === 'home' ? () => router.push('/community/search' as never) : undefined}
-          searchLabel={t('community.searchPlaceholder')}
-        >
-          {channels.map((ch) => (
-            <SidebarRow
-              key={ch.id}
-              name={ch.name}
-              glyph={ch.kind === 'dm' ? 'message-circle' : ch.kind === 'group' ? 'users' : ch.visibility === 'private' ? 'lock' : 'hash'}
-              // "2 2 members" came from pre-formatting the count and then
-              // passing it through the {{count}} template: the API's number
-              // is used directly now.
-              caption={ch.kind === 'dm'
-                ? t('community.directMessage')
-                : t(ch.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: ch.memberCount })}
-              badge={ch.isMember ? null : t('community.join')}
-              unread={unreadByChannel[ch.id] ?? 0}
-              onPress={() => void openChannel(ch)}
-            />
-          ))}
-        </SidebarSection>
-      ) : null}
-
-      {/* Direct messages ──────────────────────────────────────────────── */}
-      {!loading && selection.kind === 'home' ? (
-        <SidebarSection
-          title={t('community.directMessages')}
-          count={dms.length}
-          open={!collapsed.dms}
-          onToggle={() => toggle('dms')}
-          onAdd={() => setSheet('dm')}
-          addLabel={t('community.newDirectMessage')}
-        >
-          {dms.length ? dms.map((dm) => (
-            <SidebarRow
-              key={dm.id}
-              name={dm.name}
-              glyph="message-circle"
-              caption={t('community.directMessage')}
-              unread={unreadByChannel[dm.id] ?? 0}
-              onPress={() => void openChannel(dm)}
-            />
-          )) : <SidebarHint>{t('community.noDmsYet')}</SidebarHint>}
-        </SidebarSection>
-      ) : null}
-
-      {/* Groups ───────────────────────────────────────────────────────── */}
-      {!loading && selection.kind === 'home' ? (
-        <SidebarSection
-          title={t('community.groups')}
-          count={groups.length}
-          open={!collapsed.groups}
-          onToggle={() => toggle('groups')}
-          onAdd={() => setSheet('group')}
-          addLabel={t('community.newGroup')}
-        >
-          {groups.length ? groups.map((g) => (
-            <SidebarRow
-              key={g.id}
-              name={g.name}
-              glyph="users"
-              caption={t(g.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: g.memberCount })}
-              unread={unreadByChannel[g.id] ?? 0}
-              onPress={() => void openChannel(g)}
-            />
-          )) : <SidebarHint>{t('community.noGroupsYet')}</SidebarHint>}
-        </SidebarSection>
       ) : null}
 
       {selectedCommunity && !selectedCommunity.isMember ? (
@@ -455,11 +312,14 @@ export default function CommunityScreen() {
       ) : null}
 
       {selectedCommunity && selectedCommunity.isMember ? (
+        // The members block is the one detail view that stays on the page:
+        // its footer carries the community's management entry points (rules,
+        // moderation queue, invite links), which the sidebar does not hold.
         <SidebarSection
           title={t('community.membersTitle')}
           count={roster?.data.length}
-          open={!collapsed.people}
-          onToggle={() => toggle('people')}
+          open
+          onToggle={() => undefined}
           onAdd={roster?.canManage ? () => setInviteOpen(true) : undefined}
           addLabel={t('community.inviteMember')}
         >
@@ -641,106 +501,6 @@ function SidebarSection({ title, count, open, onToggle, onAdd, addLabel, onSearc
       </View>
       {open ? <View>{children}</View> : null}
     </View>
-  );
-}
-
-/** A community in the server list: Discord's server row flattened to a list
- *  line. A rounded monogram at the left (the server's own tile, at row size),
- *  the name, and the state on the right: "Join" when you are not a member,
- *  otherwise a member caption. The open one is tinted and its name is inked. */
-function ServerRow({ name, privateSpace, joined, selected, onPress }: {
-  name: string;
-  privateSpace: boolean;
-  joined: boolean;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <MotionPressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[name, privateSpace ? t('community.private') : t('community.public'), joined ? t('community.joined') : t('community.join')].join(' — ')}
-      accessibilityState={{ selected }}
-      style={[styles.row, selected ? { backgroundColor: theme.surfaceMuted } : null]}
-    >
-      <View style={[styles.serverTile, { backgroundColor: selected ? theme.ink : theme.surfaceMuted }]}>
-        <AppText style={[typeScale.captionStrong, { color: selected ? theme.onInverseSurface : theme.text }]}>
-          {name.slice(0, 1).toUpperCase()}
-        </AppText>
-      </View>
-      <View style={styles.rowCopy}>
-        <AppText
-          numberOfLines={1}
-          style={[typeScale.body, { color: selected ? theme.text : theme.textSecondary }, selected ? { fontFamily: fontFamily.strong } : null]}
-        >
-          {name}
-        </AppText>
-        <Meta numberOfLines={1}>
-          {[privateSpace ? t('community.private') : t('community.public'), joined ? t('community.joined') : null].filter(Boolean).join(' · ')}
-        </Meta>
-      </View>
-      {!joined ? (
-        <View style={[styles.joinPill, { borderColor: theme.border }]}>
-          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{t('community.join')}</AppText>
-        </View>
-      ) : (
-        <Icon name={privateSpace ? 'lock' : 'users'} size={14} color={theme.textSecondary} />
-      )}
-    </MotionPressable>
-  );
-}
-
-/** One navigation row, Discord-shaped: a leading glyph (# / lock / chat /
- *  people), the name (bold when unread), an optional muted caption, a trailing
- *  count, and the unread dot at the far right edge. Flat rows, tinted when
- *  selected; no cards, no rules. */
-function SidebarRow({ name, glyph, caption, badge, unread = 0, selected, onPress }: {
-  name: string;
-  glyph: 'hash' | 'lock' | 'users' | 'message-circle';
-  caption?: string;
-  badge?: string | null;
-  /** Unread message count: an information pill, not an action. */
-  unread?: number;
-  /** The community currently open in this view. */
-  selected?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  const unreadish = unread > 0 || Boolean(badge) || Boolean(selected);
-  return (
-    <MotionPressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[name, caption, badge].filter(Boolean).join(' — ')}
-      accessibilityState={selected === undefined ? undefined : { selected }}
-      style={[
-        styles.row,
-        selected ? { backgroundColor: theme.surfaceMuted } : null,
-      ]}
-    >
-      <Icon name={glyph} size={18} color={unreadish ? theme.text : theme.textSecondary} />
-      <View style={styles.rowCopy}>
-        <AppText
-          numberOfLines={1}
-          style={[
-            typeScale.body,
-            { color: unreadish ? theme.text : theme.textSecondary },
-            unread > 0 ? { fontFamily: fontFamily.strong } : null,
-          ]}
-        >
-          {name}
-        </AppText>
-        {caption ? <Meta tabular numberOfLines={1}>{caption}</Meta> : null}
-      </View>
-      {badge ? <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{badge}</AppText> : null}
-      {unread > 0 ? (
-        <>
-          <AppText tabular style={[typeScale.caption, { color: theme.textSecondary }]}>{unread > 99 ? '99+' : unread}</AppText>
-          <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} />
-        </>
-      ) : null}
-    </MotionPressable>
   );
 }
 
@@ -1209,22 +969,11 @@ const styles = StyleSheet.create({
     minHeight: 40, paddingHorizontal: spacing[2], borderRadius: radius.control,
   },
 
-  // Sections and rows: the conversation list itself.
+  // Sections and rows: the members block is the only list left on the page.
   section: { gap: 0, paddingTop: spacing[3] },
   sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32 },
   sectionToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 32 },
   sectionAdd: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
-    minHeight: 48, paddingVertical: spacing[1], paddingHorizontal: spacing[1],
-    borderRadius: radius.control,
-  },
-  rowCopy: { flex: 1, gap: 0 },
-  // The server's own tile, at row size: a rounded square monogram.
-  serverTile: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
-  joinPill: { paddingHorizontal: spacing[2], minHeight: 26, borderRadius: radius.control, borderWidth: 1, justifyContent: 'center' },
-  // Discord's unread marker: a dot at the far edge of the row, not a pill.
-  unreadDot: { width: 8, height: 8, borderRadius: radius.pill },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 36, paddingHorizontal: spacing[1] },
   memberActions: { gap: 0, paddingTop: spacing[1] },
   adminRow: {

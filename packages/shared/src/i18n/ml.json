@@ -1387,7 +1387,11 @@
     "keySharedTitle": "Key shared",
     "keySharedBody": "Sealed to {{count}} device(s). They can read the channel now.",
     "keyNothingToShare": "Every member device already has the key.",
-    "keyShareFailedTitle": "Could not share the key"
+    "keyShareFailedTitle": "Could not share the key",
+    "sidebar": "സൈഡ്‌ബാർ",
+    "openSidebar": "സൈഡ്‌ബാർ തുറക്കുക",
+    "openSidebarHint": "ചാനലുകൾ, കമ്മ്യൂണിറ്റികൾ, നേരിട്ടുള്ള സന്ദേശങ്ങൾ",
+    "hub": "കമ്മ്യൂണിറ്റി ഹബ്"
   },
   "settings": {
     "communityKarma": "Community karma",
