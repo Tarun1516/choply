@@ -314,7 +314,7 @@ export default function ChatScreen() {
               >
                 {!mine ? (
                   <View style={styles.aiLabel}>
-                    <Icon name="sparkles" size={14} color={theme.textSecondary} />
+                    <Icon name="ask-choply" size={14} color={theme.textSecondary} />
                     <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                   </View>
                 ) : null}
@@ -359,7 +359,7 @@ export default function ChatScreen() {
         <View style={styles.streamWrap}>
           <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.aiLabel}>
-              <Icon name="sparkles" size={14} color={theme.textSecondary} />
+              <Icon name="ask-choply" size={14} color={theme.textSecondary} />
               <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
             </View>
             {streaming ? (
@@ -397,14 +397,14 @@ export default function ChatScreen() {
           ) : null}
           {proposal.personalized ? (
             <View style={styles.tagRow}>
-              <Icon name="sparkles" size={14} color={theme.textSecondary} />
+              <Icon name="ask-choply" size={14} color={theme.textSecondary} />
               <AppText style={[typeScale.caption, styles.proposalTitle, { color: theme.textSecondary }]}>
                 {t('ai.proposal.whySuggested')}
               </AppText>
             </View>
           ) : null}
           {(proposal.reasons ?? []).slice(0, 3).map((reason) => (
-            <AppText key={reason} style={[typeScale.caption, { color: theme.textSecondary }]}>{`· ${reason}`}</AppText>
+            <AppText key={reason} style={[typeScale.caption, { color: theme.textSecondary }]}>{reason}</AppText>
           ))}
           {(proposal.citations ?? []).slice(0, 3).map((c) => <CitationChip key={c.url} citation={c} />)}
           <View style={styles.proposalActions}>

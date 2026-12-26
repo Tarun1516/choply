@@ -32,6 +32,7 @@ import PlatformPicker, { platformLabel } from '@/components/shopping/PlatformPic
 import PaywallSheet from '@/components/PaywallSheet';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import UnitIcon from '@/components/UnitIcon';
 
 /** quantity is a numeric column serialised as a string ("2", "0.5"). */
 function lineTotalMinor(item: CartItemRow): number | null {
@@ -194,7 +195,7 @@ export default function CartDetailScreen() {
         </View>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {new Date(cart.createdAt).toLocaleString()}
-          {cart.provider ? ` · ${cart.provider}` : ''}
+          {cart.provider ? `, ${cart.provider}` : ''}
         </AppText>
 
         {cart.items.length === 0 ? (
@@ -211,7 +212,10 @@ export default function CartDetailScreen() {
                 key={item.id}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
               >
-                <AppText style={{ color: theme.textSecondary, width: 76, fontVariant: ['tabular-nums'] }}>{item.quantity} {item.unit}</AppText>
+                <View style={{ width: 92, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <UnitIcon unit={item.unit} size={14} />
+                  <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'], flexShrink: 1 }}>{item.quantity} {item.unit}</AppText>
+                </View>
                 <View style={{ flex: 1, gap: 4 }}>
                   <AppText style={{ color: item.available ? theme.text : theme.textSecondary, textDecorationLine: item.available ? 'none' : 'line-through' }}>
                     {item.name}

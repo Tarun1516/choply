@@ -1,6 +1,7 @@
 // CalendarPicker: a minimal month-grid date picker. Avoids pulling in a heavy
 // date library — renders the days of a single month and emits ISO yyyy-mm-dd
-// strings. Locale is honored for month names.
+// strings. Locale is honored for month names. It can show one chosen day, a
+// start-to-end range, or any set of days; today is always ringed.
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
@@ -8,9 +9,14 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Icon from '@/components/Icon';
 import AppText from '@/components/AppText';
+import { isoDay, parseDay } from '@/lib/calendarView';
 
 export interface CalendarPickerProps {
   value?: string; // yyyy-mm-dd
+  /** Several chosen days (custom dates, or both ends of a range). */
+  selected?: string[];
+  /** Days between these two are tinted. */
+  range?: { start: string; end: string | null };
   onChange: (iso: string) => void;
   /** Initial visible month, default = today. */
   initialMonth?: string;
@@ -20,7 +26,8 @@ const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+// Monday-first, like the rest of the app's calendars.
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function toIso(y: number, m: number, d: number): string {
   const mm = String(m + 1).padStart(2, '0');
@@ -28,15 +35,17 @@ function toIso(y: number, m: number, d: number): string {
   return `${y}-${mm}-${dd}`;
 }
 
-export default function CalendarPicker({ value, onChange, initialMonth }: CalendarPickerProps) {
+export default function CalendarPicker({ value, selected, range, onChange, initialMonth }: CalendarPickerProps) {
   const theme = useTheme();
   const today = new Date();
-  const init = initialMonth ? new Date(initialMonth) : today;
+  const todayIso = isoDay(today);
+  // parseDay, not new Date(): the latter reads a bare date as UTC midnight.
+  const init = initialMonth ? parseDay(initialMonth) : today;
   const [view, setView] = useState<{ y: number; m: number }>({ y: init.getFullYear(), m: init.getMonth() });
 
   const grid = useMemo(() => {
     const first = new Date(view.y, view.m, 1);
-    const startWeekday = first.getDay();
+    const startWeekday = (first.getDay() + 6) % 7;
     const daysInMonth = new Date(view.y, view.m + 1, 0).getDate();
     const cells: Array<{ day: number | null; iso?: string }> = [];
     for (let i = 0; i < startWeekday; i++) cells.push({ day: null });
@@ -52,6 +61,18 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
     });
   };
 
+  const arrow = (delta: number, icon: 'chevron-left' | 'chevron-right', label: string, double?: boolean) => (
+    <Pressable
+      onPress={() => shift(delta)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ flexDirection: 'row', minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Icon name={icon} size={double ? 14 : 20} color={double ? theme.textSecondary : theme.primary} />
+      {double ? <View style={{ marginLeft: -8 }}><Icon name={icon} size={14} color={theme.textSecondary} /></View> : null}
+    </Pressable>
+  );
+
   return (
     <View
       style={{
@@ -65,26 +86,15 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
       accessibilityRole={'grid' as never}
       accessibilityLabel={`${MONTH_NAMES[view.m]} ${view.y}`}
     >
+      {/* One chevron steps a month; the pair steps a year. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Pressable
-          onPress={() => shift(-1)}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.previous')}
-          hitSlop={8}
-        >
-          <Icon name="chevron-left" size={20} color={theme.primary} />
-        </Pressable>
-        <AppText style={{ color: theme.text, ...typeScale.titleMedium }}>
+        {arrow(-12, 'chevron-left', t('calendar.previousYear'), true)}
+        {arrow(-1, 'chevron-left', t('common.previous'))}
+        <AppText style={{ color: theme.text, textAlign: 'center', flex: 1, ...typeScale.titleMedium }}>
           {MONTH_NAMES[view.m]} {view.y}
         </AppText>
-        <Pressable
-          onPress={() => shift(1)}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.next')}
-          hitSlop={8}
-        >
-          <Icon name="chevron-right" size={20} color={theme.primary} />
-        </Pressable>
+        {arrow(1, 'chevron-right', t('common.next'))}
+        {arrow(12, 'chevron-right', t('calendar.nextYear'), true)}
       </View>
 
       <View style={{ flexDirection: 'row' }}>
@@ -100,7 +110,10 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
           if (cell.day === null) {
             return <View key={i} style={{ width: `${100 / 7}%`, aspectRatio: 1 }} />;
           }
-          const selected = value === cell.iso;
+          const iso = cell.iso!;
+          const chosen = value === iso || (selected?.includes(iso) ?? false);
+          const inRange = Boolean(range?.end && iso >= range.start && iso <= range.end);
+          const isToday = iso === todayIso;
           return (
             <Pressable
               key={i}
@@ -110,10 +123,11 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
                 aspectRatio: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
+                backgroundColor: inRange ? theme.primarySoft : 'transparent',
               }}
               accessibilityRole={'gridcell' as never}
-              accessibilityLabel={cell.iso}
-              accessibilityState={{ selected }}
+              accessibilityLabel={isToday ? `${iso}, ${t('calendar.today')}` : iso}
+              accessibilityState={{ selected: chosen || inRange }}
             >
               <View
                 style={{
@@ -122,12 +136,14 @@ export default function CalendarPicker({ value, onChange, initialMonth }: Calend
                   borderRadius: 16,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: selected ? theme.primary : 'transparent',
+                  backgroundColor: chosen ? theme.primary : 'transparent',
+                  borderWidth: isToday ? 2 : 0,
+                  borderColor: theme.ink,
                 }}
               >
                 <AppText
                   style={{
-                    color: selected ? theme.onPrimary : theme.text,
+                    color: chosen ? theme.onPrimary : theme.text,
                     ...typeScale.body,
                   }}
                 >

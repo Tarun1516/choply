@@ -97,7 +97,7 @@ export default function AgentHistoryScreen() {
             <MotionPressable
               onPress={() => router.push(`/agents/run/${item.id}`)}
               accessibilityRole="button"
-              accessibilityLabel={`${item.type} · ${item.status}`}
+              accessibilityLabel={`${item.type}, ${item.status}`}
               style={styles.row}
             >
               <View style={styles.rowCopy}>

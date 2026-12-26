@@ -32,19 +32,19 @@
 //
 // Screens import semantic values through useTheme(); never raw hex.
 
-// ── The warm neutral ramp ─────────────────────────────────────────────────
+// ── The neutral ramp ─────────────────────────────────────────────────
 // Named by step, not by object, so a screen can reason about contrast: `n0` is
-// paper, `n1000` is ink. The hue is a constant ~12° with very low chroma: the
-// same greys you would draw by hand with a warm grey pencil.
+// paper, `n1000` is ink. The surface steps (n25–n300) are plain neutral so the
+// page never reads as cream; the text steps keep a little warmth.
 export const ramp = {
   n0: '#FFFFFF',
-  n25: '#FDFAF9',
-  n50: '#FBF5F3',
-  n100: '#F7EDE9',
-  n150: '#F2E4DF',
-  n200: '#E9D8D2',
-  n250: '#DFCBC4',
-  n300: '#D3BCB4',
+  n25: '#FCFCFC',
+  n50: '#F9F9F9',
+  n100: '#F5F5F5',
+  n150: '#EDEDED',
+  n200: '#E2E2E2',
+  n250: '#D6D6D6',
+  n300: '#C9C9C9',
   n400: '#B09C96',
   n500: '#8C7B76',
   n600: '#6B5D59',
@@ -76,6 +76,18 @@ export const hue = {
   ochreSoft: '#FBF0DC',
   ochreLight: '#F0B45A',
   ochreOnDark: '#F5C679',
+  // Vote green. Only the up arrow uses it: an upvote is green and a downvote
+  // red, which the teal "success" family cannot say.
+  // Yellow says one thing: "missing from pantry". It is something to buy, not
+  // an error, so it is never red. The light-theme text step is a deep gold:
+  // pure yellow is unreadable on paper.
+  yellow: '#E0AC00',
+  yellowText: '#7D5C00',
+  yellowSoft: '#FFF3B8',
+  yellowOnDark: '#FFD43B',
+  green: '#1B7A38',
+  greenSoft: '#E3F3E7',
+  greenOnDark: '#6FD18F',
 } as const;
 
 /** The SVG's own values, kept verbatim so the chrome is traceable to it. */
@@ -97,7 +109,7 @@ export const svg = {
   frameHeight: 874,
 } as const;
 
-/** Light theme — warm paper, ember action. */
+/** Light theme — neutral paper, ember action. */
 export const light = {
   bg: ramp.n100,
   surface: ramp.n0,
@@ -145,6 +157,11 @@ export const light = {
   warning: hue.ochreFill,
   warningSoft: hue.ochreSoft,
   warningText: hue.ochre,
+  missing: hue.yellow,
+  missingSoft: hue.yellowSoft,
+  missingText: hue.yellowText,
+  voteUp: hue.green,
+  voteUpSoft: hue.greenSoft,
   error: hue.ember,
   errorSoft: hue.emberSoft,
   info: hue.teal,
@@ -210,6 +227,11 @@ export const dark = {
   warning: hue.ochreLight,
   warningSoft: 'rgba(240, 180, 90, 0.16)',
   warningText: hue.ochreOnDark,
+  missing: hue.yellowOnDark,
+  missingSoft: 'rgba(255, 212, 59, 0.16)',
+  missingText: hue.yellowOnDark,
+  voteUp: hue.greenOnDark,
+  voteUpSoft: 'rgba(111, 209, 143, 0.16)',
   error: hue.emberLight,
   errorSoft: 'rgba(242, 89, 79, 0.16)',
   info: hue.sage,
@@ -259,5 +281,6 @@ export const allowedHueFamilies = {
   teal: ['#2C687B', '#235260', '#E4EFF1'],
   sage: ['#8CC7C4', '#E4F2F1', '#1F5A66', '#A9D9D6'],
   ochre: ['#8A5200', '#B4721A', '#FBF0DC', '#F0B45A', '#F5C679'],
+  yellow: ['#E0AC00', '#7D5C00', '#FFF3B8', '#FFD43B'],
   darkStage: ['#0B1418', '#132229', '#1A2E36', '#24404A', '#F6F1EF', '#9DB0B6', '#062A2E'],
 } as const;

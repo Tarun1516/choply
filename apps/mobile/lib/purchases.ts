@@ -13,7 +13,7 @@
 type PurchasesPackage = {
   identifier: string;
   packageType: string;
-  product: { identifier: string; priceString: string };
+  product: { identifier: string; priceString: string; introPrice?: { price: number } | null };
 };
 type PurchasesOffering = {
   identifier: string;
@@ -89,6 +89,20 @@ export async function identifyPurchaser(appUserId: string): Promise<void> {
   await purchases?.logIn(appUserId).catch(() => undefined);
 }
 
+/** What the store can actually sell, so the app never advertises a trial or
+ *  an offer that the store products do not carry. Package identifiers are
+ *  `<plan>_<term>`, plus `pro_yearly_offer` for the closing offer. */
+export async function storeOffers(): Promise<{ trialPlans: string[]; packageIds: string[] }> {
+  const current = purchases ? (await purchases.getOfferings().catch(() => null))?.current : null;
+  const packages = current?.availablePackages ?? [];
+  return {
+    packageIds: packages.map((p) => p.identifier),
+    trialPlans: packages
+      .filter((p) => p.identifier.endsWith('_yearly') && p.product.introPrice?.price === 0)
+      .map((p) => p.identifier.replace(/_yearly$/, '')),
+  };
+}
+
 /**
  * Map a Choply plan id → RevenueCat offering package and purchase it. Returns
  * { ok:false, unavailable:true } when the SDK/store is absent so the caller can
@@ -96,18 +110,18 @@ export async function identifyPurchaser(appUserId: string): Promise<void> {
  */
 export async function purchasePlan(
   planId: 'pro' | 'ai_pro_plus' | 'team',
-  term: 'monthly' | 'yearly',
+  term: 'weekly' | 'monthly' | 'yearly' | 'lifetime' | 'yearly_offer',
 ): Promise<{ ok: boolean; unavailable?: boolean; cancelled?: boolean; error?: string }> {
   if (!purchases) return { ok: false, unavailable: true };
   try {
     const { current } = await purchases.getOfferings();
     if (!current) return { ok: false, unavailable: true };
-    // Offering/package identifiers follow the PRD §8 naming; the dashboard is
-    // the source of truth. We try the plan id, then the type, then first match.
-    const wanted =
-      current.availablePackages.find((p) => p.identifier === `${planId}_${term}`) ??
-      current.availablePackages.find((p) => p.identifier.startsWith(planId)) ??
-      (term === 'yearly' ? current.annual : current.monthly);
+    // Exact identifiers only: a near match would charge for a different plan
+    // than the one tapped. Pro also accepts the offering's default slots.
+    const fallback = planId === 'pro'
+      ? (term === 'monthly' ? current.monthly : term === 'yearly' ? current.annual : undefined)
+      : undefined;
+    const wanted = current.availablePackages.find((p) => p.identifier === `${planId}_${term}`) ?? fallback;
     if (!wanted) return { ok: false, unavailable: true };
     const res = await purchases.purchasePackage({ package: wanted });
     // status 'success' (StoreKit2) or 'pending' — server webhook finalizes.

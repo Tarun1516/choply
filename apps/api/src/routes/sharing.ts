@@ -10,6 +10,7 @@ import * as s from '@choply/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
+import { mintInviteToken, rebuildInviteToken } from '../lib/inviteTokens';
 import { trackEvent } from '../lib/metrics';
 import {
   PLANS, createShareLinkSchema, cookTogetherSchema, joinCookTogetherSchema, coEditProposalSchema, resolveCoEditSchema, LIMITS, cookMessageSchema, ANALYTICS_EVENTS,
@@ -26,6 +27,15 @@ const LINK_STATE = (l: { revokedAt: Date | null; expiresAt: Date | null }): 'act
 /** Legacy bytea values contain the ASCII base64 wire text on the write path. */
 const wireText = (value: unknown): string | null =>
   typeof value === 'string' ? value : value instanceof Uint8Array ? new TextDecoder().decode(value) : null;
+
+/** `token_hash` is bytea: written as the hex text, read back as bytes or `\x…`. */
+const storedHash = (value: unknown): string | null => {
+  const text = wireText(value);
+  if (!text?.startsWith('\\x')) return text;
+  return Buffer.from(text.slice(2), 'hex').toString('utf8');
+};
+/** The web viewer below: it opens in any browser, with or without the app. */
+const recipeLinkUrl = (requestUrl: string, token: string) => `${new URL(requestUrl).origin}/v1/public/r/${token}/view`;
 
 /** POST /recipes/:id/share-links */
 sharingRoutes.post('/recipes/:id/share-links', validate(createShareLinkSchema), async (c) => {
@@ -74,11 +84,15 @@ sharingRoutes.post('/recipes/:id/share-links', validate(createShareLinkSchema), 
     }
   }
 
-  const token = randomBytes(LIMITS.shareLinkTokenBytes).toString('base64url');
+  // Derived from the row id and a server secret (lib/inviteTokens.ts), so the
+  // owner can copy the link again later; only its hash is stored.
+  const linkId = crypto.randomUUID();
+  const token = await mintInviteToken(c.env, 'recipe', linkId, LIMITS.shareLinkTokenBytes);
 
   const [link] = await db
     .insert(s.shareLinks)
     .values({
+      id: linkId,
       recipeId: recipe.id,
       tokenHash: hashToken(token),
       permission: body.permission,
@@ -97,7 +111,7 @@ sharingRoutes.post('/recipes/:id/share-links', validate(createShareLinkSchema), 
   return c.json(
     {
       token,
-      url: `${c.env.APP_BASE_URL ?? 'http://localhost:8081'}/r/${token}`,
+      url: recipeLinkUrl(c.req.url, token),
       linkId: link!.id,
       permission: body.permission,
       expiresAt: body.expiresAt ?? null,
@@ -453,19 +467,25 @@ sharingRoutes.get('/recipes/:id/share-links', async (c) => {
     orderBy: (l, { desc }) => [desc(l.createdAt)],
     limit: 50,
   });
-  return c.json({
-    data: links.map((l) => ({
+  const data = await Promise.all(links.map(async (l) => {
+    const state = LINK_STATE(l);
+    // Raw tokens are never persisted. An active link's token is rebuilt from
+    // the server secret; a link made before that has no url to give.
+    const token = state === 'active'
+      ? await rebuildInviteToken(c.env, 'recipe', l.id, storedHash(l.tokenHash), LIMITS.shareLinkTokenBytes)
+      : null;
+    return {
       id: l.id,
       permission: l.permission,
-      state: LINK_STATE(l),
+      state,
       expiresAt: l.expiresAt,
       revokedAt: l.revokedAt,
       viewCount: l.viewCount,
       createdAt: l.createdAt,
-      // Raw tokens are never persisted — only hash; re-share = create new link.
-      url: null as string | null,
-    })),
-  });
+      url: token ? recipeLinkUrl(c.req.url, token) : null,
+    };
+  }));
+  return c.json({ data });
 });
 
 /** GET /share-links/:token — owner's management view. */

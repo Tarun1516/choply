@@ -8,7 +8,7 @@
 // preceded by `drop policy if exists`, so policy definitions can be updated on
 // every deploy, and it exits non-zero if any RLS-enabled table is left without
 // a policy.
-import { readFile } from 'node:fs/promises';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -17,9 +17,28 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../..');
 const FILES = ['personal.sql', 'workspaces.sql', 'public.sql', 'service.sql', 'moderation.sql'];
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
+// Load the repo-root .env the same way drizzle.config.ts does, so
+// `pnpm db:rls` works against Neon (or the local stack) without exporting
+// variables by hand. Shell-exported values still win.
+const ENV_PATH = resolve(ROOT, '.env');
+if (existsSync(ENV_PATH)) {
+  for (const line of readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!m) continue;
+    let value = m[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    } else {
+      value = value.replace(/\s+#.*$/, '').trim();
+    }
+    if (process.env[m[1]] === undefined) process.env[m[1]] = value;
+  }
+}
+
+// RLS DDL needs the owner role when the app role split has been applied.
+const databaseUrl = (process.env.DATABASE_URL_OWNER ?? process.env.DATABASE_URL ?? '').trim();
 if (!databaseUrl) {
-  console.error('[rls] DATABASE_URL is required');
+  console.error('[rls] DATABASE_URL (or DATABASE_URL_OWNER) is required');
   process.exit(1);
 }
 
@@ -43,7 +62,7 @@ function makeIdempotent(sql) {
 
 try {
   for (const file of FILES) {
-    const sql = makeIdempotent(await readFile(resolve(ROOT, 'packages/db/rls', file), 'utf8'));
+    const sql = makeIdempotent(readFileSync(resolve(ROOT, 'packages/db/rls', file), 'utf8'));
     await pool.query('begin');
     try {
       await pool.query(sql);
@@ -73,7 +92,7 @@ try {
   // access path). Partitions inherit the parent's policy shape; an empty
   // default partition has no rows and no policy by design.
   const DENY_ALL = new Set([
-    'cert_pins', 'eval_history', 'ondc_bap_configs', 'reports',
+    'billing_events', 'cert_pins', 'eval_history', 'ondc_bap_configs', 'reports',
     'saml_configurations', 'subscription_invoices',
   ]);
   const unprotected = rows.filter((r) => r.policies === 0 && !r.partition && !DENY_ALL.has(r.table));

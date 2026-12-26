@@ -45,9 +45,14 @@ Four rules keep that from becoming a rainbow:
 3. **Purple is reserved for AI.** The assistant, agents and memory surfaces are
    the only places `#5B3FD4` appears as a mark; an ordinary button in purple
    would read as an AI action.
-4. **Paper stays warm and neutral.** The neutral ramp is the warm cream stock
-   (`#FAF6F5` paper, `#FFFFFF` plates, `#E6DCDD` hairline, `#231F20` ink) — the
-   greens and purples are accents on it, never the page itself.
+4. **Paper is neutral.** The surface ramp is plain grey (`#F5F5F5` page,
+   `#FFFFFF` plates, `#E2E2E2` hairline). A cream or pink page is off the table.
+
+## Not this (template tells)
+
+No fade-in on scroll or mount, no glow behind a heading, no small label above a
+heading, no coloured bar down a box, no arrow on a button, commas rather than
+middle dots between facts, sparkles only as the assistant's own mark.
 
 ## Illustrations
 
@@ -67,7 +72,7 @@ favicon and Play Store masters are all generated from it; `assets/logo-mark.png`
 is the mark alone, for the in-app lockup that already prints the wordmark in
 type.
 
-## The warm neutral ramp
+## The neutral ramp
 
 `ramp.n0` is paper, `ramp.n1000` is ink, and the steps are monotonic in value.
 Anything text-bearing must clear 4.5:1 against the surface it sits on — the
@@ -92,8 +97,7 @@ Measured anchors (light · dark):
 
 Three, and only three.
 
-1. **Paper** — the page, carrying a fixed wash that never scrolls. The wash
-   stays *below* the plates: one that reached white would erase every edge.
+1. **Paper** — the page, one flat neutral below the plates.
 2. **Plate** — a white card, 1px hairline, one step of the elevation ramp.
 3. **Glass** — `BlurView` + `glassFill`, for **floating chrome only** (the dock,
    the top bar, sheets). Never a content surface: text over a blur has

@@ -341,6 +341,15 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 | Extra workspace | ₹2,499/mo | Team |
 | Priority voice pack / premium TTS | ₹79/mo | AI Pro+ optional |
 
+**Other ways to pay (added 2026-12-24)**
+
+| Option | Price | Notes |
+|---|---|---|
+| Weekly | Pro ₹129, AI Pro+ ₹329 | No trial |
+| Lifetime | Pro ₹7,999, once | Pro only: AI tiers carry a running cost per month |
+| Free trial | 7 days | Yearly Pro and AI Pro+, first-time subscribers only |
+| Closing offer | Pro yearly ₹2,099 for the first year, then ₹2,999 | Shown once, when a first-time visitor closes the upgrade screen |
+
 **Billing rails:** iOS/Android store IAP via RevenueCat; Razorpay (UPI/cards) for web-direct and Team/Enterprise invoicing (GST invoices, PO on Enterprise). Yearly = ~2.4–4 months free effective discount. All "Unlimited*" values are fair-use with soft caps to protect AI COGS (abuse throttles, never silent cutoffs).
 
 ---

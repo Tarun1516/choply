@@ -1,10 +1,8 @@
-// Share-intent landing (FR-1.1): preview → POST /imports → toast; offline
-// queue when signed out (replayed on next login by flushOfflineShares).
-// Media path: one shared image → preview → data-URL upload → import queued.
-// POST /imports is JSON-only, so images ride as {kind:'text', text:'data:image/…;base64,…'}
-// — the workers image branch (isImagePayload → Gemini vision OCR) picks
-// data-URLs up regardless of kind. Video attachments degrade to "share the
-// link instead": the worker video path handles URLs, not uploaded blobs.
+// Share-intent landing (FR-1.1): preview → "Add recipe" → import queued, with
+// an offline queue when signed out (replayed on next login).
+//  - a link  → the worker downloads and watches the post's video
+//  - a video → uploaded to POST /imports/video and watched
+//  - an image → data-URL import (vision OCR)
 import { useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,7 +10,8 @@ import { api } from '@/lib/client';
 import { newIdempotencyKey } from '@/lib/idempotency';
 import { useSession } from '@/lib/session';
 import { enqueueOfflineShare } from '@/lib/powersync';
-import { isImageMime, isVideoMime } from '@/lib/shareIntent';
+import { isImageMime, isVideoMime, sharedUrl } from '@/lib/shareIntent';
+import { importSharedVideo } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { translateLiteral } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -38,9 +37,8 @@ const firstParam = (v: string | string[] | undefined): string => (typeof v === '
 
 /** Read a local (file:// or content://) URI as a data-URL for the import API. */
 async function uriToDataUrl(uri: string, mime: string): Promise<string> {
-  const FS = await import('expo-file-system').catch(() => null);
-  if (!FS?.readAsStringAsync) throw new Error('file-system unavailable');
-  const b64 = await FS.readAsStringAsync(uri, { encoding: 'base64' });
+  const { File } = await import('expo-file-system');
+  const b64 = await new File(uri).base64();
   const clean = b64.replace(/\s+/g, '');
   if (!clean) throw new Error('empty file');
   const type = /^image\//i.test(mime) ? mime : 'image/jpeg';
@@ -69,10 +67,6 @@ export default function ShareIntentScreen() {
   // Incoming OS share with an image attachment: convert once for the upload.
   useEffect(() => {
     if (!sharedMediaUri) return;
-    if (isVideoMime(sharedMediaType)) {
-      setMediaError('Video files can\'t be uploaded directly — share the post\'s link instead.');
-      return;
-    }
     if (!isImageMime(sharedMediaType)) return;
     setMediaLoading(true);
     uriToDataUrl(sharedMediaUri, sharedMediaType)
@@ -81,8 +75,39 @@ export default function ShareIntentScreen() {
       .finally(() => setMediaLoading(false));
   }, [sharedMediaUri, sharedMediaType]);
 
+  // A video file with a link alongside: the link wins, it carries the caption.
+  const videoUri = isVideoMime(sharedMediaType) && !payload ? sharedMediaUri : '';
+
+  const failed = (e: unknown) => {
+    if ((e as { isEntitlement?: boolean }).isEntitlement) {
+      Alert.alert(translateLiteral('Import limit reached'), translateLiteral('Upgrade your plan for more imports — see Settings → Billing.'));
+      router.replace('/settings/billing');
+    } else {
+      Alert.alert(translateLiteral("Couldn't save"), e instanceof Error ? e.message : translateLiteral('Unknown error'));
+    }
+  };
+
   const submit = async () => {
     const idempotencyKey = newIdempotencyKey();
+    if (videoUri) {
+      // Too big for the offline queue, so it needs a signed-in cook now.
+      if (!user) {
+        router.replace('/(auth)/login');
+        return;
+      }
+      setBusy(true);
+      try {
+        track(ANALYTICS_EVENTS.shareReceived, { platform: 'video', logged_in: true });
+        await importSharedVideo(videoUri, sharedMediaType, idempotencyKey);
+        Alert.alert(translateLiteral('Import queued'), translateLiteral('Check Imports for the extracted recipe.'));
+        router.replace('/imports');
+      } catch (e) {
+        failed(e);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     // Media path first: a shared/picked image becomes a data-URL import.
     if (imageDataUrl) {
       if (!user) {
@@ -102,41 +127,33 @@ export default function ShareIntentScreen() {
         Alert.alert(res.duplicate ? translateLiteral('Already in your library') : translateLiteral('Import queued'), translateLiteral('Check Imports for the extracted recipe.'));
         router.replace('/imports');
       } catch (e) {
-        if ((e as { isEntitlement?: boolean }).isEntitlement) {
-          Alert.alert(translateLiteral('Import limit reached'), translateLiteral('Upgrade your plan for more imports — see Settings → Billing.'));
-          router.replace('/settings/billing');
-        } else {
-          Alert.alert(translateLiteral("Couldn't save"), e instanceof Error ? e.message : translateLiteral('Unknown error'));
-        }
+        failed(e);
       } finally {
         setBusy(false);
       }
       return;
     }
     if (!preview.trim()) return;
-    const kind = preview.trim().startsWith('http') ? 'url' as const : 'text' as const;
-    track(ANALYTICS_EVENTS.shareReceived, { platform: platformOf(preview), logged_in: Boolean(user) });
+    const link = sharedUrl(preview);
+    const content = link ?? preview.trim();
+    const kind = link ? 'url' as const : 'text' as const;
+    track(ANALYTICS_EVENTS.shareReceived, { platform: platformOf(content), logged_in: Boolean(user) });
     if (!user) {
-      await enqueueOfflineShare(kind, preview.trim());
+      await enqueueOfflineShare(kind, content);
       Alert.alert(translateLiteral('Saved offline'), translateLiteral("We'll import this when you sign in and reconnect."));
       router.replace('/(auth)/login');
       return;
     }
     setBusy(true);
     try {
-      const body = kind === 'url' ? { kind, url: preview.trim() } : { kind, text: preview.trim() };
+      const body = kind === 'url' ? { kind, url: content } : { kind, text: content };
       const res = await api.post<{ status: string; duplicate?: boolean }>('/imports', body, idempotencyKey);
       // docs/12 "Ingestion health" measures share→processed p95 from this event.
-      track(ANALYTICS_EVENTS.importCompleted, { platform: platformOf(preview), status: res.status });
+      track(ANALYTICS_EVENTS.importCompleted, { platform: platformOf(content), status: res.status });
       Alert.alert(res.duplicate ? translateLiteral('Already in your library') : translateLiteral('Import queued'), translateLiteral('Check Imports for the extracted recipe.'));
       router.replace('/imports');
     } catch (e) {
-      if ((e as { isEntitlement?: boolean }).isEntitlement) {
-        Alert.alert(translateLiteral('Import limit reached'), translateLiteral('Upgrade your plan for more imports — see Settings → Billing.'));
-        router.replace('/settings/billing');
-      } else {
-        Alert.alert(translateLiteral("Couldn't save"), e instanceof Error ? e.message : translateLiteral('Unknown error'));
-      }
+      failed(e);
     } finally {
       setBusy(false);
     }
@@ -157,7 +174,9 @@ export default function ShareIntentScreen() {
       {mediaError ? <StatusPill icon="info" label={mediaError} tone="warn" /> : null}
       {mediaLoading ? <StatusPill icon="loader-2" label="Reading shared image…" tone="neutral" /> : null}
 
-      {imageDataUrl ? (
+      {videoUri ? (
+        <StatusPill icon="info" label="Video ready. We'll watch it and write down the recipe." tone="neutral" />
+      ) : imageDataUrl ? (
         <Image
           source={{ uri: imageDataUrl }}
           style={{ width: '100%', height: 200, borderRadius: radius.card, borderWidth: 1, borderColor: theme.border }}
@@ -184,10 +203,10 @@ export default function ShareIntentScreen() {
       )}
 
       <Button
-        label={busy ? 'Saving…' : imageDataUrl ? 'Import screenshot' : 'Import recipe'}
+        label={busy ? 'Saving…' : 'Add recipe'}
         variant="action"
         loading={busy}
-        disabled={!imageDataUrl && !preview.trim()}
+        disabled={!videoUri && !imageDataUrl && !preview.trim()}
         onPress={() => { void submit(); }}
       />
       <Button label="Cancel" variant="quiet" onPress={() => router.back()} />

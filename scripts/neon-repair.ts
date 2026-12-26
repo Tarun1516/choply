@@ -89,7 +89,7 @@ const MIGRATIONS_DIR = resolve(ROOT, 'packages/db/drizzle');
 const JOURNAL_PATH = resolve(MIGRATIONS_DIR, 'meta/_journal.json');
 const RLS_DIR = resolve(ROOT, 'packages/db/rls');
 /** Same order as packages/db/scripts/apply-rls.mjs — files depend on it. */
-const RLS_FILES = ['personal.sql', 'workspaces.sql', 'public.sql', 'service.sql'];
+const RLS_FILES = ['personal.sql', 'workspaces.sql', 'public.sql', 'service.sql', 'moderation.sql'];
 const BACKUP_DIR = resolve(HERE, 'backup');
 
 /**

@@ -20,6 +20,7 @@ import Input from '@/components/Input';
 import QuantityStepper from '@/components/QuantityStepper';
 import { Screen, SectionHeader, Meta } from '@/components/ui';
 import { LoadError, LoadingLine } from '@/components/LoadError';
+import UnitIcon from '@/components/UnitIcon';
 import { fetchRecipe, scaleRecipe, type RecipeDetail } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -147,6 +148,7 @@ export default function RecipeScaleScreen() {
             <View key={`${line.name}-${i}`} style={[styles.row, { borderColor: theme.border }]}>
               <AppText variant="body" style={{ flex: 1 }}>{line.name}</AppText>
               <View style={styles.qtyChip}>
+                <UnitIcon unit={line.unit} size={14} />
                 <AppText variant="caption" tabular>
                   {[formatQty(line.quantity), line.unit ?? ''].filter(Boolean).join(' ') || '—'}
                 </AppText>
@@ -178,6 +180,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   qtyChip: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing[1],
     paddingHorizontal: spacing[2],
     paddingVertical: spacing[1],
     borderRadius: radius.control,
@@ -185,7 +188,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: '#E7E0D8',
     minWidth: 72,
-    alignItems: 'flex-end',
   },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
 });

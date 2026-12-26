@@ -39,9 +39,32 @@ export function isImageMime(mime: string): boolean {
   return /^image\/(jpeg|png|webp|heic|heif|gif)/i.test(mime.trim());
 }
 
-/** Video shares have no mobile upload endpoint — the UI degrades to a hint. */
+/** A shared video file is uploaded and watched (POST /imports/video). */
 export function isVideoMime(mime: string): boolean {
   return /^video\//i.test(mime.trim());
+}
+
+const SOCIAL_HOSTS = /(^|\.)(instagram\.com|x\.com|twitter\.com|youtube\.com|youtu\.be|tiktok\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|reddit\.com|pinterest\.[a-z.]+|pin\.it)$/i;
+
+/**
+ * The link to import from what was shared or pasted, or null when it is plain
+ * recipe text. Social apps often share "caption + link", and the link is the
+ * part that leads to the video. A long pasted recipe that merely cites an
+ * ordinary web page stays text.
+ */
+export function sharedUrl(input: string): string | null {
+  const text = input.trim();
+  const found = text.match(/https?:\/\/[^\s<>"']+/gi);
+  if (!found) return null;
+  // Sentence punctuation after a link is not part of it.
+  const links = found.map((link) => link.replace(/[.,;:!?)\]]+$/, ''));
+  const social = links.find((link) => {
+    const host = link.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0] ?? '';
+    return SOCIAL_HOSTS.test(host);
+  });
+  if (social) return social;
+  const [first] = links;
+  return first && text.replace(found[0]!, '').trim().length < 200 ? first : null;
 }
 
 /** Map the native ShareIntent shape to our share-intent screen params.
@@ -58,7 +81,8 @@ export function toScreenParams(intent: ShareIntent | null): string {
   const params = new URLSearchParams();
   const raw = intent.webUrl ?? intent.text ?? '';
   if (raw) {
-    if (/^https?:\/\//i.test(raw.trim())) params.set('url', raw.trim());
+    const link = sharedUrl(raw);
+    if (link) params.set('url', link);
     else params.set('text', raw);
   }
   const file = firstSharedFile(intent);

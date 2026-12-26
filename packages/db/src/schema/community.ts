@@ -25,6 +25,19 @@ export const channels = pgTable('channels', {
   directKey: text('direct_key'),
   /** True once the channel has subscription plans: access needs a subscription. */
   paid: boolean('paid').notNull().default(false),
+  /** Role settings (0050): may plain members add people and/or remove people?
+   *  Removal by a member always goes through an owner/admin request flow.
+   *  Moderators/admins can always add and remove; the owner can always do both. */
+  membersCanAdd: boolean('members_can_add').notNull().default(false),
+  membersCanRemove: boolean('members_can_remove').notNull().default(false),
+  /** Read-only for members: only the owner and admins may post. */
+  readOnlyMembers: boolean('read_only_members').notNull().default(false),
+  /** "Anyone can message" (0051): when false only the owner and admins may
+   *  post. Positive form of readOnlyMembers and takes precedence when set. */
+  membersCanPost: boolean('members_can_post').notNull().default(true),
+  /** Public channels only (0055): people who join by themselves, or by a
+   *  member's link, wait for the owner or an admin to accept them. */
+  joinApproval: boolean('join_approval').notNull().default(false),
 });
 
 // ── communities · Discord/Slack-style servers that group channels ──
@@ -36,6 +49,66 @@ export const communities = pgTable('communities', {
   description: text('description'),
   iconUrl: text('icon_url'),
   visibility: varchar('visibility', { length: 10 }).notNull().default('public'),
+  /** Role settings (0050), mirrored from the creation sheet and editable by
+   *  the owner/admin afterwards. See channels.membersCanAdd / membersCanRemove. */
+  membersCanAdd: boolean('members_can_add').notNull().default(false),
+  membersCanRemove: boolean('members_can_remove').notNull().default(false),
+  readOnlyMembers: boolean('read_only_members').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ── channel_invites · unique, revocable share links for one channel ──────
+// Same hashed-token design as community_invites: the token is shown once and
+// only its hash is stored, so a database leak cannot hand out working links.
+// Channel invites are deliberately a SEPARATE table from community_invites:
+// an invite row carries the channel it belongs to, so a token for channel A
+// can never resolve to channel B (no IDOR across communities/channels).
+export const channelInvites = pgTable('channel_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channelId: uuid('channel_id').notNull().references(() => channels.id),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdBy: uuid('created_by').notNull().references(() => profiles.id),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  maxUses: integer('max_uses'),
+  uses: integer('uses').notNull().default(0),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// ── dm_requests · a first DM that is waiting for the recipient's consent ──
+// When the recipient's dm_policy is 'request', the sender's first message is
+// held here (ciphertext included) instead of being written to the feed. The
+// recipient accepts (the message is delivered and the conversation opens) or
+// declines (the row is closed; the sender is not told and cannot re-ask
+// repeatedly — decline also blocks that pair until explicitly unblocked).
+export const dmRequests = pgTable('dm_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channelId: uuid('channel_id').notNull().references(() => channels.id),
+  senderId: uuid('sender_id').notNull().references(() => profiles.id),
+  recipientId: uuid('recipient_id').notNull().references(() => profiles.id),
+  status: varchar('status', { length: 10 }).notNull().default('pending'), // pending|accepted|declined|blocked
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+});
+
+// ── member_removal_requests · two-level approval to remove a member ──────
+// Created by the owner (auto-approved) or by a member/admin when the channel's
+// settings allow removal requests. A request from an admin or member must be
+// approved at level 1 (the owner) and level 2 (the first admin, i.e. the
+// earliest-promoted moderator other than the owner) before the member is
+// removed. The row survives approval so the action stays auditable.
+export const memberRemovalRequests = pgTable('member_removal_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  channelId: uuid('channel_id').notNull().references(() => channels.id),
+  targetId: uuid('target_id').notNull().references(() => profiles.id),
+  requestedBy: uuid('requested_by').notNull().references(() => profiles.id),
+  reason: text('reason'),
+  status: varchar('status', { length: 10 }).notNull().default('pending'), // pending|approved|rejected|withdrawn
+  /** Null until approved; set to the approving cook's id. */
+  level1By: uuid('level1_by').references(() => profiles.id),
+  level1At: timestamp('level1_at', { withTimezone: true }),
+  level2By: uuid('level2_by').references(() => profiles.id),
+  level2At: timestamp('level2_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -216,6 +289,13 @@ export const savedPosts = pgTable('saved_posts', {
   userId: uuid('user_id').notNull().references(() => profiles.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [{ pk: { columns: [t.postId, t.userId] } }]);
+
+/** "Delete for me" (0052): the message is hidden from this cook only. */
+export const postHides = pgTable('post_hides', {
+  postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [{ pk: { columns: [t.userId, t.postId] } }]);
 
 export const channelMutes = pgTable('channel_mutes', {
   channelId: uuid('channel_id').notNull().references(() => channels.id),

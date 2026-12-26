@@ -267,6 +267,7 @@ async function main(): Promise<void> {
       `grant execute on function public.provision_verified_clerk_profile(text, text) to ${APP_ROLE}`,
       `grant execute on function public.resolve_billing_principal(text) to ${APP_ROLE}`,
       `grant execute on function public.submit_report(text, uuid, text, text) to ${APP_ROLE}`,
+      `grant execute on function public.delete_my_account() to ${APP_ROLE}`,
     ];
     for (const g of grants) {
       try {

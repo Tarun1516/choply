@@ -53,6 +53,11 @@ const AGENT_META: Record<string, { nameKey: I18nKey; descKey: I18nKey; prompts: 
     descKey: 'agents.eventPlanningDesc',
     prompts: ['Plan a 12-person Diwali dinner', 'Scale my biryani for 20 guests'],
   },
+  meal_plan_optimizer: {
+    nameKey: 'agents.mealPlanOptimizer',
+    descKey: 'agents.mealPlanOptimizerDesc',
+    prompts: ['Plan a week of dinners under ₹1500', 'Use up what is expiring first'],
+  },
   kitchen_management: {
     nameKey: 'agents.kitchenManagement',
     descKey: 'agents.kitchenManagementDesc',

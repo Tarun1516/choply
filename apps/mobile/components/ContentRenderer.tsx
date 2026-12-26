@@ -57,11 +57,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
             return (
               <View
                 key={i}
-                style={{
-                  paddingLeft: 12,
-                  borderLeftWidth: 3,
-                  borderLeftColor: theme.primary,
-                }}
+                style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surfaceMuted }}
               >
                 <AppText style={{ color: theme.textSecondary, ...typeScale.body,fontStyle: 'italic' }}>{b.text}</AppText>
               </View>

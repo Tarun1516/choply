@@ -1,5 +1,6 @@
 // Recipe library (FR-1.7): search, tag/diet/collection filters, four-way sort,
-// folder management, and multi-select bulk actions (delete / add-to-collection).
+// folders listed in the page (FolderSection), and move / copy to folder (FolderSheet),
+// for one recipe from its row or for a multi-selection, plus bulk delete.
 //
 // Everything here is server-backed: `listRecipes` passes tag/diet/collectionId/
 // sort straight to GET /recipes, and bulk ops hit POST /recipes/bulk. The screen
@@ -9,8 +10,8 @@
 // Presentation notes: rows carry their cover photo, so finding a recipe is a
 // visual act rather than a reading act. The selected sort is an ink plate rather
 // than a tinted hairline, which is the same "selected" grammar as the dock.
-import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, RefreshControl, Pressable, Modal, TextInput, Alert, ScrollView, Image } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, StyleSheet, RefreshControl, Pressable, Alert, ScrollView, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -18,10 +19,11 @@ import Input from '@/components/Input';
 import Icon from '@/components/Icon';
 import Tag from '@/components/Tag';
 import EmptyState from '@/components/EmptyState';
-import Button from '@/components/Button';
+import FolderSheet, { type FolderMode } from '@/components/FolderSheet';
+import FolderSection from '@/components/FolderSection';
 import { Screen, IconButton, Meta } from '@/components/ui';
 import {
-  listRecipes, listCollections, createCollection, deleteCollection, bulkRecipes,
+  listRecipes, listCollections, bulkRecipes,
   type RecipeSummary, type CollectionSummary,
 } from '@/lib/endpoints';
 import { useEndpoint, useOfflineEndpoint } from '@/lib/useEndpoint';
@@ -29,7 +31,6 @@ import { LoadError, LoadingLine } from '@/components/LoadError';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
-import { elevation } from '@/lib/theme/surfaces';
 import { t } from '@/lib/i18n';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
@@ -56,8 +57,9 @@ export default function LibraryScreen() {
   // Bulk-select mode: long-press a row (or tap "Select") to enter it.
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [foldersOpen, setFoldersOpen] = useState(false);
-  const [folderName, setFolderName] = useState('');
+  // The recipes being filed into a folder, and whether it opened as copy or move.
+  const [filing, setFiling] = useState<{ ids: string[]; mode: FolderMode } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -80,6 +82,8 @@ export default function LibraryScreen() {
     try { const r = await listCollections(); return r.data; } catch { return [] as CollectionSummary[]; }
   }, []);
   const { data: collections, retry: reloadCollections } = useEndpoint(loadCollections);
+  // Counts change when recipes are saved or removed elsewhere.
+  useFocusEffect(useCallback(() => { reloadCollections(); }, [reloadCollections]));
 
   const toggleSelected = useCallback((id: string) => {
     setSelected((prev) => {
@@ -111,28 +115,18 @@ export default function LibraryScreen() {
     ]);
   }, [selected, retry, exitSelect]);
 
-  const addSelectedTo = useCallback(async (collection: CollectionSummary) => {
-    if (selected.size === 0) return;
-    setBusy(true);
-    try {
-      await bulkRecipes([...selected], 'addToCollection', collection.id);
-      setFoldersOpen(false);
-      exitSelect();
-      Alert.alert(t('library.addedToCollection'), t('library.addedToCollectionBody', { count: selected.size, name: collection.name }));
-    } catch (e) { Alert.alert(t('library.bulkFailed'), e instanceof Error ? e.message : 'Unknown'); }
-    finally { setBusy(false); }
-  }, [selected, exitSelect]);
+  const filed = useCallback((message: string) => {
+    setNotice(message);
+    exitSelect();
+    reloadCollections();
+    retry();
+  }, [exitSelect, reloadCollections, retry]);
 
-  const newFolder = useCallback(async () => {
-    if (!folderName.trim()) return;
-    setBusy(true);
-    try {
-      await createCollection(folderName.trim());
-      setFolderName('');
-      reloadCollections();
-    } catch (e) { Alert.alert(t('library.bulkFailed'), e instanceof Error ? e.message : 'Unknown'); }
-    finally { setBusy(false); }
-  }, [folderName, reloadCollections]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   const count = (recipes ?? []).length;
   const activeFolder = (collections ?? []).find((c) => c.id === collectionId);
@@ -162,7 +156,7 @@ export default function LibraryScreen() {
             <Meta tabular>
               {count === 0
                 ? t('library.emptyBody')
-                : `${count} ${count === 1 ? 'recipe' : 'recipes'}${activeFolder ? ` · ${activeFolder.name}` : ''}`}
+                : `${count} ${count === 1 ? 'recipe' : 'recipes'}${activeFolder ? `, ${activeFolder.name}` : ''}`}
             </Meta>
           </View>
           <View style={styles.titleActions}>
@@ -219,25 +213,14 @@ export default function LibraryScreen() {
             );
           })}
         </ScrollView>
-        <MotionPressable
-          onPress={() => setFoldersOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('library.folders')}
-          style={[styles.folderBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
-        >
-          <Icon name="book-open" size={14} color={theme.textSecondary} />
-          <AppText style={[typeScale.caption, { marginLeft: 6, color: theme.textSecondary }]}>{t('library.folders')}</AppText>
-        </MotionPressable>
       </View>
 
-      {collectionId ? (
-        <Pressable onPress={() => setCollectionId(undefined)} style={{ alignSelf: 'flex-start' }}>
-          {/* Tag renders its own check glyph when selected, so the label is
-              just the folder name (the old trailing close-mark duplicated the
-              state and read as an emoji icon). */}
-          <Tag label={activeFolder?.name ?? t('library.folders')} selected onPress={() => setCollectionId(undefined)} />
-        </Pressable>
-      ) : null}
+      <FolderSection
+        folders={collections ?? []}
+        activeId={collectionId}
+        onSelect={setCollectionId}
+        onChanged={reloadCollections}
+      />
 
       {selecting ? (
         <View style={[styles.bulkBar, { backgroundColor: theme.inkSoft, borderColor: theme.border }]}>
@@ -258,17 +241,27 @@ export default function LibraryScreen() {
               <Icon name="circle-minus" size={14} color={theme.error} />
               <AppText style={[typeScale.captionStrong, { color: theme.error }]}>{t('common.delete')}</AppText>
             </MotionPressable>
-            <MotionPressable
-              onPress={() => setFoldersOpen(true)}
-              disabled={busy || selected.size === 0}
-              accessibilityRole="button"
-              accessibilityLabel={t('library.addToFolder')}
-              style={[styles.bulkChip, { borderColor: theme.ai, opacity: selected.size ? 1 : 0.5 }]}
-            >
-              <Icon name="book-open" size={14} color={theme.ai} />
-              <AppText style={[typeScale.captionStrong, { color: theme.ai }]}>{t('library.addToFolder')}</AppText>
-            </MotionPressable>
+            {(['move', 'copy'] as const).map((mode) => (
+              <MotionPressable
+                key={mode}
+                onPress={() => setFiling({ ids: [...selected], mode })}
+                disabled={busy || selected.size === 0}
+                accessibilityRole="button"
+                accessibilityLabel={t(mode === 'move' ? 'library.moveTo' : 'library.copyTo')}
+                style={[styles.bulkChip, { borderColor: theme.border, backgroundColor: theme.surface, opacity: selected.size ? 1 : 0.5 }]}
+              >
+                <Icon name={mode === 'move' ? 'folder' : 'folder-plus'} size={14} color={theme.text} />
+                <AppText style={[typeScale.captionStrong, { color: theme.text }]}>{t(mode === 'move' ? 'library.move' : 'library.copy')}</AppText>
+              </MotionPressable>
+            ))}
           </View>
+        </View>
+      ) : null}
+
+      {notice ? (
+        <View style={styles.notice} accessibilityLiveRegion="polite">
+          <Icon name="circle-check" size={18} color={theme.success} />
+          <AppText variant="caption" style={{ flex: 1 }}>{notice}</AppText>
         </View>
       ) : null}
 
@@ -278,7 +271,7 @@ export default function LibraryScreen() {
           title={query || diet || collectionId ? t('library.noMatch') : t('library.emptyTitle')}
           body={query || diet || collectionId ? t('library.noMatchBody') : t('library.emptyBody')}
           actionLabel={t('library.addRecipe')}
-          onAction={() => router.push('/recipe/edit')}
+          onAction={() => router.push(collectionId ? { pathname: '/recipe/edit', params: { folder: collectionId } } : '/recipe/edit')}
         />
       ) : (
         <View style={styles.list}>
@@ -286,6 +279,7 @@ export default function LibraryScreen() {
             const isSel = selected.has(r.id);
             return (
               <Reveal key={r.id} index={i} distance={8}>
+                <View style={[styles.row, { backgroundColor: theme.surface, borderColor: isSel ? theme.primary : theme.border }]}>
                 <MotionPressable
                   onPress={() => { if (selecting) { haptics.selection(); toggleSelected(r.id); } else { haptics.selection(); router.push(`/recipe/${r.id}`); } }}
                   onLongPress={() => { haptics.impact(); setSelecting(true); toggleSelected(r.id); }}
@@ -293,10 +287,7 @@ export default function LibraryScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={r.title}
                   accessibilityState={selecting ? { selected: isSel } : undefined}
-                  style={[
-                    styles.row,
-                    { backgroundColor: theme.surface, borderColor: isSel ? theme.primary : theme.border },
-                  ]}
+                  style={styles.rowMain}
                 >
                   {r.coverUrl ? (
                     <Image source={{ uri: r.coverUrl }} style={styles.thumb} accessibilityIgnoresInvertColors />
@@ -309,7 +300,7 @@ export default function LibraryScreen() {
                     <AppText variant="titleMedium" numberOfLines={2}>{r.title}</AppText>
                     <Meta tabular>
                       {[r.cuisine, r.totalMinutes ? `${r.totalMinutes} min` : null, r.servings ? `${r.servings} ${t('calendar.servings')}` : null]
-                        .filter(Boolean).join('  ·  ') || t('calendar.recipe')}
+                        .filter(Boolean).join(', ') || t('calendar.recipe')}
                     </Meta>
                     {r.tags.length > 0 ? (
                       <View style={styles.tagRow}>
@@ -325,79 +316,33 @@ export default function LibraryScreen() {
                     <View style={[styles.checkbox, { borderColor: isSel ? theme.primary : theme.border, backgroundColor: isSel ? theme.primary : 'transparent' }]}>
                       {isSel ? <Icon name="circle-check" size={14} color={theme.onPrimary} /> : null}
                     </View>
-                  ) : (
-                    <Icon name="chevron-right" size={18} color={theme.textSecondary} />
-                  )}
+                  ) : null}
                 </MotionPressable>
+                {selecting ? null : (
+                  <Pressable
+                    onPress={() => { haptics.selection(); setFiling({ ids: [r.id], mode: 'copy' }); }}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('library.folderOptions', { name: r.title })}
+                    style={styles.rowMore}
+                  >
+                    <Icon name="folder-plus" size={20} color={theme.textSecondary} />
+                  </Pressable>
+                )}
+                </View>
               </Reveal>
             );
           })}
         </View>
       )}
 
-      {/* FR-1.7 — folders sheet: browse, create, delete collections. */}
-      <Modal visible={foldersOpen} transparent animationType="slide" onRequestClose={() => setFoldersOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setFoldersOpen(false)}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
-            <AppText variant="title">{t('library.folders')}</AppText>
-            <ScrollView style={{ maxHeight: 280 }}>
-              {(collections ?? []).length === 0 ? (
-                <AppText style={{ color: theme.textSecondary, paddingVertical: 12 }}>{t('library.noFolders')}</AppText>
-              ) : (
-                (collections ?? []).map((c) => (
-                  <Pressable
-                    key={c.id}
-                    onPress={() => { setCollectionId(c.id); setFoldersOpen(false); }}
-                    onLongPress={() => Alert.alert(t('library.deleteFolderTitle'), t('library.deleteFolderBody', { name: c.name }), [
-                      { text: t('common.cancel'), style: 'cancel' },
-                      { text: t('common.delete'), style: 'destructive', onPress: async () => { try { await deleteCollection(c.id); if (collectionId === c.id) setCollectionId(undefined); reloadCollections(); } catch { /* ignore */ } } },
-                    ])}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${c.name}, ${c.recipeCount} recipes`}
-                    style={[styles.folderRow, { backgroundColor: theme.surfaceMuted }]}
-                  >
-                    <Icon name="book-open" size={16} color={theme.textSecondary} />
-                    <AppText style={{ flex: 1, color: theme.text }}>{c.name}</AppText>
-                    <AppText variant="caption" style={{ color: theme.textSecondary }}>{c.recipeCount}</AppText>
-                  </Pressable>
-                ))
-              )}
-            </ScrollView>
-            <View style={styles.folderCreate}>
-              <TextInput
-                value={folderName}
-                onChangeText={setFolderName}
-                placeholder={t('library.newFolderPlaceholder')}
-                placeholderTextColor={theme.textSecondary}
-                accessibilityLabel={t('library.newFolderPlaceholder')}
-                style={[styles.folderInput, { borderColor: theme.border, color: theme.text, backgroundColor: theme.bg }]}
-              />
-              <Button
-                label={t('common.save')}
-                small
-                onPress={() => void newFolder()}
-                disabled={busy || !folderName.trim()}
-              />
-            </View>
-            {selecting && selected.size > 0 ? (
-              <View style={{ gap: 8 }}>
-                <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('library.chooseFolderForSelection', { count: selected.size })}</AppText>
-                <ScrollView horizontal contentContainerStyle={{ gap: 8 }}>
-                  {(collections ?? []).map((c) => (
-                    <MotionPressable key={c.id} onPress={() => void addSelectedTo(c)} style={[styles.bulkChip, { borderColor: theme.ai }]}>
-                      <AppText style={[typeScale.captionStrong, { color: theme.ai }]}>{c.name}</AppText>
-                    </MotionPressable>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <FolderSheet
+        visible={filing !== null}
+        recipeIds={filing?.ids ?? []}
+        initialMode={filing?.mode}
+        from={activeFolder}
+        onClose={() => setFiling(null)}
+        onDone={filed}
+      />
     </Screen>
   );
 }
@@ -408,13 +353,12 @@ const styles = StyleSheet.create({
   titleActions: { flexDirection: 'row', gap: spacing[2] },
   chipRow: { gap: spacing[2], paddingRight: spacing[1] },
   controlRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   sortChip: { paddingHorizontal: spacing[3], minHeight: 44, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1 },
-  folderBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.pill, borderWidth: 1 },
   bulkBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: spacing[2], padding: spacing[3], borderRadius: radius.card, borderWidth: 1,
   },
-  bulkActions: { flexDirection: 'row', gap: spacing[2] },
+  bulkActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   bulkChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: spacing[3], minHeight: 44, borderRadius: radius.pill, borderWidth: 1,
@@ -422,8 +366,10 @@ const styles = StyleSheet.create({
   list: { gap: spacing[2] },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
-    padding: spacing[2], borderRadius: radius.card, minHeight: 84, borderWidth: 1,
+    borderRadius: radius.card, minHeight: 84, borderWidth: 1,
   },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[2] },
+  rowMore: { width: 48, height: 64, alignItems: 'center', justifyContent: 'center' },
   // Concentric: an 8pt inset inside a 16pt card radius.
   thumb: { width: 68, height: 68, borderRadius: radius.card - spacing[2], backgroundColor: 'rgba(0,0,0,0.06)' },
   thumbFallback: { alignItems: 'center', justifyContent: 'center' },
@@ -431,14 +377,5 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
   tagPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.52)' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
-    padding: spacing[4], gap: spacing[3], maxHeight: '70%',
-  },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: spacing[1] },
-  folderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, marginBottom: spacing[2], minHeight: 48 },
-  folderCreate: { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
-  folderInput: { flex: 1, borderWidth: 1, borderRadius: radius.control, paddingHorizontal: spacing[3], minHeight: 44 },
   offlineBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, borderWidth: 1 },
 });

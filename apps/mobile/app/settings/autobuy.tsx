@@ -116,7 +116,7 @@ export default function AutobuySettingsScreen() {
           />
           <Meta>Hard limit ₹15,000 per transaction (UPI Autopay). Default ₹2,000.</Meta>
           <Button label={saving ? 'Saving…' : 'Save cap'} loading={saving} onPress={() => void save({})} style={styles.action} />
-          <Meta>Linked payment methods: {settings?.defaultPaymentMethodId ? 'linked' : 'none on this account'}{settings?.upiMandateId ? ' · UPI mandate active' : ''}.</Meta>
+          <Meta>Linked payment methods: {settings?.defaultPaymentMethodId ? 'linked' : 'none on this account'}{settings?.upiMandateId ? ', UPI mandate active' : ''}.</Meta>
         </Card>
       </Reveal>
     </Screen>

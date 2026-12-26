@@ -81,11 +81,19 @@ CREATE POLICY community_members_delete ON community_members FOR DELETE
 -- display name + avatar for other cooks (post authors, DM titles, user
 -- search). Exposing the whole row would leak email/phone/vault metadata, so a
 -- SECURITY DEFINER function returns only the public identity columns.
+-- DROP first: 0050 redefines these functions with an extra `username` column,
+-- and Postgres refuses CREATE OR REPLACE when the OUT-parameter row type
+-- changes ("cannot change return type of existing function"). Without the
+-- drop, a re-run of this migration (the persistent local stack re-applies
+-- every file on boot) aborted the whole file — and 0050 already owns the
+-- current shape, so this definition is a no-op once 0050 has run.
+DROP FUNCTION IF EXISTS public_cook(uuid);
 CREATE OR REPLACE FUNCTION public_cook(cook_id uuid)
 RETURNS TABLE (id uuid, display_name text, avatar_url text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
 $$ select p.id, p.display_name, p.avatar_url from profiles p where p.id = cook_id $$;
 
+DROP FUNCTION IF EXISTS search_cooks(text, integer);
 CREATE OR REPLACE FUNCTION search_cooks(q text, max_rows integer DEFAULT 20)
 RETURNS TABLE (id uuid, display_name text, avatar_url text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS

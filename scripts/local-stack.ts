@@ -6,6 +6,9 @@
 // Usage: pnpm tsx scripts/local-stack.ts
 // Server: http://localhost:8790/v1/health
 //
+// Importing a recipe from a shared video LINK also needs yt-dlp on PATH
+// (`pipx install "yt-dlp[default]"`, plus ffmpeg for some videos).
+//
 // Configuration comes from the repo-root `.env` (create it from .env.example):
 //   DATABASE_URL  — OPTIONAL. Set it to your Neon pooled string to run against
 //                   Neon instead of the embedded local Postgres (run
@@ -151,6 +154,21 @@ async function bootPostgres() {
     // Connect as superuser to setup schema
     const superUrl = `postgresql://postgres:postgres@localhost:${PG_PORT}/postgres`;
     pool = new Pool({ connectionString: superUrl });
+    // pg-pool re-emits a terminated idle client as an 'error' event on the
+    // Pool itself; an unhandled 'error' on an EventEmitter throws and crashes
+    // the process. When Ctrl+C stops the embedded Postgres, every pooled
+    // connection dies with FATAL 57P01 ("terminating connection due to
+    // administrator command") and the stack used to die with a raw stack trace
+    // instead of shutting down cleanly. Swallow those during shutdown; surface
+    // anything unexpected once, without the client object dump.
+    pool.on('error', (err: Error) => {
+      if (!shuttingDown) console.error('[local-stack] postgres pool error:', err.message);
+    });
+    process.on('uncaughtException', (err: Error) => {
+      if (shuttingDown) return; // an idle client dying during stop() is expected
+      console.error('[local-stack] uncaught exception:', err);
+      shutdown(1);
+    });
 
     // Extensions
     await pool.query('CREATE EXTENSION IF NOT EXISTS citext');
@@ -252,6 +270,8 @@ async function bootPostgres() {
     // Without this the function is revoked from PUBLIC (correctly) and every
     // billing webhook silently fails to resolve its user.
     await pool.query('GRANT EXECUTE ON FUNCTION public.resolve_billing_principal(text) TO app_user');
+    // Self-service account deletion (0053): erases only the signed-in cook.
+    await pool.query('GRANT EXECUTE ON FUNCTION public.delete_my_account() TO app_user');
     await pool.query('GRANT EXECUTE ON FUNCTION public.submit_report(text, uuid, text, text) TO app_user');
     console.log('✅ Grants applied');
 
@@ -497,6 +517,14 @@ async function startApiServer() {
       busy = true;
       void (async () => {
         try {
+          // Recipe imports (shared links and videos) run the same way.
+          const queued = await pool.query("select id from imports where status = 'queued' order by created_at limit 2");
+          for (const row of queued.rows) {
+            const { runExtractRecipe } = await import('../apps/workers/trigger/extractRecipe.job.js');
+            await runExtractRecipe({ importId: row.id }).catch((e: unknown) => {
+              console.error('[local import]', row.id, e instanceof Error ? e.message : e);
+            });
+          }
           const { rows } = await pool.query("select id from agent_runs where status = 'queued' order by created_at limit 3");
           for (const row of rows) {
             const { runAgent } = await import('../apps/workers/trigger/agentRun.job.js');
@@ -511,7 +539,7 @@ async function startApiServer() {
         }
       })();
     }, 3000);
-    console.log('   Agent runs: executed in-process as the service role (no Trigger.dev deployment configured)');
+    console.log('   Agent runs and recipe imports: executed in-process as the service role (no Trigger.dev deployment configured)');
   }
 
   // A failed bind must explain itself. Without this the process dies on an
@@ -569,16 +597,29 @@ async function healthCheck() {
   }
 }
 
-async function shutdown() {
+let shuttingDown = false;
+
+async function shutdown(code = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log('\n🛑 Shutting down...');
-  httpServer?.close();
-  await pool?.end().catch(() => {});
-  await pg?.stop().catch(() => {});
-  process.exit(0);
+  // 1) stop accepting HTTP, 2) close the pool's own connections, 3) stop
+  // Postgres. The order matters: stopping Postgres first is what produced the
+  // FATAL 57P01 "terminating connection due to administrator command" burst.
+  // Keep a short deadline so a hung socket can never make Ctrl+C hang.
+  const withDeadline = <T>(p: Promise<T> | undefined, ms: number): Promise<T | undefined> =>
+    p
+      ? Promise.race([p.catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))])
+      : Promise.resolve(undefined);
+  try { httpServer?.close(); } catch { /* already closed */ }
+  try { httpServer?.closeAllConnections?.(); } catch { /* older Node */ }
+  await withDeadline(pool?.end(), 1_500);
+  await withDeadline(pg?.stop(), 5_000);
+  process.exit(code);
 }
 
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => void shutdown(0));
+process.on('SIGTERM', () => void shutdown(0));
 
 // Main
 (async () => {

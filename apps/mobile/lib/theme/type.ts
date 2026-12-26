@@ -44,17 +44,17 @@ export const typeScale = StyleSheet.create({
   // a serif; negative tracking only on the very largest line.
   display: {
     fontSize: 34, lineHeight: 39, fontWeight: '400',
-    letterSpacing: -0.7, fontFamily: fontFamily.display,
+    letterSpacing: -0.2, fontFamily: fontFamily.display,
   },
   title: {
     fontSize: 22, lineHeight: 28, fontWeight: '400',
-    letterSpacing: -0.4, fontFamily: fontFamily.display,
+    fontFamily: fontFamily.display,
   },
   // `titleMedium` is the card/row heading voice: serif too, but small enough
   // that it reads as a label rather than a headline.
   titleMedium: {
     fontSize: 17, lineHeight: 23, fontWeight: '400',
-    letterSpacing: -0.2, fontFamily: fontFamily.display,
+    fontFamily: fontFamily.display,
   },
   // Body — system face. 17pt is the kitchen-readable floor (DESIGN.md).
   bodyLarge: { fontSize: 17, lineHeight: 25, fontWeight: '400', fontFamily: fontFamily.system },

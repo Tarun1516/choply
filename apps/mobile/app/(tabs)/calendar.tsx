@@ -13,28 +13,23 @@
 // level-1 plate; the plan actions are quiet 44pt icon buttons, and the only
 // filled plate on the screen belongs to the booking sheet's primary action.
 import React, { useCallback, useMemo, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Modal, Image } from 'react-native';
-import { router } from 'expo-router';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Image } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import SegmentedControl from '@/components/SegmentedControl';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
-import Button from '@/components/Button';
 import Icon from '@/components/Icon';
-import Input from '@/components/Input';
-import EmptyState from '@/components/EmptyState';
 import { Screen, Meta, StatusPill, IconButton } from '@/components/ui';
-import SheetClose from '@/components/SheetClose';
 import { LoadError } from '@/components/LoadError';
-import CalendarPicker from '@/components/CalendarPicker';
-import TimeRangePicker, { SLOT_DEFAULT_FRAME, clockLabel, type TimeFrame } from '@/components/TimeRangePicker';
+import { clockLabel } from '@/components/TimeRangePicker';
+import PlanMealSheet, { type SlotKey } from '@/components/calendar/PlanMealSheet';
 import { SkeletonList } from '@/components/Skeleton';
-import { listCalendar, listRecipes, bookMeal, buildRrule, moveCalendarEntry, type CalendarEntry, type RecipeSummary } from '@/lib/endpoints';
+import { listCalendar, moveCalendarEntry, type CalendarEntry } from '@/lib/endpoints';
 import {
   dayTimeline, groupByDay, hourLabels, isoDay, monthGrid, parseDay, stepAnchor, viewRange, viewTitle, weekDays,
   type CalendarViewMode, type DayCell,
 } from '@/lib/calendarView';
-import { syncMealReminders } from '@/lib/notifications';
 import { useEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
@@ -46,7 +41,6 @@ import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
 import { Illustrations } from '@/lib/illustrations';
 
-type SlotKey = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 const SLOTS: Array<{ key: SlotKey; label: string; icon: 'croissant' | 'cooking-pot' | 'utensils-crossed' | 'cookie' }> = [
   { key: 'breakfast', label: 'Breakfast', icon: 'croissant' },
   { key: 'lunch', label: 'Lunch', icon: 'cooking-pot' },
@@ -54,11 +48,20 @@ const SLOTS: Array<{ key: SlotKey; label: string; icon: 'croissant' | 'cooking-p
   { key: 'snack', label: 'Snack', icon: 'cookie' },
 ];
 const DOW = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
-type Dow = (typeof DOW)[number];
+
+/** The inventory check's verdict, in the cook's words. */
+function flagLabel(kind: string): string {
+  if (kind === 'missing') return t('calendar.flagMissing');
+  if (kind === 'expired') return t('calendar.flagExpired');
+  if (kind === 'insufficient') return t('calendar.flagInsufficient');
+  return t('calendar.flagCheck');
+}
 
 export default function CalendarScreen() {
   const theme = useTheme();
-  const today = useMemo(() => new Date(), []);
+  // Read again each time the tab is opened: an app left running over midnight
+  // must not keep calling yesterday "today".
+  const [today, setToday] = useState(() => new Date());
   // FR-5.1 view modes: month grid / week strip / single day.
   const [mode, setMode] = useState<CalendarViewMode>('week');
   const [anchor, setAnchor] = useState<Date>(today);
@@ -76,7 +79,16 @@ export default function CalendarScreen() {
     const res = await listCalendar(range.from, range.to);
     return (res.data || []) as CalendarEntry[];
   }, [range.from, range.to]);
-  const { data: entries, loading, error, retry } = useEndpoint(load);
+  const { data: entries, loading, error, retry } = useEndpoint(load, [range.from, range.to]);
+
+  // Opening the calendar always lands on the current date, with fresh meals.
+  useFocusEffect(useCallback(() => {
+    const now = new Date();
+    setToday(now);
+    setAnchor(now);
+    setSelectedIso(isoDay(now));
+    retry();
+  }, [retry]));
 
   const byDay = useMemo(() => groupByDay(entries ?? []), [entries]);
   const cells: DayCell[] = useMemo(
@@ -418,9 +430,9 @@ export default function CalendarScreen() {
                       {(e.inventoryFlags ?? []).slice(0, 3).map((f, i2) => (
                         <StatusPill
                           key={i2}
-                          icon={f.kind === 'expired' ? 'octagon-alert' : f.kind === 'missing' || f.kind === 'insufficient' ? 'circle-minus' : 'triangle-alert'}
-                          label={`${f.ingredientName}: ${f.kind}`}
-                          tone={f.kind === 'expired' ? 'bad' : 'warn'}
+                          icon={f.kind === 'expired' ? 'octagon-alert' : f.kind === 'missing' ? 'basket' : f.kind === 'insufficient' ? 'circle-minus' : 'triangle-alert'}
+                          label={`${f.ingredientName}: ${flagLabel(f.kind)}`}
+                          tone={f.kind === 'expired' ? 'bad' : f.kind === 'missing' ? 'missing' : 'warn'}
                         />
                       ))}
                     </View>
@@ -437,319 +449,19 @@ export default function CalendarScreen() {
         );
       })}
 
-      <BookingSheet
+      <PlanMealSheet
         slot={bookingSlot}
         date={activeIso}
         onClose={() => setBookingSlot(null)}
-        onBooked={() => { setBookingSlot(null); retry(); }}
-        onError={(m) => { setBookingSlot(null); setActionError(m); }}
+        onSaved={(first) => {
+          // Show what was just planned: move to its first day and refetch.
+          setBookingSlot(null);
+          setSelectedIso(first);
+          setAnchor(parseDay(first));
+          retry();
+        }}
       />
     </Screen>
-  );
-}
-
-function BookingSheet({ slot, date, onClose, onBooked, onError }: {
-  slot: SlotKey | null;
-  date: string;
-  onClose: () => void;
-  onBooked: () => void;
-  onError: (m: string) => void;
-}) {
-  const theme = useTheme();
-  const [query, setQuery] = useState('');
-  const load = useCallback(() => listRecipes(undefined, query.trim() || undefined), [query]);
-  const { data, loading, error, retry } = useEndpoint(load, [query]);
-  const recipes = (data?.data ?? []) as RecipeSummary[];
-  const [saving, setSaving] = useState<string | null>(null);
-  // FR-5.1 recurrence, cal.com-style: how the series repeats you pick by spec
-  // (weekly on chosen days, or every day), and how many occurrences it has.
-  const [repeatOn, setRepeatOn] = useState(false);
-  const [repeatMode, setRepeatMode] = useState<'weekly' | 'daily'>('weekly');
-  const [repeatDays, setRepeatDays] = useState<Dow[]>([]);
-  const [repeatCount, setRepeatCount] = useState('4');
-  // The time frame the meal occupies, and how many days it lands on.
-  // `spanDays` is the one-tap answer ("2 days", "7 days"); `customEnd` opens a
-  // date picker for anything else, and both become the same RRULE (DAILY with
-  // COUNT or UNTIL), so the server expands them exactly like any repeat.
-  const [frame, setFrame] = useState<TimeFrame | null>(null);
-  const [spanDays, setSpanDays] = useState<1 | 2 | 7 | 'custom'>(1);
-  const [customEnd, setCustomEnd] = useState<string | null>(null);
-  const activeFrame = frame ?? (slot ? SLOT_DEFAULT_FRAME[slot] : { start: 19 * 60, end: 20 * 60 });
-  // FR-5.2 reminder: minutes BEFORE the meal; 480 is the morning-of preset the
-  // server seeds by default. `reminderSet` tracks the choice, including none.
-  const [reminderOffsets, setReminderOffsets] = useState<number[]>([60]);
-  const REMINDER_CHOICES: Array<{ minutes: number; label: string }> = [
-    { minutes: 30, label: t('calendar.remind30') },
-    { minutes: 60, label: t('calendar.remind60') },
-    { minutes: 120, label: t('calendar.remind120') },
-    { minutes: 480, label: t('calendar.remindMorning') },
-  ];
-  const toggleReminder = (minutes: number) => {
-    haptics.selection();
-    setReminderOffsets((prev) => (prev.includes(minutes) ? prev.filter((m) => m !== minutes) : [...prev, minutes].sort((a, b) => a - b)));
-  };
-
-  const choose = async (recipe: RecipeSummary) => {
-    if (!slot || saving) return;
-    setSaving(recipe.id);
-    try {
-      // Multi-day and repeat are the same contract: an RRULE. A span of N
-      // days is DAILY for N occurrences; a custom span is DAILY until its end
-      // date. The explicit repeat editor still wins when it is switched on.
-      const spanRule = spanDays === 1
-        ? undefined
-        : spanDays === 'custom' && customEnd
-          ? buildRrule({ freq: 'DAILY', until: customEnd })
-          : buildRrule({ freq: 'DAILY', count: spanDays === 'custom' ? 2 : spanDays });
-      const recurrence = repeatOn
-        ? repeatMode === 'daily'
-          ? { rule: buildRrule({ freq: 'DAILY', count: Number(repeatCount) || 4 }) }
-          : repeatDays.length > 0
-            ? { rule: buildRrule({ freq: 'WEEKLY', byDay: repeatDays, count: Number(repeatCount) || 4 }) }
-            : undefined
-        : spanRule ? { rule: spanRule } : undefined;
-      const entry = await bookMeal({
-        recipeId: recipe.id,
-        date,
-        slot,
-        servings: recipe.servings ?? 2,
-        startMinute: activeFrame.start,
-        endMinute: activeFrame.end,
-        ...(recurrence ? { recurrence } : {}),
-      });
-      // FR-5.2: schedule the chosen reminders on-device so they fire even when
-      // the app is killed. Empty selection removes the server's default presets.
-      const booked = (entry as { id?: string }).id;
-      if (booked) {
-        const [y, m, d] = date.split('-').map(Number);
-        void syncMealReminders({
-          entryId: booked,
-          recipeTitle: recipe.title,
-          slotLabel: slot,
-          mealDate: new Date(y!, (m ?? 1) - 1, d ?? 1, 12, 0),
-          offsetMinutes: reminderOffsets,
-        }).catch(() => undefined);
-      }
-      onBooked();
-    } catch (e) { onError(errorMessage(e)); }
-    finally { setSaving(null); }
-  };
-
-  return (
-    <Modal visible={slot !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: theme.overlay }]} onPress={onClose} accessibilityLabel="Close booking sheet">
-        <Pressable
-          style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(3, theme, theme.mode)]}
-          onPress={(e) => e.stopPropagation()}
-        >
-          <View style={[styles.handle, { backgroundColor: theme.border }]} />
-          <View style={styles.sheetHead}>
-            <View style={styles.sheetHeadCopy}>
-              <AppText variant="title">Plan {slot}</AppText>
-              <Meta tabular>{date}</Meta>
-            </View>
-            <SheetClose onClose={onClose} />
-          </View>
-
-          {/* Everything above the recipe list scrolls as one block: the time
-              frame, the day span and the repeat editor can exceed a small
-              phone's 80% sheet, and a control you cannot reach is a control
-              that does not exist. The list and Cancel stay pinned so the
-              primary path (pick a recipe) is always visible. */}
-          <ScrollView style={styles.optionsScroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing[3] }}>
-
-          {/* The time frame this meal occupies. Default is the slot's usual
-              mealtime; the cook can pick a preset or step it to any window. */}
-          <View style={styles.repeatBlock}>
-            <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>When</AppText>
-            <TimeRangePicker value={activeFrame} onChange={setFrame} />
-          </View>
-
-          {/* How many days it lands on: 2 days, a week, or a custom end date.
-              These are quick answers for the same RRULE the repeat editor
-              below builds by hand. */}
-          <View style={styles.repeatBlock}>
-            <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Add to</AppText>
-            <View style={styles.chipRow}>
-              {([1, 2, 7, 'custom'] as const).map((d) => {
-                const on = spanDays === d;
-                return (
-                  <MotionPressable
-                    key={String(d)}
-                    onPress={() => { haptics.selection(); setSpanDays(d); }}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    style={[
-                      styles.dayChip,
-                      on ? { backgroundColor: theme.ink, borderColor: theme.ink } : { backgroundColor: theme.surface, borderColor: theme.border },
-                    ]}
-                  >
-                    <AppText style={[typeScale.captionStrong, { color: on ? theme.onInverseSurface : theme.textSecondary }]}>
-                      {d === 1 ? 'Just this day' : d === 'custom' ? 'Custom' : `${d} days`}
-                    </AppText>
-                  </MotionPressable>
-                );
-              })}
-            </View>
-            {spanDays === 'custom' ? (
-              <View style={{ gap: spacing[2] }}>
-                <Meta>{customEnd ? `Until ${customEnd}` : 'Pick the last day'}</Meta>
-                <CalendarPicker value={customEnd ?? date} onChange={setCustomEnd} initialMonth={date} />
-              </View>
-            ) : null}
-          </View>
-
-          {/* FR-5.1 recurrence editor, cal.com-shaped: weekly on chosen days
-              or every day, for a chosen number of occurrences. */}
-          <Pressable
-            onPress={() => { haptics.selection(); setRepeatOn((v) => !v); }}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: repeatOn }}
-            style={styles.switchRow}
-          >
-            <View
-              style={[
-                styles.checkbox,
-                repeatOn
-                  ? { backgroundColor: theme.ink, borderColor: theme.ink }
-                  : { backgroundColor: 'transparent', borderColor: theme.inkBorder },
-              ]}
-            >
-              {repeatOn ? <Icon name="circle-check" size={14} color={theme.onInverseSurface} /> : null}
-            </View>
-            <AppText style={{ color: theme.text }}>{t('calendar.repeatWeekly')}</AppText>
-          </Pressable>
-
-          {repeatOn ? (
-            <View style={styles.repeatBlock}>
-              <View style={styles.chipRow}>
-                {(['weekly', 'daily'] as const).map((m) => {
-                  const on = repeatMode === m;
-                  return (
-                    <MotionPressable
-                      key={m}
-                      onPress={() => { haptics.selection(); setRepeatMode(m); }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      style={[
-                        styles.dayChip,
-                        on ? { backgroundColor: theme.ink, borderColor: theme.ink } : { backgroundColor: theme.surface, borderColor: theme.border },
-                      ]}
-                    >
-                      <AppText style={[typeScale.captionStrong, { color: on ? theme.onInverseSurface : theme.textSecondary }]}>
-                        {m === 'weekly' ? t('calendar.repeatWeekly') : t('calendar.repeatDaily')}
-                      </AppText>
-                    </MotionPressable>
-                  );
-                })}
-              </View>
-              {repeatMode === 'weekly' ? (
-                <View style={styles.chipRow}>
-                  {DOW.map((d) => {
-                    const on = repeatDays.includes(d);
-                    return (
-                      <MotionPressable
-                        key={d}
-                        onPress={() => { haptics.selection(); setRepeatDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d])); }}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: on }}
-                        accessibilityLabel={t(`calendar.dow.${d}` as Parameters<typeof t>[0])}
-                        style={[
-                          styles.dayChip,
-                          on
-                            ? { backgroundColor: theme.ink, borderColor: theme.ink }
-                            : { backgroundColor: theme.surface, borderColor: theme.border },
-                        ]}
-                      >
-                        <AppText style={[typeScale.captionStrong, { color: on ? theme.onInverseSurface : theme.textSecondary }]}>
-                          {t(`calendar.dow.${d}` as Parameters<typeof t>[0])}
-                        </AppText>
-                      </MotionPressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-              <View style={styles.repeatTimes}>
-                <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{t('calendar.repeatTimes')}</AppText>
-                <View style={styles.countInput}>
-                  <Input
-                    value={repeatCount}
-                    onChangeText={setRepeatCount}
-                    keyboardType="number-pad"
-                    accessibilityLabel={t('calendar.repeatTimes')}
-                  />
-                </View>
-              </View>
-              <Meta>{t('calendar.repeatHint')}</Meta>
-            </View>
-          ) : null}
-
-          {/* FR-5.2 reminders: a multi-choice of offsets before the meal. */}
-          <View style={styles.repeatBlock}>
-            <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('calendar.remindTitle')}</AppText>
-            <View style={styles.chipRow}>
-              {REMINDER_CHOICES.map((r) => {
-                const on = reminderOffsets.includes(r.minutes);
-                return (
-                  <MotionPressable
-                    key={r.minutes}
-                    onPress={() => toggleReminder(r.minutes)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={r.label}
-                    style={[
-                      styles.dayChip,
-                      on ? { backgroundColor: theme.ink, borderColor: theme.ink } : { backgroundColor: theme.surface, borderColor: theme.border },
-                    ]}
-                  >
-                    <AppText style={[typeScale.captionStrong, { color: on ? theme.onInverseSurface : theme.textSecondary }]}>{r.label}</AppText>
-                  </MotionPressable>
-                );
-              })}
-            </View>
-            <Meta>{reminderOffsets.length ? t('calendar.remindHint') : t('calendar.remindNone')}</Meta>
-          </View>
-          </ScrollView>
-
-          {error ? <LoadError message={error} onRetry={retry} /> : null}
-          {loading ? <SkeletonList rows={3} /> : null}
-
-          <Input
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('library.searchPlaceholder')}
-            accessibilityLabel={t('library.searchPlaceholder')}
-            icon={<Icon name="search" size={18} color={theme.textSecondary} />}
-          />
-
-          <ScrollView style={styles.recipeList} showsVerticalScrollIndicator={false}>
-            {recipes.map((r) => (
-              <MotionPressable
-                key={r.id}
-                onPress={() => { haptics.selection(); void choose(r); }}
-                disabled={saving !== null}
-                accessibilityRole="button"
-                accessibilityLabel={`Plan ${r.title}`}
-                style={[styles.recipeRow, { backgroundColor: theme.surface, borderColor: theme.border, opacity: saving !== null && saving !== r.id ? 0.5 : 1 }]}
-              >
-                <AppText variant="titleMedium" numberOfLines={1} style={styles.recipeName}>{r.title}</AppText>
-                {saving === r.id ? <Icon name="loader-2" size={18} color={theme.textSecondary} /> : <Icon name="plus" size={18} color={theme.ink} />}
-              </MotionPressable>
-            ))}
-            {!loading && !error && recipes.length === 0 ? (
-              <EmptyState
-                icon="book-open"
-                title={query.trim() ? t('library.noMatch') : 'No recipes to plan yet'}
-                actionLabel="Add a recipe"
-                onAction={() => { onClose(); router.push('/recipe/edit'); }}
-              />
-            ) : null}
-          </ScrollView>
-
-          <Button label="Cancel" variant="quiet" onPress={onClose} style={styles.sheetAction} />
-        </Pressable>
-      </Pressable>
-    </Modal>
   );
 }
 
@@ -819,33 +531,4 @@ const styles = StyleSheet.create({
   entryMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   moving: { opacity: 0.4 },
   slotEmpty: { paddingHorizontal: spacing[4], paddingBottom: spacing[4] },
-
-  backdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
-    borderWidth: 1, borderBottomWidth: 0,
-    padding: spacing[4], paddingBottom: spacing[6], gap: spacing[3], maxHeight: '80%',
-  },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.pill },
-  sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
-  sheetHeadCopy: { flex: 1, gap: spacing[1] },
-  sheetAction: { alignSelf: 'stretch' },
-  optionsScroll: { flexShrink: 1 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 44 },
-  checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  repeatBlock: { gap: spacing[3] },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  dayChip: {
-    paddingHorizontal: spacing[3], height: 34, borderRadius: radius.control, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  repeatTimes: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  countInput: { width: 72 },
-  recipeList: { maxHeight: 340 },
-  recipeRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
-    paddingHorizontal: spacing[3], minHeight: 52,
-    borderRadius: radius.control, borderWidth: 1, marginBottom: spacing[2],
-  },
-  recipeName: { flex: 1 },
 });

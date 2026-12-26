@@ -133,11 +133,11 @@ export default function OpsScreen() {
         <MotionPressable
           onPress={() => router.push('/settings/billing')}
           accessibilityRole="button"
-          accessibilityLabel={`${t('nf.opsTitle')} · Team`}
+          accessibilityLabel={`${t('nf.opsTitle')} (Team)`}
           style={[styles.notice, { backgroundColor: theme.aiSoft, borderColor: theme.border }]}
         >
-          <Icon name="sparkles" size={20} color={theme.ai} />
-          <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t('nf.opsTitle')} · Team</AppText>
+          <Icon name="sliders-horizontal" size={20} color={theme.ai} />
+          <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t('nf.opsTitle')} (Team)</AppText>
           <Icon name="chevron-right" size={18} color={theme.textSecondary} />
         </MotionPressable>
       ) : error ? (
@@ -190,7 +190,7 @@ export default function OpsScreen() {
                         {c.cookUserId.slice(0, 8)}
                       </AppText>
                       <AppText style={[typeScale.caption, styles.tabular, { color: theme.textSecondary }]}>
-                        {t('nf.opsScore', { score: c.avgScore != null ? c.avgScore.toFixed(2) : '—' })} · {t('nf.opsSessions', { count: c.sessions })}
+                        {t('nf.opsScore', { score: c.avgScore != null ? c.avgScore.toFixed(2) : '—' })}, {t('nf.opsSessions', { count: c.sessions })}
                       </AppText>
                     </View>
                   ))}
@@ -215,7 +215,7 @@ export default function OpsScreen() {
                         {d.recipeId.slice(0, 8)}
                       </AppText>
                       <AppText style={[typeScale.caption, styles.tabular, { color: theme.textSecondary }]}>
-                        {t('nf.opsScore', { score: d.avgScore != null ? d.avgScore.toFixed(2) : '—' })} · {t('nf.opsSessions', { count: d.sessions })}
+                        {t('nf.opsScore', { score: d.avgScore != null ? d.avgScore.toFixed(2) : '—' })}, {t('nf.opsSessions', { count: d.sessions })}
                       </AppText>
                     </View>
                   ))}
@@ -240,10 +240,10 @@ export default function OpsScreen() {
                 {costs.map((r, i) => (
                   <View key={`${r.recipeId}:${r.periodStart}`} style={[styles.costRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
                     <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>
-                      {r.recipeId.slice(0, 8)} · {r.periodStart}
+                      {r.recipeId.slice(0, 8)}, {r.periodStart}
                     </AppText>
                     <Meta>
-                      ₹{(r.costMinor / 100).toLocaleString('en-IN')}{r.costPerServingMinor != null ? ` · ₹${(r.costPerServingMinor / 100).toFixed(2)}/serving` : ''} · {r.sessionCount} sessions{r.unpricedCount > 0 ? ` · ${r.unpricedCount} unpriced` : ''}
+                      ₹{(r.costMinor / 100).toLocaleString('en-IN')}{r.costPerServingMinor != null ? `, ₹${(r.costPerServingMinor / 100).toFixed(2)}/serving` : ''}, {r.sessionCount} sessions{r.unpricedCount > 0 ? `, ${r.unpricedCount} unpriced` : ''}
                     </Meta>
                   </View>
                 ))}
@@ -282,7 +282,7 @@ export default function OpsScreen() {
                   key={o.id}
                   onPress={() => void compareOrg(o.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${o.name} · ${o.outletCount} outlets`}
+                  accessibilityLabel={`${o.name}, ${o.outletCount} outlets`}
                   style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
                 >
                   <View style={[styles.mark, { backgroundColor: theme.surfaceMuted }]}>

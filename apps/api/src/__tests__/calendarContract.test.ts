@@ -409,3 +409,34 @@ describe('calendar reminders / inventory / cooked / move / delete', () => {
     );
   }
 });
+
+// A repeating booking is listed one day at a time as `<entry id>~<date>`.
+describe('one day of a repeating meal', () => {
+  const series = () => entryRow({ recurrenceRule: 'FREQ=DAILY;COUNT=4' });
+  const DAY = `${ENTRY_ID}~2099-02-11`;
+  const stubs = () => ({ ...recipeStubs(), calendarEntries: q(series()), calendarExceptions: q(null) });
+
+  it('opens with that day, keeping the id it was listed under', async () => {
+    const res = await buildApp(makeDb(stubs())).request(`/calendar/entries/${DAY}`, {}, baseEnv());
+    expect(res.status).toBe(200);
+    expect((await res.json()) as Record<string, any>).toMatchObject({ id: DAY, date: '2099-02-11', repeats: true, title: 'Smoke Paneer' });
+  });
+
+  it('is gone once that day was removed', async () => {
+    const db = makeDb({ ...stubs(), calendarExceptions: q({ kind: 'skipped' }) });
+    const res = await buildApp(db).request(`/calendar/entries/${DAY}`, {}, baseEnv());
+    expect(res.status).toBe(404);
+  });
+
+  it('removing it skips the day instead of deleting the series', async () => {
+    const skipped: unknown[] = [];
+    let seriesDeleted = false;
+    const db = makeDb(stubs()) as any;
+    db.insert = () => ({ values: (v: unknown) => { skipped.push(v); return valuesResult(); } });
+    db.update = () => ({ set: () => ({ where: () => { seriesDeleted = true; return whereResult(); } }) });
+    const res = await buildApp(db).request(`/calendar/entries/${DAY}`, { method: 'DELETE' }, baseEnv());
+    expect(res.status).toBe(204);
+    expect(skipped).toEqual([expect.objectContaining({ entryId: ENTRY_ID, occurrenceDate: '2099-02-11', kind: 'skipped' })]);
+    expect(seriesDeleted).toBe(false);
+  });
+});

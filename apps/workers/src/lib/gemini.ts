@@ -5,7 +5,8 @@ import { routeModel, routeModelChain } from '@choply/ai';
 import { guardedFetch } from './ssrf';
 // Config-driven (docs/09 §1). GEMINI_EXTRACT_MODEL stays honoured so an
 // operator can still pin the extractor without a release.
-const MODEL_EXTRACT = process.env.GEMINI_EXTRACT_MODEL ?? routeModel('extraction_video');
+// `||`, not `??`: an empty GEMINI_EXTRACT_MODEL= line in .env means "not set".
+const MODEL_EXTRACT = process.env.GEMINI_EXTRACT_MODEL || routeModel('extraction_video');
 // Google embedding model; 3072 dims matches memories.embedding vector(3072).
 const MODEL_EMBED = process.env.GEMINI_EMBED_MODEL ?? 'gemini-embedding-001';
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -28,6 +29,76 @@ async function geminiFetch(path: string, body: unknown): Promise<unknown> {
     }
   }
   throw new Error('unreachable');
+}
+
+/** A recipe extraction call: the pinned model if there is one, otherwise the
+ *  task's route in order, so a busy or retired model does not fail the import. */
+async function extractionFetch(
+  task: 'extraction_video' | 'extraction_image' | 'extraction_text',
+  body: unknown,
+): Promise<unknown> {
+  const pinned = process.env.GEMINI_EXTRACT_MODEL;
+  const models = pinned ? [pinned] : routeModelChain(task);
+  let lastErr: unknown;
+  for (const model of models) {
+    try {
+      return await geminiFetch(`/models/${model}:generateContent`, body);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr ?? new Error('no model route resolved');
+}
+
+/** "1/2", "1 1/2" or "2" → a number; anything else is no quantity. */
+function asQuantity(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  const m = v.trim().match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  if (m && Number(m[3]) > 0) return Number(m[1] ?? 0) + Number(m[2]) / Number(m[3]);
+  const n = Number(v.trim());
+  return v.trim() && Number.isFinite(n) ? n : null;
+}
+
+const COURSES = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert', 'drink', 'other'];
+
+/**
+ * Models answer "unknown" as null, and are loose about integers and the course
+ * vocabulary. The schema wants those fields absent or exact, so one null used
+ * to throw away a whole, good recipe.
+ */
+export function tidyModelJson(input: unknown): unknown {
+  const clean = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.filter((x) => x !== null).map(clean);
+    if (!v || typeof v !== 'object') return v;
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, clean(x)]));
+  };
+  const out = clean(input) as Record<string, unknown>;
+  if (!out || typeof out !== 'object') return out;
+  for (const key of ['servings', 'prepTimeMin', 'cookTimeMin']) {
+    const n = Math.round(Number(out[key]));
+    if (n > 0) out[key] = n;
+    else delete out[key];
+  }
+  if (typeof out.course === 'string') {
+    const course = out.course.toLowerCase();
+    out.course = COURSES.includes(course) ? course : 'other';
+  }
+  if (Array.isArray(out.ingredients)) {
+    out.ingredients = (out.ingredients as Array<Record<string, unknown>>).map((i) => ({
+      ...i,
+      qty: asQuantity(i.qty),
+      unit: typeof i.unit === 'string' ? i.unit : null,
+    }));
+  }
+  if (Array.isArray(out.steps)) {
+    out.steps = (out.steps as Array<Record<string, unknown>>).map((step, i) => ({
+      ...step,
+      index: Number.isInteger(step.index) ? step.index : i + 1,
+      ...(typeof step.timerSec === 'number' ? { timerSec: Math.round(step.timerSec) } : {}),
+    }));
+  }
+  return out;
 }
 
 export interface ExtractedRecipe {
@@ -63,7 +134,7 @@ export interface ExtractedRecipe {
 
 /** Structured recipe extraction (FR-1.2) — zod-validated schema-constrained output. */
 export async function extractRecipeFromPayload(input: { kind: string; raw: string }): Promise<ExtractedRecipe> {
-  const out = await geminiFetch(`/models/${MODEL_EXTRACT}:generateContent`, {
+  const out = await extractionFetch('extraction_text', {
     contents: [
       {
         role: 'user',
@@ -93,7 +164,7 @@ export async function extractRecipeFromPayload(input: { kind: string; raw: strin
   } catch {
     throw new Error('extraction returned malformed JSON');
   }
-  const validated = extractionOutputSchema.safeParse(parsed);
+  const validated = extractionOutputSchema.safeParse(tidyModelJson(parsed));
   if (!validated.success) throw new Error(`extraction failed schema validation: ${validated.error.issues[0]?.message ?? 'unknown'}`);
   return mapExtraction(validated.data);
 }
@@ -108,7 +179,7 @@ export async function extractRecipeFromPayload(input: { kind: string; raw: strin
 export async function extractRecipeFromImage(imageBase64: string, mimeType = 'image/jpeg'): Promise<ExtractedRecipe> {
   const b64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
   if (!b64) throw new Error('empty image payload');
-  const out = await geminiFetch(`/models/${MODEL_EXTRACT}:generateContent`, {
+  const out = await extractionFetch('extraction_image', {
     contents: [
       {
         role: 'user',
@@ -138,7 +209,7 @@ export async function extractRecipeFromImage(imageBase64: string, mimeType = 'im
   } catch {
     throw new Error('extraction returned malformed JSON');
   }
-  const validated = extractionOutputSchema.safeParse(parsed);
+  const validated = extractionOutputSchema.safeParse(tidyModelJson(parsed));
   if (!validated.success) throw new Error(`extraction failed schema validation: ${validated.error.issues[0]?.message ?? 'unknown'}`);
   return mapExtraction(validated.data);
 }
@@ -385,7 +456,7 @@ export async function extractRecipeFromVideo(
 
   // 2) Stream the bytes and finalize in one command.
   const uploadRes = await fetch(uploadUrl, {
-    method: 'PUT',
+    method: 'POST',
     headers: {
       'Content-Length': String(videoBytes.byteLength),
       'X-Goog-Upload-Command': 'upload, finalize',
@@ -399,7 +470,43 @@ export async function extractRecipeFromVideo(
   if (!fileUri) throw new Error('Files API returned no file uri');
 
   // 3) Video-understanding generateContent against the uploaded file.
-  const out = await geminiFetch(`/models/${MODEL_EXTRACT}:generateContent`, {
+  const name = fileMeta.file?.name;
+  if (name) return extractRecipeFromUploadedVideo(name, mimeType);
+  return watchAndExtract(fileUri, mimeType);
+}
+
+/**
+ * Extract from a video already in the Files API (`files/<id>`), which is where
+ * a video FILE shared from a phone is put by the API. Waits for Google to
+ * finish processing it, and removes it once read.
+ */
+export async function extractRecipeFromUploadedVideo(name: string, mimeType: string): Promise<ExtractedRecipe> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY not set');
+  if (!/^files\/[a-z0-9-]+$/i.test(name)) throw new Error('not a Files API name');
+  const fileUrl = `${API_BASE}/${name}?key=${encodeURIComponent(key)}`;
+
+  // A fresh upload is PROCESSING for a while; asking about it before it is
+  // ACTIVE is refused, so wait (up to two minutes).
+  let ready = false;
+  for (let attempt = 0; attempt < 60 && !ready; attempt++) {
+    const res = await fetch(fileUrl);
+    if (!res.ok) throw new Error(`Files API status ${res.status}`);
+    const { state } = (await res.json()) as { state?: string };
+    if (state === 'FAILED') throw new Error('Gemini could not process this video');
+    ready = state !== 'PROCESSING';
+    if (!ready) await new Promise((r) => setTimeout(r, 2_000));
+  }
+  if (!ready) throw new Error('video processing timed out');
+
+  const recipe = await watchAndExtract(`${API_BASE}/${name}`, mimeType);
+  // Read once, then gone. (It would expire by itself after 48 hours.)
+  await fetch(fileUrl, { method: 'DELETE' }).catch(() => undefined);
+  return recipe;
+}
+
+async function watchAndExtract(fileUri: string, mimeType: string): Promise<ExtractedRecipe> {
+  const out = await extractionFetch('extraction_video', {
     contents: [
       {
         role: 'user',
@@ -429,7 +536,7 @@ export async function extractRecipeFromVideo(
   } catch {
     throw new Error('extraction returned malformed JSON');
   }
-  const validated = extractionOutputSchema.safeParse(parsed);
+  const validated = extractionOutputSchema.safeParse(tidyModelJson(parsed));
   if (!validated.success) throw new Error(`extraction failed schema validation: ${validated.error.issues[0]?.message ?? 'unknown'}`);
   return mapExtraction(validated.data);
 }

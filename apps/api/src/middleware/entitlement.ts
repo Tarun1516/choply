@@ -6,7 +6,7 @@ import { PLANS, periodStart, periodResetAt, type PlanTier } from '@choply/shared
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import { err } from './errors';
-import { hasSubscriptionAccess } from '../services/subscriptionAccess';
+import { findEntitledSubscription } from '../services/subscriptionAccess';
 
 export type CounterKey =
   | 'imports'
@@ -37,12 +37,8 @@ declare module 'hono' {
 /** Resolve the caller's plan tier (subscriptions table → PLANS constants). */
 export async function resolveTier(db: DbClient | null, userId: string): Promise<PlanTier> {
   if (!db) return 'free';
-  const sub = await db.query.subscriptions.findFirst({
-    where: (s, { and, inArray, eq }) =>
-      and(eq(s.userId, userId), inArray(s.status, ['active', 'trialing', 'past_due'])),
-    orderBy: (s, { desc }) => [desc(s.createdAt)],
-  });
-  if (!hasSubscriptionAccess(sub)) return 'free';
+  const sub = await findEntitledSubscription(db, userId);
+  if (!sub) return 'free';
   const plan = sub?.planTier as PlanTier | undefined;
   return plan && plan in PLANS ? plan : 'free';
 }

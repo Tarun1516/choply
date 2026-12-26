@@ -34,8 +34,11 @@ import {
 } from '@clerk/expo';
 import type { UserResource } from '@clerk/expo/types';
 import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
+import { forgetActivity, hasBeenAwayTooLong, markActive } from './inactivity';
 import { api, setSessionToken, getSessionTokenSnapshot, setTokenProvider, setAuthInvalidHandler } from './client';
 import { flushOfflineShares, getPowerSync } from './powersync';
+import { setSentryUser } from './sentry';
 
 export interface WorkspaceMembership {
   workspaceId: string;
@@ -54,7 +57,8 @@ export interface SessionUser {
   provider?: string | null;
   /** ISO date the account was created, so the UI can say "member since". */
   memberSince?: string | null;
-  /** Clerk username, when the instance requires one. */
+  /** The public Choply handle (profiles.username) used for discovery; falls
+   *  back to Clerk's username only for accounts that predate 0050. */
   username?: string | null;
   workspaceMemberships: WorkspaceMembership[];
   /** /v1/me includes the stored settings blob; analytics consent lives here. */
@@ -231,9 +235,18 @@ async function loadMe(): Promise<SessionUser> {
   return me;
 }
 
+/** Names the server invents when it has no real one (provisioning uses the
+ *  email local-part, which for social sign-ins is often just "cook"). */
+function isPlaceholderName(name: string | null | undefined): boolean {
+  const n = (name ?? '').trim().toLowerCase();
+  return n === '' || n === 'cook' || n === 'choply cook' || n === 'dev cook';
+}
+
 export function SessionProvider({ children, clerkAvailable = true }: { children: ReactNode; clerkAvailable?: boolean }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  // Crash reports say which account hit them.
+  useEffect(() => setSentryUser(user?.id ?? null), [user?.id]);
   const liveClerk = useSyncExternalStore(subscribeClerkApis, getClerkApisSnapshot, getClerkApisSnapshot);
 
   const clerkActive = clerkAvailable;
@@ -251,8 +264,26 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
   const authInvalidRef = useRef(false);
 
   const refreshMe = useCallback(async () => {
-    const me = await loadMe();
+    let me = await loadMe();
     const p = getClerkApisSnapshot()?.profile ?? null;
+    // The server provisions a placeholder display name ("Cook") from the
+    // email local-part the first time an account is seen. A cook who signed in
+    // with Google has a real name in Clerk, and that is the name the community
+    // should show (post authors, comments, rosters) — not the placeholder.
+    // Push it to the server while the stored name is still the placeholder,
+    // so every surface reads the real name from the server and not only this
+    // device's session. A name the cook edited themselves is never touched.
+    if (p && isPlaceholderName(me.displayName) && !isPlaceholderName(p.displayName)) {
+      try {
+        await api.patch('/me', {
+          displayName: p.displayName,
+          ...(p.avatarUrl && !me.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
+        });
+        me = await loadMe();
+      } catch {
+        /* best-effort: the session still falls back to Clerk's name below */
+      }
+    }
     // A Choply avatar is preferred, but social sign-in images (including
     // Google) remain available until the cook chooses a custom avatar.
     //
@@ -261,14 +292,22 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     // used to fall through to a "Choply cook" placeholder in the UI. Clerk holds
     // the verified identity the cook actually signed in with, so use it
     // whenever the server row has no value of its own.
+    // A server-side placeholder ("cook" from the email local-part) must never
+    // hide the verified name from Google/Clerk, even when the PATCH above could
+    // not be persisted. The profile page and every community surface then show
+    // the same real name.
+    const serverName = isPlaceholderName(me.displayName) ? null : me.displayName;
+    const clerkName = isPlaceholderName(p?.displayName) ? null : p?.displayName;
     setUser({
       ...me,
-      displayName: me.displayName || p?.displayName || null,
+      displayName: serverName || clerkName || me.displayName || p?.displayName || null,
       email: me.email || p?.email || null,
       avatarUrl: me.avatarUrl || p?.avatarUrl || null,
       provider: p?.provider ?? null,
       memberSince: p?.memberSince ?? null,
-      username: p?.username ?? null,
+      // The Choply handle (profiles.username) is the discoverable identity and
+      // wins over Clerk's; Clerk's is only a fallback for older accounts.
+      username: me.username || p?.username || null,
     });
   }, []);
 
@@ -316,6 +355,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
 
   const clearLocal = useCallback(async () => {
     setSessionToken(null);
+    await forgetActivity().catch(() => undefined);
     try {
       await SecureStore.deleteItemAsync(STORAGE_KEY);
     } catch {
@@ -346,6 +386,18 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     }
     setUser(null);
   }, []);
+
+  /** Sign out because the session is over (not because the cook asked), and
+   *  record why so the welcome screen can say so. */
+  const expire = useCallback(async () => {
+    sessionExpiredFlag = true;
+    try {
+      await getClerkApisSnapshot()?.signOutClerk();
+    } catch {
+      /* no Clerk backend — clearLocal below still runs */
+    }
+    await clearLocal();
+  }, [clearLocal]);
 
   // Boot: without a Clerk key there is no auth client — stay signed out
   // offline (FR-1.8 degraded). With a key, wait for Clerk to load, then sync
@@ -402,13 +454,33 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     // session store now and nothing reads this key anymore.
     void SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
     if (c.isSignedIn) {
-      void syncSignedIn().finally(() => setLoading(false));
+      // A restored session is only ended by a long absence.
+      void (async () => {
+        if (await hasBeenAwayTooLong().catch(() => false)) await expire();
+        else {
+          await markActive().catch(() => undefined);
+          await syncSignedIn();
+        }
+      })().finally(() => setLoading(false));
     } else {
       setSessionToken(null);
       setUser(null);
       setLoading(false);
     }
-  }, [liveClerk, syncSignedIn]);
+  }, [liveClerk, syncSignedIn, expire]);
+
+  // Coming back to the app (or leaving it) is use of it. A phone that kept the
+  // app in memory past the limit is checked on return, before it counts.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (!liveRef.current?.isSignedIn) return;
+      void (async () => {
+        if (state === 'active' && await hasBeenAwayTooLong()) await expire();
+        else await markActive();
+      })().catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, [expire]);
 
   // Runtime session changes (expiry/revoke elsewhere, fresh sign-in): mirror
   // into ApiClient + profile, or clear back to signed-out. Also re-syncs when
@@ -425,6 +497,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       if (sessionChanged) void clearLocal();
       return;
     }
+    if (sessionChanged) void markActive().catch(() => undefined);
     if (sessionChanged || profileArrived) {
       void syncSignedIn();
     }
@@ -474,19 +547,10 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
     setAuthInvalidHandler(() => {
       if (authInvalidRef.current) return;
       authInvalidRef.current = true;
-      sessionExpiredFlag = true;
-      void (async () => {
-        const c = getClerkApisSnapshot();
-        try {
-          await c?.signOutClerk();
-        } catch {
-          /* no Clerk backend — clearLocal below still runs */
-        }
-        await clearLocal();
-      })();
+      void expire();
     });
     return () => setAuthInvalidHandler(null);
-  }, [clearLocal]);
+  }, [expire]);
 
   const signOut = useCallback(async () => {
     const c = getClerkApisSnapshot();

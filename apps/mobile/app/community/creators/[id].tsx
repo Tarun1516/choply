@@ -143,7 +143,7 @@ export default function CreatorProfileScreen() {
                 <View style={styles.identityCopy}>
                   <AppText variant="title" numberOfLines={2}>{profile.displayName}</AppText>
                   <Meta tabular>
-                    {t('community.cookedTimes', { count: profile.cookedCountBadge })}  ·  {t('community.members', { count: profile.followers })}
+                    {t('community.cookedTimes', { count: profile.cookedCountBadge })}, {t('community.members', { count: profile.followers })}
                   </Meta>
                 </View>
               </View>

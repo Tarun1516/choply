@@ -17,6 +17,7 @@ import { haptics } from '@/lib/haptics';
 import Icon from './Icon';
 import AppText from './AppText';
 import SheetClose from './SheetClose';
+import UnitIcon from './UnitIcon';
 
 /** The shared unit vocabulary. `short` is what is stored on the item; the
  *  label is what the cook reads. Ordered by how often a kitchen uses them. */
@@ -87,6 +88,7 @@ export default function UnitPicker({ value, onChange, label, accessibilityLabel,
         accessibilityState={{ expanded: open }}
         style={[styles.box, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
       >
+        <UnitIcon unit={value} color={theme.text} />
         <AppText style={[typeScale.body, { color: value ? theme.text : theme.textSecondary, flex: 1 }]} numberOfLines={1}>
           {value || translateLiteral(placeholder ?? 'Unit')}
         </AppText>
@@ -147,6 +149,7 @@ export default function UnitPicker({ value, onChange, label, accessibilityLabel,
                           ]}
                         >
                           <View style={[styles.unitBadge, { borderColor: theme.border }]}>
+                            <UnitIcon unit={u.short} size={20} color={theme.text} />
                             <AppText style={[typeScale.captionStrong, { color: theme.text }]}>{u.short}</AppText>
                           </View>
                           <AppText style={{ color: theme.text, flex: 1 }}>{translateLiteral(u.label)}</AppText>
@@ -199,8 +202,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: radius.control,
   },
   unitBadge: {
-    minWidth: 44, height: 30, paddingHorizontal: spacing[2],
+    minWidth: 76, height: 34, paddingHorizontal: spacing[2], gap: spacing[1],
     borderRadius: radius.control, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
   },
 });

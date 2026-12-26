@@ -115,7 +115,7 @@ export default function AgentRunScreen() {
           <AppText variant="display">{run.type}</AppText>
           <View style={styles.statusRow}>
             <StatusPill icon={statusMark.icon} label={run.status} tone={statusMark.tone} />
-            <Meta>{new Date(run.createdAt).toLocaleString()} · ${run.costUsd.toFixed(3)}</Meta>
+            <Meta>{new Date(run.createdAt).toLocaleString()}, ${run.costUsd.toFixed(3)}</Meta>
           </View>
         </View>
       </Reveal>

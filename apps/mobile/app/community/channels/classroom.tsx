@@ -376,7 +376,7 @@ export default function ClassroomScreen() {
                     </View>
                     <View style={styles.rowCopy}>
                       <AppText style={[typeScale.body, { color: theme.text }]}>{m.displayName}</AppText>
-                      <Meta tabular>{`${m.role} · karma ${m.karma}`}{m.badges.length ? ` · ${m.badges.join(', ')}` : ''}</Meta>
+                      <Meta tabular>{`${m.role}, karma ${m.karma}`}{m.badges.length ? `, ${m.badges.join(', ')}` : ''}</Meta>
                     </View>
                   </View>
                 ))}

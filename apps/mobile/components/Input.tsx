@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Platform, View, TextInput, StyleSheet, type TextInputProps } from 'react-native';
+import { Platform, View, TextInput, StyleSheet, type TextInputProps, type StyleProp, type TextStyle } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { fontFamily, typeScale } from '@/lib/theme/type';
@@ -10,6 +10,10 @@ import AppText from './AppText';
 interface InputProps extends TextInputProps {
   icon?: React.ReactNode;
   trailing?: React.ReactNode;
+  /** Typography for the text itself. `style` sizes the BOX; this sizes what is
+   *  typed in it, for the rare field that carries a heading voice (a recipe's
+   *  name) rather than ordinary form text. */
+  inputStyle?: StyleProp<TextStyle>;
   /** Legacy form props (restored screens) — render a labelled field with
    *  optional error/helper captions. */
   label?: string;
@@ -17,10 +21,13 @@ interface InputProps extends TextInputProps {
   helperText?: string;
   /** Legacy multiline affordance: grows the field (old screens used tall inputs). */
   multilineHeight?: number;
+  /** No box: a single rule underneath. For the field that is the page's own
+   *  heading (a recipe's name) and should read as writing, not as a form. */
+  bare?: boolean;
 }
 
 export default function Input({
-  icon, trailing, style, placeholderTextColor, label, error, helperText, multiline, multilineHeight, ...props
+  icon, trailing, style, inputStyle, placeholderTextColor, label, error, helperText, multiline, multilineHeight, bare, ...props
 }: InputProps) {
   const theme = useTheme();
   const locale = useAppLanguage();
@@ -65,7 +72,11 @@ export default function Input({
         backgroundColor: theme.surfaceMuted,
         borderColor: focused && !error ? theme.primary : borderColor,
         borderWidth: focused ? 2 : 1,
-      }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] }, style]}
+      }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] },
+      bare && {
+        backgroundColor: 'transparent', borderRadius: 0, paddingHorizontal: 0,
+        borderWidth: 0, borderBottomWidth: focused || error ? 2 : StyleSheet.hairlineWidth,
+      }, style]}
       {...webFocus}
     >
       {icon ? <View style={styles.icon} pointerEvents="none">{icon}</View> : null}
@@ -75,6 +86,7 @@ export default function Input({
         style={[
           styles.input,
           { color: theme.text },
+          inputStyle,
           // The web draws its own focus ring around this element; the wrapper
           // above is the visible focus state instead.
           { outlineStyle: 'none' } as object,

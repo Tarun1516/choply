@@ -69,21 +69,52 @@ async function rememberKey(channelId: string, keyB64: string): Promise<void> {
  *  who joined a channel that ALREADY had a key could never open it, because
  *  they had no envelope, and the old ensureConversationKey happily minted a
  *  SECOND key that nobody else held. Now an existing key is always preferred,
- *  and only a channel with no key at all gets a new one. */
-export async function getChannelKey(channelId: string, memberIds: string[] = []): Promise<string | null> {
+ *  and only a channel with no key at all gets a new one.
+ *
+ *  `coverage` (from GET /channels/:id, via the channel_key_coverage helper)
+ *  tells us how many member devices exist vs. how many sealed envelopes the
+ *  server holds. It lets a device distinguish three cases that used to look
+ *  identical ("this device cannot read this channel yet"):
+ *    - the channel has no key yet → mint one and seal it to every device;
+ *    - our own envelope exists but will not open (the device was reinstalled,
+ *      or storage was reset, so its keypair changed) and ours is the ONLY
+ *      envelope → safe to mint a fresh key and redistribute;
+ *    - other devices hold the key → do NOT mint a competing key; the device
+ *      that holds it shares it (auto-share in the channel screen). */
+export async function getChannelKey(
+  channelId: string,
+  memberIds: string[] = [],
+  coverage?: { memberDevices: number; sealedDevices: number },
+): Promise<string | null> {
   const cached = await cachedKey(channelId);
   if (cached) return cached;
+  // Register this device's public keys BEFORE looking for an envelope: a
+  // fresh install that opened a channel before ever sending a message had no
+  // server-side device row, so devicesFor() returned nothing and the key was
+  // never sealed to it — the "cannot read this channel yet" banner.
+  await ensureKeys().catch(() => undefined);
   const identity = await ensureDeviceSecrets();
   const existing = await openMyKey(channelId, identity);
   if (existing) {
     await rememberKey(channelId, existing);
     return existing;
   }
-  // No envelope for this device. If the channel already has key material on
-  // the server, do NOT mint a competing key: a member who holds the real key
-  // has to grant it (see grantKeyToNewMembers).
+  // No envelope for this device (or one that will not open with this keypair).
   const sealed = await mySealedKeys(channelId);
-  if (sealed.length > 0) return null;
+  if (sealed.length > 0) {
+    // A stale envelope we cannot open. When every sealed envelope in the
+    // channel belongs to this cook (sealedDevices <= our own envelope count),
+    // none of our devices can open it either, so a fresh key is the repair;
+    // otherwise another cook's device holds the key and minting a competing
+    // one would split the channel — ask a device that holds it instead.
+    if (coverage && coverage.sealedDevices <= sealed.length) {
+      forgetChannelKey(channelId);
+      return ensureConversationKey(channelId, memberIds, { forceNew: true });
+    }
+    return null;
+  }
+  // Another member's device already has an envelope: wait for them to share.
+  if (coverage && coverage.sealedDevices > 0) return null;
   return ensureConversationKey(channelId, memberIds);
 }
 
@@ -172,7 +203,7 @@ async function openMyKey(channelId: string, identity: { boxPublicKey: string; bo
 export async function ensureConversationKey(
   channelId: string,
   memberIds: string[] = [],
-  opts: { forceNew?: boolean } = {},
+  opts: { forceNew?: boolean; selfId?: string } = {},
 ): Promise<string | null> {
   if (!opts.forceNew) {
     const cached = await getCachedConversationKey(channelId);
@@ -187,9 +218,27 @@ export async function ensureConversationKey(
     }
   }
   // No key on this device: mint one and seal it to every member device
-  // (including this one).
-  const devices = await devicesFor([...memberIds, (await api.get<{ id: string }>('/me')).id]);
-  if (devices.length === 0) return null; // nobody can receive it yet
+  // (including this one). Register our own device first, otherwise a caller
+  // whose device row is missing seals the key to everyone but themselves.
+  await ensureKeys().catch(() => undefined);
+  // The sender id is usually known to the caller already; taking it as an
+  // argument saves a /me round-trip on the first send and means a failing
+  // /me can no longer abort key creation.
+  const myId = opts.selfId ?? (await api.get<{ id: string }>('/me')).id;
+  let devices = await devicesFor([...memberIds, myId]).catch(() => [] as DeviceKeyRow[]);
+  if (devices.length === 0) {
+    // The server has no device row for us yet (the registration above can fail
+    // on a fresh/offline device). Still mint the conversation key and seal it
+    // to THIS device's local identity so the author can post immediately
+    // instead of seeing "this conversation has no encryption key yet".
+    const self = await ensureDeviceIdentity();
+    devices = [{
+      userId: myId,
+      deviceId: self.deviceId,
+      boxPublicKey: self.boxPublicKey,
+      signPublicKey: self.signPublicKey,
+    }];
+  }
   const key = generateConversationKey();
   const rows = await Promise.all(
     devices.map(async (d) => ({
@@ -199,7 +248,14 @@ export async function ensureConversationKey(
       generation: 1,
     })),
   );
-  await grant(channelId, rows);
+  // Best-effort grant: even if the server cannot store the envelope for one
+  // device (e.g. registration is still pending), keep this device's key and
+  // let the author post now instead of failing with "no encryption key".
+  try {
+    await grant(channelId, rows);
+  } catch {
+    /* local key is still cached below */
+  }
   await cacheConversationKey(channelId, key);
   return key;
 }
@@ -252,7 +308,7 @@ export async function encryptForChannel(
   extra?: string,
 ): Promise<EncryptedEnvelope | null> {
   await ensureKeys();
-  const key = await ensureConversationKey(channelId, memberIds);
+  const key = await ensureConversationKey(channelId, memberIds, { selfId: senderId });
   if (!key) return null;
   return encryptMessage(plaintext, key, { channelId, senderId, messageId, kind, extra });
 }
@@ -308,7 +364,7 @@ export async function encryptReaction(
   memberIds: string[] = [],
 ): Promise<{ emojiTag: string; emojiCiphertext: string } | null> {
   await ensureKeys();
-  const key = await ensureConversationKey(channelId, memberIds);
+  const key = await ensureConversationKey(channelId, memberIds, { selfId: userId });
   if (!key) return null;
   const tag = await reactionTag(key, emoji);
   const { ciphertext } = await encryptMessage(emoji, key, { channelId, senderId: userId, messageId: postId, kind: 'reaction' });

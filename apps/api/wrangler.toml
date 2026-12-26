@@ -2,7 +2,7 @@
 # Implements docs/06-API-Specification.md. Secrets via `wrangler secret put`.
 
 name = "choply-api"
-main = "src/index.ts"
+main = "src/worker.ts"
 compatibility_date = "2024-10-22"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true

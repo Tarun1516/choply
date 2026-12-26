@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
+import * as s from '@choply/db';
 import { inboxRoutes } from '../routes/inbox';
 import { meRoutes } from '../routes/me';
 import { sendError, ApiError, err } from '../middleware/errors';
@@ -108,6 +109,74 @@ describe('inbox', () => {
     const all = await app.request('/inbox/read-all', { method: 'POST' }, baseEnv());
     expect(all.status).toBe(204);
   });
+
+  it('merges both notification feeds, dropping the mirrored community inbox row', async () => {
+    // The community definer writes a notifications row AND an inbox row for
+    // the same mention; the center must show it once, from the richer row.
+    const inboxRows = [
+      { id: 'a1', userId: USER, type: 'import_done', payload: { recipeTitle: 'Paneer' }, readAt: null, createdAt: new Date('2026-01-02T00:00:00Z') },
+      { id: 'a2', userId: USER, type: 'community_mention', payload: { channelId: 'c1', postId: 'p1' }, readAt: null, createdAt: new Date('2026-01-03T00:00:00Z') },
+    ];
+    const communityRows = [
+      { id: 'n1', userId: USER, kind: 'mention', channelId: 'c1', postId: 'p1', actorId: 'u2', readAt: null, createdAt: new Date('2026-01-03T00:00:00Z') },
+    ];
+    const db = makeDb({
+      inboxItems: q(null, inboxRows),
+      notifications: q(null, communityRows),
+      channels: q(null, [{ id: 'c1', name: 'Kitchen', kind: 'channel' }]),
+      profiles: q(null, [{ id: 'u2', displayName: 'Ravi' }]),
+    });
+    // The merge reads the tables through select(); this stub answers each.
+    (db as any).select = () => ({
+      from: (table: any) => ({
+        where: async () => (table === s.channels
+          ? [{ id: 'c1', name: 'Kitchen', kind: 'channel' }]
+          : []),
+      }),
+    });
+    // The actor's name comes from public_cook; the message list is its own query.
+    (db as any).execute = async (query: unknown) => (JSON.stringify(query).includes('select id, username, display_name')
+      ? [{ id: 'u2', username: 'ravi', display_name: 'Ravi', avatar_url: null }]
+      : [{ channel_id: 'c1', name: 'Kitchen', kind: 'channel', unread: 2, post_id: 'p1', author_id: 'u2', author_name: 'Ravi', ciphertext: 'QUJD', created_at: '2026-01-03T00:00:00Z' }]);
+    const app = buildApp(db, 'inbox');
+    const res = await app.request('/inbox/notifications', {}, baseEnv());
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: Array<Record<string, any>>; unread: number };
+    expect(body.data).toHaveLength(2);
+    expect(body.data.map((r) => r.source).sort()).toEqual(['community', 'inbox']);
+    const mention = body.data.find((r) => r.source === 'community')!;
+    expect(mention.title).toBe('Ravi mentioned you');
+    expect(mention.body).toBe('in #Kitchen');
+    expect(mention.channelId).toBe('c1');
+    // Two unread events and one conversation with unread messages.
+    expect(body.unread).toBe(3);
+    const messages = (body as unknown as { messages: Array<Record<string, any>> }).messages;
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ channelId: 'c1', unread: 2, last: { senderName: 'Ravi', ciphertext: 'QUJD' } });
+  });
+
+  it('counts unread across both feeds and marks a row from either read', async () => {
+    const db = makeDb();
+    (db as any).select = () => ({ from: () => ({ where: async () => [{ n: 3 }] }) });
+    const app = buildApp(db, 'inbox');
+    const count = await app.request('/inbox/notifications/unread-count', {}, baseEnv());
+    expect(count.status).toBe(200);
+    // 3 + 3 events; the stub database reports no conversations.
+    expect(((await count.json()) as Record<string, any>).unread).toBe(6);
+    const one = await app.request('/inbox/notifications/n1/read', { method: 'POST' }, baseEnv());
+    expect(one.status).toBe(200);
+    const all = await app.request('/inbox/notifications/read-all', { method: 'POST' }, baseEnv());
+    expect(all.status).toBe(200);
+  });
+
+  it('clears read notifications by default and everything on request', async () => {
+    const app = buildApp(makeDb(), 'inbox');
+    const read = await app.request('/inbox/notifications', { method: 'DELETE' }, baseEnv());
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as Record<string, any>).cleared).toBe('read');
+    const all = await app.request('/inbox/notifications?section=all', { method: 'DELETE' }, baseEnv());
+    expect(((await all.json()) as Record<string, any>).cleared).toBe('all');
+  });
 });
 
 describe('devices', () => {
@@ -178,15 +247,24 @@ describe('me profile + settings', () => {
     expect(res.status).toBe(200);
   });
 
-  it('delete requires email confirmation (400) and blocks owned workspaces (409)', async () => {
-    const app = buildApp(makeDb({ profiles: q(profile), workspaces: q(null) }), 'me');
-    const bad = await app.request('/me', { ...json({ confirm: 'wrong@x.com' }), method: 'DELETE' }, baseEnv());
+  it('delete requires the account name, then erases the account (204)', async () => {
+    const db = makeDb({ profiles: q({ ...profile, displayName: 'Asha Rao' }) });
+    const calls: unknown[] = [];
+    (db as any).execute = async (query: unknown) => { calls.push(query); return [{ keys: [] }]; };
+    const app = buildApp(db, 'me');
+    const bad = await app.request('/me', { ...json({ confirm: 'asha rao' }), method: 'DELETE' }, baseEnv());
     expect(bad.status).toBe(400);
-    const blocked = buildApp(makeDb({ profiles: q(profile), workspaces: q({ id: 'w1', ownerId: USER }) }), 'me');
-    const conflict = await blocked.request('/me', { ...json({ confirm: 'u1@x' }), method: 'DELETE' }, baseEnv());
-    expect(conflict.status).toBe(409);
-    const ok = await app.request('/me', { ...json({ confirm: 'u1@x' }), method: 'DELETE' }, baseEnv());
-    expect(ok.status).toBe(202);
+    expect(calls).toHaveLength(0);
+    const ok = await app.request('/me', { ...json({ confirm: ' Asha Rao ' }), method: 'DELETE' }, baseEnv());
+    expect(ok.status).toBe(204);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('delete is refused while an owned workspace still has members (409)', async () => {
+    const db = makeDb({ profiles: q({ ...profile, displayName: 'Asha' }) });
+    (db as any).execute = async () => { throw Object.assign(new Error('owned workspace still has members'), { code: 'P0001' }); };
+    const res = await buildApp(db, 'me').request('/me', { ...json({ confirm: 'Asha' }), method: 'DELETE' }, baseEnv());
+    expect(res.status).toBe(409);
   });
 
   it('export downloads the data document with 200', async () => {

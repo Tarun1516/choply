@@ -26,8 +26,13 @@ import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import UnitPicker from '@/components/UnitPicker';
+import QuantityField from '@/components/QuantityField';
+import DateField from '@/components/DateField';
+import { parseDateInput } from '@/lib/dateInput';
+import { parseQuantityValue } from '@/lib/recipeDraft';
 import AppText from '@/components/AppText';
 import { Screen } from '@/components/ui';
+import ScanSheet from '@/components/pantry/ScanSheet';
 import { haptics } from '@/lib/haptics';
 
 interface DraftItem { name: string; quantity: number | null; unit: string | null }
@@ -68,27 +73,32 @@ export default function PantryAddScreen() {
   const [busy, setBusy] = useState(false);
   // FR-8.3 receipt-photo entry
   const [receiptVisible, setReceiptVisible] = useState(false);
+  const [scanVisible, setScanVisible] = useState(false);
   // Per-field validation errors (checklist #8) — the field says what to fix.
-  const [errors, setErrors] = useState<{ name?: string; quantity?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; quantity?: string; date?: string }>({});
 
   const save = async () => {
     const next: typeof errors = {};
     if (!name.trim()) next.name = t('pantry.nameRequired');
-    if (quantity.trim() && !(Number(quantity) >= 1)) next.quantity = t('pantry.quantityInvalid');
+    const amount = quantity.trim() ? parseQuantityValue(quantity) : 1;
+    if (amount === undefined || !(amount > 0)) next.quantity = t('pantry.quantityInvalid');
+    const expiryIso = expiry.trim() ? parseDateInput(expiry) : undefined;
+    const mfgIso = mfgDate.trim() ? parseDateInput(mfgDate) : undefined;
+    if (expiryIso === null || mfgIso === null) next.date = t('common.invalidDate');
     setErrors(next);
     if (!name.trim() || Object.keys(next).length > 0) return;
     setBusy(true);
     try {
       await addPantryItem({
         name: name.trim(),
-        quantity: Number(quantity) || 1,
+        quantity: amount ?? 1,
         unit: unit.trim() || 'pcs',
         quality,
         location,
-        mfgDate: mfgDate.trim() || undefined,
+        mfgDate: mfgIso ?? undefined,
         brand: brand.trim() || undefined,
         purchasePriceInr: purchasePrice ? Number(purchasePrice) : undefined,
-        expiryDate: expiry.trim() || undefined,
+        expiryDate: expiryIso ?? undefined,
         lowThreshold: lowThreshold ? Number(lowThreshold) : undefined,
       });
       track(ANALYTICS_EVENTS.inventoryAdded, { mode: 'manual' });
@@ -232,6 +242,14 @@ export default function PantryAddScreen() {
         })}
       </View>
 
+      <Button
+        label={t('pantry.scanEntry')}
+        variant="outline"
+        icon={<Icon name="camera" size={20} color={theme.text} />}
+        onPress={() => setScanVisible(true)}
+      />
+      <ScanSheet visible={scanVisible} onClose={() => setScanVisible(false)} />
+
       {/* FR-8.3 receipt-photo entry — sits beside the manual/voice switch */}
       <Pressable
         onPress={() => { haptics.selection(); setReceiptVisible(true); }}
@@ -258,15 +276,14 @@ export default function PantryAddScreen() {
           />
           <View style={styles.pair}>
             <View style={styles.flex}>
-              <Input
+              <QuantityField
                 label={t('pantry.qtyLabel')}
+                accessibilityLabel={t('pantry.qtyLabel')}
                 value={quantity}
-                onChangeText={(v) => {
+                onChange={(v) => {
                   setQuantity(v);
                   if (errors.quantity) setErrors((e) => ({ ...e, quantity: undefined }));
                 }}
-                placeholder={t('pantry.qtyPlaceholder')}
-                keyboardType="numeric"
                 error={errors.quantity}
               />
             </View>
@@ -280,7 +297,7 @@ export default function PantryAddScreen() {
               />
             </View>
           </View>
-          <Input label={t('pantry.expiryLabel')} value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryPlaceholder')} helperText={t('pantry.expiryHint')} />
+          <DateField label={t('pantry.expiryLabel')} value={expiry} onChange={setExpiry} />
 
           {/* FR-8.1 quality — the selected chip is a filled ink plate with a tick. */}
           <View style={styles.group}>
@@ -342,11 +359,12 @@ export default function PantryAddScreen() {
             </View>
           </View>
 
-          <Input value={mfgDate} onChangeText={setMfgDate} placeholder={t('pantry.mfgDatePlaceholder')} accessibilityLabel={t('pantry.mfgDatePlaceholder')} />
+          <DateField label={t('pantry.mfgDate')} value={mfgDate} onChange={setMfgDate} />
           <Input value={brand} onChangeText={setBrand} placeholder={t('pantry.brandPlaceholder')} accessibilityLabel={t('pantry.brandPlaceholder')} />
           <Input value={purchasePrice} onChangeText={setPurchasePrice} placeholder={t('pantry.purchasePricePlaceholder')} keyboardType="decimal-pad" accessibilityLabel={t('pantry.purchasePricePlaceholder')} />
           <Input value={lowThreshold} onChangeText={setLowThreshold} placeholder={t('pantry.lowThresholdPlaceholder')} keyboardType="numeric" accessibilityLabel={t('pantry.lowThresholdPlaceholder')} />
 
+          {errors.date ? <AppText style={[typeScale.caption, { color: theme.error }]}>{errors.date}</AppText> : null}
           <Button
             label={t('pantry.addToPantryAction')}
             variant="action"

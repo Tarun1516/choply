@@ -3,16 +3,19 @@
 // as the middleware (@choply/shared/constants/plans.ts). Works against the
 // real Drizzle tables (packages/db/src/schema/billing.ts).
 import { sql, and, eq, inArray } from 'drizzle-orm';
-import { PLANS, ADDONS, type PlanTier, type AddonType } from '@choply/shared';
+import {
+  PLANS, ADDONS, priceInrFor, nextBillingDate, type PlanTier, type AddonType, type SubscriptionTerm,
+} from '@choply/shared';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 import { err } from '../middleware/errors';
+import { bindRlsUser } from '../db';
 import { periodStart, periodResetAt } from '@choply/shared';
 import { logAudit } from './auditLogger';
 import { notifyInbox } from './workspaceEvents';
-import { hasSubscriptionAccess, subscriptionGraceEnd } from './subscriptionAccess';
+import { findEntitledSubscription, findLifetime, subscriptionGraceEnd } from './subscriptionAccess';
 
-export type EntitlementSource = 'revenuecat' | 'razorpay' | 'manual';
+export type EntitlementSource = 'revenuecat' | 'razorpay' | 'lifetime' | 'manual';
 
 export interface EntitlementsView {
   plan: PlanTier;
@@ -40,12 +43,7 @@ export interface EntitlementsView {
 
 /** The caller's entitled subscription (active|trialing|past_due), newest first. */
 export async function getActiveSubscription(db: DbClient, userId: string) {
-  const sub = await db.query.subscriptions.findFirst({
-    where: (row, { and, inArray, eq }) =>
-      and(eq(row.userId, userId), inArray(row.status, ['active', 'trialing', 'past_due'])),
-    orderBy: (row, { desc }) => [desc(row.createdAt)],
-  });
-  return hasSubscriptionAccess(sub) ? sub : null;
+  return findEntitledSubscription(db, userId);
 }
 
 export function buildEntitlements(tier: PlanTier, source: EntitlementSource = 'manual', expiresAt?: string): EntitlementsView {
@@ -441,13 +439,23 @@ type RcEvent = {
   app_user_id?: string;
   product_id?: string;
   expiration_at_ms?: number;
+  /** 'TRIAL' while a store free trial is running. */
+  period_type?: string;
+  cancel_reason?: string;
 };
 
 const RC_PLAN_MAP: Record<string, PlanTier> = {
   choply_pro_monthly: 'pro', choply_pro_yearly: 'pro',
   choply_ai_pro_plus_monthly: 'ai_pro_plus', choply_ai_pro_plus_yearly: 'ai_pro_plus',
   choply_team_monthly: 'team', choply_team_yearly: 'team',
+  choply_pro_weekly: 'pro', choply_ai_pro_plus_weekly: 'ai_pro_plus',
+  choply_pro_lifetime: 'pro', choply_pro_yearly_offer: 'pro',
 };
+
+function termFromProduct(productId?: string): SubscriptionTerm {
+  if (/yearly|annual/i.test(productId ?? '')) return 'yearly';
+  return /weekly/i.test(productId ?? '') ? 'weekly' : 'monthly';
+}
 
 function tierFromProduct(productId?: string): PlanTier | null {
   if (!productId) return null;
@@ -482,6 +490,33 @@ async function resolveUser(db: DbClient, appUserId?: string) {
   return typeof id === 'string' && id.length > 0 ? { id } : null;
 }
 
+/**
+ * Run a signature-verified webhook as the person who paid. A webhook carries no
+ * user token, and without an identity row-level security hides their profile
+ * and subscription from every read, so grants were dropped and a cancellation
+ * could not see what it was cancelling. The setting lasts for one transaction.
+ */
+export async function asWebhookPayer<T>(db: DbClient, ref: string | undefined, run: (db: DbClient) => Promise<T>): Promise<T> {
+  if (!ref || typeof db.transaction !== 'function') return run(db);
+  return db.transaction(async (tx) => {
+    const payer = await resolveUser(tx as unknown as DbClient, ref);
+    if (payer) await bindRlsUser(tx as unknown as DbClient, payer.id);
+    return run(tx as unknown as DbClient);
+  });
+}
+
+/** Internal id for a provider's user id or email. The definer function answers
+ *  without reading `profiles` directly, which the API role may not do by email. */
+async function payerProfile(db: DbClient, by: { id?: string; email?: string }): Promise<{ id: string } | null> {
+  const viaDefiner = await resolveUser(db, by.id ?? by.email);
+  if (viaDefiner) return viaDefiner;
+  const row = await db.query.profiles.findFirst({
+    where: (p, { eq }) => (by.id ? eq(p.id, by.id) : eq(p.email, by.email!.toLowerCase())),
+    columns: { id: true },
+  });
+  return row ?? null;
+}
+
 export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promise<{ applied: boolean }> {
   const profile = await resolveUser(db, event.app_user_id);
   if (!profile) return { applied: false };
@@ -490,14 +525,42 @@ export async function applyRevenueCatEvent(db: DbClient, event: RcEvent): Promis
   const activeTypes = ['INITIAL_PURCHASE', 'RENEWAL', 'PRODUCT_CHANGE', 'UNCANCELLATION'];
   const inactiveTypes = ['EXPIRATION', 'CANCELLATION'];
 
+  // A lifetime product is a one-time purchase; a cancellation of one is a refund.
+  if (/lifetime/i.test(event.product_id ?? '')) {
+    if (tier && (eventType === 'NON_RENEWING_PURCHASE' || eventType === 'INITIAL_PURCHASE')) {
+      await grantLifetime(db, profile.id, tier, null);
+      return { applied: true };
+    }
+    if (inactiveTypes.includes(eventType)) {
+      await db.execute(sql`
+        select public.transition_subscription_webhook(${profile.id}::uuid, ${'lifetime'}, ${'cancelled'})`);
+      return { applied: true };
+    }
+    return { applied: false };
+  }
+
   if (tier && activeTypes.includes(eventType)) {
-    const term = /yearly|annual/i.test(event.product_id ?? '') ? 'yearly' : 'monthly';
+    const term = termFromProduct(event.product_id);
     const periodEnd = event.expiration_at_ms ? new Date(event.expiration_at_ms) : addPeriod(new Date(), term);
-    await upsertSubscription(db, { userId: profile.id, planTier: tier, rail: 'revenuecat', status: 'active', term, currentPeriodEnd: periodEnd });
+    const status = event.period_type === 'TRIAL' ? 'trialing' : 'active';
+    await upsertSubscription(db, { userId: profile.id, planTier: tier, rail: 'revenuecat', status, term, currentPeriodEnd: periodEnd });
     return { applied: true };
   }
   if (inactiveTypes.includes(eventType)) {
-    // Cancellation keeps access until expiry; expiration ends it now.
+    // Turning auto-renew off keeps what was paid for (or the rest of a trial);
+    // a support refund or an expiry ends access now.
+    if (eventType === 'CANCELLATION' && event.cancel_reason !== 'CUSTOMER_SUPPORT' && event.expiration_at_ms) {
+      const existing = await db.query.subscriptions.findFirst({
+        where: (row, { and, eq }) => and(eq(row.userId, profile.id), eq(row.rail, 'revenuecat')),
+        orderBy: (row, { desc }) => [desc(row.createdAt)],
+      });
+      if (existing) {
+        await db.execute(sql`
+          select public.transition_subscription_webhook(
+            ${profile.id}::uuid, ${'revenuecat'}, ${existing.status}, ${timestamp(new Date(event.expiration_at_ms))}::timestamptz, ${true})`);
+        return { applied: true };
+      }
+    }
     const status = eventType === 'EXPIRATION' ? 'expired' : 'cancelled';
     await db.execute(sql`
       select public.transition_subscription_webhook(${profile.id}::uuid, ${'revenuecat'}, ${status})`);
@@ -540,14 +603,16 @@ export async function applyCreatorSubscriptionPayment(db: DbClient, payment: Rzp
 }
 
 type RzpPayment = { id?: string; status?: string; amount?: number; notes?: Record<string, string>; email?: string };
-type RzpSubscriptionEntity = { id?: string; status?: string; current_end?: number; notes?: Record<string, string> };
+type RzpSubscriptionEntity = { id?: string; status?: string; current_end?: number; start_at?: number; notes?: Record<string, string> };
+type RzpPaymentLink = { id?: string; status?: string; notes?: Record<string, string> };
 type RzpRefund = { id?: string; payment_id?: string; amount?: number; status?: string; notes?: Record<string, string> };
 
 export async function applyRazorpayEvent(
   db: DbClient,
-  body: { event?: string; payload?: { payment?: { entity?: RzpPayment }; subscription?: { entity?: RzpSubscriptionEntity }; refund?: { entity?: RzpRefund } } },
+  body: { event?: string; payload?: { payment?: { entity?: RzpPayment }; subscription?: { entity?: RzpSubscriptionEntity }; refund?: { entity?: RzpRefund }; payment_link?: { entity?: RzpPaymentLink } } },
 ): Promise<{ applied: boolean }> {
   const payment = body.payload?.payment?.entity;
+  const link = body.payload?.payment_link?.entity;
   const subEntity = body.payload?.subscription?.entity;
   const refund = body.payload?.refund?.entity;
   const event = body.event ?? '';
@@ -572,24 +637,28 @@ export async function applyRazorpayEvent(
     return applyCreatorSubscriptionPayment(db, payment);
   }
 
-  const notes = payment?.notes ?? subEntity?.notes ?? {};
+  // Subscription events carry the payment too, whose notes are empty; the
+  // subscription's own notes must not be hidden behind them.
+  const notes: Record<string, string> = { ...subEntity?.notes, ...link?.notes, ...payment?.notes };
   const userId = notes.userId;
-  let profile: typeof s.profiles.$inferSelect | null = null;
-  if (userId && /^[0-9a-f-]{36}$/i.test(userId)) {
-    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, userId) })) ?? null;
-  } else if (!userId) {
-    return { applied: false };
-  }
+  if (!userId) return { applied: false };
+  let profile = /^[0-9a-f-]{36}$/i.test(userId) ? await payerProfile(db, { id: userId }) : null;
 
-  // One-time payments carry planTier+term in notes (PaywallSheet order flow).
-  if ((event === 'payment.captured' || event === 'order.paid') && payment?.status === 'captured') {
+  // One-time payments carry planTier+term in notes (order and payment-link flows).
+  if ((event === 'payment.captured' || event === 'order.paid' || event === 'payment_link.paid') && payment?.status === 'captured') {
     if (!profile) {
       if (!payment.email) return { applied: false };
-      profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.email, payment.email!.toLowerCase()) })) ?? null;
+      profile = await payerProfile(db, { email: payment.email });
       if (!profile) return { applied: false };
     }
     const tier = normalizeTier(notes.planTier);
     if (!tier || tier === 'free') return { applied: false };
+    if (notes.term === 'lifetime') {
+      // The captured amount must cover the price, whatever the notes claim.
+      if ((payment.amount ?? 0) < (priceInrFor(tier, 'lifetime') ?? Infinity) * 100) return { applied: false };
+      await grantLifetime(db, profile.id, tier, payment.id ?? null);
+      return { applied: true };
+    }
     const term = notes.term === 'yearly' ? 'yearly' : 'monthly';
     await upsertSubscription(db, {
       userId: profile.id,
@@ -605,16 +674,22 @@ export async function applyRazorpayEvent(
 
   // UPI Autopay / subscription lifecycle events.
   const subEvents: Record<string, string> = {
+    'subscription.authenticated': 'active',
     'subscription.activated': 'active',
     'subscription.charged': 'active',
     'subscription.resumed': 'active',
-    'subscription.pending': 'trialing',
+    // A renewal charge failed and is being retried: grace, not a free period.
+    'subscription.pending': 'past_due',
     'subscription.halted': 'past_due',
     'subscription.cancelled': 'cancelled',
     'subscription.completed': 'expired',
   };
   if (subEntity && subEvents[event] && profile) {
-    const tier = normalizeTier(subEntity.notes?.planTier ?? notes.planTier);
+    // Authentication only grants something when the first cycle starts later:
+    // a free trial, or a first year already paid for up front.
+    const startsLater = notes.kind === 'trial' || notes.kind === 'first_year';
+    if (event === 'subscription.authenticated' && !startsLater) return { applied: false };
+    const tier = normalizeTier(notes.planTier);
     // A stale/replayed event for an older, cheaper plan must not downgrade a
     // paying customer: keep the tier already on the row unless this event is
     // for a newer period. (Notes are echoed from the original create call, so
@@ -623,21 +698,36 @@ export async function applyRazorpayEvent(
       where: (row, { and, eq }) => and(eq(row.userId, profile!.id), eq(row.rail, 'razorpay')),
       orderBy: (row, { desc }) => [desc(row.createdAt)],
     });
+    // An abandoned or replaced checkout being cancelled says nothing about the
+    // subscription the user holds now.
+    const ended = event === 'subscription.cancelled' || event === 'subscription.completed';
+    if (ended && existing?.railSubscriptionId && subEntity.id && existing.railSubscriptionId !== subEntity.id) {
+      return { applied: false };
+    }
     const staleEvent = existing?.currentPeriodEnd != null && subEntity.current_end != null
       && subEntity.current_end * 1000 < existing.currentPeriodEnd.getTime()
       && tier != null && tier !== existing.planTier;
     const effectiveTier = (staleEvent ? (existing!.planTier as PlanTier) : tier) ?? (existing?.planTier as PlanTier | undefined) ?? 'pro';
-    const periodEnd = subEntity.current_end ? new Date(subEntity.current_end * 1000) : addPeriod(new Date(), 'monthly');
+    const term: SubscriptionTerm = notes.term === 'yearly' || notes.term === 'weekly' ? notes.term : 'monthly';
+    const startAt = Number(notes.startAt ?? 0) * 1000;
+    let periodEnd: Date;
+    if (event === 'subscription.authenticated' && startAt > 0) periodEnd = new Date(startAt);
+    // While a charge is failing the unpaid cycle must not count as paid time.
+    else if (event === 'subscription.pending') periodEnd = existing?.currentPeriodEnd ?? new Date();
+    else if (subEntity.current_end) periodEnd = new Date(subEntity.current_end * 1000);
+    else periodEnd = existing?.currentPeriodEnd ?? addPeriod(new Date(), term);
     // Mid-period cancellations keep access until current_period_end; only
     // mark the row cancelled once the paid window has actually elapsed.
     const pendingCancel = event === 'subscription.cancelled' && periodEnd.getTime() > Date.now();
-    const status = pendingCancel ? 'active' : subEvents[event];
+    let status = subEvents[event]!;
+    if (pendingCancel) status = existing?.status === 'trialing' ? 'trialing' : 'active';
+    else if (event === 'subscription.authenticated' && notes.kind === 'trial') status = 'trialing';
     const result = await upsertSubscription(db, {
       userId: profile.id,
       planTier: effectiveTier,
       rail: 'razorpay',
       status,
-      term: (subEntity.notes?.term ?? notes.term) === 'yearly' ? 'yearly' : 'monthly',
+      term,
       currentPeriodEnd: periodEnd,
       railSubscriptionId: subEntity.id ?? null,
       cancelAtPeriodEnd: pendingCancel,
@@ -702,29 +792,31 @@ export async function applyRazorpayRefund(
     }
   }
 
-  let profile: typeof s.profiles.$inferSelect | null = null;
+  let profile: { id: string } | null = null;
   const notesUserId = notes.userId;
   if (notesUserId && /^[0-9a-f-]{36}$/i.test(notesUserId)) {
-    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, notesUserId) })) ?? null;
+    profile = await payerProfile(db, { id: notesUserId });
   }
-  if (!profile && payment?.email) {
-    profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.email, payment.email!.toLowerCase()) })) ?? null;
-  }
+  if (!profile && payment?.email) profile = await payerProfile(db, { email: payment.email });
   if (!profile && paymentId) {
     const byRail = await db.query.subscriptions.findFirst({
       where: (sub, { and, eq }) => and(eq(sub.rail, 'razorpay'), eq(sub.railSubscriptionId, paymentId)),
       orderBy: (sub, { desc }) => [desc(sub.createdAt)],
     });
     if (byRail?.userId) {
-      profile = (await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, byRail.userId!) })) ?? null;
+      profile = await payerProfile(db, { id: byRail.userId });
     }
   }
   if (!profile) return { applied: false };
 
   if (full) {
+    // Refunding the lifetime payment revokes lifetime and leaves any recurring
+    // plan alone; any other refund does the reverse.
+    const lifetime = await findLifetime(db, profile.id);
+    const rail = lifetime && paymentId && lifetime.railSubscriptionId === paymentId ? 'lifetime' : 'razorpay';
     await db.execute(sql`
       select public.transition_subscription_webhook(
-        ${profile.id}::uuid, ${'razorpay'}, ${'cancelled'}, ${new Date()})`);
+        ${profile.id}::uuid, ${rail}, ${'cancelled'}, ${timestamp(new Date())}::timestamptz)`);
   }
 
   // Best-effort side effects: these tables are not guaranteed in unit fakes.
@@ -759,11 +851,23 @@ function normalizeTier(raw?: string): PlanTier | null {
   }
 }
 
-function addPeriod(from: Date, term: 'monthly' | 'yearly'): Date {
-  const d = new Date(from);
-  if (term === 'yearly') d.setFullYear(d.getFullYear() + 1);
-  else d.setMonth(d.getMonth() + 1);
-  return d;
+/** Raw queries take timestamps as text: the driver rejects a Date there, which
+ *  made every grant with a period end fail against a real database. */
+function timestamp(d: Date | null | undefined): string | null {
+  return d ? d.toISOString() : null;
+}
+
+function addPeriod(from: Date, term: SubscriptionTerm): Date {
+  return nextBillingDate(from, term);
+}
+
+/** Lifetime has no period end. Re-delivery of the same purchase is harmless. */
+async function grantLifetime(db: DbClient, userId: string, planTier: PlanTier, paymentId: string | null) {
+  await db.execute(sql`
+    select public.upsert_subscription_webhook(
+      ${userId}::uuid, ${planTier}, ${'lifetime'}, ${'active'}, ${'lifetime'},
+      ${null}, ${paymentId}, ${false}, ${null}, ${null}
+    )`);
 }
 
 async function upsertSubscription(
@@ -792,8 +896,8 @@ async function upsertSubscription(
   await db.execute(sql`
     select public.upsert_subscription_webhook(
       ${v.userId}::uuid, ${v.planTier}, ${v.rail}, ${v.status}, ${v.term},
-      ${v.currentPeriodEnd}, ${v.railSubscriptionId ?? null}, ${v.cancelAtPeriodEnd ?? false},
-      ${gracePeriodEndsAt}, ${graceReminderSentAt}
+      ${timestamp(v.currentPeriodEnd)}::timestamptz, ${v.railSubscriptionId ?? null}, ${v.cancelAtPeriodEnd ?? false},
+      ${timestamp(gracePeriodEndsAt)}::timestamptz, ${timestamp(graceReminderSentAt)}::timestamptz
     )`);
 
   return {

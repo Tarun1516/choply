@@ -225,7 +225,7 @@ export default function SubscribeScreen() {
                       {plans.map((p) => (
                         <Tag
                           key={p.id}
-                          label={`${p.name} · ${inr(p.priceMinor)}/${p.interval === 'year' ? 'yr' : 'mo'}`}
+                          label={`${p.name}, ${inr(p.priceMinor)}/${p.interval === 'year' ? 'yr' : 'mo'}`}
                           selected={selected === p.id}
                           onPress={() => setSelected(p.id)}
                         />

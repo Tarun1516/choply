@@ -4,6 +4,8 @@ import type { RecipeInput } from '@choply/shared';
 import { api } from './client';
 import { newIdempotencyKey } from './idempotency';
 import { loadMigrationPayload, runVaultMigration } from './vaultMigration';
+import { appendFile } from './formFile';
+import { isoDay } from './calendarView';
 
 // ── me / profile ──
 export interface MeSettings {
@@ -18,14 +20,22 @@ export interface MeSettings {
   /** @deprecated use voice.speechLocale. Kept for compat. */
   aiLanguage?: string;
   voice?: { partnerVoice?: string; speechLocale?: string };
-  skillLevel?: 'beginner' | 'intermediate' | 'advanced';
+  skillLevel?: 'beginner' | 'home' | 'pro';
   defaultServings?: number;
+  /** Answers given during onboarding. */
+  onboarding?: {
+    goal?: 'save_recipes' | 'plan_meals' | 'waste_less' | 'learn_to_cook' | 'save_money';
+    obstacle?: 'deciding' | 'time' | 'missing_ingredients' | 'scattered_recipes' | 'skills';
+    heardFrom?: 'friend' | 'instagram' | 'youtube' | 'app_store' | 'search' | 'x_twitter' | 'other';
+  };
 }
 
 export interface MeProfile {
   id: string;
   email: string | null;
   displayName: string | null;
+  /** Public handle used for discovery in community search and the DM picker. */
+  username?: string | null;
   avatarUrl: string | null;
   plan: string;
   settings: MeSettings | null;
@@ -44,10 +54,12 @@ export interface CollectionSummary {
   coverUrl: string | null;
   recipeCount: number;
   createdAt: string;
+  /** Only when the list was asked about one recipe. */
+  contains?: boolean;
 }
 
-export function listCollections() {
-  return api.get<{ data: CollectionSummary[] }>('/recipes/collections');
+export function listCollections(recipeId?: string) {
+  return api.get<{ data: CollectionSummary[] }>(`/recipes/collections${recipeId ? `?recipeId=${encodeURIComponent(recipeId)}` : ''}`);
 }
 
 /** FR-1.7 — create a folder/collection. */
@@ -65,7 +77,7 @@ export function addRecipeToCollection(collectionId: string, recipeIds: string[])
   return api.post<{ ok: true }>(`/recipes/collections/${collectionId}/recipes`, { recipeIds });
 }
 
-export function updateMe(profile: { displayName?: string; avatarUrl?: string; bio?: string }) {
+export function updateMe(profile: { displayName?: string; avatarUrl?: string; bio?: string; username?: string }) {
   return api.patch<MeProfile & { bio?: string | null }>('/me', profile);
 }
 
@@ -292,14 +304,16 @@ export function bookmarkImport(id: string, title: string) {
 /** FR-1.7 bulk actions: delete / add-to-collection / remove-from-collection. */
 export function bulkRecipes(
   ids: string[],
-  op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'addTag' | 'removeTag' | 'export',
+  op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'moveToCollection' | 'addTag' | 'removeTag' | 'export',
   collectionId?: string,
   tags?: string[],
+  /** For a move: the one folder to leave. Without it, the recipe leaves them all. */
+  fromCollectionId?: string,
 ) {
   // FR-1.7: bulk export returns a portable JSON archive in `export`.
   return api.post<{ op: string; applied: number; skipped: string[]; export?: { format: string; exportedAt: string; recipes: unknown[] } }>(
     '/recipes/bulk',
-    { ids, op, collectionId, tags },
+    { ids, op, collectionId, tags, fromCollectionId },
     newIdempotencyKey(),
   );
 }
@@ -429,18 +443,71 @@ export async function pantryFromVoice(
   const token = (api as unknown as { opts: { getToken: () => Promise<string | null>; baseUrl: string } }).opts;
   const bearer = token ? await token.getToken() : null;
   const form = new FormData();
-  // RN fetch accepts { uri, name, type } file parts.
-  form.append('audio', { uri: audioUri, name: 'pantry.webm', type: 'audio/webm' } as unknown as Blob);
+  await appendFile(form, 'audio', audioUri, 'pantry.webm');
   const q = new URLSearchParams();
   if (opts?.locale) q.set('locale', opts.locale);
   if (opts?.durationS) q.set('durationS', String(opts.durationS));
   const res = await fetch(`${token?.baseUrl ?? ''}/pantry/from-voice${q.toString() ? `?${q}` : ''}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'multipart/form-data', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+    // No Content-Type: fetch writes it, with the boundary the server needs.
+    headers: { ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
     body: form,
   });
   if (!res.ok) throw new Error(`Voice add failed (${res.status})`);
   return (await res.json()) as { transcript: string; voiceNoteId: string; items: Array<{ name: string; quantity: number | null; unit: string | null }> };
+}
+
+/** Photos of one product → one pantry item, written by the server. */
+export async function scanProduct(photoUris: string[], idempotencyKey: string) {
+  const opts = (api as unknown as { opts: { getToken: () => Promise<string | null>; baseUrl: string } }).opts;
+  const bearer = await opts.getToken();
+  const form = new FormData();
+  for (const [i, uri] of photoUris.entries()) await appendFile(form, 'image', uri, `product-${i + 1}.jpg`);
+  form.append('today', isoDay(new Date()));
+  const res = await fetch(`${opts.baseUrl}/pantry/scan`, {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
+    body: form,
+  });
+  const body = (await res.json().catch(() => null)) as
+    | { item: PantryItem; expiryEstimated: boolean; error?: { message?: string } }
+    | null;
+  if (!res.ok || !body) {
+    // `status` tells the caller the server answered, so a retry needs a new key.
+    throw Object.assign(new Error(body?.error?.message ?? `Scan failed (${res.status})`), { status: res.status });
+  }
+  return body;
+}
+
+/** A video FILE shared from another app → a recipe import. The raw bytes are
+ *  the body: Expo's fetch cannot send React Native's `{ uri }` form parts. */
+export async function importSharedVideo(
+  videoUri: string,
+  mimeType: string,
+  idempotencyKey: string,
+): Promise<{ importId: string; status: string }> {
+  const token = (api as unknown as { opts: { getToken: () => Promise<string | null>; baseUrl: string } }).opts;
+  const bearer = token ? await token.getToken() : null;
+  const { File } = await import('expo-file-system');
+  const bytes = await new File(videoUri).bytes();
+  const res = await fetch(`${token?.baseUrl ?? ''}/imports/video`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': mimeType,
+      'Idempotency-Key': idempotencyKey,
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+    },
+    body: bytes as unknown as BodyInit,
+  });
+  const body = (await res.json().catch(() => null)) as
+    | { importId: string; status: string; error?: { code?: string; message?: string } }
+    | null;
+  if (!res.ok || !body) {
+    throw Object.assign(new Error(body?.error?.message ?? `Upload failed (${res.status})`), {
+      isEntitlement: res.status === 402,
+    });
+  }
+  return body;
 }
 
 /** FR-1.5 per-step media: upload a step photo → URL for steps[].mediaUrl. */
@@ -524,10 +591,12 @@ export function bookMeal(input: {
   date: string;
   slot: 'breakfast' | 'lunch' | 'dinner' | 'snack';
   servings?: number;
-  note?: string;
+  notes?: string;
   startMinute?: number;
   endMinute?: number;
   recurrence?: { rule: string };
+  /** The instants to remind at; leaving it out keeps the server's defaults. */
+  remindAt?: string[];
 }) {
   return api.post<{ id: string }>('/calendar/entries', input, `cal-${input.recipeId}-${input.date}-${input.slot}-${input.startMinute ?? ''}`);
 }
@@ -810,6 +879,11 @@ export interface ChannelBrief {
   memberCount: number;
   isMember: boolean;
   role: string | null;
+  kind?: 'channel' | 'group' | 'dm';
+  /** Community this channel belongs to; null for a standalone channel. */
+  communityId?: string | null;
+  /** "Anyone can message": false = announcement-only channel. */
+  membersCanPost?: boolean;
 }
 
 /**
@@ -829,12 +903,12 @@ export function listChannels(search?: string, mineOnly = false) {
   return api.get<{ data: ChannelBrief[] }>(`/channels?${q}`);
 }
 
- export function createChannel(input: { name: string; description?: string; visibility: string; coverUrl?: string }) {
-  return api.post<{ id: string; name: string; description: string | null; coverUrl: string | null; visibility: string }>('/channels', input, newIdempotencyKey());
+ export function createChannel(input: { name: string; description?: string; visibility: string; coverUrl?: string; membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean; membersCanPost?: boolean }) {
+  return api.post<{ id: string; name: string; description: string | null; coverUrl: string | null; visibility: string; inviteLink?: string }>('/channels', input, newIdempotencyKey());
 }
 
 export function joinChannel(id: string) {
-  return api.post<{ ok: true }>(`/channels/${id}/join`, {});
+  return api.post<{ ok?: true; status?: 'pending' }>(`/channels/${id}/join`, {});
 }
 
 // ── Community spaces (Discord/Slack-shaped) ───────────────────────────────
@@ -850,12 +924,21 @@ export interface CommunityBrief {
   visibility: string;
   isMember: boolean;
   role: string | null;
+  memberCount?: number;
   channels: number;
+  /** Role settings (owner/manager view of the space). */
+  membersCanAdd?: boolean;
+  membersCanRemove?: boolean;
+  readOnlyMembers?: boolean;
 }
 
 export interface SpaceChannelBrief extends ChannelBrief {
   kind: 'channel' | 'group' | 'dm';
   communityId: string | null;
+  /** The other cook in a 1:1 DM (used to pick group members). */
+  peerId?: string | null;
+  /** "Anyone can message": false = announcement-only channel. */
+  membersCanPost?: boolean;
 }
 
 export function listCommunities(search?: string) {
@@ -863,7 +946,7 @@ export function listCommunities(search?: string) {
   return api.get<{ data: CommunityBrief[] }>(`/communities${q}`);
 }
 
-export function createCommunity(input: { name: string; description?: string; visibility: 'public' | 'private' }) {
+export function createCommunity(input: { name: string; description?: string; visibility: 'public' | 'private'; membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean }) {
   return api.post<{ id: string; name: string; description: string | null; visibility: string }>('/communities', input, newIdempotencyKey());
 }
 
@@ -893,12 +976,37 @@ export function leaveCommunity(id: string) {
   return api.post<{ ok: true }>(`/communities/${id}/leave`, {});
 }
 
+/** One message (with its channelId), for opening a thread from outside the feed. */
+export function getPost<T = unknown>(postId: string) {
+  return api.get<T & { channelId: string }>(`/posts/${postId}`);
+}
+
+/** One shared file as the server knows it: names and types stay encrypted. */
+export interface SharedMedia {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  channelId: string;
+  senderId: string;
+  mimeCiphertext: string;
+  nameCiphertext: string;
+  fileKeySealed: string;
+  byteSize: number;
+  createdAt: string;
+}
+
+/** Files shared in my conversations, newest first; `before` pages older. */
+export function listSharedMedia(filter: { channelId?: string; communityId?: string; before?: string } = {}) {
+  const query = Object.entries(filter).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&');
+  return api.get<{ data: SharedMedia[]; page: { nextCursor: string | null } }>(`/media${query ? `?${query}` : ''}`);
+}
+
 export function listCommunityChannels(id: string) {
   return api.get<{ data: SpaceChannelBrief[] }>(`/communities/${id}/channels`);
 }
 
-export function createCommunityChannel(communityId: string, input: { name: string; description?: string; visibility: string }) {
-  return api.post<SpaceChannelBrief>(`/communities/${communityId}/channels`, input, newIdempotencyKey());
+export function createCommunityChannel(communityId: string, input: { name: string; description?: string; visibility: string; membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean; membersCanPost?: boolean }) {
+  return api.post<SpaceChannelBrief & { inviteLink?: string }>(`/communities/${communityId}/channels`, input, newIdempotencyKey());
 }
 
 export function listDirectConversations(kind?: 'dm' | 'group') {
@@ -914,7 +1022,7 @@ export function openDirectMessage(userId: string) {
 }
 
 export function searchCooks(query: string) {
-  return api.get<{ data: Array<{ id: string; displayName: string; avatarUrl: string | null }> }>(
+  return api.get<{ data: Array<{ id: string; username: string | null; displayName: string; avatarUrl: string | null }> }>(
     `/users/search?q=${encodeURIComponent(query)}`,
   );
 }
@@ -1374,10 +1482,38 @@ export interface RazorpaySubscription {
   /** False when the debit exceeds UPI AutoPay's ₹15,000 per-debit limit
    *  (team yearly) — the hosted page must authorise a card/e-mandate. */
   upiAutopayEligible: boolean;
+  /** Days free before the first charge; 0 when there is no trial. */
+  trialDays?: number;
 }
 
-export function createRazorpaySubscription(planTier: 'pro' | 'ai_pro_plus' | 'team', term: 'monthly' | 'yearly') {
-  return api.post<RazorpaySubscription>('/billing/razorpay/subscription', { planTier, term }, newIdempotencyKey());
+export function createRazorpaySubscription(
+  planTier: 'pro' | 'ai_pro_plus' | 'team',
+  term: 'weekly' | 'monthly' | 'yearly',
+  offer?: 'closing',
+) {
+  return api.post<RazorpaySubscription>('/billing/razorpay/subscription', { planTier, term, offer }, newIdempotencyKey());
+}
+
+/** One-time lifetime purchase: the hosted page to pay on. */
+export function createRazorpayLifetime() {
+  return api.post<{ paymentUrl: string }>('/billing/razorpay/lifetime', { planTier: 'pro' }, newIdempotencyKey());
+}
+
+/** What this account may still be offered. Null fields mean "not eligible". */
+export interface BillingOffers {
+  lifetimeOwned: boolean;
+  trial: { days: number; term: 'yearly'; tiers: string[] } | null;
+  closingOffer: {
+    planTier: 'pro';
+    term: 'yearly';
+    percentOff: number;
+    firstYearInr: number;
+    regularInr: number;
+  } | null;
+}
+
+export function fetchBillingOffers() {
+  return api.get<BillingOffers>('/billing/offers');
 }
 
 export interface SubscriptionView {
@@ -1385,7 +1521,7 @@ export interface SubscriptionView {
   planTier: string;
   rail: string;
   status: string;
-  term: 'monthly' | 'yearly';
+  term: 'weekly' | 'monthly' | 'yearly' | 'lifetime';
   currentPeriodEnd: string | null;
   /** Null while a cancellation is pending (there is no next charge). */
   nextChargeAt: string | null;
@@ -1494,6 +1630,9 @@ export interface PlanView {
   id: string;
   monthlyInr: number;
   yearlyInr: number;
+  /** Null where the tier is not sold that way. */
+  weeklyInr?: number | null;
+  lifetimeInr?: number | null;
   features: string[];
 }
 
@@ -1514,6 +1653,8 @@ export async function listPlans() {
     ...p,
     monthlyInr: price(p.monthlyInr),
     yearlyInr: price(p.yearlyInr),
+    weeklyInr: typeof p.weeklyInr === 'number' ? p.weeklyInr : null,
+    lifetimeInr: typeof p.lifetimeInr === 'number' ? p.lifetimeInr : null,
     features: Array.isArray(p.features) ? p.features : [],
   }));
   return { plans, addons: res.addons ?? [] };
@@ -1830,6 +1971,8 @@ export interface PostComment {
   id: string;
   authorId: string;
   authorName?: string | null;
+  authorAvatarUrl?: string | null;
+  author?: { id: string; displayName: string; avatarUrl: string | null } | null;
   body: string;
   createdAt: string;
 }
@@ -1875,23 +2018,37 @@ export async function recipeFromVoice(uri: string, mimeType = 'audio/m4a') {
 }
 
 // ── Community social layer (Phase 3) ─────────────────────────────────────
-export interface CommunityInvite {
+/** One row of an invite-link log, for a channel or a community. */
+export interface InviteLink {
   id: string;
   expiresAt: string | null;
   maxUses: number | null;
   uses: number;
   createdAt: string;
+  createdByName: string;
+  mine: boolean;
+  /** False once its creator may no longer add people. */
+  working: boolean;
+  canRevoke: boolean;
+  /** The link itself, only when this cook is allowed to copy it. */
+  link: string | null;
 }
+export interface InviteLinkList {
+  data: InviteLink[];
+  /** Who may copy a link here: every member, or only whoever made it. */
+  audience: 'members' | 'creator';
+}
+export type CommunityInvite = InviteLink;
 
-/** Create an invite link. The token is returned ONCE and must be copied then. */
+/** Create an invite link. */
 export function createCommunityInvite(communityId: string, input: { expiresInDays?: number; maxUses?: number } = {}) {
-  return api.post<{ id: string; token: string; expiresAt: string | null; maxUses: number | null }>(
+  return api.post<{ id: string; token: string; link: string; expiresAt: string | null; maxUses: number | null }>(
     `/communities/${communityId}/invites`, input, newIdempotencyKey(),
   );
 }
 
 export function listCommunityInvites(communityId: string) {
-  return api.get<{ data: CommunityInvite[] }>(`/communities/${communityId}/invites`);
+  return api.get<InviteLinkList>(`/communities/${communityId}/invites`);
 }
 
 export function revokeCommunityInvite(inviteId: string) {
@@ -1900,6 +2057,204 @@ export function revokeCommunityInvite(inviteId: string) {
 
 export function joinCommunityByInvite(token: string) {
   return api.post<{ ok: true; communityId: string }>(`/communities/join/${encodeURIComponent(token)}`, {});
+}
+
+// ── Cook directory, DM privacy, DM requests ───────────────────────────────
+// Every cook is discoverable by their username (or display name) and DMs are
+// governed by the recipient's choice: anyone | mutual | request.
+
+export interface CookHit {
+  id: string;
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export function searchCooksByUsername(query: string) {
+  return api.get<{ data: CookHit[] }>(`/users/search?q=${encodeURIComponent(query)}`);
+}
+
+export type DmPolicy = 'anyone' | 'mutual' | 'request';
+
+export function getDmPolicy() {
+  return api.get<{ dmPolicy: DmPolicy }>('/me/dm-policy');
+}
+
+export function setDmPolicy(dmPolicy: DmPolicy) {
+  return api.patch<{ dmPolicy: DmPolicy }>('/me/dm-policy', { dmPolicy });
+}
+
+export interface DmRequest {
+  id: string;
+  channelId: string;
+  userId: string;
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  createdAt: string;
+}
+
+export function listDmRequests(outgoing = false) {
+  return api.get<{ data: DmRequest[] }>(`/dm-requests${outgoing ? '?outgoing=1' : ''}`);
+}
+
+export function dmRequestCount() {
+  return api.get<{ pending: number }>('/dm-requests/count');
+}
+
+/** Accept opens the conversation; decline closes it; block also stops the
+ *  sender from ever messaging again. */
+export function respondDmRequest(requestId: string, action: 'accept' | 'decline' | 'block') {
+  return api.post<{ ok: true; channelId: string; action: string }>(`/dm-requests/${requestId}/${action}`, {});
+}
+
+// ── Channel roles, settings, removal requests and share links ────────────
+
+export interface ChannelDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  coverUrl: string | null;
+  visibility: string;
+  kind: string;
+  communityId: string | null;
+  ownerId: string;
+  memberCount: number;
+  membersCanAdd: boolean;
+  membersCanRemove: boolean;
+  readOnlyMembers: boolean;
+  /** "Anyone can message": false = only owner/admins may post. */
+  membersCanPost: boolean;
+  /** Sealed key coverage: devices with the key vs. member devices. */
+  keyCoverage?: { memberDevices: number; sealedDevices: number };
+  /** 'owner' | 'admin' | 'member' | null */
+  viewerRole: string | null;
+  canManage: boolean;
+  isOwner: boolean;
+  isFirstAdmin: boolean;
+  canAdd: boolean;
+  canRemove: boolean;
+  canPost: boolean;
+  /** Public channels: people who join by themselves wait for approval. */
+  joinApproval?: boolean;
+  canInvite?: boolean;
+  /** An open public channel: every member may copy its links. */
+  linksOpenToMembers?: boolean;
+  /** Not yet let into a public channel that approves people. */
+  joinRequired?: boolean;
+  joinPending?: boolean;
+  muted?: boolean;
+  /** When the mute ends; null while muted means "for ever". */
+  mutedUntil?: string | null;
+}
+
+export function getChannelDetail(channelId: string) {
+  return api.get<ChannelDetail>(`/channels/${channelId}`);
+}
+
+export function updateChannelSettings(channelId: string, patch: {
+  name?: string; description?: string;
+  membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean; membersCanPost?: boolean;
+  joinApproval?: boolean;
+}) {
+  return api.patch<ChannelDetail>(`/channels/${channelId}`, patch);
+}
+
+/** Cooks waiting to be let into a channel (owner and admins). */
+export function listChannelJoinRequests(channelId: string) {
+  return api.get<{ data: Array<{ userId: string; displayName: string; requestedAt: string }> }>(`/channels/${channelId}/requests`);
+}
+
+export function resolveChannelJoinRequest(channelId: string, userId: string, approve: boolean) {
+  return api.post(`/channels/${channelId}/requests/${userId}/${approve ? 'approve' : 'deny'}`, {});
+}
+
+export function updateCommunitySettings(communityId: string, patch: {
+  name?: string; description?: string;
+  membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean;
+}) {
+  return api.patch<{ id: string; name: string; description: string | null; visibility: string; membersCanAdd: boolean; membersCanRemove: boolean; readOnlyMembers: boolean }>(
+    `/communities/${communityId}`, patch,
+  );
+}
+
+/** Add a cook to a channel ('admin' is the UI word for the moderator role). */
+export function addChannelMember(channelId: string, userId: string, role: 'member' | 'admin' = 'member') {
+  return api.post<{ ok: true; userId: string; role: string; displayName: string; username: string | null }>(
+    `/channels/${channelId}/members`, { userId, role },
+  );
+}
+
+/** Promote/demote between member and admin. */
+export function setChannelMemberRole(channelId: string, userId: string, role: 'member' | 'admin') {
+  return api.patch<{ ok: true; userId: string; role: string }>(`/channels/${channelId}/members/${userId}`, { role });
+}
+
+export function removeChannelMember(channelId: string, userId: string) {
+  return api.del(`/channels/${channelId}/members/${userId}`);
+}
+
+export interface RemovalRequest {
+  id: string;
+  channelId: string;
+  targetId: string;
+  targetName: string;
+  requestedBy: string;
+  requesterName: string;
+  reason: string | null;
+  status: string;
+  level1By: string | null;
+  level1ByName: string | null;
+  level1At: string | null;
+  level2By: string | null;
+  level2At: string | null;
+  awaiting: 'owner' | 'first_admin' | 'done';
+  createdAt: string;
+}
+
+export function listRemovalRequests(channelId: string) {
+  return api.get<{ data: RemovalRequest[]; viewer: { isOwner: boolean; isFirstAdmin: boolean; role: string | null } }>(
+    `/channels/${channelId}/removal-requests`,
+  );
+}
+
+export function requestMemberRemoval(channelId: string, targetId: string, reason: string) {
+  return api.post<{ id: string; status: string }>(`/channels/${channelId}/removal-requests`, { targetId, reason });
+}
+
+export function approveRemovalRequest(channelId: string, requestId: string) {
+  return api.post<{ ok: true; status: string }>(`/channels/${channelId}/removal-requests/${requestId}/approve`, {});
+}
+
+export function rejectRemovalRequest(channelId: string, requestId: string) {
+  return api.post<{ ok: true; status: string }>(`/channels/${channelId}/removal-requests/${requestId}/reject`, {});
+}
+
+/** Create a share link for ONE channel. */
+export function createChannelInvite(channelId: string) {
+  return api.post<{ id: string; token: string; link: string; expiresAt: string | null; maxUses: number | null }>(
+    `/channels/${channelId}/invites`, {},
+  );
+}
+
+export function listChannelInvites(channelId: string) {
+  return api.get<InviteLinkList>(`/channels/${channelId}/invites`);
+}
+
+export function revokeChannelInvite(inviteId: string) {
+  return api.del(`/channels/invites/${inviteId}`);
+}
+
+/** What a channel link points at (before joining). */
+export function previewChannelInvite(token: string) {
+  return api.get<{ channelId: string; name: string; kind: string; communityId: string | null }>(
+    `/channel-invites/preview/${encodeURIComponent(token)}`,
+  );
+}
+
+/** Accept a channel invite: joins ONLY the channel the token was minted for. */
+export function joinChannelByInvite(token: string) {
+  return api.post<{ ok: true; channelId: string; status?: 'joined' | 'pending' }>(`/channels/join/${encodeURIComponent(token)}`, {});
 }
 
 /** Reddit-style vote. value 1 up, -1 down, 0 clears; the same value toggles. */
@@ -1917,6 +2272,11 @@ export function unsavePost(postId: string) {
 
 export function muteChannel(channelId: string, until: string | null = null) {
   return api.post<{ ok: true; muted: true; until: string | null }>(`/channels/${channelId}/mute`, { until });
+}
+
+/** "Delete for me": hides one message from this cook only. */
+export function hideMessage(postId: string) {
+  return api.post<void>(`/posts/${postId}/hide`, {});
 }
 
 export function unmuteChannel(channelId: string) {
@@ -1945,13 +2305,73 @@ export function markAllNotificationsRead() {
   return api.post<{ ok: true }>('/notifications/read-all', {});
 }
 
+// ── Notification center (the bell) ─────────────────────────────────────────
+// One merged feed from the API: routed notifications (inbox_items) and
+// community mentions/replies/DMs (notifications), already de-duplicated
+// server-side. Rows are content-free: they name the event and the target, and
+// the message is decrypted only when the cook opens the conversation.
+
+export interface FeedNotification {
+  id: string;
+  source: 'inbox' | 'community';
+  kind: string;
+  title: string;
+  body: string;
+  channelId: string | null;
+  channelName: string | null;
+  actorName: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** One conversation on the notification screen: its newest message from
+ *  someone else (still encrypted) and how many are unread. */
+export interface FeedConversation {
+  channelId: string;
+  name: string;
+  kind: string;
+  unread: number;
+  lastAt: string;
+  last: {
+    postId: string;
+    clientId: string | null;
+    parentId: string | null;
+    senderId: string;
+    senderName: string;
+    ciphertext: string | null;
+    body: string | null;
+    hasAttachments: boolean;
+  };
+}
+
+export function listFeedNotifications() {
+  return api.get<{ data: FeedNotification[]; messages?: FeedConversation[]; unread: number }>('/inbox/notifications');
+}
+
+export function getUnreadNotificationCount() {
+  return api.get<{ unread: number }>('/inbox/notifications/unread-count');
+}
+
+export function markFeedNotificationRead(id: string) {
+  return api.post<{ ok: true }>(`/inbox/notifications/${id}/read`, {});
+}
+
+export function markAllFeedNotificationsRead() {
+  return api.post<{ ok: true }>('/inbox/notifications/read-all', {});
+}
+
+/** `read` (default) clears what was already seen; `all` empties the list. */
+export function clearFeedNotifications(section: 'read' | 'all' = 'read') {
+  return api.del<{ ok: true; cleared: string }>(`/inbox/notifications?section=${section}`);
+}
+
 export function getKarma() {
   return api.get<{ karma: number; upvotes: number; downvotes: number }>('/me/karma');
 }
 
 /** Who is in a conversation (mention autocomplete, member lists). */
 export function listChannelMembers(channelId: string) {
-  return api.get<{ data: Array<{ id: string; displayName: string; avatarUrl: string | null; role: string }> }>(
+  return api.get<{ data: Array<{ id: string; displayName: string; username?: string | null; avatarUrl: string | null; role: string }> }>(
     `/channels/${channelId}/members`,
   );
 }

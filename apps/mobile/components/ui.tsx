@@ -23,8 +23,8 @@ const DOCK_PILL_HEIGHT = 60;
 const DOCK_GAP = 16;
 /** Space a scrolling screen must leave at the bottom so nothing lands behind
  *  the dock pill. Mirrors the dock's own placement: bottom = max(inset, 12) + 2. */
-function dockClearance(bottomInset: number): number {
-  return DOCK_PILL_HEIGHT + Math.max(bottomInset, 12) + 2 + DOCK_GAP;
+export function dockClearance(bottomInset: number, gap: number = DOCK_GAP): number {
+  return DOCK_PILL_HEIGHT + Math.max(bottomInset, 12) + 2 + gap;
 }
 
 /** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
@@ -102,12 +102,9 @@ export function Screen({
   );
 }
 
-/** Section heading with an optional action on the right.
- *
- *  The action is a small filled button in the action hue with a white label
- *  and a plus glyph, not a bare text link: "New" as plain words read as a
- *  caption, and the same shape now appears everywhere a section can gain an
- *  item (channels, direct messages, groups, folders). */
+/** A section title, with an optional link on its right. The link is plain
+ *  coloured text: it is a way somewhere else, not the screen's action, and
+ *  filled pills here competed with the one button that is. */
 export function SectionHeader({ title, action, onAction }: {
   title: string; action?: string; onAction?: () => void;
 }) {
@@ -122,10 +119,9 @@ export function SectionHeader({ title, action, onAction }: {
           accessibilityLabel={translateLiteral(action)}
           hitSlop={8}
           scale={0.96}
-          style={[styles.sectionAction, { backgroundColor: theme.primary }]}
+          style={styles.sectionAction}
         >
-          <Icon name="plus" size={14} color={theme.onPrimary} />
-          <AppText style={[typeScale.captionStrong, { color: theme.onFilled }]}>{translateLiteral(action)}</AppText>
+          <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{translateLiteral(action)}</AppText>
         </MotionPressable>
       ) : null}
     </View>
@@ -170,7 +166,7 @@ export function IconButton({ name, label, onPress, tone = 'quiet', size = 20 }: 
 export function StatusPill({ icon, label, tone = 'neutral' }: {
   icon: React.ComponentProps<typeof Icon>['name'];
   label: string;
-  tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'ai';
+  tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'ai' | 'missing';
 }) {
   const theme = useTheme();
   const map = {
@@ -179,10 +175,11 @@ export function StatusPill({ icon, label, tone = 'neutral' }: {
     warn: { bg: theme.inkSoft, color: theme.text, rule: theme.inkBorder },
     bad: { bg: theme.ink, color: theme.onInverseSurface, rule: 'transparent' },
     ai: { bg: theme.aiSoft, color: theme.text, rule: 'transparent' },
+    missing: { bg: theme.missingSoft, color: theme.missingText, rule: theme.missing },
   } as const;
   const t = map[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: tone === 'neutral' || tone === 'warn' ? 1 : 0 }]}>
+    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: tone === 'neutral' || tone === 'warn' || tone === 'missing' ? 1 : 0 }]}>
       <Icon name={icon} size={12} color={t.color} />
       <AppText style={[typeScale.captionStrong, { color: t.color }]}>{translateLiteral(label)}</AppText>
     </View>
@@ -218,11 +215,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 44, gap: spacing[3],
   },
-  sectionAction: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[1],
-    minHeight: 32, paddingHorizontal: spacing[3],
-    borderRadius: radius.pill,
-  },
+  sectionAction: { minHeight: 44, justifyContent: 'center', paddingLeft: spacing[3] },
   iconButton: {
     width: 44, height: 44, borderRadius: radius.pill,
     alignItems: 'center', justifyContent: 'center',

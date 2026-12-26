@@ -65,7 +65,7 @@ export default function ReceiptRow({
           hitSlop={8}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: reviewed }}
-          accessibilityLabel={`${t('pantry.reviewCount', { count: 1 })} · ${name}`}
+          accessibilityLabel={`${t('pantry.reviewCount', { count: 1 })}, ${name}`}
           style={{
             width: 24,
             height: 24,

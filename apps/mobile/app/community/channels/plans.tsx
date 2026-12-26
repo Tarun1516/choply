@@ -147,7 +147,7 @@ export default function PlansScreen() {
                   >
                     <View style={styles.rowCopy}>
                       <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{p.name}</AppText>
-                      <Meta tabular>{inr(p.priceMinor)} / {p.interval === 'year' ? 'yr' : 'mo'}{p.trialDays ? ` · ${p.trialDays}d trial` : ''}</Meta>
+                      <Meta tabular>{inr(p.priceMinor)} / {p.interval === 'year' ? 'yr' : 'mo'}{p.trialDays ? `, ${p.trialDays}d trial` : ''}</Meta>
                       <Meta tabular>{t('community.creatorReceives')}: {inr(p.itemization.creatorMinor)}</Meta>
                     </View>
                     <View style={styles.rowActions}>

@@ -70,22 +70,25 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'extraction_video',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.0-flash'],
+    // 2.x is retired for new API keys (404), which failed every import.
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '$0.01–0.04 / 60s video',
     note: 'Gemini video understanding collapses STT + keyframes + LLM (docs/03 §4).',
   },
   {
     task: 'extraction_image',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    // 2.x is retired for new API keys (404), which failed every import.
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '$0.002–0.005 / image',
     note: 'Zero-ToS-risk import path for login-walled posts.',
   },
   {
     task: 'extraction_text',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    // 2.x is retired for new API keys (404), which failed every import.
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '<$0.005 / note',
     note: 'Caption/transcript structuring, same schema as the other extractors.',
   },

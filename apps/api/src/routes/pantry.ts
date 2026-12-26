@@ -11,6 +11,8 @@ import { resolveTier } from '../middleware/entitlement';
 import { attachIngredientId } from '../lib/ingredientMatch';
 import { trackEvent } from '../lib/metrics';
 import { consumeQuota } from '../services/billingService';
+import { generateJsonAcrossChain } from '../lib/gemini';
+import { isoDate, qualityFor, readProduct, type ScannedProduct } from '../services/productScan';
 import {
   PLANS, pantryItemInputSchema, consumeSchema, pageEnvelope, convertToUnit, pantryPatchSchema, pantryFromRecipeSchema, scaleQuantity, ANALYTICS_EVENTS,
 } from '@choply/shared';
@@ -569,20 +571,13 @@ pantryRoutes.post('/from-voice', idempotency(), async (c) => {
   const GEMINI_RE = /\d+(?:\.\d+)?\s*(?:kg|kgs|g|gm|grams?|l|ml|pcs?|pieces?|packets?|packs?|dozen|cups?|tbsp|tsp)?\s+[a-z\u0900-\u097F]+/gi;
   if (c.env.GEMINI_API_KEY) {
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.env.GEMINI_API_KEY },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: 'Extract grocery items from a spoken list. Respond ONLY with JSON {"items":[{"name":string,"quantity":number|null,"unit":string|null}]}. Preserve the language for names.' }] },
-          contents: [{ role: 'user', parts: [{ text: transcript.slice(0, 4000) }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-        }),
-      });
-      if (res.ok) {
-        const out = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-        const parsed = JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}') as { items?: typeof items };
-        items = Array.isArray(parsed.items) ? parsed.items.slice(0, 40) : [];
-      }
+      const out = (await generateJsonAcrossChain(c.env.GEMINI_API_KEY, {
+        systemInstruction: { parts: [{ text: 'Extract grocery items from a spoken list. Respond ONLY with JSON {"items":[{"name":string,"quantity":number|null,"unit":string|null}]}. Preserve the language for names.' }] },
+        contents: [{ role: 'user', parts: [{ text: transcript.slice(0, 4000) }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+      }, 'extraction_text')) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const parsed = JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}') as { items?: typeof items };
+      items = Array.isArray(parsed.items) ? parsed.items.slice(0, 40) : [];
     } catch (e) {
       console.warn('[pantry] gemini structuring failed:', e instanceof Error ? e.message : e);
     }
@@ -603,6 +598,19 @@ pantryRoutes.post('/from-voice', idempotency(), async (c) => {
     note: 'Review and confirm — POST accepted items to /pantry/items.',
   }, 201);
 });
+
+/** Base64 without Node's Buffer (Workers-safe): chunked binary → btoa. */
+function toBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    return Buffer.from(bytes).toString('base64');
+  }
+  let bin = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
 
 /**
  * FR-8.3 receipt-photo entry: multipart image → Gemini vision OCR →
@@ -654,28 +662,12 @@ pantryRoutes.post('/from-receipt', idempotency(), async (c) => {
   // Base64 without Node Buffer (Workers-safe): chunked binary → btoa.
   let items: Array<{ name: string; quantity: number | null; unit: string | null; priceInr: number | null }> = [];
   try {
-    let b64: string;
-    if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
-      b64 = Buffer.from(bytes).toString('base64');
-    } else {
-      let bin = '';
-      const CHUNK = 0x8000;
-      for (let i = 0; i < bytes.length; i += CHUNK) {
-        bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-      }
-      b64 = btoa(bin);
-    }
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: 'You are a grocery-receipt parser. Respond ONLY with JSON {"items":[{"name":string,"quantity":number|null,"unit":string|null,"priceInr":number|null}]}. Read every purchased food item; skip taxes/totals/non-food lines. Preserve item language.' }] },
-        contents: [{ role: 'user', parts: [{ text: 'Parse this grocery receipt.' }, { inlineData: { mimeType: mime, data: b64 } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-      }),
-    });
-    if (!res.ok) throw new Error(`gemini vision ${res.status}`);
-    const out = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    const b64 = toBase64(bytes);
+    const out = (await generateJsonAcrossChain(c.env.GEMINI_API_KEY, {
+      systemInstruction: { parts: [{ text: 'You are a grocery-receipt parser. Respond ONLY with JSON {"items":[{"name":string,"quantity":number|null,"unit":string|null,"priceInr":number|null}]}. Read every purchased food item; skip taxes/totals/non-food lines. Preserve item language.' }] },
+      contents: [{ role: 'user', parts: [{ text: 'Parse this grocery receipt.' }, { inlineData: { mimeType: mime, data: b64 } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+    }, 'extraction_image')) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
     const parsed = JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}') as { items?: Array<{ name?: unknown; quantity?: unknown; unit?: unknown; priceInr?: unknown }> };
     const rawItems = Array.isArray(parsed.items) ? parsed.items.slice(0, 60) : [];
     // Normalize to the {name,quantity,unit,priceInr} contract (nulls for gaps).
@@ -698,4 +690,93 @@ pantryRoutes.post('/from-receipt', idempotency(), async (c) => {
     items,
     note: 'Review and confirm — POST accepted items to /pantry/items.',
   }, 201);
+});
+
+/** Photo limits for one scan. Inline image data is capped by the provider, so
+ *  the total matters as much as each file. */
+const SCAN_MAX_PHOTOS = 6;
+const SCAN_MAX_BYTES = 8 * 1024 * 1024;
+const SCAN_MAX_TOTAL_BYTES = 14 * 1024 * 1024;
+
+/**
+ * POST /pantry/scan — photos of ONE product (several sides are fine) become one
+ * pantry item, written straight away. The response carries the row so the app
+ * can show what was read and offer to change or remove it.
+ */
+pantryRoutes.post('/scan', idempotency(), async (c) => {
+  const user = c.get('user');
+  assertPantryWrite(c);
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  if (!c.env.GEMINI_API_KEY) throw err.provider('Product scanning is not configured on this deployment');
+  if (!(c.req.header('Content-Type') ?? '').toLowerCase().includes('multipart/form-data')) {
+    throw err.validation('Expected a multipart/form-data body with image parts', { body: ['Content-Type must be multipart/form-data'] });
+  }
+
+  const form = await c.req.formData();
+  const files = (form.getAll('image') as unknown as Array<File | string>).filter((f): f is File => typeof f !== 'string');
+  if (files.length === 0) throw err.validation('At least one image is required', { image: ['required'] });
+  if (files.length > SCAN_MAX_PHOTOS) throw err.validation(`Send at most ${SCAN_MAX_PHOTOS} photos of one product`, { image: ['too many'] });
+
+  let total = 0;
+  const images: Array<{ mimeType: string; data: string }> = [];
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength === 0) throw err.validation('Empty image', { image: ['empty'] });
+    total += bytes.byteLength;
+    if (bytes.byteLength > SCAN_MAX_BYTES || total > SCAN_MAX_TOTAL_BYTES) {
+      throw new ApiError('PAYLOAD_TOO_LARGE', 'Photos are too large — use fewer or smaller ones');
+    }
+    const mimeType = file.type || 'image/jpeg';
+    if (!/^image\/(jpeg|png|webp|heic)$/i.test(mimeType)) {
+      throw err.validation(`Unsupported image type ${mimeType}`, { image: ['jpeg|png|webp|heic'] });
+    }
+    images.push({ mimeType, data: toBase64(bytes) });
+  }
+
+  // The plan cap is checked before the photos are read: a full pantry cannot
+  // take the item, so there is nothing worth scanning for.
+  const tier = await resolveTier(db, user.id);
+  const cap = PLANS[tier].pantryItemsMax;
+  if (cap !== -1) {
+    const count = await db.query.pantryItems.findMany({
+      where: (p, { and, eq, isNull }) => and(eq(p.ownerId, user.id), isNull(p.deletedAt)),
+      columns: { id: true },
+    });
+    if (count.length >= cap) throw err.entitlementLimit(`Pantry item limit reached (${cap} on ${tier})`, { limit: cap, used: count.length });
+  }
+
+  let product: ScannedProduct | null;
+  try {
+    product = await readProduct(c.env.GEMINI_API_KEY, images);
+  } catch (e) {
+    console.error('[pantry] product scan failed:', e instanceof Error ? e.message : e);
+    throw err.provider('The scan could not be read — please try again or add the item by hand');
+  }
+  if (!product) {
+    throw err.validation('No product could be recognised. Photograph the front label clearly.', { image: ['unrecognised'] });
+  }
+
+  const today = isoDate(form.get('today')) ?? new Date().toISOString().slice(0, 10);
+  const [row] = await db
+    .insert(s.pantryItems)
+    .values({
+      ownerId: user.id,
+      workspaceId: c.get('workspaceId') ?? null,
+      ingredientId: await attachIngredientId(db, undefined, product.name, user.id),
+      customName: product.name,
+      quantity: String(product.quantity),
+      unit: product.unit,
+      quality: qualityFor(product.expiryDate, today),
+      mfgDate: product.mfgDate,
+      expiryDate: product.expiryDate,
+      location: product.location,
+      brand: product.brand,
+      barcode: product.barcode,
+      purchasePriceMinor: product.priceInr !== null ? Math.round(product.priceInr * 100) : null,
+      addedVia: 'scan',
+    })
+    .returning();
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.inventoryAdded, { mode: 'scan', workspace: !!c.get('workspaceId') });
+  return c.json({ item: toView(row!), expiryEstimated: product.expiryEstimated, photos: images.length }, 201);
 });

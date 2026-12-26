@@ -184,7 +184,7 @@ export default function WorkspacesScreen() {
               <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
                 <View style={{ flex: 1 }}>
                   <AppText style={{ fontWeight: '600' }}>{r.name}</AppText>
-                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{r.type} · {r.memberCount} {t('workspaces.members')}</AppText>
+                  <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{r.type}, {r.memberCount} {t('workspaces.members')}</AppText>
                 </View>
                 <Pressable onPress={() => void doRequestJoin(r.id, r.name)} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <AppText style={{ color: theme.onFilled, ...typeScale.body }}>{t('workspaces.requestJoin')}</AppText>

@@ -1,6 +1,6 @@
 // Privacy screen: memory category toggles (preferences / cook history / session
-// summaries), data export, and the irreversible delete-account flow with the
-// "type your email to confirm" guard.
+// summaries), data export, and the irreversible delete-account flow (the same
+// "type your account name" dialog the profile page opens).
 //
 // Presentation: three plates, in escalating weight — memory controls (switch
 // rows), export (a strong secondary), and the destructive block, which is the
@@ -8,12 +8,10 @@
 // in a monochrome world: the delete plate is separated by value and by space, so
 // nobody lands on it while reaching for a toggle.
 import { useCallback, useEffect, useState } from 'react';
-import { View, StyleSheet, Alert, TextInput } from 'react-native';
-import { router } from 'expo-router';
+import { View, StyleSheet, Alert, Pressable } from 'react-native';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { api } from '@/lib/client';
 import { setAnalyticsConsent } from '@/lib/analytics';
-import { useSession } from '@/lib/session';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
@@ -21,6 +19,7 @@ import { typeScale } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
+import DeleteAccountDialog from '@/components/DeleteAccountDialog';
 import Icon from '@/components/Icon';
 import Toggle from '@/components/Toggle';
 import { Meta, Screen, SectionHeader } from '@/components/ui';
@@ -67,14 +66,13 @@ function consentDesc(key: ConsentKey): string {
 
 export default function PrivacyScreen() {
   const theme = useTheme();
-  const { user, signOut } = useSession();
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({ preferences: true, cook_history: true, session_summaries: true });
   // PATCH /me/settings consentToggles (FR-11.4 companions to the category
   // toggles above). Both live in the same memory_toggles blob server-side.
   const [consent, setConsent] = useState<Record<ConsentKey, boolean>>({ pantryContext: true, memoryPersonalization: true });
-  const [confirmEmail, setConfirmEmail] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [dmPolicy, setDmPolicy] = useState<'anyone' | 'mutual' | 'request'>('anyone');
 
   const load = useCallback(async () => {
     try {
@@ -94,6 +92,23 @@ export default function PrivacyScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // DM privacy is a community setting stored on the account (user_settings).
+  useEffect(() => {
+    void import('@/lib/endpoints').then((m) => m.getDmPolicy()).then((r) => setDmPolicy(r.dmPolicy)).catch(() => undefined);
+  }, []);
+
+  const chooseDmPolicy = useCallback(async (next: 'anyone' | 'mutual' | 'request') => {
+    const prev = dmPolicy;
+    setDmPolicy(next);
+    try {
+      const { setDmPolicy: save } = await import('@/lib/endpoints');
+      await save(next);
+    } catch {
+      setDmPolicy(prev);
+      Alert.alert(t('memory.couldNotSaveToggle'), t('memory.toggleNotPersisted'));
+    }
+  }, [dmPolicy]);
 
   const flip = (key: ToggleKey, value: boolean) => {
     const next = { ...toggles, [key]: value };
@@ -149,32 +164,6 @@ export default function PrivacyScreen() {
     }
   }, []);
 
-  const deleteAccount = useCallback(async () => {
-    if (!user?.email) {
-      Alert.alert(t('auth.email'), t('settings.deleteEmailMismatchBody'));
-      return;
-    }
-    if (confirmEmail.trim() !== user.email) {
-      Alert.alert(t('settings.deleteEmailMismatch'), t('settings.deleteEmailMismatchBody'));
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.del('/me');
-      await signOut();
-      router.replace('/(auth)/welcome');
-    } catch (e) {
-      const message = e instanceof Error ? e.message : t('errors.unknown');
-      if (message.toLowerCase().includes('workspace')) {
-        Alert.alert(t('settings.deleteAccountBlockedTitle'), t('settings.deleteAccountBlockedBody'));
-      } else {
-        Alert.alert(t('recipe.couldNotDelete'), message);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }, [confirmEmail, signOut, user]);
-
   return (
     <Screen topInset={false}>
       <ChoplyTopBar />
@@ -205,6 +194,39 @@ export default function PrivacyScreen() {
                 />
               </View>
             ))}
+          </Card>
+        </View>
+      </Reveal>
+
+      {/* DM privacy: who may start a direct message with me. Same three modes
+          the DM sheet offers; stored on the account so they follow the cook. */}
+      <Reveal index={2}>
+        <View style={styles.section}>
+          <SectionHeader title={t('community.dmPolicyTitle')} />
+          <Card padded={false}>
+            {(['anyone', 'mutual', 'request'] as const).map((key, i) => {
+              const on = dmPolicy === key;
+              const label = key === 'anyone' ? t('community.dmPolicyAnyone') : key === 'mutual' ? t('community.dmPolicyMutual') : t('community.dmPolicyRequest');
+              const desc = key === 'anyone' ? t('community.dmPolicyAnyoneDesc') : key === 'mutual' ? t('community.dmPolicyMutualDesc') : t('community.dmPolicyRequestDesc');
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => void chooseDmPolicy(key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={label}
+                  style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
+                >
+                  <View style={styles.rowCopy}>
+                    <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>{label}</AppText>
+                    <Meta>{desc}</Meta>
+                  </View>
+                  <View style={[styles.radio, { borderColor: on ? theme.ink : theme.border, backgroundColor: on ? theme.ink : 'transparent' }]}>
+                    {on ? <Icon name="check" size={12} color={theme.onInverseSurface} /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
           </Card>
         </View>
       </Reveal>
@@ -256,29 +278,15 @@ export default function PrivacyScreen() {
             </AppText>
           </View>
           <Meta>{t('settings.deleteAccountIntro')}</Meta>
-          <TextInput
-            value={confirmEmail}
-            onChangeText={setConfirmEmail}
-            placeholder={t('settings.deleteAccountConfirmLabel')}
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            accessibilityLabel={t('settings.deleteAccountConfirmLabel')}
-            style={[
-              styles.confirmField,
-              { borderColor: theme.border, color: theme.text, backgroundColor: theme.surfaceMuted },
-            ]}
-          />
           <Button
             label={t('settings.deleteAccountAction')}
             variant="danger"
-            loading={busy}
-            onPress={() => void deleteAccount()}
-            disabled={busy}
+            onPress={() => setDeleteOpen(true)}
             style={styles.fullButton}
           />
         </Card>
       </Reveal>
+      <DeleteAccountDialog visible={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </Screen>
   );
 }
@@ -286,6 +294,10 @@ export default function PrivacyScreen() {
 const styles = StyleSheet.create({
   header: { gap: spacing[1] },
   section: { gap: spacing[3] },
+  radio: {
+    width: 20, height: 20, borderRadius: 10, borderWidth: 1.5,
+    alignItems: 'center', justifyContent: 'center',
+  },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
     minHeight: 64, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
@@ -294,8 +306,4 @@ const styles = StyleSheet.create({
   fullButton: { alignSelf: 'stretch' },
   danger: { gap: spacing[3] },
   dangerHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  confirmField: {
-    minHeight: 48, borderWidth: 1, borderRadius: radius.control,
-    paddingHorizontal: spacing[3], ...typeScale.body,
-  },
 });

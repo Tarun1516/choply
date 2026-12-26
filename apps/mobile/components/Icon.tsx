@@ -27,6 +27,7 @@
 import React from 'react';
 import { AppleLogo } from 'phosphor-react-native/src/icons/AppleLogo';
 import { ArrowBendDownRight } from 'phosphor-react-native/src/icons/ArrowBendDownRight';
+import { ArrowDown } from 'phosphor-react-native/src/icons/ArrowDown';
 import { ArrowRight } from 'phosphor-react-native/src/icons/ArrowRight';
 import { ArrowUp } from 'phosphor-react-native/src/icons/ArrowUp';
 import { ArrowUpRight } from 'phosphor-react-native/src/icons/ArrowUpRight';
@@ -59,7 +60,15 @@ import { CreditCard } from 'phosphor-react-native/src/icons/CreditCard';
 import { DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
 import { DownloadSimple } from 'phosphor-react-native/src/icons/DownloadSimple';
 import { Envelope } from 'phosphor-react-native/src/icons/Envelope';
+import { FileText } from 'phosphor-react-native/src/icons/FileText';
 import { Flame } from 'phosphor-react-native/src/icons/Flame';
+import { ArrowBendUpLeft } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
+import { ArrowBendUpRight } from 'phosphor-react-native/src/icons/ArrowBendUpRight';
+import { Copy } from 'phosphor-react-native/src/icons/Copy';
+import { Flag } from 'phosphor-react-native/src/icons/Flag';
+import { Folder } from 'phosphor-react-native/src/icons/Folder';
+import { FolderPlus } from 'phosphor-react-native/src/icons/FolderPlus';
+import { Trash } from 'phosphor-react-native/src/icons/Trash';
 import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
 import { Gear } from 'phosphor-react-native/src/icons/Gear';
 import { Heart } from 'phosphor-react-native/src/icons/Heart';
@@ -82,7 +91,6 @@ import { Play } from 'phosphor-react-native/src/icons/Play';
 import { Plus } from 'phosphor-react-native/src/icons/Plus';
 import { PushPin } from 'phosphor-react-native/src/icons/PushPin';
 import { Receipt } from 'phosphor-react-native/src/icons/Receipt';
-import { Robot } from 'phosphor-react-native/src/icons/Robot';
 import { ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 import { Sliders } from 'phosphor-react-native/src/icons/Sliders';
 import { Snowflake } from 'phosphor-react-native/src/icons/Snowflake';
@@ -103,11 +111,16 @@ import { WarningOctagon } from 'phosphor-react-native/src/icons/WarningOctagon';
 export const ICON_STROKE = 1.75;
 
 /** `filled` is Phosphor's `fill` weight; otherwise weight follows size. */
+import AiAgentsIcon from './AiAgentsIcon';
+import AskChoplyIcon from './AskChoplyIcon';
+import TextScanAiIcon from './TextScanAiIcon';
 const ICONS = {
   'alert-triangle': WarningOctagon,
   'triangle-alert': WarningOctagon,
   'arrow-right': ArrowRight,
   'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
+  'file-text': FileText,
   'arrow-up-down': ArrowsDownUp,
   'arrow-up-right': ArrowUpRight,
   apple: AppleLogo,
@@ -135,7 +148,7 @@ const ICONS = {
   clock: Clock,
   cookie: Cookie,
   croissant: Bread,
-  bot: Robot,
+  bot: AiAgentsIcon,
   'cooking-pot': CookingPot,
   'corner-down-right': ArrowBendDownRight,
   'credit-card': CreditCard,
@@ -144,6 +157,15 @@ const ICONS = {
   envelope: Envelope,
   flame: Flame,
   'fork-knife': ForkKnife,
+  'ask-choply': AskChoplyIcon,
+  'text-scan-ai': TextScanAiIcon,
+  copy: Copy,
+  flag: Flag,
+  folder: Folder,
+  'folder-plus': FolderPlus,
+  forward: ArrowBendUpRight,
+  reply: ArrowBendUpLeft,
+  trash: Trash,
   gear: Gear,
   heart: Heart,
   hash: Hash,

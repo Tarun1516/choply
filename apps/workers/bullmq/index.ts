@@ -11,6 +11,10 @@
 //
 // Run:  REDIS_URL=redis://… pnpm --filter @choply/workers start:bullmq
 import { redisConfigured } from './connection';
+import { initWorkerSentry } from '../src/lib/sentry';
+
+// Started up front so a crash outside a job is reported too.
+await initWorkerSentry();
 
 if (!redisConfigured()) {
   console.warn('[bullmq] no UPSTASH_REDIS_URL/REDIS_URL configured — workers not started');

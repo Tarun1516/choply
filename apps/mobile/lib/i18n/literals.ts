@@ -30,6 +30,7 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Add to pantry': 'பேன்ட்ரியில் சேர்',
   'Add your first recipe': 'உங்கள் முதல் செய்முறையைச் சேர்',
   'Agent hub': 'ஏஜெண்ட் மையம்',
+  'AI agents': 'AI முகவர்கள்',
   Allow: 'அனுமதி',
   'Ask Choply': 'சாப்லியிடம் கேள்',
   'Auto-buy': 'தானியாக வாங்கு',

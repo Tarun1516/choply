@@ -74,9 +74,28 @@ export async function fetchShareable(sourceUrl: string): Promise<FetchResult> {
   // fallback catches anything left.
   if (/pinterest\.[a-z.]+/i.test(sourceUrl)) return fetchPinterest(sourceUrl);
   if (/reddit\.com/i.test(sourceUrl)) return fetchReddit(sourceUrl);
-  if (/(x|twitter)\.com/i.test(sourceUrl)) return fetchTwitterX(sourceUrl);
+  // By host: a bare /x\.com/ also matches netflix.com and dropbox.com.
+  if (/^(x|twitter)\.com$/.test(socialHost(sourceUrl) ?? '')) return fetchTwitterX(sourceUrl);
   if (/tiktok\.com/i.test(sourceUrl)) return fetchTikTok(sourceUrl);
   return fetchWeb(sourceUrl);
+}
+
+/** Hosts whose posts may carry a video that yt-dlp can fetch, whether or not
+ *  the metadata step could tell. */
+const SOCIAL_VIDEO_HOSTS = [
+  'instagram.com', 'x.com', 'twitter.com', 'facebook.com', 'fb.watch', 'threads.net', 'threads.com',
+  'tiktok.com', 'youtube.com', 'youtu.be', 'reddit.com', 'pinterest.com', 'pin.it',
+];
+
+/** The social platform a URL belongs to, or null. Matches whole host labels. */
+export function socialHost(url: string): string | null {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return SOCIAL_VIDEO_HOSTS.find((h) => host === h || host.endsWith(`.${h}`)) ?? null;
 }
 
 /** Pinterest pin — oEmbed JSON gives the caption/title without scraping. */
@@ -121,15 +140,18 @@ async function fetchReddit(url: string): Promise<FetchResult> {
   }
 }
 
-/** X/Twitter — syndication oEmbed (no auth) for the tweet text + author. */
+/** X/Twitter — public oEmbed (no auth) for the post text + author. */
 async function fetchTwitterX(url: string): Promise<FetchResult> {
   assertUrlAllowed(url);
   await resolveHostIps(new URL(url).hostname).catch((e) => wrapSsrf(e));
   try {
-    const syndication = url.replace(/\/\/(www\.)?(x|twitter)\.com/, '//publish.twitter.com');
-    const res = await guardedFetch(`${syndication}?omit_script=1&dnt=1`, { allowedContentTypes: /text\/html|application\/json/ });
-    const text = res.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-    return { kind: 'web', title: null, text: text.slice(0, 8000), mediaUrl: null, platform: 'twitter' };
+    const res = await guardedFetch(
+      `https://publish.twitter.com/oembed?omit_script=1&dnt=1&url=${encodeURIComponent(url)}`,
+      { allowedContentTypes: /application\/json/ },
+    );
+    const data = JSON.parse(res.text) as { html?: string; author_name?: string };
+    const text = (data.html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return { kind: 'web', title: null, text: text.slice(0, 8000), mediaUrl: null, platform: 'twitter', author: data.author_name ?? null };
   } catch {
     return fetchWeb(url);
   }
@@ -240,8 +262,10 @@ function pickVtt(tracks?: Record<string, Array<{ url?: string; ext?: string }>>)
 /** Max stdout of a yt-dlp metadata call (execFile buffers it in memory). */
 export const YTDLP_MAX_BUFFER = 16 * 1024 * 1024;
 
-/** Shared yt-dlp flags: no playlists, sanitized filenames, capped stdout. */
-const YTDLP_SAFE_ARGS = ['--no-playlist', '--restrict-filenames'];
+/** Shared yt-dlp flags: no playlists, sanitized filenames, and this Node as
+ *  the JavaScript runtime. YouTube hides most formats from yt-dlp without one
+ *  (only Deno is used unless told otherwise). */
+const YTDLP_SAFE_ARGS = ['--no-playlist', '--restrict-filenames', '--js-runtimes', `node:${process.execPath}`];
 
 /** §6.4.4 worker-memory cap for transient video processing. */
 export const MAX_VIDEO_DOWNLOAD_BYTES = 48 * 1024 * 1024;
@@ -271,14 +295,21 @@ export async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; m
   const workDir = await mkdtemp(join(tmpdir(), 'choply-import-'));
   const outPath = join(workDir, 'video.mp4');
   try {
+    // No --no-download here: that flag means "write nothing", and with it this
+    // function returned null for every link, so no video was ever watched.
     await exec('yt-dlp', [
-      '--no-download',
       ...YTDLP_SAFE_ARGS,
       '--max-filesize', String(MAX_VIDEO_DOWNLOAD_BYTES),
-      '-f', 'worst[ext=mp4]/worst*',
+      '--match-filter', `duration<=?${MAX_VIDEO_SECONDS}`,
+      // One file with picture AND sound (the spoken method matters as much as
+      // what is shown), as small as still readable. The fallbacks cover
+      // platforms that do not report a height or codecs.
+      // Separate video + audio are merged by ffmpeg when there is no single file.
+      '-f', 'best[height<=480][vcodec!=none][acodec!=none]/bv*[height<=480]+ba/worst[vcodec!=none][acodec!=none]/best/worst',
+      '--merge-output-format', 'mp4',
       '-o', outPath,
       url,
-    ], { maxBuffer: YTDLP_MAX_BUFFER });
+    ], { maxBuffer: YTDLP_MAX_BUFFER, timeout: 240_000 });
     const stat = await import('node:fs/promises').then((fs) => fs.stat(outPath)).catch(() => null);
     if (!stat || stat.size === 0 || stat.size > MAX_VIDEO_DOWNLOAD_BYTES) return null;
     const bytes = await readFile(outPath);

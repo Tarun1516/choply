@@ -8,12 +8,13 @@
 // verbs are a strong secondary plus an outline so nothing competes with them.
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native';
+import { router } from 'expo-router';
 
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
-import { listInbox, markInboxRead, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
+import { listInbox, markInboxRead, respondDmRequest, respondWorkspaceInvite, respondJoinRequest, type InboxItem } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
@@ -68,6 +69,16 @@ export default function InboxScreen() {
         await respondJoinRequest(targetId, action);
         // docs/12 "Workspace health" tile needs the join-request approve rate.
         track(ANALYTICS_EVENTS.wsJoinRequestResolved, { action, workspace_id: targetId });
+      } else if (kind === 'dm_request') {
+        // A first DM waiting for consent: Accept opens the conversation,
+        // Decline closes it, and the block path lives on the requests screen.
+        const res = await respondDmRequest(targetId, action);
+        if (action === 'accept' && res?.channelId) {
+          await markInboxRead(item.id);
+          void load();
+          router.push({ pathname: '/community/channels/[id]', params: { id: res.channelId } } as never);
+          return;
+        }
       } else {
         await respondWorkspaceInvite(targetId, action);
         // docs/12 "Workspace health" tile needs the invites-accepted rate.

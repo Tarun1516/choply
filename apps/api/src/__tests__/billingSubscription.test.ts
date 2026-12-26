@@ -94,7 +94,8 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
     const p = definerParams(execs, 'upsert_subscription_webhook');
     expect(p).toContain('active');
     expect(p).toContain(false);
-    expect(p.some((v: any) => v instanceof Date && v.getTime() === end * 1000)).toBe(true);
+    // Timestamps are bound as text: the driver rejects a Date in raw SQL.
+    expect(p).toContain(new Date(end * 1000).toISOString());
   });
 
   it('a mid-period cancellation keeps access and flags cancelAtPeriodEnd', async () => {
@@ -157,11 +158,11 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
     expect(p).toContain(false);
     // Params are (userId, tier, rail, status, term, periodEnd, railSubId,
     // cancelAtPeriodEnd, graceEndsAt, graceReminderSentAt).
-    const graceArg = p[8] as Date;
-    expect(graceArg).toEqual(new Date(end * 1000 + 3 * 86_400_000));
+    const graceArg = p[8] as string;
+    expect(graceArg).toEqual(new Date(end * 1000 + 3 * 86_400_000).toISOString());
     const inbox = inserts.find((i) => i.table === s.inboxItems)!;
     expect(inbox.values[0].type).toBe('payment_failed');
-    expect(inbox.values[0].payload.gracePeriodEndsAt).toBe(graceArg.toISOString());
+    expect(inbox.values[0].payload.gracePeriodEndsAt).toBe(graceArg);
   });
 
   it('a repeated halt keeps the existing grace window and does not re-notify', async () => {
@@ -196,8 +197,8 @@ describe('applyRazorpayEvent — subscription lifecycle', () => {
       },
     });
     const p = definerParams(execs2, 'upsert_subscription_webhook');
-    expect(p).toContainEqual(grace);
-    expect(p).toContainEqual(reminded);
+    expect(p).toContain(grace.toISOString());
+    expect(p).toContain(reminded.toISOString());
   });
 });
 

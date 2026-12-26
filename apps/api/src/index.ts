@@ -8,6 +8,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { bodyLimit } from 'hono/body-limit';
 import type { Env } from './env';
+import { captureServerError } from './lib/sentry';
 import { getDb } from './db';
 import { requestId } from './middleware/requestId';
 import { rateLimit } from './middleware/rateLimit';
@@ -34,6 +35,7 @@ import { inboxRoutes } from './routes/inbox';
 import { memoryRoutes } from './routes/memory';
 import { communityRoutes } from './routes/community';
 import { communitySpaceRoutes } from './routes/communitySpaces';
+import { communityRolesRoutes } from './routes/communityRoles';
 import { e2eRoutes } from './routes/e2e';
 import { moderationRoutes } from './routes/moderation';
 import { subscriptionRoutes } from './routes/subscriptions';
@@ -87,6 +89,8 @@ app.use('*', cors({
     return null; // not an allowed origin — no CORS headers
   },
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  // Lets the web app read the id it tags its crash reports with.
+  exposeHeaders: ['X-Request-Id'],
   maxAge: 86400,
 }));
 
@@ -216,6 +220,11 @@ api.route('/', communityRoutes);
 // Community spaces (Discord/Slack-shaped): communities, groups and DMs.
 // Mounted before the generic root mount so its explicit paths are unambiguous.
 api.route('/', communitySpaceRoutes);
+// Community roles, settings, removal requests and per-channel invite links.
+// Mounted after the spaces router: its literal paths (/channels/:id,
+// /channels/join/:token) must not shadow the spaces router's /channels/dm and
+// /channels/group literals.
+api.route('/', communityRolesRoutes);
 // Community E2E key exchange (device public keys + sealed conversation keys).
 api.route('/', e2eRoutes);
 // Moderation queue, sanctions, rules and audit (Phase 4).
@@ -302,12 +311,7 @@ app.onError((error, c) => {
   // Unhandled = a real defect, so it also goes to Sentry when a DSN is set,
   // tagged with the request id the client saw in the error envelope.
   const requestId = (c.get('requestId') as string | undefined) ?? undefined;
-  void (async () => {
-    const { initServerSentry, captureServerError, flushServerSentry } = await import('./lib/sentry');
-    await initServerSentry(c.env);
-    captureServerError(error, { requestId, code: 'INTERNAL', route: `${c.req.method} ${c.req.path}` });
-    await flushServerSentry();
-  })().catch(() => undefined);
+  captureServerError(error, { requestId, code: 'INTERNAL', route: `${c.req.method} ${c.req.path}` });
   return sendError(c, new ApiError('INTERNAL', 'Internal error'));
 });
 

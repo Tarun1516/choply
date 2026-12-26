@@ -23,6 +23,10 @@ import Icon from '@/components/Icon';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import UnitPicker from '@/components/UnitPicker';
+import QuantityField from '@/components/QuantityField';
+import DateField from '@/components/DateField';
+import { parseDateInput } from '@/lib/dateInput';
+import { parseQuantityValue } from '@/lib/recipeDraft';
 import Skeleton from '@/components/Skeleton';
 import { Meta, Screen } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
@@ -59,6 +63,7 @@ export default function PantryItemScreen() {
   const [purchasePrice, setPurchasePrice] = useState('');
   const [lowThreshold, setLowThreshold] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // FR-8.4 — consume an arbitrary quantity, and FR-8.1 remove-from-stock.
   const [consumeAmount, setConsumeAmount] = useState('1');
@@ -87,27 +92,35 @@ export default function PantryItemScreen() {
 
   const save = useCallback(async () => {
     if (!id) return;
+    const expiryIso = expiry.trim() ? parseDateInput(expiry) : null;
+    const mfgIso = mfgDate.trim() ? parseDateInput(mfgDate) : null;
+    if ((expiry.trim() && !expiryIso) || (mfgDate.trim() && !mfgIso)) {
+      setDateError(t('common.invalidDate'));
+      return;
+    }
+    setDateError(null);
+    const amount = parseQuantityValue(quantity) ?? 1;
     const patch: Record<string, unknown> = {
-      quantity: { value: Number(quantity) || 1, unit: unit.trim() || 'g' },
+      quantity: { value: amount, unit: unit.trim() || 'g' },
       quality,
       location,
-      mfgDate: mfgDate.trim() || null,
+      mfgDate: mfgIso,
       brand: brand.trim() || null,
       purchasePriceInr: purchasePrice ? Number(purchasePrice) : null,
-      expiryDate: expiry.trim() || null,
+      expiryDate: expiryIso,
       lowStockThreshold: lowThreshold ? Number(lowThreshold) : null,
     };
     setBusy(true);
     try {
       await updatePantryItem(id, {
-        quantity: Number(quantity) || 1,
+        quantity: amount,
         currentUnit: unit.trim() || 'g',
         quality,
         location,
-        mfgDate: mfgDate.trim() || null,
+        mfgDate: mfgIso,
         brand: brand.trim() || null,
         purchasePriceInr: purchasePrice ? Number(purchasePrice) : null,
-        expiryDate: expiry.trim() || null,
+        expiryDate: expiryIso,
         lowThreshold: lowThreshold ? Number(lowThreshold) : null,
       });
       router.back();
@@ -192,17 +205,15 @@ export default function PantryItemScreen() {
       <ChoplyTopBar />
       <View style={styles.heading}>
         <AppText variant="display">{t('pantry.editItem')}</AppText>
-        <Meta>{`${quantity} ${unit}${expiry ? `  ·  ${t('pantry.expiryShort', { date: expiry })}` : ''}`}</Meta>
+        <Meta>{`${quantity} ${unit}${expiry ? `, ${t('pantry.expiryShort', { date: expiry })}` : ''}`}</Meta>
       </View>
 
       <View style={styles.form}>
         <View style={styles.pair}>
           <View style={styles.flex}>
-            <Input
+            <QuantityField
               value={quantity}
-              onChangeText={setQuantity}
-              placeholder={t('pantry.quantity')}
-              keyboardType="numeric"
+              onChange={setQuantity}
               accessibilityLabel={t('pantry.quantity')}
             />
           </View>
@@ -274,8 +285,9 @@ export default function PantryItemScreen() {
           </View>
         </View>
 
-        <Input value={mfgDate} onChangeText={setMfgDate} placeholder={t('pantry.mfgDatePlaceholder')} accessibilityLabel={t('pantry.mfgDatePlaceholder')} />
-        <Input value={expiry} onChangeText={setExpiry} placeholder={t('pantry.expiryDatePlaceholder')} accessibilityLabel={t('pantry.expiryDatePlaceholder')} />
+        <DateField label={t('pantry.mfgDate')} value={mfgDate} onChange={setMfgDate} />
+        <DateField label={t('pantry.expiryDate')} value={expiry} onChange={setExpiry} />
+        {dateError ? <AppText style={[typeScale.caption, { color: theme.error }]}>{dateError}</AppText> : null}
         <Input value={brand} onChangeText={setBrand} placeholder={t('pantry.brandPlaceholder')} accessibilityLabel={t('pantry.brandPlaceholder')} />
         <Input value={purchasePrice} onChangeText={setPurchasePrice} placeholder={t('pantry.purchasePricePlaceholder')} keyboardType="decimal-pad" accessibilityLabel={t('pantry.purchasePricePlaceholder')} />
         <Input value={lowThreshold} onChangeText={setLowThreshold} placeholder={t('pantry.lowStockThreshold')} keyboardType="numeric" accessibilityLabel={t('pantry.lowStockThreshold')} />

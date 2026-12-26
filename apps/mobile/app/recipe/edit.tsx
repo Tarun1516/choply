@@ -2,7 +2,7 @@
 // servings, prep/cook time, cuisine/course, diet tags, per-step timers, notes —
 // plus the link-import path. Every field writes to the createRecipe contract
 // (packages/shared/src/schemas/recipe.ts).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable, Image, Modal, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
@@ -12,9 +12,12 @@ import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Icon from '@/components/Icon';
 import UnitPicker from '@/components/UnitPicker';
+import QuantityField from '@/components/QuantityField';
+import UnitIcon from '@/components/UnitIcon';
 import { Screen, SectionHeader, Meta, IconButton } from '@/components/ui';
+import FolderChoice from '@/components/FolderChoice';
 import { LoadError, LoadingLine } from '@/components/LoadError';
-import { createRecipe, updateRecipe, fetchRecipe, listImports, uploadStepMedia, createChat, sendChatMessage, resealRecipe, searchIngredients } from '@/lib/endpoints';
+import { createRecipe, updateRecipe, fetchRecipe, bulkRecipes, listImports, uploadStepMedia, createChat, sendChatMessage, resealRecipe, searchIngredients } from '@/lib/endpoints';
 import { isVaultEncrypted, readVaultRecipe, loadAccountDek, type VaultReadFailure } from '@/lib/vaultRead';
 import * as Crypto from '@/lib/crypto';
 import { readChatStream, type ChatProposal } from '@/lib/chatStream';
@@ -81,8 +84,10 @@ export default function RecipeEditScreen() {
   const [aiError, setAiError] = useState<string | null>(null);
   // FR-1.5 edit mode: opening with ?id= hydrates the form and saves via PATCH
   // instead of POST, so an existing recipe can be changed rather than cloned.
-  const { id: editId } = useLocalSearchParams<{ id?: string }>();
+  // `folder`: the library folder the cook was in when they pressed Add.
+  const { id: editId, folder: startFolder } = useLocalSearchParams<{ id?: string; folder?: string }>();
   const isEdit = Boolean(editId);
+  const [folderIds, setFolderIds] = useState<string[]>(() => (startFolder ? [startFolder] : []));
   const [hydrating, setHydrating] = useState(Boolean(editId));
   // Vault edit flow (docs/10 §2.8): a sealed recipe is decrypted on-device,
   // edited, and re-sealed under a fresh RCK committed via POST /recipes/:id/reseal.
@@ -185,13 +190,38 @@ export default function RecipeEditScreen() {
 
   // ── Ingredient rows ──────────────────────────────────────────────────────
   const updateIngredient = (id: string, patch: Partial<IngredientRow>) => {
+    setOpenRow(id);
     setIngredients((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
     if (patch.name?.trim()) setSaveIssues((s) => ({ ...s, ingredients: false }));
   };
 
+  // Which ingredient is open for editing. null = untouched, so a lone blank row
+  // opens by itself; '' = the cook closed it.
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const justAdded = useRef<string | null>(null);
+  const openId = openRow ?? (ingredients.length === 1 && !ingredients[0]!.name.trim() ? ingredients[0]!.id : null);
+
+  const openIngredient = (id: string) => {
+    haptics.selection();
+    setOpenRow(id);
+    setPickerOpenFor(null);
+  };
+
+  const closeIngredient = () => {
+    haptics.selection();
+    setOpenRow('');
+    setPickerOpenFor(null);
+  };
+
   const addIngredient = () => {
     haptics.selection();
-    setIngredients((prev) => [...prev, makeIngredientRow()]);
+    setPickerOpenFor(null);
+    // A blank row already waiting is reused, so "add" never stacks empties.
+    const blank = ingredients.find((row) => !row.name.trim() && !row.quantity.trim() && !row.unit.trim());
+    const row = blank ?? makeIngredientRow();
+    if (!blank) setIngredients((prev) => [...prev, row]);
+    justAdded.current = row.id;
+    setOpenRow(row.id);
   };
 
   const removeIngredient = (id: string) => {
@@ -553,6 +583,13 @@ export default function RecipeEditScreen() {
       } else {
         const created = await createRecipe(payload);
         await storageSet('choply.recipeDraft', '');
+        // The recipe is saved by now: a folder that fails must not lose it or
+        // invite a second Save, so say so and carry on to the recipe.
+        try {
+          for (const folderId of folderIds) await bulkRecipes([created.id], 'addToCollection', folderId);
+        } catch (e) {
+          Alert.alert(t('library.savedNotFiled'), errorMessage(e));
+        }
         // Open the saved recipe. `replace` swaps the editor out of the stack,
         // so Back from the recipe goes to where the cook came from (library or
         // home) instead of to a form they already finished.
@@ -587,10 +624,7 @@ export default function RecipeEditScreen() {
     <Screen topInset={false}>
       <ChoplyTopBar />
       <Reveal>
-        <View style={styles.heading}>
-          <AppText variant="display">{isEdit ? t('recipe.editRecipe') : t('library.addRecipe')}</AppText>
-          <Meta>Import from a link or write it yourself</Meta>
-        </View>
+        <AppText variant="title" accessibilityRole="header">{isEdit ? t('recipe.editRecipe') : t('library.addRecipe')}</AppText>
       </Reveal>
 
       {vaultLock ? (
@@ -611,126 +645,88 @@ export default function RecipeEditScreen() {
 
       {error ? <LoadError message={error} onRetry={() => setError(null)} /> : null}
 
+      {/* ── The recipe's own header ──────────────────────────────────────
+          Built to read like the recipe it will become: the picture on top,
+          the name written large underneath it, then one line about it. The
+          photo is optional and never blocks the name. What qualifies the dish
+          (servings, times, cuisine, diet) follows directly. */}
       <Reveal index={1} style={styles.section}>
-        <Card>
-          <SectionHeader title="Import from a link" />
-          <Meta>Social post, blog article or recipe video</Meta>
-          <Input
-            placeholder="Paste a link"
-            value={link}
-            onChangeText={setLink}
-            autoCapitalize="none"
-            accessibilityLabel="Recipe link"
-            icon={<Icon name="link" size={18} color={theme.textSecondary} />}
-          />
-          {/* Not filled: the screen's one filled plate is Save recipe. */}
-          <Button label={importState === 'working' ? 'Checking…' : 'Import'} variant="outline" small loading={importState === 'working'} onPress={importLink} hitSlop={4} style={styles.importButton} />
-          {importNote ? (
-            <View style={[styles.note, { backgroundColor: importState === 'failed' ? theme.errorSoft : theme.surfaceMuted }]}>
-              <Icon name={importState === 'failed' ? 'triangle-alert' : 'info'} size={18} color={theme.text} />
-              <AppText tone="secondary" variant="caption" style={styles.noteText}>{importNote}</AppText>
-            </View>
-          ) : null}
-        </Card>
-      </Reveal>
-
-      <Reveal index={2} style={styles.section}>
-        <Card>
-          <SectionHeader title="Cover photo" />
-          {coverUri || coverUrl ? (
-            <>
+        <View style={[styles.identity, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Pressable
+            onPress={() => { void pickCover(); }}
+            accessibilityRole="button"
+            accessibilityLabel="Choose cover photo"
+            style={[styles.coverPick, { backgroundColor: theme.surfaceMuted }]}
+          >
+            {coverUri || coverUrl ? (
               <Image
                 source={{ uri: coverUri ?? coverUrl ?? undefined }}
-                style={styles.cover}
+                style={StyleSheet.absoluteFill}
                 accessibilityIgnoresInvertColors
                 accessibilityLabel="Recipe cover photo"
               />
-              <Button
-                label="Choose cover photo"
-                variant="outline"
-                small
-                inline
-                hitSlop={4}
-                onPress={() => { void pickCover(); }}
-                style={styles.coverReplace}
-              />
-            </>
-          ) : (
-            <Pressable onPress={() => { void pickCover(); }} accessibilityRole="button" accessibilityLabel="Choose cover photo" style={[styles.coverPick, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
-              <Icon name="image" size={20} color={theme.textSecondary} />
-              <Meta>Choose from your library</Meta>
-            </Pressable>
-          )}
-          {uploading ? <Meta>Uploading…</Meta> : null}
-          {coverUrl ? (
-            <View style={styles.uploadedRow}>
-              <Icon name="circle-check" size={14} color={theme.success} />
-              <Meta>Uploaded</Meta>
+            ) : null}
+            {/* A chip, so the words stay readable over any photograph. */}
+            <View style={[styles.coverChip, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Icon name="camera" size={18} color={theme.text} />
+              <AppText variant="captionStrong">
+                {uploading ? t('recipe.coverUploading') : coverUri || coverUrl ? t('recipe.coverChange') : t('recipe.coverAdd')}
+              </AppText>
             </View>
-          ) : null}
-        </Card>
+          </Pressable>
+          <View style={styles.identityText}>
+            <Input
+              bare
+              placeholder="Recipe name"
+              value={title}
+              onChangeText={(v) => { setTitle(v); if (v.trim()) setSaveIssues((s) => ({ ...s, title: false })); }}
+              accessibilityLabel="Recipe title"
+              error={saveIssues.title ? 'A recipe needs a title' : undefined}
+              style={styles.titleInput}
+              inputStyle={typeScale.title}
+            />
+            <Input bare placeholder="Short description" value={description} onChangeText={setDescription} multiline multilineHeight={64} accessibilityLabel="Description" />
+          </View>
+        </View>
+        {/* Three equal columns: each field is a flex:1 wrapper, so the row
+            divides evenly instead of by placeholder width. */}
+        <View style={styles.inlineRow}>
+          <Input placeholder="Servings" value={String(servings)} onChangeText={(v) => setServings(Math.max(1, Number(v) || 1))} keyboardType="numeric" accessibilityLabel="Servings" style={styles.third} />
+          <Input placeholder="Prep min" value={prepMinutes} onChangeText={setPrepMinutes} keyboardType="numeric" accessibilityLabel="Prep minutes" style={styles.third} />
+          <Input placeholder="Cook min" value={cookMinutes} onChangeText={setCookMinutes} keyboardType="numeric" accessibilityLabel="Cook minutes" style={styles.third} />
+        </View>
+        <Input placeholder="Cuisine (e.g. north indian, thai)" value={cuisine} onChangeText={setCuisine} autoCapitalize="none" accessibilityLabel="Cuisine" />
+        {/* Selected is a filled ink plate with white type — the same
+            "selected" grammar as Tag, so a diet tag never needs a hue. */}
+        <View style={styles.tagRow}>
+          {DIET_TAGS.map((t) => {
+            const on = dietTags.includes(t);
+            return (
+              <MotionPressable
+                key={t}
+                onPress={() => { haptics.selection(); toggleDiet(t); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Diet tag ${t}`}
+                accessibilityState={{ selected: on }}
+                style={[
+                  styles.dietTag,
+                  { borderColor: on ? theme.ink : theme.border, backgroundColor: on ? theme.ink : theme.surface },
+                ]}
+              >
+                {on ? <Icon name="check" size={14} color={theme.onInverseSurface} /> : null}
+                <AppText variant="caption" style={{ color: on ? theme.onInverseSurface : theme.textSecondary }}>{t}</AppText>
+              </MotionPressable>
+            );
+          })}
+        </View>
       </Reveal>
 
-      <Reveal index={3} style={styles.section}>
+      {/* ── Ingredients, directly under the name ──────────────────────────
+          One ingredient is open at a time, with a label on each field. The
+          rest are one line each — unit glyph, name, amount — so a long list
+          can be read and checked at a glance. */}
+      <Reveal index={2} style={styles.section}>
         <Card style={styles.detailsCard}>
-          {/* One vertical rhythm for the whole card: every field is a direct
-              child of the same 12pt gap, so nothing is sized by the ad-hoc
-              margin it happened to carry. Before this the title had a 12pt
-              top margin, the description an 8pt one, the tag row 12pt, and the
-              multiline fields a fixed 96pt height that clipped long text. */}
-          <SectionHeader title="Recipe details" />
-          {/* Field order is the order the recipe reads in: name, ingredients
-              (its own card below), link (Import from a link, above), photo
-              (Cover photo, above). The descriptive fields follow the title so
-              the first thing on the form is the thing the recipe IS. */}
-          <Input
-            placeholder="Recipe title"
-            value={title}
-            onChangeText={(v) => { setTitle(v); if (v.trim()) setSaveIssues((s) => ({ ...s, title: false })); }}
-            accessibilityLabel="Recipe title"
-            error={saveIssues.title ? 'A recipe needs a title' : undefined}
-          />
-          <Input placeholder="Short description" value={description} onChangeText={setDescription} multiline accessibilityLabel="Description" style={styles.description} />
-          <Input placeholder="Recipe link (optional)" value={link} onChangeText={setLink} autoCapitalize="none" accessibilityLabel="Recipe link" icon={<Icon name="link" size={18} color={theme.textSecondary} />} />
-          {/* Three equal columns: each field is a flex:1 wrapper, so the row
-              divides evenly instead of by placeholder width. */}
-          <View style={styles.inlineRow}>
-            <Input placeholder="Servings" value={String(servings)} onChangeText={(v) => setServings(Math.max(1, Number(v) || 1))} keyboardType="numeric" accessibilityLabel="Servings" style={styles.third} />
-            <Input placeholder="Prep min" value={prepMinutes} onChangeText={setPrepMinutes} keyboardType="numeric" accessibilityLabel="Prep minutes" style={styles.third} />
-            <Input placeholder="Cook min" value={cookMinutes} onChangeText={setCookMinutes} keyboardType="numeric" accessibilityLabel="Cook minutes" style={styles.third} />
-          </View>
-          <Input placeholder="Cuisine (e.g. north indian, thai)" value={cuisine} onChangeText={setCuisine} autoCapitalize="none" accessibilityLabel="Cuisine" />
-          {/* Selected is a filled ink plate with white type — the same
-              "selected" grammar as Tag, so a diet tag never needs a hue. */}
-          <View style={styles.tagRow}>
-            {DIET_TAGS.map((t) => {
-              const on = dietTags.includes(t);
-              return (
-                <MotionPressable
-                  key={t}
-                  onPress={() => { haptics.selection(); toggleDiet(t); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Diet tag ${t}`}
-                  accessibilityState={{ selected: on }}
-                  style={[
-                    styles.dietTag,
-                    { borderColor: on ? theme.ink : theme.border, backgroundColor: on ? theme.ink : theme.surface },
-                  ]}
-                >
-                  {on ? <Icon name="check" size={14} color={theme.onInverseSurface} /> : null}
-                  <AppText variant="caption" style={{ color: on ? theme.onInverseSurface : theme.textSecondary }}>{t}</AppText>
-                </MotionPressable>
-              );
-            })}
-          </View>
-        </Card>
-      </Reveal>
-
-      <Reveal index={4} style={styles.section}>
-        <Card style={styles.detailsCard}>
-          {/* Ingredients — one row per ingredient. The name and the amount are
-              separate fields, and the "+" control keeps adding without leaving
-              the screen. */}
           <View style={styles.ingredientHead}>
             <SectionHeader title="Ingredients" />
             <IconButton name="plus" label="Add ingredient" onPress={addIngredient} tone="action" />
@@ -738,126 +734,140 @@ export default function RecipeEditScreen() {
           {saveIssues.ingredients ? (
             <AppText variant="caption" style={{ color: theme.error }}>Add at least one ingredient with a name.</AppText>
           ) : null}
-          <View style={styles.ingredientList}>
+          <View>
             {ingredients.map((row, i) => {
-              // Three states, three looks: a blank row is plain; a row with
-              // text is a normal field; a row linked to the canonical
-              // ingredient carries the confirmation tint and a check instead
-              // of the search glyph. "Added" is therefore visible at a glance
-              // and is not the same surface as the empty list it grew from.
-              const filled = Boolean(row.name.trim() || row.quantity.trim() || row.unit.trim());
               const linked = Boolean(row.ingredientId);
+              const open = openId === row.id;
+              const amount = [row.quantity.trim(), row.unit.trim()].filter(Boolean).join(' ');
+              const divider = i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border };
+              if (!open) {
+                return (
+                  <View key={row.id} style={[styles.summaryRow, divider]}>
+                    <Pressable
+                      onPress={() => openIngredient(row.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={row.name.trim()
+                        ? [t('recipe.ingredientEdit', { name: row.name.trim() }), amount].filter(Boolean).join(', ')
+                        : t('recipe.ingredientNeedsName')}
+                      style={styles.summaryPress}
+                    >
+                      <View style={[styles.unitTile, { backgroundColor: theme.surfaceMuted }]}>
+                        <UnitIcon unit={row.unit.trim() || 'pcs'} size={20} color={theme.text} />
+                      </View>
+                      <View style={styles.summaryCopy}>
+                        <AppText variant="titleMedium" numberOfLines={2} style={row.name.trim() ? undefined : { color: theme.textSecondary }}>
+                          {row.name.trim() || t('recipe.ingredientNeedsName')}
+                        </AppText>
+                        {amount ? <AppText variant="caption" tone="secondary" tabular>{amount}</AppText> : null}
+                      </View>
+                      {linked ? <Icon name="circle-check" size={18} color={theme.successText} /> : null}
+                    </Pressable>
+                    <IconButton name="x" label="Remove ingredient" onPress={() => removeIngredient(row.id)} />
+                  </View>
+                );
+              }
               return (
-              <View
-                key={row.id}
-                style={[
-                  styles.ingredientRow,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-                  linked && [styles.ingredientRowLinked, { backgroundColor: theme.successSoft }],
-                ]}
-              >
-                <View style={styles.ingredientLine}>
+                <View key={row.id} style={[styles.openRow, { borderColor: theme.primary, backgroundColor: theme.surface }]}>
                   <Input
+                    label="Ingredient"
                     placeholder="Ingredient name"
                     value={row.name}
                     onChangeText={(v) => updateIngredient(row.id, { name: v })}
                     accessibilityLabel="Ingredient name"
-                    style={styles.ingredientName}
+                    autoFocus={justAdded.current === row.id}
+                    returnKeyType="done"
+                    onSubmitEditing={closeIngredient}
                   />
+                  <View style={styles.ingredientAmounts}>
+                    <QuantityField
+                      label={t('recipe.ingredientAmount')}
+                      value={row.quantity}
+                      onChange={(v) => updateIngredient(row.id, { quantity: v })}
+                      accessibilityLabel="Quantity (e.g. 2, 1/2)"
+                      style={styles.ingredientQty}
+                    />
+                    <View style={styles.ingredientUnit}>
+                      <UnitPicker
+                        label="Unit"
+                        value={row.unit}
+                        onChange={(v) => updateIngredient(row.id, { unit: v })}
+                        accessibilityLabel="Unit (g, cup, tbsp)"
+                        placeholder="Unit"
+                      />
+                    </View>
+                  </View>
                   {/* FR-9.3 — link the line to the canonical ingredient. The
                       chosen entry is the one with allergens + nutrition +
                       unit conversion behind it. */}
                   <Pressable
                     onPress={() => {
                       setPickerOpenFor(pickerOpenFor === row.id ? null : row.id);
-                      setPickerQuery('');
+                      setPickerQuery(row.name.trim());
                       setSuggestions([]);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={t('recipe.searchCanonical')}
-                    accessibilityState={{ selected: linked }}
-                    style={[
-                      styles.canonicalButton,
-                      linked
-                        ? { borderColor: theme.successText, backgroundColor: theme.surface }
-                        : { borderColor: theme.border },
-                    ]}
+                    accessibilityState={{ selected: linked, expanded: pickerOpenFor === row.id }}
+                    style={styles.matchRow}
                   >
                     <Icon name={linked ? 'circle-check' : 'search'} size={18} color={linked ? theme.successText : theme.textSecondary} />
-                  </Pressable>
-                  <IconButton
-                    name="x"
-                    label="Remove ingredient"
-                    onPress={() => removeIngredient(row.id)}
-                  />
-                </View>
-                {linked ? (
-                  <View style={styles.ingredientLinkedNote}>
-                    <Icon name="check" size={14} color={theme.successText} />
-                    <AppText variant="caption" style={{ color: theme.successText }}>
-                      {t('recipe.linkedIngredient')}
+                    <AppText variant="captionStrong" style={{ color: linked ? theme.successText : theme.textSecondary }}>
+                      {linked ? t('recipe.ingredientMatched') : t('recipe.ingredientMatch')}
                     </AppText>
-                  </View>
-                ) : filled && !row.name.trim() ? (
-                  <Meta>Add a name to keep this ingredient.</Meta>
-                ) : null}
-                <View style={styles.ingredientAmounts}>
-                  <Input
-                    placeholder="Qty"
-                    value={row.quantity}
-                    onChangeText={(v) => updateIngredient(row.id, { quantity: v })}
-                    keyboardType="decimal-pad"
-                    accessibilityLabel="Quantity (e.g. 2, 1/2)"
-                    style={styles.ingredientQty}
-                  />
-                  <View style={styles.ingredientUnit}>
-                    <UnitPicker
-                      value={row.unit}
-                      onChange={(v) => updateIngredient(row.id, { unit: v })}
-                      accessibilityLabel="Unit (g, cup, tbsp)"
-                      placeholder="Unit"
-                    />
+                  </Pressable>
+                  {pickerOpenFor === row.id ? (
+                    <View style={[styles.pickerPanel, { borderColor: theme.border }]}>
+                      <TextInput
+                        value={pickerQuery}
+                        onChangeText={setPickerQuery}
+                        placeholder={t('recipe.searchCanonical')}
+                        placeholderTextColor={theme.textSecondary}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        accessibilityLabel={t('recipe.searchCanonical')}
+                        style={[
+                          styles.pickerInput,
+                          { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
+                        ]}
+                      />
+                      {suggestions.length === 0 ? (
+                        <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('recipe.noCanonicalResults')}</AppText>
+                      ) : (
+                        suggestions.map((s) => (
+                          <Pressable
+                            key={s.id}
+                            onPress={() => applySuggestion(row.id, s)}
+                            accessibilityRole="button"
+                            accessibilityLabel={s.name}
+                            style={[styles.pickerOption, { borderColor: theme.border }]}
+                          >
+                            <AppText variant="body">{s.name}</AppText>
+                            {s.category ? (
+                              <AppText variant="caption" style={{ color: theme.textSecondary }}>{s.category}</AppText>
+                            ) : null}
+                          </Pressable>
+                        ))
+                      )}
+                    </View>
+                  ) : null}
+                  <View style={styles.openActions}>
+                    <Button label={t('common.remove')} variant="quiet" small hitSlop={4} onPress={() => removeIngredient(row.id)} />
+                    <Button label={t('common.done')} variant="outline" small hitSlop={4} onPress={closeIngredient} />
                   </View>
                 </View>
-                {pickerOpenFor === row.id ? (
-                  <View style={styles.pickerPanel}>
-                    <TextInput
-                      value={pickerQuery}
-                      onChangeText={setPickerQuery}
-                      placeholder={t('recipe.searchCanonical')}
-                      placeholderTextColor={theme.textSecondary}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      accessibilityLabel={t('recipe.searchCanonical')}
-                      style={[
-                        styles.pickerInput,
-                        { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
-                      ]}
-                    />
-                    {suggestions.length === 0 ? (
-                      <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('recipe.noCanonicalResults')}</AppText>
-                    ) : (
-                      suggestions.map((s) => (
-                        <Pressable
-                          key={s.id}
-                          onPress={() => applySuggestion(row.id, s)}
-                          accessibilityRole="button"
-                          accessibilityLabel={s.name}
-                          style={[styles.pickerOption, { borderColor: theme.border }]}
-                        >
-                          <AppText variant="body">{s.name}</AppText>
-                          {s.category ? (
-                            <AppText variant="caption" style={{ color: theme.textSecondary }}>{s.category}</AppText>
-                          ) : null}
-                        </Pressable>
-                      ))
-                    )}
-                  </View>
-                ) : null}
-              </View>
               );
             })}
           </View>
+          {ingredients.some((row) => row.name.trim()) ? (
+            <Button label={t('recipe.ingredientAddNext')} variant="outline" icon={<Icon name="plus" size={18} color={theme.text} />} onPress={addIngredient} />
+          ) : null}
+        </Card>
+      </Reveal>
+
+      {/* ── Method and notes: what to do with the list above. ───────────── */}
+      <Reveal index={3} style={styles.section}>
+        <Card style={styles.detailsCard}>
+          <SectionHeader title={t('recipe.methodAndNotes')} />
           <Input
             placeholder="Method, one step per line"
             value={methodText}
@@ -911,11 +921,41 @@ export default function RecipeEditScreen() {
         </Card>
       </Reveal>
 
+      {/* ── The source link ──────────────────────────────────────────────
+          The same `link` field the cook can also attach while importing:
+          one value, one place it lives, edited here or filled by Import. */}
+      <Reveal index={4} style={styles.section}>
+        <Card>
+          <SectionHeader title="Import from a link" />
+          <Meta>Social post, blog article or recipe video</Meta>
+          <Input
+            placeholder="Paste a link"
+            value={link}
+            onChangeText={setLink}
+            autoCapitalize="none"
+            accessibilityLabel="Recipe link"
+            icon={<Icon name="link" size={18} color={theme.textSecondary} />}
+          />
+          {/* Not filled: the screen's one filled plate is Save recipe. */}
+          <Button label={importState === 'working' ? 'Checking…' : 'Import'} variant="outline" small loading={importState === 'working'} onPress={importLink} hitSlop={4} style={styles.importButton} />
+          {importNote ? (
+            <View style={[styles.note, { backgroundColor: importState === 'failed' ? theme.errorSoft : theme.surfaceMuted }]}>
+              <Icon name={importState === 'failed' ? 'triangle-alert' : 'info'} size={18} color={theme.text} />
+              <AppText tone="secondary" variant="caption" style={styles.noteText}>{importNote}</AppText>
+            </View>
+          ) : null}
+        </Card>
+      </Reveal>
+
+      {isEdit ? null : <FolderChoice selected={folderIds} onChange={setFolderIds} />}
+
       {/* The screen's one filled plate. */}
       {/* The screen's ONE save control: the filled plate. The AI sheet fills
           the form instead of saving it, so there is never a second way to
           store the same recipe. */}
       <Button label={saving ? 'Saving…' : t('recipe.saveRecipe')} variant="action" loading={saving} onPress={() => void save()} />
+      {/* Room for the floating AI button, so it never covers Save. */}
+      <View style={{ height: 72 }} />
     </Screen>
 
     {/* The AI button: small, bottom right, out of the way of the form. It
@@ -925,14 +965,17 @@ export default function RecipeEditScreen() {
       <MotionPressable
         onPress={() => { haptics.impact(); setAiOpen(true); setAiError(null); }}
         accessibilityRole="button"
-        accessibilityLabel="Extract with Choply"
+        accessibilityLabel={t('recipe.pasteWithAi')}
         style={[
           styles.aiFab,
-          { backgroundColor: theme.ai, shadowColor: theme.shadow },
+          { backgroundColor: theme.surface, borderColor: theme.primary },
           elevation(3, theme, theme.mode),
         ]}
       >
-        <Icon name="sparkles" size={22} color={theme.onFilled} />
+        {/* The app's own red on paper, and it says what it does: a bare
+            coloured circle read as a chat bot. */}
+        <Icon name="text-scan-ai" size={24} color={theme.primary} />
+        <AppText variant="captionStrong" style={{ color: theme.primaryText }}>{t('recipe.pasteWithAi')}</AppText>
       </MotionPressable>
     )}
 
@@ -949,8 +992,8 @@ export default function RecipeEditScreen() {
         <Pressable style={styles.modalScrim} onPress={() => setAiOpen(false)} accessibilityLabel="Close" />
         <View style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.sheetHead}>
-            <View style={[styles.sheetGlyph, { backgroundColor: theme.aiSoft }]}>
-              <Icon name="sparkles" size={18} color={theme.ai} />
+            <View style={[styles.sheetGlyph, { backgroundColor: theme.primarySoft }]}>
+              <Icon name="text-scan-ai" size={24} color={theme.primary} />
             </View>
             <View style={styles.sheetCopy}>
               <AppText variant="titleMedium">{translateLiteral('Paste your recipe here')}</AppText>
@@ -993,7 +1036,7 @@ export default function RecipeEditScreen() {
             <Button label="Cancel" variant="quiet" small hitSlop={4} onPress={() => setAiOpen(false)} />
             <Button
               label={aiBusy ? translateLiteral('Choply is reading your recipe…') : translateLiteral('Extract with Choply')}
-              variant="ai"
+              variant="action"
               small
               loading={aiBusy}
               disabled={aiBusy || !aiText.trim()}
@@ -1009,43 +1052,34 @@ export default function RecipeEditScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  heading: { gap: spacing[2] },
   section: { gap: spacing[3] },
+  // The header plate: photo edge to edge, the words inset beneath it.
+  identity: { borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
+  identityText: { paddingHorizontal: spacing[4], paddingTop: spacing[2], paddingBottom: spacing[3], gap: spacing[2] },
+  titleInput: { minHeight: 56 },
+  coverPick: { height: 168, alignItems: 'center', justifyContent: 'center' },
+  coverChip: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
+    minHeight: 40, paddingHorizontal: spacing[3], borderRadius: radius.pill, borderWidth: 1,
+  },
   // Fields inside a form card share one rhythm; the card's own gap carries it.
   detailsCard: { gap: spacing[3] },
   importButton: { marginTop: spacing[3] },
   // Multiline fields are a floor, not a fixed box: a long method or notes
   // entry grows instead of clipping behind a 96pt window.
-  description: { minHeight: 72 },
   method: { minHeight: 110 },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[3], padding: spacing[3], borderRadius: radius.control },
   noteText: { flex: 1 },
-  cover: { width: '100%', height: 160, borderRadius: radius.card, marginTop: spacing[2] },
-  coverReplace: { marginTop: spacing[2], alignSelf: 'flex-start' },
-  coverPick: { height: 96, borderRadius: radius.control, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: spacing[1], marginTop: spacing[2] },
-  uploadedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
-  // One ingredient = one block, two aligned lines:
-  //   name (grows) · canonical search · remove
-  //   qty · unit
-  // A single line could not hold four controls and still leave the name
-  // field wide enough to read its placeholder on a 412pt phone. The block
-  // separates from its neighbour with a hairline, and every row is the
-  // same shape, so the list reads as a stack of equal units.
   ingredientHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  ingredientList: {},
-  ingredientRow: { paddingVertical: spacing[2], gap: spacing[2] },
-  // A linked row is tinted and inset by a hair so the state reads even at the
-  // edge of the card.
-  ingredientRowLinked: { paddingHorizontal: spacing[2], borderRadius: radius.control },
-  ingredientLinkedNote: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingLeft: spacing[1] },
-  ingredientLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  ingredientName: { flex: 1, minWidth: 0 },
-  canonicalButton: {
-    width: 48, height: 48, flexShrink: 0, borderRadius: radius.control,
-    borderWidth: 1, alignItems: 'center', justifyContent: 'center',
-  },
-  ingredientAmounts: { flexDirection: 'row', gap: spacing[2], paddingLeft: 0 },
-  pickerPanel: { gap: spacing[1], padding: spacing[2], borderTopWidth: 1 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
+  summaryPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 60, paddingVertical: spacing[2] },
+  unitTile: { width: 40, height: 40, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  summaryCopy: { flex: 1, gap: 2 },
+  openRow: { gap: spacing[3], padding: spacing[3], marginVertical: spacing[2], borderWidth: 1, borderRadius: radius.control },
+  ingredientAmounts: { flexDirection: 'row', gap: spacing[3] },
+  matchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44 },
+  openActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing[2] },
+  pickerPanel: { gap: spacing[1], paddingTop: spacing[2], borderTopWidth: StyleSheet.hairlineWidth },
   pickerInput: {
     borderWidth: 1, borderRadius: radius.control,
     paddingHorizontal: spacing[3], paddingVertical: spacing[2],
@@ -1059,7 +1093,8 @@ const styles = StyleSheet.create({
   ingredientUnit: { flex: 1 },
   aiFab: {
     position: 'absolute', right: spacing[5], bottom: 104,
-    width: 52, height: 52, borderRadius: radius.pill,
+    flexDirection: 'row', gap: spacing[2], height: 48, paddingHorizontal: spacing[4],
+    borderRadius: radius.pill, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },

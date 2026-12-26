@@ -7,7 +7,7 @@ import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
 import { resolveTier } from '../middleware/entitlement';
-import { consumeQuota } from '../services/billingService';
+import { consumeQuota, getCounterRow } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
 import { PLANS, createAgentRunSchema, confirmAgentRunSchema, pageEnvelope } from '@choply/shared';
 import { z } from 'zod';
@@ -86,9 +86,7 @@ agentRoutes.get('/', async (c) => {
 
   const tier = await resolveTier(db, user.id);
   const caps = PLANS[tier].agentCaps ?? {};
-  const monthly = await db.query.usageCounters.findFirst({
-    where: (u, { and, eq }) => and(eq(u.userId, user.id), eq(u.periodKind, 'monthly')),
-  });
+  const monthly = await getCounterRow(db, user.id, 'monthly');
   const runs = (monthly?.agentRuns as Record<string, number> | null) ?? {};
 
   return c.json({
@@ -127,9 +125,7 @@ agentRoutes.post('/:type/runs', idempotency(), validate(createAgentRunSchema), a
     throw err.entitlementPlan(`${AGENT_META[type]?.name ?? type} requires ${REQUIRED_PLAN[type] ?? 'a paid plan'} or higher`);
   }
   if (cap !== -1) {
-    const monthly = await db.query.usageCounters.findFirst({
-      where: (u, { and, eq }) => and(eq(u.userId, user.id), eq(u.periodKind, 'monthly')),
-    });
+    const monthly = await getCounterRow(db, user.id, 'monthly');
     const used = ((monthly?.agentRuns as Record<string, number> | null) ?? {})[type] ?? 0;
     if (used >= cap) {
       throw err.agentCap({ agent: type, limit: cap, used, resetsAt: null, upgradePlan: 'ai_pro_plus' });
@@ -143,7 +139,13 @@ agentRoutes.post('/:type/runs', idempotency(), validate(createAgentRunSchema), a
   }
 
   const body = c.get('validated') as { input: Record<string, unknown>; voiceTranscript?: string; recipeId?: string };
-  const input = { ...body.input, ...(body.recipeId ? { recipeId: body.recipeId } : {}) };
+  // The worker reads the cook's request from input.text; typed and spoken
+  // requests both arrive as voiceTranscript.
+  const input = {
+    ...body.input,
+    ...(body.voiceTranscript ? { text: body.voiceTranscript } : {}),
+    ...(body.recipeId ? { recipeId: body.recipeId } : {}),
+  };
   // The worker reads agent_runs.input.recipeId on an RLS-exempt service
   // connection. Without this ownership check any caller could make it read
   // another tenant's recipe (title leaked back in the tool-call log).

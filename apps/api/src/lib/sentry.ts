@@ -1,70 +1,46 @@
 // Server-side crash reporting (Sentry), the counterpart to the mobile client's
-// lib/sentry.ts. SENTRY_DSN was declared in env.ts but nothing ever consumed it,
-// so API/worker errors only reached stdout. Like the mobile module this stays
-// optional: the SDK is resolved lazily, and with no DSN (or no SDK installed)
-// every export is a quiet no-op instead of a startup dependency.
+// lib/sentry.ts. The API runs on Cloudflare Workers, so this is the Cloudflare
+// SDK: src/worker.ts wraps the app with it, which sets the client up for each
+// request and sends queued events after the response. Without SENTRY_DSN (and
+// under tests or the local stack, which call the app directly) every call here
+// does nothing.
 //
 // Correlation contract: every captured event carries the request id the client
 // received in `X-Request-Id`, so a user's screenshot of the error joins to the
 // server event. `error` objects are reported with their API code as a tag.
 
-interface SentryScope {
-  setTag(key: string, value: string): void;
-  setExtra(key: string, value: unknown): void;
-}
-interface SentryLike {
-  init(options: Record<string, unknown>): void;
-  captureException(err: unknown, scope?: (s: SentryScope) => void): unknown;
-  flush?(timeoutMs?: number): Promise<boolean>;
-}
+import { captureException, type CloudflareOptions } from '@sentry/cloudflare';
+import { scrubEvent } from '@choply/shared';
 
-let sentry: SentryLike | null = null;
-let initPromise: Promise<void> | null = null;
-
-/** Initialise once. Safe to call on every request (Workers isolate reuse). */
-export function initServerSentry(env: { SENTRY_DSN?: string; ENVIRONMENT?: string }): Promise<void> {
-  if (initPromise) return initPromise;
-  initPromise = (async () => {
-    const dsn = env.SENTRY_DSN?.trim();
-    if (!dsn) return;
-    try {
-      const mod = (await import('@sentry/node' as string)) as Partial<SentryLike> & { default?: Partial<SentryLike> };
-      const S = (mod.default ?? mod) as SentryLike;
-      if (typeof S.init !== 'function') return;
-      S.init({
-        dsn,
-        environment: env.ENVIRONMENT ?? 'development',
-        tracesSampleRate: 0.1,
-        // Never ship request bodies or cookies: they carry recipe content,
-        // tokens and vault material (docs/10 §1.3).
-        sendDefaultPii: false,
-      });
-      sentry = S;
-    } catch {
-      sentry = null; // SDK not installed in this deployment — log-only.
-    }
-  })();
-  return initPromise;
+export function sentryOptions(env: { SENTRY_DSN?: string; ENVIRONMENT?: string }): CloudflareOptions {
+  return {
+    dsn: env.SENTRY_DSN?.trim() || undefined,
+    environment: env.ENVIRONMENT ?? 'development',
+    tracesSampleRate: 0.1,
+    // Whole transactions rather than streamed spans, so that
+    // beforeSendTransaction below sees (and cleans) every URL.
+    traceLifecycle: 'static',
+    // Never ship request bodies, cookies or headers: they carry recipe content,
+    // tokens and vault material (docs/10 §1.3).
+    dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], databaseQueryData: false },
+    beforeSend: (event) => scrubEvent(event),
+    beforeSendTransaction: (event) => scrubEvent(event),
+    beforeBreadcrumb: (breadcrumb) => scrubEvent(breadcrumb),
+  };
 }
 
 export function captureServerError(
   error: unknown,
   context: { requestId?: string; code?: string; route?: string; userId?: string } = {},
 ): void {
-  if (!sentry) return;
   try {
-    sentry.captureException(error, (scope) => {
-      if (context.requestId) scope.setTag('request_id', context.requestId);
-      if (context.code) scope.setTag('api_error_code', context.code);
-      if (context.route) scope.setTag('route', context.route);
-      if (context.userId) scope.setTag('user_id', context.userId);
-    });
+    const tags: Record<string, string> = {};
+    if (context.requestId) tags.request_id = context.requestId;
+    if (context.code) tags.api_error_code = context.code;
+    if (context.route) tags.route = context.route;
+    if (context.userId) tags.user_id = context.userId;
+    captureException(error, { tags });
   } catch {
     /* crash reporting must never break the error path */
   }
-}
-
-/** Await pending sends at the end of a request/run; no-op without a DSN. */
-export async function flushServerSentry(timeoutMs = 2_000): Promise<void> {
-  await sentry?.flush?.(timeoutMs).catch(() => undefined);
 }

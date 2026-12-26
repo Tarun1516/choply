@@ -298,7 +298,7 @@ export default function CreatorScreen() {
               {dashboard.plans.length > 0 ? (
                 <View style={styles.chipRail}>
                   {dashboard.plans.map((p) => (
-                    <Tag key={p.id} label={`${p.name} · ₹${(p.priceMinor / 100).toLocaleString('en-IN')}`} selected={p.active} />
+                    <Tag key={p.id} label={`${p.name}, ₹${(p.priceMinor / 100).toLocaleString('en-IN')}`} selected={p.active} />
                   ))}
                 </View>
               ) : (

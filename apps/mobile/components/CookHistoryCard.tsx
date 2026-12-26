@@ -66,7 +66,7 @@ export default function CookHistoryCard({ entry, onPress }: CookHistoryCardProps
         </AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {formatDate(entry.cookedAt)}
-          {entry.servings ? ` · ${t('library.servingsShort', { count: entry.servings })}` : ''}
+          {entry.servings ? `, ${t('library.servingsShort', { count: entry.servings })}` : ''}
         </AppText>
       </View>
       {entry.rating !== undefined ? (

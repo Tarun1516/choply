@@ -1,6 +1,8 @@
 // Subscription billing math (FR-7.2). Pure functions — no I/O.
 
-export type SubscriptionTerm = 'monthly' | 'yearly';
+export type SubscriptionTerm = 'weekly' | 'monthly' | 'yearly';
+/** Everything that can be bought, including the one-time purchase. */
+export type BillingTerm = SubscriptionTerm | 'lifetime';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -17,12 +19,15 @@ export function discountPercent(monthly: number, yearly: number): number {
 
 /**
  * Returns the next billing date for a subscription.
+ * - weekly → +7 days
  * - monthly → +1 month from currentPeriodEnd
  * - yearly → +1 year from currentPeriodEnd
  */
 export function nextBillingDate(currentPeriodEnd: Date, term: SubscriptionTerm): Date {
   const d = new Date(currentPeriodEnd.getTime());
-  if (term === 'monthly') {
+  if (term === 'weekly') {
+    d.setUTCDate(d.getUTCDate() + 7);
+  } else if (term === 'monthly') {
     d.setUTCMonth(d.getUTCMonth() + 1);
   } else {
     d.setUTCFullYear(d.getUTCFullYear() + 1);

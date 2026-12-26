@@ -11,8 +11,8 @@
 //   2. quick rows        — the hub, search, and DMs, the three places that are
 //      not a channel
 //   3. communities       — every community you can see, one row each
-//   4. channels          — the open community's channels, or the home
-//      directory when no community is open
+//   4. channels          — every channel you belong to, grouped by community,
+//      so a new one appears here wherever the drawer is opened from
 //   5. direct messages   — 1:1 conversations, then groups
 //
 // Rows are Discord's: a leading glyph, a name (bold when unread), a muted
@@ -20,7 +20,7 @@
 // tinted and its glyph is inked. Every section collapses from its header, the
 // way the hub's sections already do, and the collapse state is remembered on
 // this device only.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import AppText from '@/components/AppText';
@@ -34,10 +34,11 @@ import { useSession } from '@/lib/session';
 import { fontFamily, typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import {
-  joinChannel, listChannels, listCommunities, listCommunityChannels,
+  dmRequestCount, joinChannel, listChannels, listCommunities,
   listDirectConversations, listUnreadCounts,
   type CommunityBrief, type SpaceChannelBrief,
 } from '@/lib/endpoints';
+import { loadMyChannels, type ChannelsByCommunity } from '@/lib/communityChannels';
 import { t } from '@/lib/i18n';
 
 export interface CommunitySidebarProps {
@@ -66,30 +67,31 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
   const theme = useTheme();
   const { user } = useSession();
   const [communities, setCommunities] = useState<CommunityBrief[]>([]);
-  const [channels, setChannels] = useState<ChannelRow[]>([]);
+  const [channels, setChannels] = useState<ChannelsByCommunity>({});
+  // My channels that belong to no community.
+  const [standalone, setStandalone] = useState<ChannelRow[]>([]);
   const [direct, setDirect] = useState<SpaceChannelBrief[]>([]);
   const [unreadByChannel, setUnreadByChannel] = useState<Record<string, number>>({});
+  // DM requests waiting for me: shown beside the Requests row so the drawer
+  // and the hub's corner agree.
+  const [pendingRequests, setPendingRequests] = useState(0);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [openCommunity, setOpenCommunity] = useState<string | null>(communityId ?? null);
-  // Bumped after a creation is submitted so the next focus refetches: the hub
-  // closes the sheet after the API call resolves, and a drawer that still shows
-  // the pre-creation list is exactly the "my channel is not there" bug.
-  const [reloadKey, setReloadKey] = useState(0);
 
+  // The drawer is mounted each time it opens, so this is always current: a
+  // channel created a moment ago is in the list.
   const load = useCallback(async () => {
-    const [hubs, discover, dms] = await Promise.all([
+    const [hubs, dms, mine] = await Promise.all([
       listCommunities().catch(() => ({ data: [] as CommunityBrief[] })),
-      listChannels().catch(() => ({ data: [] as SpaceChannelBrief[] })),
       listDirectConversations().catch(() => ({ data: [] as SpaceChannelBrief[] })),
+      // Only channels I belong to; never the public directory.
+      listChannels(undefined, true).then((r) => r.data).catch(() => []),
     ]);
     setCommunities(hubs.data);
     setDirect(dms.data);
-    const conversationIds = new Set(dms.data.map((d) => d.id));
-    setChannels(
-      (discover.data as SpaceChannelBrief[])
-        .filter((c) => !conversationIds.has(c.id))
-        .map((c) => ({ ...c, kind: 'channel' as const, communityId: null })),
-    );
+    setStandalone(mine
+      .filter((ch) => !ch.communityId && (ch.kind ?? 'channel') === 'channel')
+      .map((ch): ChannelRow => ({ id: ch.id, name: ch.name, kind: 'channel', isMember: true, visibility: ch.visibility, memberCount: ch.memberCount })));
+    setChannels(await loadMyChannels(hubs.data));
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -98,19 +100,10 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
     void listUnreadCounts()
       .then((r) => setUnreadByChannel(Object.fromEntries(r.data.map((row) => [row.channel_id, row.unread]))))
       .catch(() => undefined);
+    void dmRequestCount()
+      .then((r) => setPendingRequests(r.pending))
+      .catch(() => setPendingRequests(0));
   }, []);
-
-  // Opening a community in the drawer swaps the channel list under it for
-  // that community's channels; the home space restores the full directory.
-  // `reloadKey` forces a refetch after a creation was submitted.
-  useEffect(() => {
-    if (!openCommunity) { void load(); return; }
-    let alive = true;
-    void listCommunityChannels(openCommunity)
-      .then((r) => { if (alive) setChannels(r.data); })
-      .catch(() => { if (alive) setChannels([]); });
-    return () => { alive = false; };
-  }, [openCommunity, load, reloadKey]);
 
   const toggle = useCallback((section: Section) => {
     haptics.selection();
@@ -132,22 +125,29 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
   const goHub = useCallback(() => { onClose(); router.push('/(tabs)/community' as never); }, [onClose]);
   const goSearch = useCallback(() => { onClose(); router.push('/community/search' as never); }, [onClose]);
   /** Creation opens the hub's composer: it owns the sheets and the API calls,
-   *  so the drawer hands off with a param instead of duplicating them. The
-   *  open community travels with it (a channel belongs to a community), and
-   *  `created` tells the next open to refetch instead of showing the old list. */
-  const create = useCallback((kind: 'community' | 'channel' | 'group' | 'dm') => {
+   *  so the drawer hands off with a param instead of duplicating them. A
+   *  channel travels with the community it goes into, and `created` makes a
+   *  second creation from the same place a new navigation. */
+  const create = useCallback((kind: 'community' | 'channel' | 'group' | 'dm', intoCommunity?: string) => {
     haptics.selection();
     onClose();
+    const into = intoCommunity ?? communityId ?? communities.find((c) => c.isMember)?.id;
     router.push({
       pathname: '/(tabs)/community',
-      params: { sheet: kind, ...(openCommunity ? { communityId: openCommunity } : {}), created: String(Date.now()) },
+      params: { sheet: kind, ...(into ? { communityId: into } : {}), created: String(Date.now()) },
     } as never);
-  }, [onClose, openCommunity]);
+  }, [onClose, communityId, communities]);
 
-  const openCommunityBrief = useMemo(
-    () => communities.find((c) => c.id === openCommunity) ?? null,
-    [communities, openCommunity],
-  );
+  /** A community opens on its own page. */
+  const chooseCommunity = useCallback((c: CommunityBrief) => {
+    haptics.selection();
+    onClose();
+    router.push({ pathname: '/community/space/[id]', params: { id: c.id } } as never);
+  }, [onClose]);
+
+  const openCommunityBrief = communities.find((c) => c.id === communityId) ?? null;
+  const myCommunities = communities.filter((c) => c.isMember);
+  const channelCount = standalone.length + myCommunities.reduce((n, c) => n + (channels[c.id]?.length ?? 0), 0);
   const dms = direct.filter((d) => d.kind === 'dm');
   const groups = direct.filter((d) => d.kind === 'group');
 
@@ -230,6 +230,11 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
         <View style={styles.quick}>
           <QuickRow icon="house" label={t('community.hub')} onPress={goHub} />
           <QuickRow icon="search" label={t('common.search')} onPress={goSearch} />
+          <QuickRow
+            icon="inbox"
+            label={pendingRequests ? `${t('community.requestsTitle')}, ${pendingRequests}` : t('community.requestsTitle')}
+            onPress={() => { onClose(); router.push('/community/requests' as never); }}
+          />
           <Pressable
             onPress={() => create('dm')}
             accessibilityRole="button"
@@ -252,11 +257,11 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
           theme={theme}
         >
           {communities.length ? communities.map((c) => {
-            const selected = c.id === openCommunity;
+            const selected = c.id === communityId;
             return (
               <MotionPressable
                 key={c.id}
-                onPress={() => { haptics.selection(); setOpenCommunity(c.id === openCommunity ? null : c.id); }}
+                onPress={() => chooseCommunity(c)}
                 accessibilityRole="button"
                 accessibilityLabel={c.name}
                 accessibilityState={{ selected }}
@@ -285,56 +290,70 @@ export default function CommunitySidebar({ onClose, currentChannelId, communityI
           }) : <Hint>{t('community.noCommunitiesYet')}</Hint>}
         </Section>
 
-        {/* Channels: the open community's, or the home directory */}
+        {/* Channels: everything I belong to, under the community it lives in. */}
         <Section
-          title={openCommunityBrief ? openCommunityBrief.name : t('community.channels')}
-          count={channels.length}
+          title={t('community.channels')}
+          count={channelCount}
           open={!collapsed.channels}
           onToggle={() => toggle('channels')}
-          onAdd={() => create('channel')}
+          onAdd={myCommunities.length ? () => create('channel') : undefined}
           addLabel={t('community.createChannel')}
           theme={theme}
         >
-          {channels.length ? channels.map((ch) => renderChannel(
-            ch,
-            ch.visibility === 'private' ? 'lock' : 'hash',
-            ch.memberCount !== undefined ? t(ch.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: ch.memberCount }) : undefined,
-          )) : <Hint>{t('community.noChannels')}</Hint>}
+          {myCommunities.map((c) => (
+            <View key={c.id}>
+              <View style={styles.groupHead}>
+                <AppText numberOfLines={1} style={[typeScale.captionStrong, { color: theme.textSecondary, flex: 1 }]}>{c.name}</AppText>
+                <Pressable
+                  onPress={() => create('channel', c.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('community.createChannel')} — ${c.name}`}
+                  hitSlop={8}
+                  style={styles.sectionAdd}
+                >
+                  <Icon name="plus" size={14} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+              {channels[c.id]?.length
+                ? channels[c.id]!.map((ch) => renderChannel(
+                  ch,
+                  ch.visibility === 'private' ? 'lock' : 'hash',
+                  t(ch.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: ch.memberCount }),
+                ))
+                : <Hint>{t('community.noChannels')}</Hint>}
+            </View>
+          ))}
+          {standalone.map((ch) => renderChannel(ch, ch.visibility === 'private' ? 'lock' : 'hash'))}
+          {!myCommunities.length && !standalone.length ? <Hint>{t('community.noChannels')}</Hint> : null}
         </Section>
 
-        {/* Direct messages + groups, only in the home space (Discord's DMs are
-            global, groups are conversations like them). */}
-        {!openCommunity ? (
-          <>
-            <Section
-              title={t('community.directMessages')}
-              count={dms.length}
-              open={!collapsed.dms}
-              onToggle={() => toggle('dms')}
-              onAdd={() => create('dm')}
-              addLabel={t('community.newDirectMessage')}
-              theme={theme}
-            >
-              {dms.length ? dms.map((dm) => renderChannel(
-                { id: dm.id, name: dm.name, kind: 'dm' }, 'message-circle', t('community.directMessage'),
-              )) : <Hint>{t('community.noDmsYet')}</Hint>}
-            </Section>
-            <Section
-              title={t('community.groups')}
-              count={groups.length}
-              open={!collapsed.groups}
-              onToggle={() => toggle('groups')}
-              onAdd={() => create('group')}
-              addLabel={t('community.newGroup')}
-              theme={theme}
-            >
-              {groups.length ? groups.map((g) => renderChannel(
-                { id: g.id, name: g.name, kind: 'group' }, 'users',
-                t(g.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: g.memberCount }),
-              )) : <Hint>{t('community.noGroupsYet')}</Hint>}
-            </Section>
-          </>
-        ) : null}
+        <Section
+          title={t('community.directMessages')}
+          count={dms.length}
+          open={!collapsed.dms}
+          onToggle={() => toggle('dms')}
+          onAdd={() => create('dm')}
+          addLabel={t('community.newDirectMessage')}
+          theme={theme}
+        >
+          {dms.length ? dms.map((dm) => renderChannel(
+            { id: dm.id, name: dm.name, kind: 'dm' }, 'message-circle', t('community.directMessage'),
+          )) : <Hint>{t('community.noDmsYet')}</Hint>}
+        </Section>
+        <Section
+          title={t('community.groups')}
+          count={groups.length}
+          open={!collapsed.groups}
+          onToggle={() => toggle('groups')}
+          onAdd={() => create('group')}
+          addLabel={t('community.newGroup')}
+          theme={theme}
+        >
+          {groups.length ? groups.map((g) => renderChannel(
+            { id: g.id, name: g.name, kind: 'group' }, 'users',
+            t(g.memberCount === 1 ? 'community.memberOne' : 'community.members', { count: g.memberCount }),
+          )) : <Hint>{t('community.noGroupsYet')}</Hint>}
+        </Section>
       </ScrollView>
 
       {/* You, at the foot of the list: Discord's user panel. It is the only
@@ -390,7 +409,7 @@ function Section({ title, count, open, onToggle, onAdd, addLabel, theme, childre
           <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} color={theme.textSecondary} />
           <AppText
             numberOfLines={1}
-            style={[typeScale.overline, { color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6, flex: 1 }]}
+            style={[typeScale.overline, { color: theme.textSecondary, flex: 1 }]}
           >
             {title}
           </AppText>
@@ -450,6 +469,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
   },
   communityTile: { width: 28, height: 28, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', minHeight: 32, paddingLeft: spacing[2], paddingRight: spacing[2] },
   joinPill: { paddingHorizontal: spacing[2], minHeight: 24, borderRadius: radius.control, borderWidth: 1, justifyContent: 'center' },
   dot: { width: 8, height: 8, borderRadius: radius.pill },
   account: {

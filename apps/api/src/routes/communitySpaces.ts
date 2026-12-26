@@ -20,7 +20,8 @@ import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
-import { createChannelSchema, createCommunitySchema, createGroupSchema, directMessageSchema } from '@choply/shared';
+import { mintInviteToken, rebuildInviteToken, sha256Hex } from '../lib/inviteTokens';
+import { createChannelSchema, createCommunitySchema, createGroupSchema, directMessageSchema, updateDmPolicySchema } from '@choply/shared';
 
 export const communitySpaceRoutes = new Hono<{ Bindings: Env }>();
 
@@ -62,6 +63,27 @@ function directKeyFor(a: string, b: string): string {
   return [a, b].sort().join(':');
 }
 
+/** Mint one invite link for a freshly created private channel.
+ *
+ *  Each private channel gets its OWN token: the invite row carries this
+ *  channel's id, so the link can only ever join this channel (no IDOR across
+ *  channels or communities), and revoking it leaves every other channel's
+ *  link untouched. The token is returned once and stored only as a hash.
+ *  Best-effort: a failure here must not fail channel creation (the link can
+ *  be minted later from the channel's settings). */
+async function mintChannelInvite(env: Env | undefined, db: DbClient, channelId: string, createdBy: string): Promise<string | null> {
+  try {
+    const id = crypto.randomUUID();
+    const token = await mintInviteToken(env, 'channel', id);
+    await db.insert(s.channelInvites)
+      .values({ id, channelId, tokenHash: await sha256Hex(token), createdBy })
+      .onConflictDoNothing();
+    return `choply://community/join-channel/${token}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Public cook identity (display name + avatar) for community surfaces.
  *
  *  `profiles` is owner-only under RLS, so a plain query returns null for every
@@ -72,38 +94,66 @@ function directKeyFor(a: string, b: string): string {
 export async function publicCook(
   db: DbClient,
   id: string,
-): Promise<{ id: string; displayName: string; avatarUrl: string | null } | null> {
-  const res = await db.execute(sql`select id, display_name, avatar_url from public_cook(${id}::uuid)`);
+): Promise<{ id: string; username: string | null; displayName: string; avatarUrl: string | null } | null> {
+  const res = await db.execute(sql`select id, username, display_name, avatar_url from public_cook(${id}::uuid)`);
   const rows = Array.isArray(res) ? res : ((res as { rows?: Array<Record<string, unknown>> }).rows ?? []);
   const row = rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
+  // A profile row always exists for a cook the app has seen, but public_cook
+  // returns no row for an id with no profile (deleted account, stub DB): fall
+  // through to null so callers keep their own fallback instead of showing the
+  // placeholder "Cook" as if it were a name.
   return {
     id: String(row.id),
-    displayName: String(row.display_name ?? 'Cook'),
+    username: (row.username as string | null) ?? null,
+    // The stored name can be the provisioning placeholder (the email
+    // local-part, which for a Google sign-in is often literally "cook").
+    // A real username always beats a placeholder; "Cook" stays only as the
+    // last resort when the profile has neither.
+    displayName: realDisplayName(row.display_name, row.username),
     avatarUrl: (row.avatar_url as string | null) ?? null,
   };
+}
+
+/** Names the server invents when it has no real one (mirrors the mobile
+ *  session's isPlaceholderName: provisioning writes the email local-part). */
+const PLACEHOLDER_NAMES = new Set(['', 'cook', 'choply cook', 'dev cook']);
+
+function realDisplayName(displayName: unknown, username: unknown): string {
+  const name = typeof displayName === 'string' ? displayName.trim() : '';
+  const handle = typeof username === 'string' ? username.trim() : '';
+  if (!PLACEHOLDER_NAMES.has(name.toLowerCase())) return name;
+  if (handle) return handle;
+  return name || 'Cook';
 }
 
 async function searchCookDirectory(
   db: DbClient,
   query: string,
   limit: number,
-): Promise<Array<{ id: string; displayName: string; avatarUrl: string | null }>> {
-  const res = await db.execute(sql`select id, display_name, avatar_url from search_cooks(${query}, ${limit})`);
+): Promise<Array<{ id: string; username: string | null; displayName: string; avatarUrl: string | null }>> {
+  const res = await db.execute(sql`select id, username, display_name, avatar_url from search_cooks(${query}, ${limit})`);
   const rows = Array.isArray(res) ? res : ((res as { rows?: Array<Record<string, unknown>> }).rows ?? []);
   return rows.map((r) => ({
     id: String(r.id),
+    username: (r.username as string | null) ?? null,
     displayName: String(r.display_name ?? 'Cook'),
     avatarUrl: (r.avatar_url as string | null) ?? null,
   }));
 }
 
 async function dmTitle(db: DbClient, channel: ChannelRow, viewerId: string): Promise<string> {
-  const members = await db.query.channelMembers.findMany({
-    where: (m, { eq: e }) => e(m.channelId, channel.id),
-    columns: { userId: true },
-  });
-  const other = members.map((m) => m.userId).find((id) => id !== viewerId);
+  // The other cook comes from the stable pair key first: in request mode the
+  // recipient is not a member yet, so the member list alone would render a
+  // generic "Direct message" instead of their name.
+  let other = channel.directKey?.split(':').find((id) => id !== viewerId);
+  if (!other) {
+    const members = await db.query.channelMembers.findMany({
+      where: (m, { eq: e }) => e(m.channelId, channel.id),
+      columns: { userId: true },
+    });
+    other = members.map((m) => m.userId).find((id) => id !== viewerId);
+  }
   if (!other) return 'Direct message';
   const profile = await publicCook(db, other);
   return profile?.displayName || 'Cook';
@@ -140,6 +190,19 @@ async function channelBrief(db: DbClient, ch: ChannelRow, userId: string) {
     columns: { role: true },
   });
   const name = ch.kind === 'dm' ? await dmTitle(db, ch, userId) : ch.name;
+  // For a 1:1 DM, expose the other cook's id so the group composer can offer
+  // friends / DM contacts as members without a second lookup.
+  let peerId: string | null = null;
+  if (ch.kind === 'dm') {
+    peerId = ch.directKey?.split(':').find((id) => id !== userId) ?? null;
+    if (!peerId) {
+      const members = await db.query.channelMembers.findMany({
+        where: (m, { eq: e }) => e(m.channelId, ch.id),
+        columns: { userId: true },
+      });
+      peerId = members.map((m) => m.userId).find((id) => id !== userId) ?? null;
+    }
+  }
   return {
     id: ch.id,
     name,
@@ -148,9 +211,13 @@ async function channelBrief(db: DbClient, ch: ChannelRow, userId: string) {
     visibility: ch.visibility,
     kind: ch.kind,
     communityId: ch.communityId,
+    peerId,
     memberCount: await memberCount(db, ch.id),
     isMember: Boolean(membership && membership.role !== 'pending'),
     role: membership?.role ?? null,
+    // "Anyone can message" flag: the sidebar/hub can show a channel as
+    // announcement-only without a second round-trip.
+    membersCanPost: ch.kind === 'channel' ? (ch.membersCanPost && !ch.readOnlyMembers) : true,
   };
 }
 
@@ -221,10 +288,18 @@ communitySpaceRoutes.get('/communities', async (c) => {
       visibility: cm.visibility,
       isMember: mine.has(cm.id),
       role: mine.get(cm.id) ?? null,
+      memberCount: (await db.query.communityMembers.findMany({
+        where: (m, { eq: e }) => e(m.communityId, cm.id),
+        columns: { userId: true },
+      })).length,
       channels: (await db.query.channels.findMany({
         where: (ch, { and: a, eq: e, isNull: n }) => a(e(ch.communityId, cm.id), n(ch.deletedAt)),
         columns: { id: true },
       })).length,
+      // Role settings: only for people who may change them (owner/manager).
+      ...(cm.ownerId === user.id || ['owner', 'moderator'].includes(mine.get(cm.id) ?? '')
+        ? { membersCanAdd: cm.membersCanAdd, membersCanRemove: cm.membersCanRemove, readOnlyMembers: cm.readOnlyMembers }
+        : {}),
     })),
   );
   return c.json({ data });
@@ -235,7 +310,10 @@ communitySpaceRoutes.post('/communities', validate(createCommunitySchema), async
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  const body = c.get('validated') as { name: string; description?: string; iconUrl?: string; visibility?: string };
+  const body = c.get('validated') as {
+    name: string; description?: string; iconUrl?: string; visibility?: string;
+    membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean;
+  };
   const name = body.name.trim();
   if (!name) throw err.validation('Community name is required', { name: ['required'] });
 
@@ -249,11 +327,17 @@ communitySpaceRoutes.post('/communities', validate(createCommunitySchema), async
       description: body.description?.trim() || null,
       iconUrl: body.iconUrl ?? null,
       visibility: body.visibility ?? 'public',
+      membersCanAdd: body.membersCanAdd ?? false,
+      membersCanRemove: body.membersCanRemove ?? false,
+      readOnlyMembers: body.readOnlyMembers ?? false,
     })
     .returning();
   if (!row) throw err.internal('Community was not created');
   await db.insert(s.communityMembers).values({ communityId: row.id, userId: user.id, role: 'owner' }).onConflictDoNothing();
-  return c.json({ id: row.id, name: row.name, description: row.description, visibility: row.visibility }, 201);
+  return c.json({
+    id: row.id, name: row.name, description: row.description, visibility: row.visibility,
+    membersCanAdd: row.membersCanAdd, membersCanRemove: row.membersCanRemove, readOnlyMembers: row.readOnlyMembers,
+  }, 201);
 });
 
 communitySpaceRoutes.post('/communities/:id/join', async (c) => {
@@ -275,7 +359,7 @@ communitySpaceRoutes.post('/communities/:id/join', async (c) => {
     .onConflictDoNothing();
   // Joining a community makes its public channels visible in the sidebar.
   const channels = await db.query.channels.findMany({
-    where: (ch, { and: a, eq: e, isNull: n }) => a(e(ch.communityId, community.id), e(ch.visibility, 'public'), n(ch.deletedAt)),
+    where: (ch, { and: a, eq: e, isNull: n }) => a(e(ch.communityId, community.id), e(ch.visibility, 'public'), e(ch.joinApproval, false), n(ch.deletedAt)),
     columns: { id: true },
   });
   for (const ch of channels) await ensureMembership(db, ch.id, user.id, 'member');
@@ -350,20 +434,12 @@ communitySpaceRoutes.post('/communities/:id/members', validate(addCommunityMembe
     throw err.forbidden('Only the owner can grant the owner role');
   }
 
-  await db
-    .insert(s.communityMembers)
-    .values({ communityId, userId: body.userId, role: body.role })
-    .onConflictDoUpdate({ target: [s.communityMembers.communityId, s.communityMembers.userId], set: { role: body.role } });
-
-  const channels = await db.query.channels.findMany({
-    where: (ch, { and: a, eq: e, isNull: n }) => a(e(ch.communityId, communityId), n(ch.deletedAt)),
-    columns: { id: true, visibility: true },
-  });
-  for (const ch of channels) {
-    if (ch.visibility !== 'public' && body.role === 'member') continue;
-    await ensureMembership(db, ch.id, body.userId, body.role === 'member' ? 'member' : 'moderator');
-  }
-  return c.json({ ok: true, userId: body.userId, role: body.role }, 201);
+  // The definer function re-checks the role matrix and does the cross-user
+  // writes (community_members + the channels' channel_members rows) under
+  // FORCE RLS, where the self-scoped insert policies would otherwise deny.
+  const roleParam = body.role === 'moderator' ? 'admin' : body.role;
+  await db.execute(sql`select community_add_member(${communityId}::uuid, ${body.userId}::uuid, ${roleParam}::text)`);
+  return c.json({ ok: true, userId: body.userId, role: roleParam === 'admin' ? 'moderator' : roleParam }, 201);
 });
 
 communitySpaceRoutes.post('/communities/:id/leave', async (c) => {
@@ -379,17 +455,6 @@ communitySpaceRoutes.post('/communities/:id/leave', async (c) => {
 // ── Invite links (Phase 3) ────────────────────────────────────────────────
 // Public / private / invite-only: a private community is entered ONLY by a
 // direct add or an invite link. The token is shown once and stored hashed.
-
-/** 32 random bytes, base64url: unguessable, and safe in a URL. */
-function newInviteToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 const createInviteSchema = z.object({
   expiresInDays: z.number().int().min(1).max(365).optional(),
@@ -419,78 +484,103 @@ communitySpaceRoutes.post('/communities/:id/invites', validate(createInviteSchem
     throw err.forbidden('Invite links need an owner, manager or a trusted member (level 2)');
   }
   const body = c.get('validated') as { expiresInDays?: number; maxUses?: number };
-  const token = newInviteToken();
+  const id = crypto.randomUUID();
+  const token = await mintInviteToken(c.env, 'community', id);
   const expiresAt = body.expiresInDays ? new Date(Date.now() + body.expiresInDays * 86_400_000) : null;
   const [row] = await db.insert(s.communityInvites)
-    .values({ communityId, tokenHash: await sha256Hex(token), createdBy: user.id, expiresAt, maxUses: body.maxUses ?? null })
+    .values({ id, communityId, tokenHash: await sha256Hex(token), createdBy: user.id, expiresAt, maxUses: body.maxUses ?? null })
     .returning({ id: s.communityInvites.id });
-  return c.json({ id: row!.id, token, expiresAt: expiresAt?.toISOString() ?? null, maxUses: body.maxUses ?? null }, 201);
+  return c.json({ id: row!.id, token, link: communityLink(token), expiresAt: expiresAt?.toISOString() ?? null, maxUses: body.maxUses ?? null }, 201);
 });
 
-/** GET /communities/:id/invites — managers see active invites (no tokens). */
+const communityLink = (token: string) => `choply://community/join/${token}`;
+
+/** GET /communities/:id/invites — the log of active links: who made each one and
+ *  how often it was used. In a public community every member may copy every
+ *  link; in a private one only its creator gets the link itself (managers still
+ *  see the entry, so they can revoke it). */
 communitySpaceRoutes.get('/communities/:id/invites', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const communityId = c.req.param('id');
-  if (!(await communityManagerRole(db, communityId, user.id))) {
-    throw err.forbidden('Only an owner or manager can list invites');
+  const community = await db.query.communities.findFirst({
+    where: (cm, { eq: e }) => e(cm.id, communityId),
+    columns: { visibility: true },
+  });
+  if (!community) throw err.notFound('Community not found');
+  const manager = await communityManagerRole(db, communityId, user.id);
+  if (!manager && !(await db.query.communityMembers.findFirst({
+    where: (m, { and: a, eq: e }) => a(e(m.communityId, communityId), e(m.userId, user.id)),
+    columns: { userId: true },
+  }))) {
+    throw err.forbidden('Only members can see invite links');
   }
+  const openToMembers = community.visibility === 'public';
   const rows = await db.query.communityInvites.findMany({
     where: (i, { and, eq, isNull }) => and(eq(i.communityId, communityId), isNull(i.revokedAt)),
     orderBy: (i, { desc }) => [desc(i.createdAt)],
     limit: 100,
   });
+  const visible = rows.filter((r) => manager || openToMembers || r.createdBy === user.id);
+  const names = new Map<string, string>();
+  for (const id of new Set(visible.map((r) => r.createdBy))) {
+    const cook = id ? await publicCook(db, id) : null;
+    names.set(id, cook?.displayName || cook?.username || 'Cook');
+  }
   // token_hash is deliberately never serialized.
-  return c.json({
-    data: rows.map((r) => ({ id: r.id, expiresAt: r.expiresAt, maxUses: r.maxUses, uses: r.uses, createdAt: r.createdAt })),
-  });
+  const data = await Promise.all(visible.map(async (r) => {
+    const mine = r.createdBy === user.id;
+    const token = mine || openToMembers
+      ? await rebuildInviteToken(c.env, 'community', r.id, r.tokenHash)
+      : null;
+    return {
+      id: r.id,
+      expiresAt: r.expiresAt,
+      maxUses: r.maxUses,
+      uses: r.uses,
+      createdAt: r.createdAt,
+      createdByName: names.get(r.createdBy) ?? 'Cook',
+      mine,
+      working: true,
+      canRevoke: Boolean(manager) || mine,
+      link: token ? communityLink(token) : null,
+    };
+  }));
+  return c.json({ data, audience: openToMembers ? 'members' : 'creator' });
 });
 
-/** DELETE /communities/invites/:inviteId — revoke (manager of that community). */
+/** DELETE /communities/invites/:inviteId — revoke (its creator or a manager). */
 communitySpaceRoutes.delete('/communities/invites/:inviteId', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const invite = await db.query.communityInvites.findFirst({ where: (i, { eq }) => eq(i.id, c.req.param('inviteId')) });
   if (!invite) throw err.notFound('Invite not found');
-  if (!(await communityManagerRole(db, invite.communityId, user.id))) {
-    throw err.forbidden('Only an owner or manager can revoke invites');
+  if (invite.createdBy !== user.id && !(await communityManagerRole(db, invite.communityId, user.id))) {
+    throw err.forbidden('Only its creator, an owner or a manager can revoke this link');
   }
   await db.update(s.communityInvites).set({ revokedAt: new Date() }).where(eq(s.communityInvites.id, invite.id));
   return c.body(null, 204);
 });
 
-/** POST /communities/join/:token — accept an invite link. */
+/** POST /communities/join/:token — accept an invite link.
+ *
+ *  Resolution and membership happen inside one SECURITY DEFINER function:
+ *  the invite row and a private community are not readable by a stranger under
+ *  RLS, and the join writes another cook's membership rows. The token is
+ *  presented as its HASH (the stored value), never as the token itself. */
 communitySpaceRoutes.post('/communities/join/:token', async (c) => {
-  const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  // The stored value is a HASH: look up by the hash of the presented token,
-  // never by the token itself.
-  const presentedHash = await sha256Hex(c.req.param('token'));
-  const invite = await db.query.communityInvites.findFirst({
-    where: (i, { eq }) => eq(i.tokenHash, presentedHash),
-  });
+  const token = c.req.param('token');
+  if (!token || token.length > 200) throw err.notFound('This invite is invalid or has expired');
+  const res = await db.execute(sql`select accept_community_invite(${await sha256Hex(token)}) as community_id`);
+  const communityId = sqlRows<{ community_id: string | null }>(res)[0]?.community_id;
   // One error for every failure mode (unknown, revoked, expired, used up):
   // distinguishing them would confirm that a guessed token once existed.
-  const usable = invite
-    && !invite.revokedAt
-    && (!invite.expiresAt || invite.expiresAt.getTime() > Date.now())
-    && (invite.maxUses === null || invite.uses < invite.maxUses);
-  if (!invite || !usable) throw err.notFound('This invite is invalid or has expired');
-
-  await db.insert(s.communityMembers)
-    .values({ communityId: invite.communityId, userId: user.id, role: 'member' })
-    .onConflictDoNothing();
-  await db.update(s.communityInvites).set({ uses: invite.uses + 1 }).where(eq(s.communityInvites.id, invite.id));
-
-  const channels = await db.query.channels.findMany({
-    where: (ch, { and: a, eq: e, isNull: n }) => a(e(ch.communityId, invite.communityId), e(ch.visibility, 'public'), n(ch.deletedAt)),
-    columns: { id: true },
-  });
-  for (const ch of channels) await ensureMembership(db, ch.id, user.id, 'member');
-  return c.json({ ok: true, communityId: invite.communityId });
+  if (!communityId) throw err.notFound('This invite is invalid or has expired');
+  return c.json({ ok: true, communityId });
 });
 
 /** GET /channels/:id/members — who is in this conversation, for mention
@@ -522,6 +612,7 @@ communitySpaceRoutes.get('/channels/:id/members', async (c) => {
     return {
       id: m.userId,
       displayName: cook?.displayName ?? 'Cook',
+      username: cook?.username ?? null,
       avatarUrl: cook?.avatarUrl ?? null,
       role: m.role,
       lastSeenAt: lastSeenAt?.toISOString() ?? null,
@@ -567,6 +658,7 @@ communitySpaceRoutes.post('/communities/:id/channels', validate(createChannelSch
   const name = body.name.trim();
   if (!name) throw err.validation('Channel name is required', { name: ['required'] });
   const slug = await uniqueSlug(db, slugify(name));
+  const roleBody = body as typeof body & { membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean; membersCanPost?: boolean };
   const [row] = await db
     .insert(s.channels)
     .values({
@@ -578,11 +670,18 @@ communitySpaceRoutes.post('/communities/:id/channels', validate(createChannelSch
       coverUrl: body.coverUrl ?? null,
       visibility: body.visibility,
       kind: 'channel',
+      membersCanAdd: roleBody.membersCanAdd ?? false,
+      membersCanRemove: roleBody.membersCanRemove ?? false,
+      readOnlyMembers: roleBody.readOnlyMembers ?? false,
+      membersCanPost: roleBody.membersCanPost ?? !(roleBody.readOnlyMembers ?? false),
     })
     .returning();
   if (!row) throw err.internal('Channel was not created');
   await ensureMembership(db, row.id, user.id, 'owner');
-  return c.json(await channelBrief(db, row, user.id), 201);
+  // A private channel is reachable by invite: mint its unique link at
+  // creation and return it ONCE so the creator can share it right away.
+  const inviteLink = body.visibility === 'private' ? await mintChannelInvite(c.env, db, row.id, user.id) : null;
+  return c.json({ ...(await channelBrief(db, row, user.id)), ...(inviteLink ? { inviteLink } : {}) }, 201);
 });
 
 /** POST /channels/group — a private, multi-person conversation. */
@@ -607,8 +706,20 @@ communitySpaceRoutes.post('/channels/group', validate(createGroupSchema), async 
   return c.json(await channelBrief(db, row, user.id), 201);
 });
 
+/** Rows out of a definer function, whatever shape the driver returns. */
+function sqlRows<T>(res: unknown): T[] {
+  return (Array.isArray(res) ? res : ((res as { rows?: unknown[] }).rows ?? [])) as T[];
+}
+
 /** POST /channels/dm { userId } — open a 1:1 conversation. Idempotent: the
- *  sorted pair key resolves to the same channel on every subsequent call. */
+ *  sorted pair key resolves to the same channel on every subsequent call.
+ *
+ *  Who may start one is the RECIPIENT's choice (user_settings.dm_policy):
+ *    anyone  — any Choply cook
+ *    mutual  — only cooks sharing a community or a channel/group
+ *    request — the first message becomes a request the recipient accepts,
+ *              declines, or blocks (DM requests list + inbox)
+ *  A block in either direction always refuses. */
 communitySpaceRoutes.post('/channels/dm', validate(directMessageSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -620,6 +731,13 @@ communitySpaceRoutes.post('/channels/dm', validate(directMessageSchema), async (
   const other = await publicCook(db, otherId);
   if (!other) throw err.notFound('Cook not found');
 
+  // Blocking is symmetric: a blocked cook cannot reach the blocker, and the
+  // blocker does not accidentally start a conversation with someone they blocked.
+  const blocked = await db.execute(sql`select is_blocked_between(${otherId}::uuid) as blocked`);
+  if (sqlRows<{ blocked: boolean }>(blocked)[0]?.blocked) {
+    throw err.forbidden('You cannot message this cook');
+  }
+
   const key = directKeyFor(user.id, otherId);
   const existing = await db.query.channels.findFirst({ where: (ch, { eq: e }) => e(ch.directKey, key) });
   if (existing) {
@@ -627,6 +745,19 @@ communitySpaceRoutes.post('/channels/dm', validate(directMessageSchema), async (
     // moderate it (sanctions, queue, pinning) even though they opened it.
     await ensureMembership(db, existing.id, user.id, existing.ownerId === user.id ? 'owner' : 'member');
     return c.json(await channelBrief(db, existing, user.id));
+  }
+
+  const policy = sqlRows<{ policy: string }>(
+    await db.execute(sql`select dm_policy_of(${otherId}::uuid) as policy`),
+  )[0]?.policy ?? 'anyone';
+  const needsRequest = policy === 'request';
+  if (policy === 'mutual') {
+    const mutual = sqlRows<{ mutual: boolean }>(
+      await db.execute(sql`select shares_audience_with(${otherId}::uuid) as mutual`),
+    )[0]?.mutual;
+    if (!mutual) {
+      throw err.forbidden('This cook only accepts messages from people in their communities. Ask them to enable requests or join one of their communities.');
+    }
   }
 
   const slug = await uniqueSlug(db, `dm-${key.replace(/:/g, '-')}`);
@@ -643,11 +774,24 @@ communitySpaceRoutes.post('/channels/dm', validate(directMessageSchema), async (
     .returning();
   if (!row) throw err.internal('Conversation was not created');
   await ensureMembership(db, row.id, user.id, 'owner');
+
+  if (needsRequest) {
+    // The recipient is NOT added yet: their first message is a request to
+    // accept. Adding them here would let the sender post into a channel the
+    // recipient never agreed to.
+    const [request] = await db.insert(s.dmRequests)
+      .values({ channelId: row.id, senderId: user.id, recipientId: otherId })
+      .returning({ id: s.dmRequests.id });
+    if (request) await db.execute(sql`select notify_dm_request(${request.id}::uuid)`);
+    return c.json({ ...(await channelBrief(db, row, user.id)), requestPending: true }, 201);
+  }
+
   await addOtherMember(db, row.id, otherId);
   return c.json(await channelBrief(db, row, user.id), 201);
 });
 
-/** GET /users/search?q= — find a cook by display name to start a DM/group. */
+/** GET /users/search?q= — find a cook by username or display name to start a
+ *  DM/group. Public identity only (username, name, avatar). */
 communitySpaceRoutes.get('/users/search', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -658,3 +802,100 @@ communitySpaceRoutes.get('/users/search', async (c) => {
   const data = await searchCookDirectory(db, q, 20);
   return c.json({ data });
 });
+
+// ── DM privacy ────────────────────────────────────────────────────────────────
+// Who may start a DM with me: anyone | mutual | request. Stored in
+// user_settings.dm_policy (own row, so the existing self policies cover it).
+
+/** GET /me/dm-policy */
+communitySpaceRoutes.get('/me/dm-policy', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const row = await db.query.userSettings.findFirst({
+    where: (us, { eq }) => eq(us.userId, user.id),
+    columns: { dmPolicy: true },
+  });
+  return c.json({ dmPolicy: row?.dmPolicy ?? 'anyone' });
+});
+
+/** PATCH /me/dm-policy { dmPolicy } */
+communitySpaceRoutes.patch('/me/dm-policy', validate(updateDmPolicySchema), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const body = c.get('validated') as { dmPolicy: 'anyone' | 'mutual' | 'request' };
+  await db
+    .insert(s.userSettings)
+    .values({ userId: user.id, dmPolicy: body.dmPolicy })
+    .onConflictDoUpdate({ target: s.userSettings.userId, set: { dmPolicy: body.dmPolicy } });
+  return c.json({ dmPolicy: body.dmPolicy });
+});
+
+// ── DM requests ──────────────────────────────────────────────────────────────
+// A cook whose dm_policy is 'request' receives a first message as a pending
+// request (channel + sender) instead of a conversation. Accepting opens the
+// conversation, declining closes it, blocking adds the sender to user_blocks
+// so they can never message again. The hub shows these under "Requests" and
+// every one also lands in the inbox feed.
+
+/** GET /dm-requests?outgoing=1 — pending requests to me (or that I sent). */
+communitySpaceRoutes.get('/dm-requests', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const outgoing = c.req.query('outgoing') === '1';
+  const rows = await db.query.dmRequests.findMany({
+    where: (r, { and, eq }) => and(
+      eq(outgoing ? r.senderId : r.recipientId, user.id),
+      eq(r.status, 'pending'),
+    ),
+    orderBy: (r, { desc }) => [desc(r.createdAt)],
+    limit: 100,
+  });
+  const data = await Promise.all(rows.map(async (r) => {
+    const otherId = outgoing ? r.recipientId : r.senderId;
+    const cook = await publicCook(db, otherId);
+    return {
+      id: r.id,
+      channelId: r.channelId,
+      userId: otherId,
+      username: cook?.username ?? null,
+      displayName: cook?.displayName ?? 'Cook',
+      avatarUrl: cook?.avatarUrl ?? null,
+      createdAt: r.createdAt,
+    };
+  }));
+  return c.json({ data });
+});
+
+/** Count for the hub's Requests badge (one number, cheap to poll). */
+communitySpaceRoutes.get('/dm-requests/count', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const rows = await db.query.dmRequests.findMany({
+    where: (r, { and, eq }) => and(eq(r.recipientId, user.id), eq(r.status, 'pending')),
+    columns: { id: true },
+  });
+  return c.json({ pending: rows.length });
+});
+
+/** POST /dm-requests/:id/accept|decline|block */
+for (const action of ['accept', 'decline', 'block'] as const) {
+  communitySpaceRoutes.post(`/dm-requests/:id/${action}`, async (c) => {
+    const user = c.get('user');
+    const db = c.get('db');
+    if (!db) throw err.provider('Database unavailable');
+    const requestId = c.req.param('id');
+    const request = await db.query.dmRequests.findFirst({
+      where: (r, { and, eq }) => and(eq(r.id, requestId), eq(r.recipientId, user.id)),
+      columns: { id: true, channelId: true },
+    });
+    if (!request) throw err.notFound('Request not found');
+    const fn = action === 'accept' ? 'accept_dm_request' : action === 'decline' ? 'decline_dm_request' : 'block_dm_request';
+    const res = await db.execute(sql`select ${sql.raw(fn)}(${request.id}::uuid) as channel_id`);
+    const channelId = sqlRows<{ channel_id: string }>(res)[0]?.channel_id ?? request.channelId;
+    return c.json({ ok: true, channelId, action });
+  });
+}

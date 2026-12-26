@@ -13,6 +13,7 @@ import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { listAgents, type AgentBrief } from '@/lib/endpoints';
 import { readPinnedAgents, type PinnedAgent } from '@/lib/homeAgentPins';
 import AddAgentToHomeSheet, { type HomeAgentRequest } from '@/components/AddAgentToHome';import { t } from '@/lib/i18n';
+import type { I18nKey } from '@choply/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -33,7 +34,7 @@ const ICONS: Record<string, IconName> = {
   nutrition: 'salad',
   budget: 'wallet',
   learning: 'book-open',
-  recipe_improvement: 'sparkles',
+  recipe_improvement: 'chef-hat',
   event_planning: 'party-popper',
   kitchen_management: 'refrigerator',
 };
@@ -45,6 +46,12 @@ const AGENT_ART: Record<string, ImageSourcePropType> = {
   nutrition: Illustrations.nutritionCoach,
   budget: Illustrations.budgetAgent,
   event_planning: Illustrations.eventPlanning,
+};
+
+const PLAN_NAMES: Record<string, I18nKey> = {
+  pro: 'billing.pro',
+  ai_pro_plus: 'billing.aiProPlus',
+  team: 'billing.team',
 };
 
 export default function AgentsHubScreen() {
@@ -164,10 +171,12 @@ export default function AgentsHubScreen() {
                         <AppText style={[typeScale.caption, { color: theme.textSecondary }]} numberOfLines={2}>
                           {a.description}
                         </AppText>
-                        {a.runsRemaining !== null ? (
+                        {a.runsRemaining !== null && a.hardCap !== null ? (
                           <Meta tabular>{a.runsRemaining} {t('agents.runsLeft')}</Meta>
                         ) : null}
-                        {a.requiresPlan ? <Meta>{t('agents.needsPlan', { plan: a.requiresPlan })}</Meta> : null}
+                        {!a.available && a.requiresPlan ? (
+                          <Meta>{t('agents.needsPlan', { plan: PLAN_NAMES[a.requiresPlan] ? t(PLAN_NAMES[a.requiresPlan]!) : a.requiresPlan })}</Meta>
+                        ) : null}
                       </View>
                       <View style={styles.rowEnd}>
                         <StatusPill

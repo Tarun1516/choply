@@ -54,4 +54,13 @@ describe('materializeOccurrences', () => {
     const dates = materializeOccurrences('FREQ=DAILY', '2020-01-01', '2000-01-01', '2100-01-01');
     expect(dates.length).toBeLessThanOrEqual(180); // maxRecurrenceOccurrences
   });
+
+  it('stops at UNTIL written either way', () => {
+    for (const until of ['2026-09-03', '20260903', '20260903T235959Z']) {
+      expect(materializeOccurrences(`FREQ=DAILY;UNTIL=${until}`, '2026-09-01', '2026-09-01', '2026-09-30')).toEqual([
+        '2026-09-01', '2026-09-02', '2026-09-03',
+      ]);
+    }
+    expect(() => parseRrule('FREQ=DAILY;UNTIL=soon')).toThrow('UNTIL');
+  });
 });

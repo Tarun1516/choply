@@ -72,7 +72,7 @@ export default function PostCard({
           </AppText>
         </View>
         <AppText style={{ color: theme.text, ...typeScale.body,}}>{authorName}</AppText>
-        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>· {timeAgo(createdAt)}</AppText>
+        <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{timeAgo(createdAt)}</AppText>
       </View>
       <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 20 }}>{body}</AppText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>

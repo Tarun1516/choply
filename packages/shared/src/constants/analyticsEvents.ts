@@ -58,6 +58,8 @@ export const ANALYTICS_EVENTS = {
   // Monetization funnel (docs/12 §8 paywall tile)
   paywallShown: 'paywall_shown', // { trigger }
   planPurchased: 'plan_purchased', // { plan, term, rail }
+  // What a new cook told us; the source answers "where do users come from".
+  onboardingCompleted: 'onboarding_completed', // { goal, obstacle, heardFrom }
 
   // §9.8 — new_features.md (NF1–NF8, B1–B2)
   videoSyncUsed: 'video_sync_used', // { recipeId }
@@ -90,12 +92,13 @@ export type AnalyticsProps = {
   [ANALYTICS_EVENTS.partnerPhaseChanged]: { from: string | null; to: string };
   [ANALYTICS_EVENTS.agentRun]: { agent: string; tools?: number };
   [ANALYTICS_EVENTS.mealBooked]: { slot: string };
-  [ANALYTICS_EVENTS.inventoryAdded]: { mode: 'manual' | 'voice' | 'receipt' };
+  [ANALYTICS_EVENTS.inventoryAdded]: { mode: 'manual' | 'voice' | 'receipt' | 'scan' };
   [ANALYTICS_EVENTS.shareLinkCreated]: { permission: string };
   [ANALYTICS_EVENTS.wsInviteResolved]: { accept: boolean };
   [ANALYTICS_EVENTS.memoryRecall]: { succeeded: boolean };
   [ANALYTICS_EVENTS.paywallShown]: { trigger: string };
-  [ANALYTICS_EVENTS.planPurchased]: { plan: string; term: 'monthly' | 'yearly'; rail: 'store' | 'razorpay' };
+  [ANALYTICS_EVENTS.planPurchased]: { plan: string; term: 'weekly' | 'monthly' | 'yearly' | 'lifetime'; rail: 'store' | 'revenuecat' | 'razorpay' };
+  [ANALYTICS_EVENTS.onboardingCompleted]: { goal?: string; obstacle?: string; heardFrom?: string };
 };
 
 /** Events that must never leave the device without consent toggles (PRD §7.2). */

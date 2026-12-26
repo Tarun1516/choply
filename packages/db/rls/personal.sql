@@ -926,7 +926,10 @@ begin
   );
   drop policy if exists community_invites_update on community_invites;
   create policy community_invites_update on community_invites for update using (
-    exists (select 1 from communities c where c.id = community_invites.community_id and c.owner_id = app_current_user_id())
+    created_by = app_current_user_id()
+    or exists (select 1 from communities c where c.id = community_invites.community_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from community_members m where m.community_id = community_invites.community_id
+               and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
   );
 
   alter table post_votes enable row level security;
@@ -995,6 +998,14 @@ begin
       raise exception 'not a member of this channel' using errcode = '42501';
     end if;
     if recipient_id = app_current_user_id() then
+      return;
+    end if;
+    -- Kept in step with 0052: a muted conversation sends nothing.
+    if exists (
+      select 1 from channel_mutes cm
+      where cm.channel_id = ch_id and cm.user_id = recipient_id
+        and (cm.until is null or cm.until > now())
+    ) then
       return;
     end if;
     insert into notifications (user_id, kind, channel_id, post_id, actor_id)
@@ -1222,3 +1233,150 @@ begin
   end if;
 end
 $community_learning_rls$;
+
+-- ── Channel invites, DM requests, member removal requests (0050) ──────────
+-- Guarded with to_regclass like the blocks above: an older database that has
+-- not run migration 0050 must not fail the whole policy file.
+do $community_roles_dm_privacy_rls$
+begin
+  if to_regclass('public.channel_invites') is null then
+    raise notice 'channel_invites table not present yet — skipping 0050 RLS';
+    return;
+  end if;
+
+  -- Channel invites (0055): members of THAT channel read them (the API decides
+  -- who gets the link itself), people who may add members create them, and the
+  -- creator or a manager revokes. The token is stored hashed. Tokens are
+  -- accepted and previewed through the SECURITY DEFINER functions.
+  alter table channel_invites enable row level security;
+  drop policy if exists channel_invites_select on channel_invites;
+  create policy channel_invites_select on channel_invites for select using (
+    created_by = app_current_user_id()
+    or exists (select 1 from channel_members m where m.channel_id = channel_invites.channel_id
+               and m.user_id = app_current_user_id() and m.role <> 'pending')
+    or exists (select 1 from channels c where c.id = channel_invites.channel_id and c.owner_id = app_current_user_id())
+    or is_community_manager(channel_invites.channel_id)
+  );
+  drop policy if exists channel_invites_insert on channel_invites;
+  create policy channel_invites_insert on channel_invites for insert with check (
+    created_by = app_current_user_id() and (
+      exists (select 1 from channels c where c.id = channel_invites.channel_id and c.owner_id = app_current_user_id())
+      or exists (select 1 from channel_members m join channels c on c.id = m.channel_id
+                 where m.channel_id = channel_invites.channel_id and m.user_id = app_current_user_id()
+                   and (m.role in ('owner','moderator') or (c.members_can_add and m.role <> 'pending')))
+      or is_community_manager(channel_invites.channel_id)
+    )
+  );
+  drop policy if exists channel_invites_update on channel_invites;
+  create policy channel_invites_update on channel_invites for update using (
+    created_by = app_current_user_id()
+    or exists (select 1 from channels c where c.id = channel_invites.channel_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from channel_members m where m.channel_id = channel_invites.channel_id
+               and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
+    or is_community_manager(channel_invites.channel_id)
+  );
+
+  -- DM requests: the sender sees their own sent request, the recipient sees
+  -- requests addressed to them. A pending request is visible to exactly those
+  -- two cooks; acceptance/decline/block go through the definer functions.
+  alter table dm_requests enable row level security;
+  drop policy if exists dm_requests_select on dm_requests;
+  create policy dm_requests_select on dm_requests for select using (
+    sender_id = app_current_user_id() or recipient_id = app_current_user_id()
+  );
+  drop policy if exists dm_requests_insert on dm_requests;
+  create policy dm_requests_insert on dm_requests for insert with check (
+    sender_id = app_current_user_id()
+  );
+  drop policy if exists dm_requests_update on dm_requests;
+  create policy dm_requests_update on dm_requests for update using (
+    recipient_id = app_current_user_id()
+  );
+
+  -- Member removal requests: the requester, the target, the channel's owner
+  -- and its moderators may read a request; only the channel's owner or a
+  -- moderator may resolve it (the route enforces the level rules).
+  alter table member_removal_requests enable row level security;
+  drop policy if exists member_removal_requests_select on member_removal_requests;
+  create policy member_removal_requests_select on member_removal_requests for select using (
+    requested_by = app_current_user_id()
+    or target_id = app_current_user_id()
+    or exists (select 1 from channels c where c.id = member_removal_requests.channel_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from channel_members m where m.channel_id = member_removal_requests.channel_id and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
+  );
+  drop policy if exists member_removal_requests_insert on member_removal_requests;
+  create policy member_removal_requests_insert on member_removal_requests for insert with check (
+    requested_by = app_current_user_id()
+  );
+  drop policy if exists member_removal_requests_update on member_removal_requests;
+  create policy member_removal_requests_update on member_removal_requests for update using (
+    exists (select 1 from channels c where c.id = member_removal_requests.channel_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from channel_members m where m.channel_id = member_removal_requests.channel_id and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
+  );
+
+  -- Channel/community settings are editable by the owner (and, for channels,
+  -- by the channel's moderators — the route decides who, RLS gates the row).
+  drop policy if exists channels_update_admin on channels;
+  create policy channels_update_admin on channels for update using (
+    owner_id = app_current_user_id()
+    or exists (select 1 from channel_members m where m.channel_id = channels.id and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
+    or is_community_manager(id)
+  );
+  drop policy if exists communities_update_admin on communities;
+  create policy communities_update_admin on communities for update using (
+    owner_id = app_current_user_id()
+    or exists (select 1 from community_members m where m.community_id = communities.id and m.user_id = app_current_user_id() and m.role in ('owner','moderator'))
+  );
+  drop policy if exists community_members_update_admin on community_members;
+  create policy community_members_update_admin on community_members for update using (
+    exists (select 1 from communities c where c.id = community_members.community_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from community_members m2 where m2.community_id = community_members.community_id and m2.user_id = app_current_user_id() and m2.role in ('owner','moderator'))
+  );
+  drop policy if exists community_members_delete_admin on community_members;
+  create policy community_members_delete_admin on community_members for delete using (
+    user_id = app_current_user_id()
+    or exists (select 1 from communities c where c.id = community_members.community_id and c.owner_id = app_current_user_id())
+    or exists (select 1 from community_members m2 where m2.community_id = community_members.community_id and m2.user_id = app_current_user_id() and m2.role in ('owner','moderator'))
+  );
+end
+$community_roles_dm_privacy_rls$;
+
+-- 0050: the membership/role management definer functions query channel_members,
+-- communities, community_members and user_blocks from inside policies on those
+-- tables. Under FORCE that would recurse; re-own them to the BYPASSRLS definer
+-- role when it exists (0020 creates it). Same fix 0020 applied to the 0039
+-- helpers.
+do $community_roles_definer_owner$
+begin
+  if exists (select 1 from pg_roles where rolname = 'choply_rls_definer') then
+    execute 'alter function public.is_community_manager(uuid) owner to choply_rls_definer';
+    execute 'alter function public.is_blocked_between(uuid) owner to choply_rls_definer';
+    execute 'alter function public.shares_audience_with(uuid) owner to choply_rls_definer';
+    execute 'alter function public.dm_policy_of(uuid) owner to choply_rls_definer';
+    execute 'alter function public.dm_request_status_for_channel(uuid) owner to choply_rls_definer';
+    execute 'alter function public.first_channel_admin(uuid) owner to choply_rls_definer';
+  end if;
+end
+$community_roles_definer_owner$;
+
+-- ── "Delete for me" (0052) ─────────────────────────────────────────────────
+-- A cook's own list of hidden messages; nobody else can read or change it.
+do $post_hides_rls$
+begin
+  if to_regclass('public.post_hides') is null then
+    raise notice 'post_hides table not present yet — skipping its RLS';
+    return;
+  end if;
+
+  alter table post_hides enable row level security;
+  drop policy if exists post_hides_select on post_hides;
+  create policy post_hides_select on post_hides for select using (user_id = app_current_user_id());
+  drop policy if exists post_hides_insert on post_hides;
+  create policy post_hides_insert on post_hides for insert with check (
+    user_id = app_current_user_id()
+    and exists (select 1 from posts p where p.id = post_hides.post_id and can_view_channel(p.channel_id))
+  );
+  drop policy if exists post_hides_delete on post_hides;
+  create policy post_hides_delete on post_hides for delete using (user_id = app_current_user_id());
+end
+$post_hides_rls$;

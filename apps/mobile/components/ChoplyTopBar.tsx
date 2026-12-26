@@ -4,6 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Icon from './Icon';
+import AppText from './AppText';
 import ProfileAvatar from './ProfileAvatar';
 import CommunitySidebar from './CommunitySidebar';
 import SlideInPanel from '@/lib/motion/SlideInPanel';
@@ -13,6 +14,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius } from '@/lib/theme/tokens';
 import { elevation } from '@/lib/theme/surfaces';
 import MotionPressable from '@/lib/motion/MotionPressable';
+import { useUnreadNotificationCount } from '@/lib/notificationBadge';
 import { t } from '@/lib/i18n';
 
 interface ChoplyTopBarProps {
@@ -20,6 +22,8 @@ interface ChoplyTopBarProps {
   showBack?: boolean;
   /** The channel this bar sits over, so the sidebar can mark it as current. */
   channelId?: string;
+  /** The community this screen belongs to, so the sidebar lists and marks it. */
+  communityId?: string;
   /**
    * Draw the sidebar control under the back button. Defaults to whether this
    * screen is part of the community: the drawer lists channels, communities
@@ -35,13 +39,17 @@ function isCommunityRoute(pathname: string): boolean {
 }
 
 /** SVG-derived chrome: 37x38 squircle, 88x40 frosted pill, 36x36 avatar. */
-export default function ChoplyTopBar({ onBack, showBack = true, channelId, showSidebar }: ChoplyTopBarProps) {
+export default function ChoplyTopBar({ onBack, showBack = true, channelId, communityId, showSidebar }: ChoplyTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { user } = useSession();
   const pathname = usePathname() ?? '';
   const sidebarVisible = showSidebar ?? isCommunityRoute(pathname);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // The bell's count follows the cook between screens. Keyed on the pathname
+  // rather than on focus: the top bar renders on screens both inside and
+  // outside the tab navigator, and only the former deliver focus events.
+  const unread = useUnreadNotificationCount(pathname);
   // Every glyph in the chrome is full ink: it is the only value with enough
   // contrast against both the glass pill and the page wash.
   const iconColor = theme.ink;
@@ -98,13 +106,24 @@ export default function ChoplyTopBar({ onBack, showBack = true, channelId, showS
         <View style={[styles.pillWrapper, { borderColor: theme.glassBorder, backgroundColor: theme.glassFill }]}>
           <BlurView intensity={24} tint="light" style={styles.pillBlur}>
             <View style={styles.pillInner}>
+              {/* The bell, not a chat bubble: this opens the notification
+                  center (unread/read, mentions, replies, DMs, app alerts),
+                  and the badge is the one thing a cook needs to see without
+                  leaving the screen they are on. The AI entry point lives in
+                  the dock and on the home page, so the chrome keeps the
+                  notification affordance every other app puts here. */}
               <Pressable
-                onPress={() => { haptics.selection(); router.push('/(tabs)/ai'); }}
+                onPress={() => { haptics.selection(); router.push('/notifications'); }}
                 accessibilityRole="button"
-                accessibilityLabel="Ask Choply"
+                accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
                 style={({ pressed }) => [styles.pillIconBtn, pressed && styles.pressed]}
               >
-                <Icon name="message-circle" size={20} color={iconColor} />
+                <Icon name="bell" size={20} color={iconColor} />
+                {unread > 0 ? (
+                  <View style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.surface }]}>
+                    <AppText style={[styles.badgeText, { color: theme.onPrimary }]}>{unread > 99 ? '99+' : String(unread)}</AppText>
+                  </View>
+                ) : null}
               </Pressable>
               <View style={[styles.pillDivider, { backgroundColor: theme.glassBorder }]} />
               <Pressable
@@ -133,6 +152,7 @@ export default function ChoplyTopBar({ onBack, showBack = true, channelId, showS
         <CommunitySidebar
           onClose={() => setSidebarOpen(false)}
           currentChannelId={channelId}
+          communityId={communityId}
         />
       </SlideInPanel>
     </View>
@@ -161,6 +181,15 @@ const styles = StyleSheet.create({
   pillBlur: { height: '100%', justifyContent: 'center' },
   pillInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
   pillIconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  // The unread count, sitting on the bell's top-right corner: a filled plate
+  // ringed in the surface colour so it reads over the glass pill, and small
+  // enough that it never becomes the loudest thing in the chrome.
+  badge: {
+    position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16,
+    borderRadius: 8, borderWidth: 1.5, paddingHorizontal: 3,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  badgeText: { fontSize: 9, lineHeight: 11, fontVariant: ['tabular-nums'] },
   pillDivider: { width: 1, height: 18 },
   avatarButton: {
     width: 44, height: 44, alignItems: 'center', justifyContent: 'center',

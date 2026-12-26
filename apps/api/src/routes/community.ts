@@ -1,6 +1,6 @@
 // Route domain: community (F12) — channels, posts, comments, likes, reports.
 import { Hono } from 'hono';
-import { eq, and, isNull, inArray, sql } from 'drizzle-orm';
+import { eq, and, or, isNull, inArray, desc, sql } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -8,12 +8,14 @@ import { validate } from '../middleware/validate';
 import { ApiError, err } from '../middleware/errors';
 import { withDbForUser } from '../db';
 import { activeSanction } from './moderation';
+import { publicCook } from './communitySpaces';
 import { trackEvent } from '../lib/metrics';
 import { ANALYTICS_EVENTS } from '@choply/shared';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
 import { assertPaidAccess } from '../services/subscriptions';
+import { mintInviteToken, sha256Hex } from '../lib/inviteTokens';
 import {
   PLANS, createChannelSchema, createPostSchema, reportSchema, pageEnvelope, followSchema, cookAlongSchema, LIMITS, commentCreateSchema, channelBanSchema, cookAlongJoinSchema, reportAppealSchema, editPostSchema, reactSchema, ERROR_CODES,
 } from '@choply/shared';
@@ -151,6 +153,8 @@ communityRoutes.get('/channels', async (c) => {
         description: ch.description,
         coverUrl: ch.coverUrl,
         visibility: ch.visibility,
+        kind: ch.kind,
+        communityId: ch.communityId ?? null,
         memberCount: members.length,
         isMember: !!membership,
         role: membership?.role ?? null,
@@ -191,7 +195,10 @@ communityRoutes.post('/channels', validate(createChannelSchema), async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const body = c.get('validated') as { name: string; description?: string; coverUrl?: string; visibility: string };
+  const body = c.get('validated') as {
+    name: string; description?: string; coverUrl?: string; visibility: string;
+    membersCanAdd?: boolean; membersCanRemove?: boolean; readOnlyMembers?: boolean; membersCanPost?: boolean;
+  };
   const name = body.name.trim();
   if (!name) throw err.validation('Channel name is required', { name: ['required'] });
   const description = body.description?.trim() || null;
@@ -205,12 +212,34 @@ communityRoutes.post('/channels', validate(createChannelSchema), async (c) => {
       description,
       coverUrl: body.coverUrl ?? null,
       visibility: body.visibility,
+      membersCanAdd: body.membersCanAdd ?? false,
+      membersCanRemove: body.membersCanRemove ?? false,
+      readOnlyMembers: body.readOnlyMembers ?? false,
+      membersCanPost: body.membersCanPost ?? !(body.readOnlyMembers ?? false),
     })
     .returning();
 
   await db.insert(s.channelMembers).values({ channelId: row!.id, userId: user.id, role: 'owner' });
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.channelCreated, { visibility: row!.visibility });
-  return c.json({ id: row!.id, name: row!.name, description: row!.description, coverUrl: row!.coverUrl, visibility: row!.visibility }, 201);
+  // A private channel is reached by invite: mint its unique link now and
+  // return it once (the token is never stored in plaintext).
+  let inviteLink: string | null = null;
+  if (row!.visibility === 'private') {
+    try {
+      const inviteId = crypto.randomUUID();
+      const token = await mintInviteToken(c.env, 'channel', inviteId);
+      await db.insert(s.channelInvites)
+        .values({ id: inviteId, channelId: row!.id, tokenHash: await sha256Hex(token), createdBy: user.id })
+        .onConflictDoNothing();
+      inviteLink = `choply://community/join-channel/${token}`;
+    } catch {
+      inviteLink = null; // the link can be minted later from the channel settings
+    }
+  }
+  return c.json({
+    id: row!.id, name: row!.name, description: row!.description, coverUrl: row!.coverUrl, visibility: row!.visibility,
+    ...(inviteLink ? { inviteLink } : {}),
+  }, 201);
 });
 
 communityRoutes.post('/channels/:id/join', async (c) => {
@@ -241,32 +270,20 @@ communityRoutes.post('/channels/:id/join', async (c) => {
     return c.json({ ok: true });
   }
 
-  if (ch.visibility === 'public') {
+  if (ch.visibility === 'public' && !ch.joinApproval) {
     await db.insert(s.channelMembers).values({ channelId: ch.id, userId: user.id, role: 'member' });
     return c.json({ ok: true });
   }
-  // Private channels persist a PENDING membership row — moderators resolve it
+  // Private channels, and public ones that approve people, persist a PENDING membership row — moderators resolve it
   // via the requests endpoints below; re-joining is idempotent.
   const pending = await db.query.channelMembers.findFirst({
     where: (m, { and, eq }) => and(eq(m.channelId, ch.id), eq(m.userId, user.id)),
   });
   if (pending) return c.json({ status: 'pending' }, 200);
   await db.insert(s.channelMembers).values({ channelId: ch.id, userId: user.id, role: 'pending', joinedVia: 'approval' });
-  // Notify the channel owner/moderators for approval.
-  const mods = await db.query.channelMembers.findMany({
-    where: (m, { and, eq }) => and(eq(m.channelId, ch.id), inArray(m.role, ['owner', 'moderator'])),
-    columns: { userId: true },
-  });
-  if (mods.length > 0) {
-    await db.insert(s.inboxItems).values(
-      mods.map((m) => ({
-        userId: m.userId,
-        type: 'channel_join_request',
-        payload: { channelId: ch.id, channelName: ch.name, requesterId: user.id },
-        actionState: 'pending',
-      })),
-    );
-  }
+  // Notify the channel owner/moderators. A definer function, because a person
+  // may only write their own inbox rows.
+  await db.execute(sql`select notify_channel_join_request(${ch.id}::uuid)`);
   return c.json({ status: 'pending' }, 202);
 });
 
@@ -287,8 +304,13 @@ communityRoutes.get('/channels/:id/requests', async (c) => {
   });
   const data = await Promise.all(
     pending.map(async (m) => {
-      const profile = await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, m.userId), columns: { displayName: true } });
-      return { userId: m.userId, displayName: profile?.displayName ?? 'cook', requestedAt: m.createdAt };
+      let cook: { displayName: string; username: string | null } | null = null;
+      try { cook = await publicCook(db, m.userId); } catch { /* fall through */ }
+      if (!cook) {
+        const profile = await db.query.profiles.findFirst({ where: (p, { eq }) => eq(p.id, m.userId), columns: { displayName: true } });
+        cook = profile ? { displayName: profile.displayName, username: null } : null;
+      }
+      return { userId: m.userId, displayName: cook?.displayName || cook?.username || 'Cook', requestedAt: m.createdAt };
     }),
   );
   return c.json({ data });
@@ -305,12 +327,7 @@ async function resolveChannelJoin(db: DbClient, channelId: string, requesterId: 
       .delete(s.channelMembers)
       .where(and(eq(s.channelMembers.channelId, channelId), eq(s.channelMembers.userId, requesterId)));
   }
-  await db.insert(s.inboxItems).values({
-    userId: requesterId,
-    type: 'channel_join_resolved',
-    payload: { channelId, accepted: approve },
-    actionState: 'pending',
-  });
+  await db.execute(sql`select notify_channel_join_resolved(${channelId}::uuid, ${requesterId}::uuid, ${approve})`);
 }
 
 communityRoutes.post('/channels/:id/requests/:userId/approve', async (c) => {
@@ -378,8 +395,19 @@ async function assertCanViewChannel(db: DbClient, channelId: string, userId: str
  *  reaction chips grouped by tag, thread reply count and the edit marker.
  *  The server never reads any of the content it passes through here. */
 async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: string) {
-  const author = await db.query.profiles.findFirst({ where: (pr, { eq }) => eq(pr.id, p.authorId), columns: { displayName: true, avatarUrl: true } });
-  const [comments, likes, liked, cooks, reactions, replies, attachments] = await Promise.all([
+  // Resolve the author through the SECURITY DEFINER public_cook directory:
+  // profiles is owner-only under RLS, so a plain query returned null for other
+  // cooks and every author name fell back to the placeholder "cook".
+  let author: { displayName: string; username?: string | null; avatarUrl: string | null } | null = null;
+  try {
+    const cook = await publicCook(db, p.authorId);
+    if (cook) author = { displayName: cook.displayName, username: cook.username, avatarUrl: cook.avatarUrl };
+  } catch { /* fall back to the direct query below */ }
+  if (!author) {
+    const profile = await db.query.profiles.findFirst({ where: (pr, { eq }) => eq(pr.id, p.authorId), columns: { displayName: true, avatarUrl: true } });
+    author = profile ? { displayName: profile.displayName, avatarUrl: profile.avatarUrl } : null;
+  }
+  const [comments, likes, liked, cooks, reactions, replies, attachments, myVote] = await Promise.all([
     db.query.comments.findMany({ where: (cm, { eq }) => eq(cm.postId, p.id), columns: { id: true } }),
     db.query.likes.findMany({ where: (l, { eq }) => eq(l.postId, p.id), columns: { userId: true } }),
     db.query.likes.findFirst({ where: (l, { and, eq }) => and(eq(l.postId, p.id), eq(l.userId, viewerId)) }),
@@ -389,12 +417,16 @@ async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: s
       where: (r, { eq }) => eq(r.postId, p.id),
       columns: { userId: true, emojiTag: true, emojiCiphertext: true },
     }),
-    db.query.posts.findMany({ where: (r, { and, eq, isNull }) => and(eq(r.parentId, p.id), isNull(r.deletedAt)), columns: { id: true } }),
+    db.query.posts.findMany({ where: (r, { and, eq, isNull }) => and(eq(r.parentId, p.id), isNull(r.deletedAt), notHiddenFor(r.id, viewerId)), columns: { id: true } }),
     db.query.messageAttachments.findMany({
       where: (a, { eq }) => eq(a.postId, p.id),
       columns: { id: true, mimeCiphertext: true, nameCiphertext: true, fileKeySealed: true, byteSize: true },
       orderBy: (a, { asc }) => [asc(a.createdAt)],
       limit: 10,
+    }),
+    db.query.postVotes.findFirst({
+      where: (v, { and, eq }) => and(eq(v.postId, p.id), eq(v.userId, viewerId)),
+      columns: { value: true },
     }),
   ]);
   // Group by tag: the server can count and attribute without knowing the emoji.
@@ -407,7 +439,7 @@ async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: s
   }
   return {
     id: p.id,
-    author: { id: p.authorId, displayName: author?.displayName ?? 'cook', avatarUrl: author?.avatarUrl ?? null, cookedCount: cooks.length },
+    author: { id: p.authorId, displayName: author?.displayName || author?.username || 'Cook', avatarUrl: author?.avatarUrl ?? null, cookedCount: cooks.length },
     kind: p.kind,
     recipeId: p.recipeId ?? null,
     text: p.body ?? null,
@@ -421,6 +453,8 @@ async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: s
     likeCount: likes.length,
     commentCount: comments.length,
     likedByMe: Boolean(liked),
+    score: p.score ?? 0,
+    myVote: myVote?.value ?? 0,
     pinned: p.pinned,
     parentId: p.parentId ?? null,
     /** The sender's own id for this message: the AAD binds it, so the client
@@ -439,8 +473,35 @@ async function feedRow(db: DbClient, p: typeof s.posts.$inferSelect, viewerId: s
   };
 }
 
+/** Page sizes for the message feed and a thread. */
+const FEED_PAGE = 30;
+const THREAD_PAGE = 50;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `?before=<postId>`: everything strictly older than that message. The
+ *  comparison happens in SQL against the stored row, because a JS Date would
+ *  drop the microseconds and could repeat or skip a message at a page edge.
+ *  The id breaks ties between messages stored in the same instant. */
+function olderThan(before: string | undefined) {
+  if (before && !UUID_RE.test(before)) throw err.validation('before must be a message id', { before: ['invalid'] });
+  // Columns come from the query's own callback so the table alias matches.
+  return (p: { createdAt: unknown; id: unknown }) => (before
+    ? sql`(${p.createdAt}, ${p.id}) < (select c.created_at, c.id from posts c where c.id = ${before}::uuid)`
+    : undefined);
+}
+
+/** Leaves out what this cook removed with "delete for me". */
+function notHiddenFor(postId: unknown, userId: string) {
+  return sql`not exists (select 1 from post_hides h where h.post_id = ${postId} and h.user_id = ${userId}::uuid)`;
+}
+
 /** GET /channels/:id/posts — feed. Thread replies are excluded: they live
- *  under their parent (GET /posts/:id/replies), like Slack's thread panel. */
+ *  under their parent (GET /posts/:id/replies), like Slack's thread panel.
+ *
+ *  Newest first, `?before=<postId>` for the page older than that message, so a
+ *  chat can scroll back without page numbers. `?sort=top` is a ranked view and
+ *  is not paged. */
 communityRoutes.get('/channels/:id/posts', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -452,8 +513,8 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
   }
   // A paid channel's messages are for subscribers (and its staff) only.
   await assertPaidAccess(db, channelId, user.id);
-  // recency (a tie never reshuffles between identical requests).
   const sort = c.req.query('sort');
+  const older = olderThan(sort === 'top' ? undefined : c.req.query('before'));
   const rows = await db.query.posts.findMany({
     // Auto-hidden posts leave the public feed; the author still sees theirs
     // (rendered as "under review") so they know it was not lost.
@@ -462,12 +523,17 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
       isNull(p.deletedAt),
       isNull(p.parentId),
       or(eq(p.hiddenByFlags, false), eq(p.authorId, user.id)),
+      notHiddenFor(p.id, user.id),
+      older(p),
     ),
-    orderBy: (p, { desc }) => (sort === 'top' ? [desc(p.score), desc(p.createdAt)] : [desc(p.createdAt)]),
-    limit: 25,
+    orderBy: (p, { desc }) => (sort === 'top' ? [desc(p.score), desc(p.createdAt)] : [desc(p.createdAt), desc(p.id)]),
+    // One extra row answers "is there anything older?" without a count query.
+    limit: FEED_PAGE + 1,
   });
 
-  const data = await Promise.all(rows.map((p) => feedRow(db, p, user.id)));
+  const page = rows.slice(0, FEED_PAGE);
+  const nextCursor = sort !== 'top' && rows.length > FEED_PAGE ? page[page.length - 1]!.id : null;
+  const data = await Promise.all(page.map((p) => feedRow(db, p, user.id)));
   // The viewer's own channel role, so the client can show moderator controls
   // (pin/unpin/remove). The server re-checks on every mutation — this is a UI
   // hint, never the authorization decision.
@@ -476,10 +542,26 @@ communityRoutes.get('/channels/:id/posts', async (c) => {
     columns: { role: true },
   });
   const canModerate = Boolean(viewer && ['owner', 'moderator'].includes(viewer.role));
-  return c.json({ ...pageEnvelope(data, null), canModerate, viewerRole: viewer?.role ?? null });
+  return c.json({ ...pageEnvelope(data, nextCursor), canModerate, viewerRole: viewer?.role ?? null });
 });
 
-/** GET /posts/:id/replies — the thread under one message, oldest first. */
+/** GET /posts/:id — one message, for opening a thread from somewhere else
+ *  (the media list). Same visibility and paid-access rules as the feed. */
+communityRoutes.get('/posts/:id', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+  });
+  if (!post || (post.hiddenByFlags && post.authorId !== user.id)) throw err.notFound('Post not found');
+  if (!(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  await assertPaidAccess(db, post.channelId, user.id);
+  return c.json({ ...(await feedRow(db, post, user.id)), channelId: post.channelId });
+});
+
+/** GET /posts/:id/replies — the thread under one message. The newest page,
+ *  returned oldest first; `?before=<postId>` loads the replies above it. */
 communityRoutes.get('/posts/:id/replies', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -491,12 +573,16 @@ communityRoutes.get('/posts/:id/replies', async (c) => {
   // subscribers-only rule applies to threads too.
   await assertPaidAccess(db, parent.channelId, user.id);
 
-  const replies = await db.query.posts.findMany({
-    where: (p, { and, eq, isNull }) => and(eq(p.parentId, c.req.param('id')), isNull(p.deletedAt)),
-    orderBy: (p, { asc }) => [asc(p.createdAt)],
-    limit: 100,
+  const older = olderThan(c.req.query('before'));
+  const rows = await db.query.posts.findMany({
+    where: (p, { and, eq, isNull }) => and(eq(p.parentId, c.req.param('id')), isNull(p.deletedAt), notHiddenFor(p.id, user.id), older(p)),
+    orderBy: (p, { desc }) => [desc(p.createdAt), desc(p.id)],
+    limit: THREAD_PAGE + 1,
   });
-  return c.json(pageEnvelope(await Promise.all(replies.map((p) => feedRow(db, p, user.id))), null));
+  const page = rows.slice(0, THREAD_PAGE);
+  const nextCursor = rows.length > THREAD_PAGE ? page[page.length - 1]!.id : null;
+  page.reverse();
+  return c.json(pageEnvelope(await Promise.all(page.map((p) => feedRow(db, p, user.id))), nextCursor));
 });
 
 /** POST /channels/:id/posts — auto-screened at creation (FR-12.4): a cheap
@@ -520,6 +606,66 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
 
   // Trust-level allowance (TL0 caps new accounts at a few posts a day).
   await enforcePostCap(db, c.req.param('id'), user.id);
+
+  // Read-only members (role setting): only the owner and admins may write.
+  // Either the channel's own setting or its community's applies.
+  // DM/group conversations are exempt (a conversation has no "members").
+  const channelForWrite = await db.query.channels.findFirst({
+    where: (ch, { eq }) => eq(ch.id, c.req.param('id')),
+    columns: { kind: true, visibility: true, joinApproval: true, readOnlyMembers: true, membersCanPost: true, ownerId: true, directKey: true, communityId: true },
+  });
+  // A public channel that approves people only takes messages from those let in.
+  if (channelForWrite?.joinApproval && channelForWrite.visibility === 'public' && channelForWrite.ownerId !== user.id) {
+    const mine = await db.query.channelMembers.findFirst({
+      where: (m, { and, eq }) => and(eq(m.channelId, c.req.param('id')), eq(m.userId, user.id)),
+      columns: { role: true },
+    });
+    if (!mine || mine.role === 'pending') throw err.forbidden('Join this channel to post in it');
+  }
+  if (channelForWrite && channelForWrite.kind === 'channel') {
+    const communityReadOnly = channelForWrite.communityId
+      ? (await db.query.communities.findFirst({
+        where: (cm, { eq }) => eq(cm.id, channelForWrite.communityId!),
+        columns: { readOnlyMembers: true },
+      }))?.readOnlyMembers ?? false
+      : false;
+    // membersCanPost=false is the explicit "only I (and my admins) post
+    // here" switch; readOnlyMembers is its legacy twin. Either turns the
+    // channel read-only for plain members.
+    const membersCannotPost = channelForWrite.membersCanPost === false;
+    if (membersCannotPost || channelForWrite.readOnlyMembers || communityReadOnly) {
+      const myRole = await db.query.channelMembers.findFirst({
+        where: (m, { and, eq }) => and(eq(m.channelId, c.req.param('id')), eq(m.userId, user.id)),
+        columns: { role: true },
+      });
+      if (channelForWrite.ownerId !== user.id && !['owner', 'moderator'].includes(myRole?.role ?? '')) {
+        throw err.forbidden('This channel is read-only for members');
+      }
+    }
+  }
+
+  // A DM whose recipient chose "request" mode: the first message is held as a
+  // request until they accept, so it is not written to the feed.
+  if (channelForWrite?.kind === 'dm' && channelForWrite.directKey) {
+    const otherId = channelForWrite.directKey.split(':').find((part) => part !== user.id);
+    if (otherId) {
+      const policy = await db.execute(sql`select dm_policy_of(${otherId}::uuid) as policy`);
+      const policyValue = (Array.isArray(policy) ? policy : ((policy as { rows?: unknown[] }).rows ?? [])) as Array<{ policy?: string }>;
+      if (policyValue[0]?.policy === 'request') {
+        const recipientMember = await db.query.channelMembers.findFirst({
+          where: (m, { and, eq }) => and(eq(m.channelId, c.req.param('id')), eq(m.userId, otherId)),
+          columns: { role: true },
+        });
+        const pending = await db.query.dmRequests.findFirst({
+          where: (r, { and, eq }) => and(eq(r.channelId, c.req.param('id')), eq(r.status, 'pending')),
+          columns: { id: true },
+        });
+        if (!recipientMember && pending) {
+          throw err.forbidden('Your first message is waiting for this cook to accept your request');
+        }
+      }
+    }
+  }
 
   // An active sanction (silence / suspend / ban) stops all writing first.
   const sanction = await activeSanction(db, c.req.param('id'), user.id);
@@ -688,6 +834,21 @@ communityRoutes.delete('/posts/:id', async (c) => {
   return c.body(null, 204);
 });
 
+/** POST /posts/:id/hide — "delete for me". The message stays for everyone
+ *  else; DELETE /posts/:id is "delete for everyone". */
+communityRoutes.post('/posts/:id/hide', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  const post = await db.query.posts.findFirst({
+    where: (p, { and, eq, isNull }) => and(eq(p.id, c.req.param('id')), isNull(p.deletedAt)),
+    columns: { id: true, channelId: true },
+  });
+  if (!post || !(await assertCanViewChannel(db, post.channelId, user.id))) throw err.notFound('Post not found');
+  await db.insert(s.postHides).values({ postId: post.id, userId: user.id }).onConflictDoNothing();
+  return c.body(null, 204);
+});
+
 /** React to a message (idempotent; same emoji twice is a no-op here, the
  *  client toggles by calling DELETE). */
 communityRoutes.post('/posts/:id/reactions', validate(reactSchema), async (c) => {
@@ -797,6 +958,91 @@ communityRoutes.get('/attachments/:id', async (c) => {
   return c.body(obj.body);
 });
 
+// ── Media across conversations ────────────────────────────────────────────
+
+const MEDIA_PAGE = 60;
+
+/** GET /media — the files shared in the caller's conversations, newest first.
+ *  `channelId` narrows to one conversation, `communityId` to one community,
+ *  `before=<attachmentId>` loads older files.
+ *
+ *  Only encrypted metadata travels: the server cannot tell a photo from a PDF,
+ *  so the device decrypts the type and does the sorting into tabs. */
+communityRoutes.get('/media', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+
+  const channelId = c.req.query('channelId');
+  const communityId = c.req.query('communityId');
+  const before = c.req.query('before');
+  for (const [field, value] of [['channelId', channelId], ['communityId', communityId], ['before', before]] as const) {
+    if (value && !UUID_RE.test(value)) throw err.validation(`${field} must be an id`, { [field]: ['invalid'] });
+  }
+
+  let channelIds: string[];
+  if (channelId) {
+    if (!(await assertCanViewChannel(db, channelId, user.id))) throw err.notFound('Channel not found');
+    await assertPaidAccess(db, channelId, user.id);
+    channelIds = [channelId];
+  } else {
+    // Every conversation this cook belongs to; a pending join is not one.
+    const memberships = await db.query.channelMembers.findMany({
+      where: (m, { eq }) => eq(m.userId, user.id),
+      columns: { channelId: true, role: true },
+    });
+    const mine = memberships.filter((m) => m.role !== 'pending').map((m) => m.channelId);
+    const channels = mine.length
+      ? await db.query.channels.findMany({
+        where: (ch, { and, eq, isNull, inArray }) => and(
+          inArray(ch.id, mine),
+          isNull(ch.deletedAt),
+          communityId ? eq(ch.communityId, communityId) : undefined,
+        ),
+        columns: { id: true, paid: true },
+      })
+      : [];
+    // A lapsed subscription hides that channel's files, not the whole list.
+    const readable = await Promise.all(channels.map(async (ch) => {
+      if (!ch.paid) return ch.id;
+      return assertPaidAccess(db, ch.id, user.id).then(() => ch.id, () => null);
+    }));
+    channelIds = readable.filter((id): id is string => id !== null);
+  }
+  if (channelIds.length === 0) return c.json(pageEnvelope([], null));
+
+  const rows = await db
+    .select({
+      id: s.messageAttachments.id,
+      postId: s.messageAttachments.postId,
+      mimeCiphertext: s.messageAttachments.mimeCiphertext,
+      nameCiphertext: s.messageAttachments.nameCiphertext,
+      fileKeySealed: s.messageAttachments.fileKeySealed,
+      byteSize: s.messageAttachments.byteSize,
+      createdAt: s.messageAttachments.createdAt,
+      channelId: s.posts.channelId,
+      senderId: s.posts.authorId,
+      parentId: s.posts.parentId,
+    })
+    .from(s.messageAttachments)
+    .innerJoin(s.posts, eq(s.posts.id, s.messageAttachments.postId))
+    .where(and(
+      inArray(s.posts.channelId, channelIds),
+      isNull(s.posts.deletedAt),
+      or(eq(s.posts.hiddenByFlags, false), eq(s.posts.authorId, user.id)),
+      notHiddenFor(s.posts.id, user.id),
+      before
+        ? sql`(${s.messageAttachments.createdAt}, ${s.messageAttachments.id}) < (select a.created_at, a.id from message_attachments a where a.id = ${before}::uuid)`
+        : undefined,
+    ))
+    .orderBy(desc(s.messageAttachments.createdAt), desc(s.messageAttachments.id))
+    .limit(MEDIA_PAGE + 1);
+
+  const page = rows.slice(0, MEDIA_PAGE);
+  const nextCursor = rows.length > MEDIA_PAGE ? page[page.length - 1]!.id : null;
+  return c.json(pageEnvelope(page, nextCursor));
+});
+
 // ── Read state + typing (Phase 2) ─────────────────────────────────────────
 
 /** GET /channels/:id/read — where the caller left off (for the "new messages"
@@ -843,6 +1089,7 @@ communityRoutes.get('/channels/unread', async (c) => {
     left join channel_read_state r on r.channel_id = p.channel_id and r.user_id = ${user.id}::uuid
     where p.deleted_at is null
       and p.author_id <> ${user.id}::uuid
+      and not exists (select 1 from post_hides h where h.post_id = p.id and h.user_id = ${user.id}::uuid)
       and (r.last_read_at is null or p.created_at > r.last_read_at)
     group by p.channel_id
   `);
@@ -1064,7 +1311,26 @@ communityRoutes.get('/posts/:id/comments', async (c) => {
     orderBy: (cm, { asc }) => [asc(cm.createdAt)],
     limit: 25,
   });
-  return c.json(pageEnvelope(comments, null));
+  // Each comment carries its author's public identity (name + avatar) so the
+  // thread reads like the feed does instead of showing bare text. public_cook
+  // is the SECURITY DEFINER directory: profiles is owner-only under RLS, so a
+  // plain join would have returned nothing for every other cook. Best-effort:
+  // a stub DB without the function leaves the identity fields null.
+  const enriched = await Promise.all(comments.map(async (cm) => {
+    let author: { displayName: string; avatarUrl: string | null } | null = null;
+    try {
+      const cook = await publicCook(db, cm.authorId);
+      if (cook) author = { displayName: cook.displayName || cook.username || 'Cook', avatarUrl: cook.avatarUrl };
+    } catch { /* identity lookup is a nicety */ }
+    return {
+      ...cm,
+      authorId: cm.authorId,
+      authorName: author?.displayName ?? null,
+      authorAvatarUrl: author?.avatarUrl ?? null,
+      author: author ? { id: cm.authorId, displayName: author.displayName, avatarUrl: author.avatarUrl } : null,
+    };
+  }));
+  return c.json(pageEnvelope(enriched, null));
 });
 
 communityRoutes.post('/posts/:id/comments', validate(commentCreateSchema), async (c) => {
@@ -1226,10 +1492,18 @@ communityRoutes.get('/global-feed', async (c) => {
 
   const data = [];
   for (const p of rows.filter((r) => visibleChannels.has(r.channelId) && !blockedIds.has(r.authorId))) {
-    const author = await db.query.profiles.findFirst({
-      where: (pr, { eq }) => eq(pr.id, p.authorId),
-      columns: { displayName: true, avatarUrl: true },
-    });
+    let author: { displayName: string; username?: string | null; avatarUrl: string | null } | null = null;
+    try {
+      const cook = await publicCook(db, p.authorId);
+      if (cook) author = { displayName: cook.displayName, username: cook.username, avatarUrl: cook.avatarUrl };
+    } catch { /* fall through */ }
+    if (!author) {
+      const row = await db.query.profiles.findFirst({
+        where: (pr, { eq }) => eq(pr.id, p.authorId),
+        columns: { displayName: true, avatarUrl: true },
+      });
+      author = row ? { displayName: row.displayName, avatarUrl: row.avatarUrl } : null;
+    }
     const [likesCount, commentsCount, liked] = await Promise.all([
       db.query.likes.findMany({ where: (l, { eq }) => eq(l.postId, p.id), columns: { userId: true } }),
       db.query.comments.findMany({ where: (cm, { and, eq, isNull }) => and(eq(cm.postId, p.id), isNull(cm.deletedAt)), columns: { id: true } }),
@@ -1245,7 +1519,7 @@ communityRoutes.get('/global-feed', async (c) => {
       pinned: p.pinned,
       author: {
         id: p.authorId,
-        displayName: author?.displayName ?? 'cook',
+        displayName: author?.displayName || author?.username || 'Cook',
         avatarUrl: author?.avatarUrl ?? null,
         cookedCount: (await db.query.recipes.findMany({ where: (r, { eq }) => eq(r.createdBy, p.authorId), columns: { cookedCount: true } })).reduce(
           (sum, r) => sum + (Number((r as { cookedCount: number | null }).cookedCount) || 0),
@@ -1292,14 +1566,15 @@ communityRoutes.get('/creators', async (c) => {
 
   const data = [];
   for (const [authorId, cookedCount] of ranked) {
-    const profile = await db.query.profiles.findFirst({
-      where: (p, { eq }) => eq(p.id, authorId),
-      columns: { displayName: true, avatarUrl: true },
-    });
+    // public_cook, not a direct profiles read: profiles is owner-only under
+    // RLS, so a plain query returned nothing for every other cook and the
+    // directory silently listed only yourself. It also repairs a provisioning
+    // placeholder name to the cook's real handle.
+    const profile = await publicCook(db, authorId).catch(() => null);
     if (!profile) continue;
     data.push({
       id: authorId,
-      displayName: profile.displayName ?? 'cook',
+      displayName: profile.displayName,
       avatarUrl: profile.avatarUrl ?? null,
       cookedCount,
       badges: deriveBadges(cookedCount),

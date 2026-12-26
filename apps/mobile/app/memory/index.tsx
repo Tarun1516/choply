@@ -255,7 +255,7 @@ export default function MemoryScreen() {
                       style={[styles.result, { backgroundColor: theme.surface, borderColor: theme.border }]}
                     >
                       <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600' }]}>
-                        {r.title ?? t('memory.cookedDish')} · {new Date(r.cookedAt).toLocaleString()}
+                        {r.title ?? t('memory.cookedDish')}, {new Date(r.cookedAt).toLocaleString()}
                       </AppText>
                       <AppText numberOfLines={2} style={[typeScale.body, { color: theme.textSecondary }]}>
                         {r.snippet}
@@ -387,7 +387,7 @@ export default function MemoryScreen() {
                   <View style={styles.memoryKind}>
                     {item.pinned ? <Icon name="pin" size={14} color={theme.ink} /> : null}
                     <AppText style={[typeScale.captionStrong, { color: theme.textSecondary, textTransform: 'capitalize' }]}>
-                      {item.pinned ? `${t('memory.pinned')} · ` : ''}{item.category.replace(/_/g, ' ')}
+                      {item.pinned ? `${t('memory.pinned')}, ` : ''}{item.category.replace(/_/g, ' ')}
                     </AppText>
                   </View>
                   <View style={styles.memoryActions}>
@@ -458,7 +458,7 @@ export default function MemoryScreen() {
                   </View>
                 ) : (
                   <AppText style={[typeScale.body, { color: theme.text }]}>
-                    {item.text ?? '(recalled) '}{item.recipeId ? `· recipe ${item.recipeId.slice(0, 8)}` : ''}
+                    {item.text ?? '(recalled) '}{item.recipeId ? `, recipe ${item.recipeId.slice(0, 8)}` : ''}
                   </AppText>
                 )}
               </View>

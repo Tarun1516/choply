@@ -27,6 +27,7 @@ import Button from '@/components/Button';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
 import PaywallSheet from '@/components/PaywallSheet';
+import { cellDisplay } from '@/components/planCell';
 import SegmentedControl from '@/components/SegmentedControl';
 import Skeleton from '@/components/Skeleton';
 import AppText from '@/components/AppText';
@@ -45,7 +46,7 @@ import Reveal from '@/lib/motion/Reveal';
 import {
   ADDON_CATALOG, ADDON_LABEL_KEY, AUDIENCE_KEY, BEST_SAVINGS_PCT, FAIR_USE,
   PLAN_MATRIX, PLAN_TIERS, SELF_SERVE_TIERS, TIER_NAME_KEY, cardLimits,
-  isCustomPriced, listPrice, savingsPct, standingOf,
+  isCustomPriced, isSoldFor, listPrice, savingsPct, standingOf,
   type MatrixCell, type Term,
 } from '@/lib/plans';
 import type { PlanTier } from '@choply/shared';
@@ -55,29 +56,6 @@ interface Invoice { id: string; description: string; amountInr: number; status: 
 /** Enterprise is sold by contract; the sales thread starts from the support
  *  address the About page already publishes. */
 const SALES_MAILTO = 'mailto:support@choply.app?subject=Choply%20Enterprise';
-
-/** "30 days" needs a word, and 1 of them does not take an S. */
-function unitLabel(unit: 'days' | 'years', n: number): string {
-  if (unit === 'days') return t(n === 1 ? 'billing.unit.day' : 'billing.unit.days');
-  return t(n === 1 ? 'billing.unit.year' : 'billing.unit.years');
-}
-
-/** A cell as the two pieces a narrow column can hold: the value, then the
- *  qualifier beneath it ("30" over "days", "100" over "per seat"). */
-function cellDisplay(cell: MatrixCell): { main: string; sub?: string } {
-  switch (cell.kind) {
-    case 'yes': return { main: t('settings.included') };
-    case 'no': return { main: '—' };
-    case 'unlimited': return { main: t('usage.unlimited') };
-    case 'text': return { main: t(cell.text) };
-    case 'num': {
-      const sub = cell.perSeat
-        ? t('billing.perSeat')
-        : cell.unit ? unitLabel(cell.unit, cell.n) : undefined;
-      return { main: cell.n.toLocaleString('en-IN'), sub };
-    }
-  }
-}
 
 /** What a screen reader hears for a cell — the words, never the glyph. */
 function cellLabel(cell: MatrixCell): string {
@@ -90,8 +68,13 @@ function cellLabel(cell: MatrixCell): string {
 function priceLabel(inr: number, term: Term): string {
   if (isCustomPriced(inr)) return t('billing.custom');
   if (inr === 0) return t('billing.free');
-  return `₹${inr.toLocaleString('en-IN')} ${term === 'monthly' ? t('billing.perMonth') : t('billing.perYear')}`;
+  const per = { weekly: t('billing.perWeek'), monthly: t('billing.perMonth'), yearly: t('billing.perYear'), lifetime: '' }[term];
+  return `₹${inr.toLocaleString('en-IN')} ${per}`.trimEnd();
 }
+
+const TERM_KEY = {
+  weekly: 'billing.weekly', monthly: 'billing.monthly', yearly: 'billing.yearly', lifetime: 'billing.lifetime',
+} as const;
 
 /** One cell of the comparison table. A tick means the entitlement is genuinely
  *  included; everything else is a value or a neutral dash — never a tick. */
@@ -123,7 +106,7 @@ export default function PricingScreen() {
   const [error, setError] = useState<string | null>(null);
   const [paywall, setPaywall] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [term, setTerm] = useState<Term>('monthly');
+  const [term, setTerm] = useState<Term>('yearly');
 
   const load = useCallback(async () => {
     try {
@@ -162,7 +145,8 @@ export default function PricingScreen() {
     (target: PlanTier, which: Term): number => {
       const remote = plans?.find((p) => p.id === target);
       if (!remote) return listPrice(target, which);
-      return which === 'monthly' ? remote.monthlyInr : remote.yearlyInr;
+      const inr = { weekly: remote.weeklyInr, monthly: remote.monthlyInr, yearly: remote.yearlyInr, lifetime: remote.lifetimeInr }[which];
+      return typeof inr === 'number' ? inr : listPrice(target, which);
     },
     [plans],
   );
@@ -192,6 +176,10 @@ export default function PricingScreen() {
 
   /** The renewal line under the hero price: what actually happens next. */
   const renewLine = useMemo(() => {
+    if (subscription?.term === 'lifetime') return t('billing.lifetimeActive');
+    if (subscription?.status === 'trialing' && !subscription.cancelAtPeriodEnd && subscription.currentPeriodEnd) {
+      return t('billing.trialEnds', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() });
+    }
     if (standing === 'cancelling') {
       return subscription?.currentPeriodEnd
         ? t('settings.cancelsOn', { date: new Date(subscription.currentPeriodEnd).toLocaleDateString() })
@@ -255,17 +243,6 @@ export default function PricingScreen() {
           accessibilityLabel={`${t('settings.currentPlan')}: ${t(TIER_NAME_KEY[currentTier])}`}
         >
           <View style={styles.kvRow}>
-            <AppText style={[typeScale.overline, { color: theme.textSecondary, flex: 1 }]}>
-              {t('settings.currentPlan').toUpperCase()}
-            </AppText>
-            {standing === 'cancelling' ? (
-              <StatusPill icon="clock" label={t('billing.cancelling')} tone="warn" />
-            ) : (
-              <StatusPill icon="circle-check" label={t('billing.activeNow')} tone="ok" />
-            )}
-          </View>
-
-          <View style={styles.kvRow}>
             <AppText style={[typeScale.title, { color: theme.text, flex: 1 }]}>
               {t(TIER_NAME_KEY[currentTier])}
             </AppText>
@@ -278,6 +255,9 @@ export default function PricingScreen() {
             {t(AUDIENCE_KEY[currentTier])}
           </AppText>
           <Meta>{renewLine}</Meta>
+          {standing === 'cancelling' ? (
+            <StatusPill icon="clock" label={t('billing.cancelling')} tone="warn" />
+          ) : null}
 
           {canUpgrade ? (
             <Button
@@ -318,8 +298,10 @@ export default function PricingScreen() {
           {/* The term switch governs both the cards and the yearly saving. */}
           <SegmentedControl<Term>
             options={[
+              { value: 'weekly', label: t('billing.weekly') },
               { value: 'monthly', label: t('billing.monthly') },
               { value: 'yearly', label: t('billing.yearly') },
+              { value: 'lifetime', label: t('billing.lifetime') },
             ]}
             value={term}
             onChange={setTerm}
@@ -327,7 +309,7 @@ export default function PricingScreen() {
           />
           {term === 'yearly' ? <Meta>{t('billing.saveUpTo', { pct: BEST_SAVINGS_PCT })}</Meta> : null}
 
-          {PLAN_TIERS.map((target) => {
+          {PLAN_TIERS.filter((target) => isSoldFor(target, term)).map((target) => {
             const inr = priceFor(target, term);
             const isCurrent = target === currentTier;
             const isEnterprise = target === 'enterprise';
@@ -461,8 +443,8 @@ export default function PricingScreen() {
                 {PLAN_MATRIX.map((group) => (
                   <View key={group.id}>
                     <View style={[styles.groupRow, { borderTopColor: theme.border }]}>
-                      <AppText style={[typeScale.overline, { color: theme.textSecondary }]}>
-                        {t(group.label).toUpperCase()}
+                      <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>
+                        {t(group.label)}
                       </AppText>
                     </View>
                     {group.rows.map((row) => (
@@ -543,7 +525,7 @@ export default function PricingScreen() {
             <Card level={1} style={styles.plate}>
               <View style={styles.kvRow}>
                 <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>
-                  {t(TIER_NAME_KEY[currentTier])} · {subscription.term === 'yearly' ? t('billing.yearly') : t('billing.monthly')}
+                  {t(TIER_NAME_KEY[currentTier])}, {t(TERM_KEY[subscription.term])}
                 </AppText>
                 <StatusPill
                   icon={subscription.cancelAtPeriodEnd ? 'clock' : 'circle-check'}
@@ -552,8 +534,8 @@ export default function PricingScreen() {
                 />
               </View>
               <Meta>{renewLine}</Meta>
-              {subscription.rail !== 'razorpay' ? <Meta>{t('settings.managedByStore')}</Meta> : null}
-              {!subscription.cancelAtPeriodEnd ? (
+              {subscription.rail === 'revenuecat' ? <Meta>{t('settings.managedByStore')}</Meta> : null}
+              {!subscription.cancelAtPeriodEnd && subscription.rail !== 'lifetime' ? (
                 <Button
                   label={subscription.rail === 'razorpay' ? t('settings.cancelSubscription') : t('settings.manageSubscription')}
                   variant="danger"

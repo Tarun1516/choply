@@ -2,12 +2,15 @@
 // cooks to the language chooser (first run) or the auth stack, and signed-in
 // cooks to the tabs. Push registration, RevenueCat init and the offline banner
 // hang off the gate (FR-1, FR-5.2, FR-7.3).
+import { useKeyboardOpen } from '@/lib/useKeyboardOpen';
 import React, { useEffect } from 'react';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ShareIntentProvider } from 'expo-share-intent';
+import ShareIntentRouter from '@/components/ShareIntentRouter';
 import { ClerkProvider } from '@clerk/expo';
 import { tokenCache } from '@clerk/expo/token-cache';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -20,7 +23,7 @@ import { captureInstallPrompt } from '@/lib/homeAgents';
 import { initAnalytics, setAnalyticsConsent } from '@/lib/analytics';
 import { initPurchases, identifyPurchaser } from '@/lib/purchases';
 import { configureForegroundPresentation, registerForPush, attachPushTapRouter } from '@/lib/notifications';
-import { initSentry, tagRequestId } from '@/lib/sentry';
+import { initSentry, tagRequestId, withSentry } from '@/lib/sentry';
 import { useIsOffline, onReconnect } from '@/lib/network';
 import AppText from '@/components/AppText';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -33,6 +36,9 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /** Thin offline notice pinned above the dock (FR-1.8: offline is explicit,
  *  never silently empty). */
+// Crash reporting is opt-in by DSN, and starts before anything renders.
+initSentry();
+
 function OfflineBanner() {
   const theme = useTheme();
   const offline = useIsOffline();
@@ -72,8 +78,9 @@ function Shell() {
   const inSetup = ['onboarding', 'vault-setup', 'vault-recover'].includes(seg1);
   // The dock rides on app routes only: the tab screens and their pushed
   // detail screens. It is hidden for the chooser, (auth), and while signed out.
+  const keyboardOpen = useKeyboardOpen();
   const showDock =
-    Boolean(user) && !inSetup && !focusedSession && seg0 !== 'language';
+    Boolean(user) && !inSetup && !focusedSession && seg0 !== 'language' && !keyboardOpen;
 
 
   // FR-1.8: replay offline edits the moment connectivity returns, not just on
@@ -147,6 +154,7 @@ function Shell() {
         <Stack.Screen name="partner/session/[id]" options={{ headerShown: false }} />
       </Stack>
       </ErrorBoundary>
+      <ShareIntentRouter />
       <OfflineBanner />
       {/* Navigation opens only once setup is done — see showDock above. */}
       {showDock ? <FloatingDock /> : null}
@@ -254,20 +262,13 @@ function Gate() {
   return null;
 }
 
-export default function RootLayout() {
+function RootLayout() {
   // Hold the splash until the display face is registered, so the first screen
   // never paints in the system font and then reflows into Fraunces.
   const { ready: fontReady } = useDisplayFont();
   useEffect(() => {
     if (fontReady) void SplashScreen.hideAsync().catch(() => {});
   }, [fontReady]);
-
-  // Crash reporting is opt-in by DSN: without EXPO_PUBLIC_SENTRY_DSN this is a
-  // no-op, so a dev build or an app store build with no project configured
-  // starts exactly as before.
-  useEffect(() => {
-    initSentry();
-  }, []);
 
   // Keep the browser's PWA install prompt, if it offers one, so "Add to home
   // screen" can trigger a real install instead of only explaining where the
@@ -277,16 +278,19 @@ export default function RootLayout() {
   }, []);
 
   const inner = (
-    <SafeAreaProvider>
-      <I18nProvider>
-        <SessionProvider clerkAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}>
-          <Gate />
-          <ThemeProvider>
-            <ShellGate />
-          </ThemeProvider>
-        </SessionProvider>
-      </I18nProvider>
-    </SafeAreaProvider>
+    // Outermost, so a share that launched the app is held until the screens exist.
+    <ShareIntentProvider>
+      <SafeAreaProvider>
+        <I18nProvider>
+          <SessionProvider clerkAvailable={Boolean(CLERK_PUBLISHABLE_KEY)}>
+            <Gate />
+            <ThemeProvider>
+              <ShellGate />
+            </ThemeProvider>
+          </SessionProvider>
+        </I18nProvider>
+      </SafeAreaProvider>
+    </ShareIntentProvider>
   );
 
   if (!fontReady) return null;
@@ -298,3 +302,5 @@ export default function RootLayout() {
     </ClerkProvider>
   );
 }
+
+export default withSentry(RootLayout);
