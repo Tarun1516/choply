@@ -6,8 +6,9 @@
 //   * nothing mutates without an explicit tap (plan steps start pending),
 //   * every number the cook sees carries its own arithmetic,
 //   * failures stay on screen next to the action that failed.
+import { isoDay } from '@/lib/calendarView';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
@@ -15,10 +16,12 @@ import Button from '@/components/Button';
 import Card from '@/components/Card';
 import Chip from '@/components/Chip';
 import Input from '@/components/Input';
+import Toggle from '@/components/Toggle';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
 import { LoadError } from '@/components/LoadError';
 import { Meta, Screen, SectionHeader } from '@/components/ui';
+import UnitIcon from '@/components/UnitIcon';
 import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
 import * as kitchen from '@/lib/kitchenAgentsApi';
 import { t } from '@/lib/i18n';
@@ -47,7 +50,7 @@ function nextMondayIso(): string {
   const d = new Date();
   const delta = (8 - d.getDay()) % 7 || 7;
   d.setDate(d.getDate() + delta);
-  return d.toISOString().slice(0, 10);
+  return isoDay(d);
 }
 
 function isoToLabel(iso: string): string {
@@ -168,7 +171,7 @@ function MealPlanPanel({ recipes, onError }: { recipes: RecipeSummary[]; onError
                 {day.leftoverOf ? (
                   <Meta>{t('kitchen.leftoverDay', { day: day.leftoverOf })}</Meta>
                 ) : (
-                  <Meta>{String(day.prepMinutes)} min · {String(day.servings)} {t('calendar.servings')}</Meta>
+                  <Meta>{String(day.prepMinutes)} min, {String(day.servings)} {t('calendar.servings')}</Meta>
                 )}
               </View>
             </View>
@@ -229,6 +232,7 @@ function ShoppingPanel({ recipes, onError }: { recipes: RecipeSummary[]; onError
               {group.items.map((item) => (
                 <View key={item.aisle + item.name} style={styles.row}>
                   <AppText variant="body" style={{ flex: 1 }}>{item.name}</AppText>
+                  <UnitIcon unit={item.unit} size={14} />
                   <AppText variant="caption" style={{ color: theme.textSecondary }}>
                     {String(item.quantity)} {item.unit}
                   </AppText>
@@ -412,7 +416,7 @@ function PlansPanel({ onError }: { onError: (m: string) => void }) {
       </Card>
       {plan ? (
         <Card>
-          <Meta>{t('kitchen.plansPending')} · {String(plan.steps.length)}</Meta>
+          <Meta>{t('kitchen.plansPending')}, {String(plan.steps.length)}</Meta>
           {plan.steps.map((step) => (
             <View key={step.id} style={[styles.row, { borderColor: theme.border, flexDirection: 'column', alignItems: 'stretch', gap: spacing[1] }]}>
               <AppText variant="body">{step.title}</AppText>
@@ -478,10 +482,10 @@ function SchedulePanel({ onError }: { onError: (m: string) => void }) {
       {rows.map((row) => (
         <View key={row.key} style={[styles.row, { borderColor: theme.border }]}>
           <AppText variant="body" style={{ flex: 1 }}>{row.captionStrong}</AppText>
-          <Switch
+          <Toggle
             value={schedule[row.key]}
             onValueChange={(value) => save({ ...schedule, [row.key]: value })}
-            trackColor={{ false: theme.border, true: theme.primary }}
+            accessibilityLabel={row.captionStrong}
           />
         </View>
       ))}
@@ -499,7 +503,7 @@ function SchedulePanel({ onError }: { onError: (m: string) => void }) {
           />
         ))}
       </View>
-      {schedule.lastRunAt ? <Meta>{t('kitchen.scheduleSaved')} · {schedule.lastRunAt.slice(0, 10)}</Meta> : null}
+      {schedule.lastRunAt ? <Meta>{t('kitchen.scheduleSaved')}, {schedule.lastRunAt.slice(0, 10)}</Meta> : null}
     </Card>
   );
 }

@@ -10,8 +10,10 @@ import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import {
   PRICING, ADDONS, PLANS, addonPurchaseSchema, type PlanTier, type BillingRail, checkoutOrderSchema,
-  subscriptionCreateSchema,
+  subscriptionCreateSchema, lifetimeCreateSchema, priceInrFor, closingOfferInr, TRIAL, CLOSING_OFFER,
+  type SubscriptionTerm, type BillingTerm, nextBillingDate,
 } from '@choply/shared';
+import { findLifetime, hasSubscribedBefore } from '../services/subscriptionAccess';
 import { trackEvent } from '../lib/metrics';
 import { getPrivilegedDb, bindRlsUser } from '../db';
 
@@ -31,6 +33,7 @@ import {
   creditAddon,
   applyRevenueCatEvent,
   applyRazorpayEvent,
+  asWebhookPayer,
   verifyRazorpayPayment,
   type EntitlementSource,
 } from '../services/billingService';
@@ -57,6 +60,8 @@ billingPublicRoutes.get('/plans', (c) =>
       id: tier,
       monthlyInr: PRICING[tier].monthlyInr,
       yearlyInr: PRICING[tier].yearlyInr,
+      weeklyInr: PRICING[tier].weeklyInr ?? null,
+      lifetimeInr: PRICING[tier].lifetimeInr ?? null,
       features: Object.keys(PLANS[tier]).filter((k) => k.endsWith('Max') || k.endsWith('PerMonth') || k.endsWith('PerDay')),
     })),
     addons: ADDONS.map((a) => ({ id: a.id, priceInr: a.priceInr })),
@@ -93,7 +98,9 @@ billingPublicRoutes.post('/revenuecat/webhook', async (c) => {
     const inserted = (rows[0] as { inserted?: boolean } | undefined)?.inserted === true;
     // Apply first delivery only — replays are already reflected in state.
     if (inserted) {
-      await applyRevenueCatEvent(db, body.event).catch((e) => console.error('revenuecat apply failed', e));
+      const event = body.event;
+      await asWebhookPayer(db, event.app_user_id, (tx) => applyRevenueCatEvent(tx, event))
+        .catch((e) => console.error('revenuecat apply failed', e));
       // PRD §11 server-authoritative conversion event (store rail).
       const rcType = body.event?.type ?? '';
       if (rcType === 'INITIAL_PURCHASE' || rcType === 'RENEWAL') {
@@ -156,7 +163,7 @@ async function resolveRazorpayPlanId(
   env: Env,
   auth: string,
   planTier: 'pro' | 'ai_pro_plus' | 'team',
-  term: 'monthly' | 'yearly',
+  term: SubscriptionTerm,
   amountMinor: number,
 ): Promise<string> {
   const envKey = `RAZORPAY_PLAN_${planTier.toUpperCase()}_${term.toUpperCase()}` as keyof Env;
@@ -221,7 +228,12 @@ billingPublicRoutes.post('/razorpay/webhook', async (c) => {
       )`);
     const inserted = (rows[0] as { inserted?: boolean } | undefined)?.inserted === true;
     if (inserted) {
-      await applyRazorpayEvent(db, body).catch((e) => console.error('razorpay apply failed', e));
+      const paid = body.payload?.payment?.entity;
+      const payerRef = body.payload?.subscription?.entity?.notes?.userId
+        ?? body.payload?.payment_link?.entity?.notes?.userId
+        ?? paid?.notes?.userId ?? body.payload?.refund?.entity?.notes?.userId ?? paid?.email;
+      await asWebhookPayer(db, payerRef, (tx) => applyRazorpayEvent(tx, body))
+        .catch((e) => console.error('razorpay apply failed', e));
       // PRD §11 server-authoritative conversion event (UPI AutoPay rail).
       const rzpType = body.event ?? '';
       const rzpNotes = body.payload?.payment?.entity?.notes ?? body.payload?.subscription?.entity?.notes ?? {};
@@ -253,6 +265,7 @@ interface RzpWebhookBody {
     payment?: { entity?: RzpPaymentEntity };
     subscription?: { entity?: RzpSubscriptionEntity };
     refund?: { entity?: RzpRefundEntity };
+    payment_link?: { entity?: { notes?: Record<string, string> } };
   };
 }
 
@@ -346,10 +359,8 @@ billingRoutes.get('/invoices', async (c) => {
     })),
     ...subs.map((p) => ({
       id: p.id,
-      amountInr:
-        p.term === 'yearly'
-          ? (PRICING[p.planTier as PlanTier]?.yearlyInr ?? 0)
-          : (PRICING[p.planTier as PlanTier]?.monthlyInr ?? 0),
+      // A trial has not been charged yet.
+      amountInr: p.status === 'trialing' ? 0 : (priceInrFor(p.planTier as PlanTier, p.term as BillingTerm) ?? 0),
       description: `${p.planTier} · ${p.term}`,
       createdAt: (p.createdAt ?? new Date()).toISOString(),
       status:
@@ -485,12 +496,31 @@ billingRoutes.post('/razorpay/subscription', validate(subscriptionCreateSchema),
   const keySecret = c.env.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret) throw err.provider('Razorpay not configured');
 
-  const body = c.get('validated') as { planTier: 'pro' | 'ai_pro_plus' | 'team'; term: 'monthly' | 'yearly' };
-  const priceInr = body.term === 'yearly'
-    ? PRICING[body.planTier].yearlyInr
-    : PRICING[body.planTier].monthlyInr;
-  if (priceInr <= 0) throw err.validation('Selected plan is not purchasable directly');
+  const body = c.get('validated') as { planTier: 'pro' | 'ai_pro_plus' | 'team'; term: SubscriptionTerm; offer?: 'closing' };
+  const priceInr = priceInrFor(body.planTier, body.term);
+  if (priceInr === undefined) throw err.validation('This plan is not sold that way');
   const amountMinor = priceInr * 100;
+
+  const db = c.get('db') as DbClient | null;
+  if (db && body.planTier === 'pro' && (await findLifetime(db, user.id))) {
+    throw err.validation('You already have Pro for life');
+  }
+
+  // Trial and offer are decided here, never by what the app says it showed.
+  const newcomer = db ? !(await hasSubscribedBefore(db, user.id)) : false;
+  const offerAllowed = newcomer && body.planTier === CLOSING_OFFER.tier && body.term === CLOSING_OFFER.term;
+  if (body.offer && !offerAllowed) throw err.validation('This offer is for first-time subscribers');
+  const trial = !body.offer && newcomer && body.term === TRIAL.term
+    && (TRIAL.tiers as readonly string[]).includes(body.planTier);
+
+  const now = new Date();
+  // A later start means nothing is charged on the plan until then. With the
+  // offer, the discounted first year is taken up front as an add-on and the
+  // full-price renewals begin a year from now.
+  const startAt = body.offer
+    ? Math.floor(nextBillingDate(now, 'yearly').getTime() / 1000)
+    : trial ? Math.floor(now.getTime() / 1000) + TRIAL.days * 86_400 : null;
+  const firstYearInr = body.offer ? closingOfferInr() : null;
 
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
   const planId = await resolveRazorpayPlanId(c.env, auth, body.planTier, body.term, amountMinor);
@@ -501,10 +531,15 @@ billingRoutes.post('/razorpay/subscription', validate(subscriptionCreateSchema),
     body: JSON.stringify({
       plan_id: planId,
       // Razorpay requires an explicit finite billing cycle.
-      total_count: body.term === 'yearly' ? 10 : 120,
+      total_count: body.term === 'yearly' ? 10 : body.term === 'weekly' ? 520 : 120,
       quantity: 1,
       customer_notify: 1,
-      notes: { userId: user.id, planTier: body.planTier, term: body.term },
+      ...(startAt ? { start_at: startAt } : {}),
+      ...(firstYearInr ? { addons: [{ item: { name: 'Choply Pro, first year', amount: firstYearInr * 100, currency: 'INR' } }] } : {}),
+      notes: {
+        userId: user.id, planTier: body.planTier, term: body.term,
+        ...(startAt ? { kind: body.offer ? 'first_year' : 'trial', startAt: String(startAt) } : {}),
+      },
     }),
   });
   if (!res.ok) throw err.provider(`Razorpay subscription failed (${res.status})`);
@@ -520,7 +555,67 @@ billingRoutes.post('/razorpay/subscription', validate(subscriptionCreateSchema),
     // Hosted authorisation page — the activated webhook grants the tier.
     paymentUrl: subscription.short_url ?? '',
     upiAutopayEligible: amountMinor <= 1_500_000,
+    trialDays: trial ? TRIAL.days : 0,
+    firstChargeMinor: firstYearInr ? firstYearInr * 100 : trial ? 0 : amountMinor,
   }, 201);
+});
+
+/** GET /billing/offers — what this caller, specifically, may still be offered. */
+billingRoutes.get('/offers', async (c) => {
+  const user = c.get('user');
+  const db = c.get('db') as DbClient | null;
+  if (!db) throw err.provider('Database unavailable');
+
+  const [subscribed, lifetime] = await Promise.all([hasSubscribedBefore(db, user.id), findLifetime(db, user.id)]);
+  return c.json({
+    lifetimeOwned: Boolean(lifetime),
+    trial: subscribed ? null : { days: TRIAL.days, term: TRIAL.term, tiers: [...TRIAL.tiers] },
+    closingOffer: subscribed ? null : {
+      planTier: CLOSING_OFFER.tier,
+      term: CLOSING_OFFER.term,
+      percentOff: CLOSING_OFFER.percentOff,
+      firstYearInr: closingOfferInr(),
+      regularInr: PRICING[CLOSING_OFFER.tier].yearlyInr,
+    },
+  });
+});
+
+/** POST /billing/razorpay/lifetime — a one-time Razorpay payment link. The
+ *  payment webhook grants lifetime access. */
+billingRoutes.post('/razorpay/lifetime', validate(lifetimeCreateSchema), async (c) => {
+  const user = c.get('user');
+  const keyId = c.env.RAZORPAY_KEY_ID;
+  const keySecret = c.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw err.provider('Razorpay not configured');
+  const db = c.get('db') as DbClient | null;
+  if (!db) throw err.provider('Database unavailable');
+
+  const { planTier } = c.get('validated') as { planTier: 'pro' };
+  const priceInr = priceInrFor(planTier, 'lifetime');
+  if (priceInr === undefined) throw err.validation('This plan is not sold that way');
+  if (await findLifetime(db, user.id)) throw err.validation('You already have Pro for life');
+  // Never leave someone paying every month for what they now own outright.
+  const current = await getActiveSubscription(db, user.id);
+  if (current && !current.cancelAtPeriodEnd) {
+    throw err.validation('Cancel your current plan first, then buy lifetime access');
+  }
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const res = await fetch('https://api.razorpay.com/v1/payment_links', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      amount: priceInr * 100,
+      currency: 'INR',
+      description: 'Choply Pro, lifetime',
+      notes: { userId: user.id, planTier, term: 'lifetime' },
+    }),
+  });
+  if (!res.ok) throw err.provider(`Razorpay payment link failed (${res.status})`);
+  const link = (await res.json()) as { id?: string; short_url?: string };
+  if (!link.short_url) throw err.provider('Razorpay payment link response missing URL');
+
+  return c.json({ paymentUrl: link.short_url, amountMinor: priceInr * 100, currency: 'INR' }, 201);
 });
 
 /** GET /billing/subscription — the caller's active subscription plus the
@@ -562,6 +657,7 @@ billingRoutes.post('/subscription/cancel', async (c) => {
 
   const sub = await getActiveSubscription(db, user.id);
   if (!sub) throw err.notFound('No active subscription');
+  if (sub.rail === 'lifetime') throw err.validation('Lifetime access has nothing to cancel');
 
   if (sub.rail !== 'razorpay' || !sub.railSubscriptionId) {
     return c.json({
@@ -579,14 +675,19 @@ billingRoutes.post('/subscription/cancel', async (c) => {
   if (!keyId || !keySecret) throw err.provider('Razorpay not configured');
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
 
-  const res = await fetch(
-    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(sub.railSubscriptionId)}/cancel`,
+  const cancelAt = (atCycleEnd: 0 | 1) => fetch(
+    `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(sub.railSubscriptionId!)}/cancel`,
     {
       method: 'POST',
       headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+      body: JSON.stringify({ cancel_at_cycle_end: atCycleEnd }),
     },
   );
+  let res = await cancelAt(1);
+  // A trial or a prepaid first year has no billing cycle running yet, and
+  // Razorpay refuses "at cycle end" for those. Cancelling outright stops the
+  // future charges; access still runs to the date recorded here.
+  if (res.status === 400) res = await cancelAt(0);
   if (!res.ok) throw err.provider(`Razorpay cancellation failed (${res.status})`);
 
   await db.execute(sql`

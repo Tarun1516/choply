@@ -81,7 +81,8 @@ export type CreatorPayoutStatus = 'due' | 'paid';
 
 // ── Billing ──
 export type PlanTier = 'free' | 'pro' | 'ai_pro_plus' | 'team' | 'enterprise';
-export type BillingRail = 'revenuecat' | 'razorpay';
+/** `lifetime` rows are one-time purchases, kept apart from the recurring rails. */
+export type BillingRail = 'revenuecat' | 'razorpay' | 'lifetime';
 export type AddonType = 'partner_min_60' | 'partner_min_300' | 'extra_seat' | 'extra_workspace' | 'priority_voice';
 export type UnitSystem = 'metric' | 'imperial';
 

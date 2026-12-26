@@ -18,13 +18,23 @@ import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
 import { readPinnedAgents, type PinnedAgent } from '@/lib/homeAgentPins';
+import { addDays, isoDay, parseDay, weekDays } from '@/lib/calendarView';
 
 const QUICK = [
   { label: 'Voice note', icon: 'mic' as const, route: '/recipe/voice' },
   { label: 'Import link', icon: 'link' as const, route: '/recipe/edit' },
-  { label: 'Plan a meal', icon: 'calendar-days' as const, route: '/(tabs)/calendar' },
-  { label: 'Ask Choply', icon: 'brain' as const, route: '/(tabs)/ai', ai: true },
+  { label: 'AI agents', icon: 'bot' as const, route: '/agents' },
+  { label: 'Ask Choply', icon: 'ask-choply' as const, route: '/(tabs)/ai', ai: true },
 ];
+
+/** "Today · dinner", or the weekday and date. */
+function mealWhen(meal: CalendarEntry): string {
+  const day = meal.date.slice(0, 10);
+  const label = day === isoDay(new Date())
+    ? 'Today'
+    : parseDay(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${label}, ${meal.slot}`;
+}
 
 /** Monday-first week, because a cooking week is a plan and not a calendar page. */
 const DAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -37,9 +47,11 @@ export default function HomeScreen() {
   const [homeAgents, setHomeAgents] = useState<PinnedAgent[]>([]);
   useFocusEffect(useCallback(() => { void readPinnedAgents().then(setHomeAgents); }, []));
   const loadData = useCallback(async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-    const [rRes, mRes] = await Promise.all([listRecipes(), listCalendar(today, nextWeek)]);
+    // Local days, never toISOString(): that is UTC, which is still yesterday
+    // for part of every morning east of Greenwich. From Monday, so the week
+    // strip can mark days already past; to a week ahead for what is next.
+    const now = new Date();
+    const [rRes, mRes] = await Promise.all([listRecipes(), listCalendar(weekDays(now)[0]!.iso, isoDay(addDays(now, 7)))]);
     return { recipes: (rRes.data || []) as RecipeSummary[], meals: (mRes.data || []) as CalendarEntry[] };
   }, []);
   const { data, loading, error, retry } = useEndpoint(loadData);
@@ -48,10 +60,10 @@ export default function HomeScreen() {
   useFocusEffect(useCallback(() => { retry(); }, [retry]));
   const recipes = data?.recipes ?? [];
   const meals = data?.meals ?? [];
-  const nextMeal = meals[0];
-
   const today = new Date();
-  const isoToday = today.toISOString().slice(0, 10);
+  const isoToday = isoDay(today);
+  const upcoming = meals.filter((m) => m.date.slice(0, 10) >= isoToday);
+  const nextMeal = upcoming[0];
   const date = today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const hero = gradients(theme, theme.mode).hero;
 
@@ -59,13 +71,9 @@ export default function HomeScreen() {
   // hero's one signature idea — a monochrome surface cannot sell an image, so
   // it sells the *week*, which is the thing the screen is actually about.
   const mealDays = new Set(meals.map((m) => (m.date ?? '').slice(0, 10)));
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today);
-    // Monday-first: JS Sunday is 0, so shift to 0 = Monday.
-    d.setDate(today.getDate() - ((today.getDay() + 6) % 7) + i);
-    const iso = d.toISOString().slice(0, 10);
-    return { iso, day: d.getDate(), initial: DAY_INITIALS[i] ?? '', planned: mealDays.has(iso), isToday: iso === isoToday };
-  });
+  const week = weekDays(today, today).map((cell, i) => ({
+    iso: cell.iso, day: cell.date, initial: DAY_INITIALS[i] ?? '', planned: mealDays.has(cell.iso), isToday: cell.isToday,
+  }));
   const plannedCount = week.filter((w) => w.planned).length;
 
   return (
@@ -78,15 +86,14 @@ export default function HomeScreen() {
         />
       }
           >
-      <ChoplyTopBar showBack={false} />
+      <ChoplyTopBar />
 
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {loading ? <LoadingLine label="Loading your recipes…" /> : null}
 
       {/* ── Hero ──────────────────────────────────────────────────────────
           The one dark surface on the screen, and the only place a filled plate
-          is allowed. Lit from the top-left with a single white glow: in a
-          monochrome world, "two lights" means two *values*, not two hues. */}
+          is allowed. Lit from the top-left by its own gradient, nothing else. */}
       <Reveal>
         <View style={[styles.heroShell, elevation(2, theme, theme.mode)]}>
           {/* The ink base is painted on the container as well as by the
@@ -94,10 +101,9 @@ export default function HomeScreen() {
               it), white hero labels must still land on ink, not on paper. */}
           <View style={[styles.heroClip, { backgroundColor: theme.inverseSurface }]}>
             <LinearGradient colors={hero} {...gradientDirections.diagonal} style={StyleSheet.absoluteFill} />
-            <View pointerEvents="none" style={[styles.glow, styles.glowLight]} />
 
             <View style={styles.heroBody}>
-              <AppText style={[typeScale.display, styles.heroTitle, { color: theme.onPrimary }]}>
+              <AppText style={[typeScale.display, { color: theme.onPrimary }]}>
                 What&rsquo;s cooking?
               </AppText>
               <AppText style={[typeScale.body, styles.heroSub, { color: theme.onInverseSurfaceMuted }]}>
@@ -142,7 +148,7 @@ export default function HomeScreen() {
                   <AppText style={[typeScale.caption, { color: theme.onInverseSurfaceMuted }]} numberOfLines={1}>
                     {plannedCount === 0
                       ? date
-                      : `${plannedCount} ${plannedCount === 1 ? 'meal' : 'meals'} planned${nextMeal?.title ? ` · ${nextMeal.title}` : ''}`}
+                      : `${plannedCount} ${plannedCount === 1 ? 'meal' : 'meals'} planned${nextMeal?.title ? `, ${nextMeal.title}` : ''}`}
                   </AppText>
                 </View>
 
@@ -159,7 +165,6 @@ export default function HomeScreen() {
                     style={styles.heroGhost}
                   >
                     <AppText style={[typeScale.captionStrong, { color: theme.onPrimary }]}>Plan a meal</AppText>
-                    <Icon name="arrow-right" size={14} color={theme.onPrimary} />
                   </MotionPressable>
                 </View>
               </View>
@@ -183,7 +188,10 @@ export default function HomeScreen() {
                 accessibilityLabel={q.label}
                 style={styles.quick}
               >
-                <Icon name={q.icon} size={20} color={q.ai ? theme.ai : theme.text} />
+                {/* One slot height, so every label sits on the same line. */}
+                <View style={styles.quickGlyph}>
+                  <Icon name={q.icon} size={20} color={q.ai ? theme.ai : theme.text} />
+                </View>
                 <AppText style={[typeScale.caption, styles.quickLabel, { color: theme.textSecondary }]} numberOfLines={2}>
                   {q.label}
                 </AppText>
@@ -223,62 +231,29 @@ export default function HomeScreen() {
       {/* ── Cooking this week ────────────────────────────────────────── */}
       <Reveal index={2} style={styles.sectionBlock}>
         <SectionHeader title="Cooking this week" action="Calendar" onAction={() => router.push('/(tabs)/calendar')} />
-        {meals.length === 0 ? (
-          <MotionPressable
-            onPress={() => router.push('/(tabs)/calendar')}
-            accessibilityRole="button"
-            accessibilityLabel="Plan your first meal"
-            style={[styles.emptyPlate, { backgroundColor: theme.surface, borderColor: theme.border }]}
-          >
-            <View style={[styles.emptyGlyph, { backgroundColor: theme.inkSoft }]}>
-              <Icon name="calendar-days" size={20} color={theme.text} />
-            </View>
-            <View style={styles.emptyCopy}>
-              <AppText variant="titleMedium">Nothing planned yet</AppText>
-              <Meta>Give a recipe a day and it shows up here.</Meta>
-            </View>
-            <Icon name="plus" size={18} color={theme.textSecondary} />
-          </MotionPressable>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-            {meals.slice(0, 8).map((m) => {
-              const day = new Date(m.date);
-              const valid = !Number.isNaN(day.getTime());
-              const isToday = valid && day.toISOString().slice(0, 10) === isoToday;
-              return (
-                <MotionPressable
-                  key={m.id}
-                  onPress={() => { haptics.selection(); router.push('/(tabs)/calendar'); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${m.title || 'Recipe'} on ${m.date}`}
-                  style={[styles.mealCard, { backgroundColor: theme.surface, borderColor: theme.border }, elevation(1, theme, theme.mode)]}
-                >
-                  <View style={styles.mealTop}>
-                    {/* Today is the filled disc; every other day is a quiet one. */}
-                    <View
-                      style={[
-                        styles.dayChip,
-                        { backgroundColor: isToday ? theme.ink : theme.surfaceMuted },
-                      ]}
-                    >
-                      <AppText style={[typeScale.title, styles.dayNum, { color: isToday ? theme.onInverseSurface : theme.text }]}>
-                        {valid ? day.getDate() : m.date.slice(-2)}
-                      </AppText>
-                      <AppText style={[typeScale.caption, styles.dayDow, { color: isToday ? theme.onInverseSurface : theme.textSecondary }]}>
-                        {valid ? day.toLocaleDateString(undefined, { weekday: 'short' }) : ''}
-                      </AppText>
-                    </View>
-                    <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{m.slot}</AppText>
-                  </View>
-                  <AppText numberOfLines={2} variant="titleMedium" style={styles.mealTitle}>
-                    {m.title || 'Planned recipe'}
-                  </AppText>
-                  <Meta tabular>{m.servings} servings</Meta>
-                </MotionPressable>
-              );
-            })}
-          </ScrollView>
-        )}
+        {/* One plate whether or not anything is planned: planning a meal
+            changes what it says, never how this part of the page looks. */}
+        <MotionPressable
+          onPress={() => { haptics.selection(); router.push('/(tabs)/calendar'); }}
+          accessibilityRole="button"
+          accessibilityLabel={nextMeal ? `${nextMeal.title || 'Planned recipe'}, ${mealWhen(nextMeal)}` : 'Plan your first meal'}
+          style={[styles.emptyPlate, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        >
+          <View style={[styles.emptyGlyph, { backgroundColor: theme.inkSoft }]}>
+            <Icon name="calendar-days" size={20} color={theme.text} />
+          </View>
+          <View style={styles.emptyCopy}>
+            <AppText variant="titleMedium" numberOfLines={1}>
+              {nextMeal ? nextMeal.title || 'Planned recipe' : 'Nothing planned yet'}
+            </AppText>
+            <Meta numberOfLines={1}>
+              {nextMeal
+                ? `${mealWhen(nextMeal)}${upcoming.length > 1 ? `, ${upcoming.length - 1} more this week` : ''}`
+                : 'Give a recipe a day and it shows up here.'}
+            </Meta>
+          </View>
+          <Icon name="plus" size={18} color={theme.textSecondary} />
+        </MotionPressable>
       </Reveal>
 
       {/* ── Recently saved ──────────────────────────────────────────── */}
@@ -324,7 +299,7 @@ export default function HomeScreen() {
                       r.cuisine,
                       r.totalMinutes ? `${r.totalMinutes} min` : null,
                       r.servings ? `${r.servings} servings` : null,
-                    ].filter(Boolean).join('  ·  ') || 'Recipe'}
+                    ].filter(Boolean).join(', ') || 'Recipe'}
                   </Meta>
                 </View>
                 <Icon name="chevron-right" size={18} color={theme.textSecondary} />
@@ -341,10 +316,7 @@ const styles = StyleSheet.create({
   // Hero
   heroShell: { borderRadius: radius.sheet, backgroundColor: 'transparent' },
   heroClip: { borderRadius: radius.sheet, overflow: 'hidden' },
-  glow: { position: 'absolute', borderRadius: radius.pill },
-  glowLight: { width: 300, height: 300, right: -110, top: -150, backgroundColor: 'rgba(255,255,255,0.09)' },
   heroBody: { padding: spacing[5], paddingTop: spacing[6], gap: spacing[2], minHeight: 244, justifyContent: 'flex-end' },
-  heroTitle: { letterSpacing: -0.6 },
   heroSub: { maxWidth: 290 },
 
   // The week widget
@@ -367,6 +339,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card, borderWidth: 1, overflow: 'hidden',
   },
   quick: { flex: 1, minHeight: 84, paddingVertical: spacing[3], paddingHorizontal: spacing[2], alignItems: 'center', justifyContent: 'center', gap: spacing[2] },
+  quickGlyph: { height: 34, alignItems: 'center', justifyContent: 'center' },
   quickRule: { width: 1, marginVertical: spacing[3] },
   quickLabel: { textAlign: 'center', fontWeight: '600', lineHeight: 15 },
 
@@ -378,19 +351,6 @@ const styles = StyleSheet.create({
   },
   agentGlyph: { width: 26, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   rail: { gap: spacing[3], paddingRight: spacing[1], paddingBottom: spacing[1] },
-  mealCard: {
-    width: 168, minHeight: 136, borderRadius: radius.card, borderWidth: 1,
-    padding: spacing[3], gap: spacing[2],
-  },
-  mealTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  dayChip: {
-    width: 46, height: 46, borderRadius: radius.control,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  dayNum: { fontSize: 20, lineHeight: 22, fontVariant: ['tabular-nums'] },
-  dayDow: { fontSize: 10, lineHeight: 12, textTransform: 'uppercase', letterSpacing: 0.6 },
-  mealTitle: { flexGrow: 1 },
-
   // Empty plates
   emptyPlate: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],

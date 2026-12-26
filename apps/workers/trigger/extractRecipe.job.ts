@@ -17,16 +17,18 @@ import { eq, sql } from 'drizzle-orm';
 import { imports, importJobs, recipes, recipeIngredients, recipeSteps, voiceNotes, inboxItems } from '@choply/db';
 import { db } from './_db';
 import type { ExtractedRecipe } from '../src/lib/gemini';
-import { extractRecipeFromPayload, extractRecipeFromVideo, extractRecipeFromImage, isImagePayload, resolveImageBytes, bytesToBase64 } from '../src/lib/gemini';
-import { fetchShareable, downloadVideo, VideoTooLongError } from '../src/lib/fetchers';
+import { extractRecipeFromPayload, extractRecipeFromVideo, extractRecipeFromUploadedVideo, extractRecipeFromImage, isImagePayload, resolveImageBytes, bytesToBase64 } from '../src/lib/gemini';
+import { fetchShareable, downloadVideo, socialHost, VideoTooLongError } from '../src/lib/fetchers';
 import { predictServings, chooseTitle, extractRecipeFromJsonLd, type JsonLdRecipe } from '@choply/shared';
 import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 
-export const extractRecipe = task({
-  id: 'extract-recipe',
-  machine: 'medium-1x',
-  retry: { maxAttempts: 3, minTimeoutInMs: 5_000, factor: 2 },
-  run: async (payload: { importId: string }) => {
+/** Prefix of an import whose payload is a shared video file already uploaded
+ *  to the Gemini Files API: `gemini-video:files/<id>|<mime>`. */
+const UPLOADED_VIDEO = 'gemini-video:';
+
+/** The pipeline itself, separate from the task so the local stack can run it
+ *  without a Trigger.dev deployment. */
+export async function runExtractRecipe(payload: { importId: string }) {
     const d = db();
     const [imp] = await d.select().from(imports).where(eq(imports.id, payload.importId));
     if (!imp) throw new Error(`import ${payload.importId} not found`);
@@ -78,6 +80,9 @@ export const extractRecipe = task({
         // publisher's exact words, so it beats re-reading the rendered page:
         // no transcription error, no token spend, and it works when the model
         // is down. Skipped for video pages, where the video is the source.
+        // A social post may hold a video even when its metadata did not say so
+        // (Instagram and X often do not): try for the video either way.
+        const mayHaveVideo = Boolean(fetched.hasVideo) || socialHost(imp.rawPayload) !== null;
         const jsonLd = !fetched.hasVideo && fetched.text ? extractRecipeFromJsonLd(fetched.text) : null;
         if (jsonLd) {
           extracted = jsonLdToExtracted(jsonLd);
@@ -90,7 +95,7 @@ export const extractRecipe = task({
         // frames in one call). Any failure falls back to the text/subtitle
         // path below, so one blocked platform never becomes a dead end.
         let videoDone = false;
-        if (!jsonLd && fetched.hasVideo && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
+        if (!jsonLd && mayHaveVideo && process.env.GEMINI_VIDEO_UNDERSTANDING !== 'off') {
           const video = await downloadVideo(imp.rawPayload).catch(() => null);
           if (video) {
             try {
@@ -109,6 +114,11 @@ export const extractRecipe = task({
           }
         }
         if (!videoDone && !jsonLd) {
+          // Neither a video nor any words: there is nothing to read, and a
+          // model asked to read nothing would make a recipe up.
+          if (!fetched.text.trim()) {
+            throw new Error('Could not read this post: the platform would not serve its video or caption. Share the video file or a screenshot instead.');
+          }
           extracted = await extractRecipeFromPayload({ kind: fetched.kind, raw: fetched.text });
           extractionPath = 'text';
         }
@@ -121,6 +131,13 @@ export const extractRecipe = task({
         fetcherUsed = 'sarvam-stt';
         extractionPath = 'voice';
         extracted = await extractRecipeFromPayload({ kind: 'voice_transcript', raw: envelope.transcript });
+      } else if (imp.payloadKind === 'media' && imp.rawPayload.startsWith(UPLOADED_VIDEO)) {
+        // A video file shared from the phone (not a link).
+        const [name = '', mime = 'video/mp4'] = imp.rawPayload.slice(UPLOADED_VIDEO.length).split('|');
+        extracted = await extractRecipeFromUploadedVideo(name, mime);
+        fetcherUsed = 'shared-video';
+        extractionPath = 'video';
+        usedVideoUnderstanding = true;
       } else if (isImagePayload(imp.payloadKind, imp.rawPayload)) {
         // Screenshot / image import (FR-1.2): Gemini vision OCR → the same
         // zod-validated recipe JSON as the text path, so the confidence
@@ -307,7 +324,15 @@ export const extractRecipe = task({
       });
       throw e;
     }
-  },
+}
+
+export const extractRecipe = task({
+  id: 'extract-recipe',
+  machine: 'medium-1x',
+  // Downloading and watching a video takes longer than reading a page.
+  maxDuration: 900,
+  retry: { maxAttempts: 3, minTimeoutInMs: 5_000, factor: 2 },
+  run: runExtractRecipe,
 });
 
 /**

@@ -131,7 +131,7 @@ export default function ShoppingListScreen() {
             </View>
             {item.subtotalInr != null && item.priceCheckedAt ? (
               <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
-                {t('shopping.estimatedTotal')} · {new Date(item.priceCheckedAt).toLocaleString()}
+                {t('shopping.estimatedTotal')}, {new Date(item.priceCheckedAt).toLocaleString()}
               </AppText>
             ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

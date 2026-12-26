@@ -1,7 +1,7 @@
 // Pantry (FR-8.2): stock, quality and expiry in one place.
 //
-// Presentation — "Paper & Ink". The screen has one job at the top (add an item,
-// so it wears the single filled plate), one status line under the display
+// Presentation — "Paper & Ink". Scan and add rest above the dock (PantryActions),
+// with one status line under the display
 // heading, and one quiet nudge when something is about to spoil. Each item is
 // its own level-1 plate rather than a ruled row inside a bigger card: a pantry
 // is a ledger of individual things, and an item that can be opened should look
@@ -23,6 +23,11 @@ import { LoadError } from '@/components/LoadError';
 import { SkeletonList } from '@/components/Skeleton';
 import OfflineBanner from '@/components/OfflineBanner';
 import UnitPicker from '@/components/UnitPicker';
+import QuantityField from '@/components/QuantityField';
+import DateField from '@/components/DateField';
+import { parseDateInput } from '@/lib/dateInput';
+import { parseQuantityValue } from '@/lib/recipeDraft';
+import { t } from '@/lib/i18n';
 import { listPantry, addPantryItem, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -30,6 +35,8 @@ import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { elevation } from '@/lib/theme/surfaces';
 import EmptyState from '@/components/EmptyState';
+import UnitIcon from '@/components/UnitIcon';
+import PantryActions, { PANTRY_ACTIONS_CLEARANCE } from '@/components/pantry/PantryActions';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
@@ -69,9 +76,10 @@ export default function PantryScreen() {
         `${items.length} ${items.length === 1 ? 'item' : 'items'}`,
         expiring > 0 ? `${expiring} expiring` : null,
         expired > 0 ? `${expired} expired` : null,
-      ].filter(Boolean).join('  ·  ');
+      ].filter(Boolean).join(', ');
 
   return (
+    <View style={styles.root}>
     <Screen
       refreshControl={
         <RefreshControl
@@ -94,7 +102,6 @@ export default function PantryScreen() {
             <AppText variant="display">Pantry</AppText>
             <Meta tabular>{summary}</Meta>
           </View>
-          <Button label="Add item" small onPress={() => { haptics.selection(); setSheet(true); }} />
         </View>
       </Reveal>
 
@@ -114,7 +121,7 @@ export default function PantryScreen() {
               <Meta>Use these first to cut down waste</Meta>
             </View>
             <View style={[styles.noticeAction, { backgroundColor: theme.aiSoft }]}>
-              <Icon name="sparkles" size={14} color={theme.ai} />
+              <Icon name="chef-hat" size={14} color={theme.ai} />
               <AppText style={[typeScale.captionStrong, { color: theme.text }]}>Recipes</AppText>
             </View>
           </MotionPressable>
@@ -157,7 +164,10 @@ export default function PantryScreen() {
                 >
                   <View style={styles.rowCopy}>
                     <AppText variant="titleMedium" numberOfLines={1}>{item.name}</AppText>
-                    <Meta tabular>{item.location}  ·  {item.quantity.value} {item.quantity.unit}</Meta>
+                    <View style={styles.amount}>
+                      <UnitIcon unit={item.quantity.unit} size={14} />
+                      <Meta tabular>{item.quantity.value} {item.quantity.unit}, {item.location}</Meta>
+                    </View>
                   </View>
                   {item.status === 'expired' || (d != null && d < 0)
                     ? <StatusPill icon="octagon-alert" label="Expired" tone="bad" />
@@ -173,6 +183,8 @@ export default function PantryScreen() {
         </View>
       )}
 
+      <View style={{ height: PANTRY_ACTIONS_CLEARANCE }} />
+
       <AddItemSheet
         visible={sheet}
         onClose={() => setSheet(false)}
@@ -180,6 +192,8 @@ export default function PantryScreen() {
         onError={(m) => { setSheet(false); setActionError(m); }}
       />
     </Screen>
+    <PantryActions onAdd={() => setSheet(true)} onChanged={retry} />
+    </View>
   );
 }
 
@@ -196,15 +210,17 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
 
   const save = async () => {
     if (!name.trim()) return;
+    const expiry = expiryDate.trim() ? parseDateInput(expiryDate) : null;
+    if (expiryDate.trim() && !expiry) return;
     setSaving(true);
     try {
       await addPantryItem({
         name: name.trim(),
-        quantity: Number(quantity) || 1,
+        quantity: parseQuantityValue(quantity) ?? 1,
         unit,
         location,
         quality: 'good',
-        ...(expiryDate ? { expiryDate } : {}),
+        ...(expiry ? { expiryDate: expiry } : {}),
       });
       setName(''); setQuantity('1'); setExpiryDate('');
       onAdded();
@@ -227,7 +243,7 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
           <Input placeholder="Item name" value={name} onChangeText={setName} accessibilityLabel="Item name" />
           <View style={styles.rowInputs}>
             <View style={styles.flex}>
-              <Input placeholder="Quantity" value={quantity} onChangeText={setQuantity} keyboardType="numeric" accessibilityLabel="Quantity" />
+              <QuantityField value={quantity} onChange={setQuantity} accessibilityLabel="Quantity" />
             </View>
             <View style={styles.small}>
               {/* Same unit vocabulary as every other stock screen: free text
@@ -241,12 +257,7 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
               <Tag key={loc} label={LOCATION_LABELS[loc]} selected={location === loc} onPress={() => setLocation(loc)} />
             ))}
           </View>
-          <Input
-            value={expiryDate}
-            onChangeText={setExpiryDate}
-            placeholder="Expiry date (YYYY-MM-DD)"
-            accessibilityLabel="Expiry date"
-          />
+          <DateField label={t('pantry.expiryDate')} value={expiryDate} onChange={setExpiryDate} />
           <Button label={saving ? 'Saving…' : 'Save item'} variant="action" loading={saving} onPress={save} style={styles.sheetAction} />
           <Button label="Cancel" variant="quiet" onPress={onClose} style={styles.sheetAction} />
         </Pressable>
@@ -256,6 +267,7 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing[3] },
   titleCopy: { flex: 1, gap: spacing[1] },
   notice: {
@@ -276,6 +288,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.card, borderWidth: 1, minHeight: 64,
   },
   rowCopy: { flex: 1, gap: spacing[1] },
+  amount: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,

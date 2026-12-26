@@ -127,7 +127,7 @@ export default function SecurityScreen() {
                 <Icon name="layout-grid" size={20} color={theme.textSecondary} />
                 <View style={styles.copy}>
                   <AppText style={[typeScale.body, { color: theme.text }]} numberOfLines={1}>
-                    {d.deviceId.slice(0, 12)}…{d.current ? ' · this device' : ''}
+                    {d.deviceId.slice(0, 12)}…{d.current ? ', this device' : ''}
                   </AppText>
                   <Meta>{new Date(d.createdAt).toLocaleDateString()}</Meta>
                 </View>

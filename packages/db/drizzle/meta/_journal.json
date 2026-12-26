@@ -337,6 +337,69 @@
       "when": 1797300000000,
       "tag": "0047_creator_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797386400000,
+      "tag": "0048_creator_subscriptions_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797472800000,
+      "tag": "0049_community_learning",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797559200000,
+      "tag": "0050_community_roles_dm_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797645600000,
+      "tag": "0051_channel_messaging",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797732000000,
+      "tag": "0052_message_hides_mute_free_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797818400000,
+      "tag": "0053_account_deletion_default_username",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797904800000,
+      "tag": "0054_calendar_exception_update",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797991200000,
+      "tag": "0055_invite_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798077600000,
+      "tag": "0056_onboarding_answers",
+      "breakpoints": true
     }
   ]
 }

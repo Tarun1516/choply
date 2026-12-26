@@ -37,7 +37,7 @@ export default function RolesScreen() {
         <AppText style={{ ...typeScale.title,}}>{t('workspaces.rolesTitle')}</AppText>
         <FlatList data={roles} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
           <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
-            <AppText style={{ fontWeight:'600' }}>{item.name} · {item.key}</AppText>
+            <AppText style={{ fontWeight:'600' }}>{item.name}, {item.key}</AppText>
             <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{item.permissions.join(', ')}</AppText>
           </View>
         )} />

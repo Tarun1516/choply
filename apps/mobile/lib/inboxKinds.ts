@@ -11,11 +11,11 @@
 // truth; the older `workspace_*` aliases are kept so historical rows still
 // render and resolve correctly.
 
-export type InboxAction = 'invite' | 'join_request' | null;
+export type InboxAction = 'invite' | 'join_request' | 'dm_request' | null;
 
 export interface InboxKindSpec {
   /** Semantic bucket used by the UI. */
-  group: 'invite' | 'join_request' | 'channel_request' | 'resolution' | 'info';
+  group: 'invite' | 'join_request' | 'channel_request' | 'dm_request' | 'removal' | 'resolution' | 'info';
   /** i18n key for the row label. */
   labelKey: string;
 }
@@ -64,6 +64,15 @@ export const INBOX_KINDS: Record<string, InboxKindSpec> = {
   // F12 community mentions and replies (content-free: the message is E2E).
   community_mention: { group: 'info', labelKey: 'inbox.kindCommunityMention' },
   community_reply: { group: 'info', labelKey: 'inbox.kindCommunityReply' },
+
+  // DM requests (privacy: the recipient decides) and their resolution.
+  dm_request: { group: 'dm_request', labelKey: 'inbox.kindDmRequest' },
+  dm_request_accepted: { group: 'resolution', labelKey: 'inbox.kindDmAccepted' },
+  dm_request_declined: { group: 'resolution', labelKey: 'inbox.kindDmDeclined' },
+
+  // Two-level member-removal approval.
+  channel_removal_request: { group: 'removal', labelKey: 'inbox.kindRemovalRequest' },
+  channel_removal_resolved: { group: 'resolution', labelKey: 'inbox.kindRemovalResolved' },
 };
 
 /** Which action (if any) the row's Accept/Decline buttons drive. */
@@ -72,6 +81,7 @@ export function inboxAction(kind: string): InboxAction {
   if (!spec) return null;
   if (spec.group === 'invite') return 'invite';
   if (spec.group === 'join_request' || spec.group === 'channel_request') return 'join_request';
+  if (spec.group === 'dm_request') return 'dm_request';
   return null;
 }
 
@@ -95,6 +105,7 @@ export function actionTargetId(kind: string, payload: unknown, inboxId: string):
   const action = inboxAction(kind);
   if (action === 'invite') return p.inviteId ?? (isLegacyInvite(kind) ? inboxId : undefined);
   if (action === 'join_request') return p.requestId ?? p.channelId ?? inboxId;
+  if (action === 'dm_request') return p.requestId;
   return undefined;
 }
 

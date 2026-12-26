@@ -12,6 +12,8 @@
 //
 // Sentry must never break a job: every function swallows its own errors.
 
+import { scrubEvent } from '@choply/shared';
+
 interface SentryScope {
   setTag(key: string, value: string): void;
   setExtra(key: string, value: unknown): void;
@@ -39,8 +41,13 @@ export function initWorkerSentry(env: NodeJS.ProcessEnv = process.env): Promise<
         dsn,
         environment: env.ENVIRONMENT ?? env.NODE_ENV ?? 'development',
         tracesSampleRate: 0.1,
+        // So that beforeSendTransaction sees (and cleans) every URL.
+        traceLifecycle: 'static',
         // Jobs carry recipe bodies, tokens and vault material (docs/10 §1.3).
-        sendDefaultPii: false,
+        dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], databaseQueryData: false },
+        beforeSend: scrubEvent,
+        beforeSendTransaction: scrubEvent,
+        beforeBreadcrumb: scrubEvent,
       });
       sentry = S;
     } catch {

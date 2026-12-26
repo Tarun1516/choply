@@ -99,9 +99,8 @@ export function gradients(theme: Theme, mode: 'light' | 'dark'): GradientRecipes
     };
   }
   return {
-    // The wash stays BELOW the plates: a page gradient that reached white
-    // would erase the edge of every card on it. n100 → n150 → n100.
-    page: [theme.bg, theme.surfaceMuted, theme.bg],
+    // Flat: the page is one colour, and the plates carry the depth.
+    page: [theme.bg, theme.bg, theme.bg],
     // Ink, lit: the top-left corner is one ramp step lighter than the base, so
     // the plate reads as a surface catching light rather than a filled box.
     hero: [ramp.n800, ramp.n950, ramp.n1000],

@@ -122,6 +122,15 @@ beforeAll(async () => {
       // can_view_channel's paid gate (in personal.sql) now reads: without it
       // the gate function fails to compile and the whole RLS apply aborts.
       'drizzle/0047_creator_subscriptions.sql',
+      // 0045 creates community_invites and notifications; 0050's
+      // accept_community_invite()/notify_* functions reference them.
+      'drizzle/0045_community_social.sql',
+      // 0050 adds profiles.username, the channel/community role settings and
+      // the channel_invites / dm_requests / member_removal_requests tables
+      // that personal.sql's newest block policies. It must run before the RLS
+      // files (which guard on to_regclass but need the tables to test the new
+      // policies against real rows).
+      'drizzle/0050_community_roles_dm_privacy.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));

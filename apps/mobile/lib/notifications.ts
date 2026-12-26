@@ -171,37 +171,41 @@ export async function cancelScheduled(identifier: string): Promise<void> {
 const MEAL_PREFIX = 'meal-';
 const TIMER_PREFIX = 'timer-';
 
-/** Book a meal reminder pair (morning-of 08:00 + 1h before), per docs/08 §8.
- *  Existing reminders for the entry are replaced — call after PUT reminders. */
+/** How many meal reminders one entry may hold on the device. A series gets
+ *  its next occurrences; iOS keeps 64 pending notifications in total. */
+const MEAL_SLOTS = 32;
+
+/** Schedule an entry's reminders on the device, replacing any it had.
+ *  `mealDates` are the moments the meal starts (several for a series) and
+ *  `offsetMinutes` is how long before each to fire. */
 export async function syncMealReminders(input: {
   entryId: string;
   recipeTitle: string;
   slotLabel: string;
-  mealDate: Date;
+  mealDates: Date[];
   offsetMinutes: number[];
 }): Promise<void> {
   await cancelMealReminders(input.entryId);
-  const when = (offsetMin: number) =>
-    new Date(input.mealDate.getTime() - offsetMin * 60_000);
-  for (const [i, offset] of input.offsetMinutes.entries()) {
-    const fire = when(offset);
-    if (fire.getTime() <= Date.now()) continue;
+  const fires = input.mealDates
+    .flatMap((meal) => input.offsetMinutes.map((offset) => ({ offset, at: new Date(meal.getTime() - offset * 60_000) })))
+    .filter((f) => f.at.getTime() > Date.now())
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(0, MEAL_SLOTS);
+  for (const [i, { offset, at }] of fires.entries()) {
     await scheduleLocalAt({
       identifier: `${MEAL_PREFIX}${input.entryId}-${i}`,
       title: offset >= 12 * 60
         ? t('notifications.cookToday', { recipe: input.recipeTitle })
         : t('notifications.startingSoon', { recipe: input.recipeTitle, slot: input.slotLabel }),
       body: offset >= 12 * 60 ? t('notifications.cookTodayBody') : t('notifications.startingSoonBody'),
-      date: fire,
+      date: at,
       data: { kind: 'meal_reminder', entryId: input.entryId },
     });
   }
 }
 
 export async function cancelMealReminders(entryId: string): Promise<void> {
-  // The booking sheet allows any number of offsets, so the cancel sweep must
-  // cover more than the three slots the old fixed pair used.
-  for (let i = 0; i < 8; i++) await cancelScheduled(`${MEAL_PREFIX}${entryId}-${i}`);
+  for (let i = 0; i < MEAL_SLOTS; i++) await cancelScheduled(`${MEAL_PREFIX}${entryId}-${i}`);
 }
 
 /** FR-3.8 persistent alarm: named timer fires even on a locked screen. */

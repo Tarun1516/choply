@@ -20,6 +20,7 @@ import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import Toggle from '@/components/Toggle';
 import { Meta, Screen } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { t } from '@/lib/i18n';
@@ -29,6 +30,7 @@ export default function CreateChannelScreen() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
+  const [allowMessages, setAllowMessages] = useState(true);
   const [coverUri, setCoverUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -52,9 +54,22 @@ export default function CreateChannelScreen() {
     }
     setBusy(true);
     try {
-      const ch = await createChannel({ name: name.trim(), description: description.trim() || undefined, visibility, coverUrl: coverUri ?? undefined });
+      const ch = await createChannel({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        visibility,
+        coverUrl: coverUri ?? undefined,
+        membersCanPost: allowMessages,
+        readOnlyMembers: !allowMessages,
+      });
       track(ANALYTICS_EVENTS.channelCreated, { visibility });
-      router.replace(`/community/channels/${ch.id}`);
+      // A private channel is reached by its invite link, so land on the page
+      // that shows it with a copy button.
+      if (ch.inviteLink) {
+        router.replace({ pathname: '/community/channels/info/[id]', params: { id: ch.id, name: name.trim() } } as never);
+      } else {
+        router.replace(`/community/channels/${ch.id}`);
+      }
     } catch (e) {
       Alert.alert(t('channel.couldNotCreateChannel'), e instanceof Error ? e.message : 'Unknown error');
     } finally {
@@ -109,6 +124,14 @@ export default function CreateChannelScreen() {
           </Pressable>
         </View>
 
+        <View style={[styles.settingRow, { borderColor: theme.border }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText style={[typeScale.body, { color: theme.text }]}>{t('community.settingsAnyoneCanMessage')}</AppText>
+            <Meta>{t('community.settingsAnyoneCanMessageDesc')}</Meta>
+          </View>
+          <Toggle value={allowMessages} onValueChange={setAllowMessages} accessibilityLabel={t('community.settingsAnyoneCanMessage')} />
+        </View>
+
         <View style={styles.group}>
           <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('channel.visibility')}</AppText>
           <View style={styles.visibilityRow}>
@@ -154,6 +177,11 @@ const styles = StyleSheet.create({
   headingGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   form: { gap: spacing[3] },
   group: { gap: spacing[2] },
+  settingRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[3],
+    paddingVertical: spacing[2], paddingHorizontal: spacing[3],
+    borderRadius: radius.control, borderWidth: 1, minHeight: 56,
+  },
   coverPlate: {
     borderRadius: radius.card, borderWidth: 1,
     minHeight: 120, alignItems: 'center', justifyContent: 'center', overflow: 'hidden',

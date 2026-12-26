@@ -1,17 +1,19 @@
-// Share-link manager + cook-together start (F6). Lists existing grants,
-// creates new ones, revokes with one tap. Public viewers hit /v1/public/r/:token;
-// the raw token is only ever shown once at creation (server stores hashes).
+// Share-link manager + cook-together start (F6). Creates links, copies them and
+// revokes them. Public viewers open /v1/public/r/:token/view; the server stores
+// only hashes and rebuilds an active link for its owner.
 //
 // Presentation: "Paper & Ink". A link's state used to ride on a colour; it now
 // rides on a StatusPill — icon plus word, value-ranked — because a monochrome
 // world has no hue to spend on "expired" versus "revoked".
 import { useCallback, useEffect, useState } from 'react';
-import { View, Pressable, Alert, ActivityIndicator, Share, StyleSheet } from 'react-native';
+import { View, Pressable, ActivityIndicator, Platform, Share, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import CopyButton from '@/components/CopyButton';
 import Icon from '@/components/Icon';
 import Input from '@/components/Input';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
@@ -50,6 +52,9 @@ export default function ShareScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The link made on this visit: shown first, with its copy button.
+  const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
+  const [revoking, setRevoking] = useState<string | null>(null);
   // FR-6.2 join-via-link: recipients paste the session id + join code the
   // host shares (deep-link auto-join is the planned upgrade).
   const [joinId, setJoinId] = useState('');
@@ -63,7 +68,7 @@ export default function ShareScreen() {
       await joinCookTogether(joinId.trim(), joinCode.trim());
       router.push(`/cook-together/${joinId.trim()}`);
     } catch (e) {
-      Alert.alert(t('sharing.joinFailed'), e instanceof Error ? e.message : t('errors.unknown'));
+      setError(`${t('sharing.joinFailed')}: ${e instanceof Error ? e.message : t('errors.unknown')}`);
     } finally {
       setJoining(false);
     }
@@ -89,47 +94,35 @@ export default function ShareScreen() {
   const createLink = useCallback(async () => {
     if (!id) return;
     setBusy(true);
+    setError(null);
     try {
-      const res = await api.post<{ token: string; url: string; permission: string; expiresAt: string | null }>(
+      const res = await api.post<{ linkId: string; url: string; permission: string }>(
         `/recipes/${id}/share-links`,
         { permission: 'view' },
         newIdempotencyKey(),
       );
       track(ANALYTICS_EVENTS.shareLinkCreated, { permission: res.permission });
-      // Optimistically show the fresh link (raw URL exists only now).
-      setLinks((prev) => [
-        { id: `new-${res.token}`, permission: res.permission, state: 'active', expiresAt: res.expiresAt, revokedAt: null, viewCount: 0, createdAt: new Date().toISOString(), url: res.url },
-        ...prev.filter((l) => l.url !== null),
-      ]);
-      await Share.share({ message: t('recipe.shareMessage', { url: res.url }) });
-      void load();
+      setFresh({ id: res.linkId, url: res.url });
+      await load();
     } catch (e) {
-      Alert.alert(t('recipe.couldNotCreateShareLink'), e instanceof Error ? e.message : t('errors.unknown'));
+      setError(`${t('recipe.couldNotCreateShareLink')}: ${e instanceof Error ? e.message : t('errors.unknown')}`);
     } finally {
       setBusy(false);
     }
   }, [id, load]);
 
-  const revoke = useCallback(
-    async (linkId: string) => {
-      Alert.alert(t('recipe.revokeLinkTitle'), t('recipe.revokeLinkBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('sharing.revoke'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.del(`/recipes/${id}/share-links/${linkId}`);
-              void load();
-            } catch (e) {
-              Alert.alert(t('recipe.revokeFailed'), e instanceof Error ? e.message : t('errors.unknown'));
-            }
-          },
-        },
-      ]);
-    },
-    [id, load],
-  );
+  const revoke = useCallback(async () => {
+    const linkId = revoking;
+    setRevoking(null);
+    if (!linkId) return;
+    try {
+      await api.del(`/recipes/${id}/share-links/${linkId}`);
+      setFresh((f) => (f?.id === linkId ? null : f));
+      await load();
+    } catch (e) {
+      setError(`${t('recipe.revokeFailed')}: ${e instanceof Error ? e.message : t('errors.unknown')}`);
+    }
+  }, [id, load, revoking]);
 
   const joinDisabled = joining || !joinId.trim() || !joinCode.trim();
 
@@ -155,6 +148,24 @@ export default function ShareScreen() {
         <Button label={t('sharing.createLink')} variant="action" loading={busy} onPress={() => { void createLink(); }} style={styles.createButton} />
       </Reveal>
 
+      {fresh ? (
+        <Card level={1} style={styles.linkCard}>
+          <AppText variant="titleMedium">{t('recipe.shareLinkReady')}</AppText>
+          <AppText selectable numberOfLines={2} style={[typeScale.body, { color: theme.textSecondary }]}>{fresh.url}</AppText>
+          <CopyButton value={fresh.url} />
+          <Button label={t('sharing.revoke')} variant="quiet" onPress={() => setRevoking(fresh.id)} />
+          {/* The system share sheet exists on phones; a browser may not have one. */}
+          {Platform.OS !== 'web' ? (
+            <Button
+              label={t('recipe.share')}
+              variant="quiet"
+              icon={<Icon name="share" size={18} color={theme.text} />}
+              onPress={() => { void Share.share({ message: t('recipe.shareMessage', { url: fresh.url }) }); }}
+            />
+          ) : null}
+        </Card>
+      ) : null}
+
       {loading ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={theme.textSecondary} />
@@ -169,29 +180,21 @@ export default function ShareScreen() {
         </View>
       ) : null}
 
-      {links.map((l, i) => {
+      {links.filter((l) => l.id !== fresh?.id).map((l, i) => {
         const tone = stateTone(l.state);
         return (
           <Reveal key={l.id} index={Math.min(i + 2, 6)} distance={8}>
             <Card level={1} style={styles.linkCard}>
-              {l.url ? (
-                <Pressable onPress={() => void Share.share({ message: l.url! })} style={styles.urlRow}>
-                  <Icon name="link" size={18} color={theme.text} />
-                  <AppText numberOfLines={2} style={[typeScale.body, styles.urlText, { color: theme.text }]}>
-                    {l.url} — {t('recipe.tapToSend')}
-                  </AppText>
-                </Pressable>
-              ) : (
-                <AppText numberOfLines={1} style={[typeScale.body, { color: theme.textSecondary }]}>
-                  {t('recipe.linkCreated', { date: new Date(l.createdAt).toLocaleDateString(), views: l.viewCount })}
-                </AppText>
-              )}
+              <AppText numberOfLines={1} style={[typeScale.body, { color: theme.textSecondary }]}>
+                {t('recipe.linkCreated', { date: new Date(l.createdAt).toLocaleDateString(), views: l.viewCount })}
+              </AppText>
+              {l.url ? <CopyButton value={l.url} /> : null}
               <View style={styles.linkMeta}>
                 <StatusPill icon={tone.icon} label={l.state.charAt(0).toUpperCase() + l.state.slice(1)} tone={tone.tone} />
                 <Meta>{l.permission.replace('_', ' ')}</Meta>
-                {l.state === 'active' && !l.url ? (
+                {l.state === 'active' ? (
                   <Pressable
-                    onPress={() => void revoke(l.id)}
+                    onPress={() => setRevoking(l.id)}
                     accessibilityRole="button"
                     accessibilityLabel={t('sharing.revoke')}
                     style={styles.revokeButton}
@@ -242,6 +245,15 @@ export default function ShareScreen() {
           style={styles.joinButton}
         />
       </Card>
+      <ConfirmDialog
+        visible={revoking !== null}
+        title={t('recipe.revokeLinkTitle')}
+        message={t('recipe.revokeLinkBody')}
+        confirmLabel={t('sharing.revoke')}
+        tone="danger"
+        onConfirm={() => void revoke()}
+        onCancel={() => setRevoking(null)}
+      />
     </Screen>
   );
 }
@@ -257,8 +269,6 @@ const styles = StyleSheet.create({
     padding: spacing[4], borderRadius: radius.card, borderWidth: 1, minHeight: 56,
   },
   linkCard: { gap: spacing[3] },
-  urlRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44 },
-  urlText: { flex: 1 },
   linkMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexWrap: 'wrap' },
   revokeButton: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[1],

@@ -1,3 +1,4 @@
+import type { DbClient } from '@choply/db';
 export interface SubscriptionAccessRow {
   status: string;
   currentPeriodEnd?: Date | null;
@@ -38,4 +39,34 @@ export function subscriptionGraceEnd(
   if (status !== 'past_due') return null;
   const base = Math.max(now.getTime(), currentPeriodEnd?.getTime() ?? 0);
   return new Date(base + 3 * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * The row that entitles this user now, or null. A recurring plan wins while it
+ * is good; otherwise a lifetime purchase applies. Lifetime rows use their own
+ * rail so renewal, cancellation and expiry events never touch them, and lifetime
+ * is sold for Pro only, so it can never outrank a recurring plan.
+ */
+export async function findEntitledSubscription(db: DbClient, userId: string) {
+  const recurring = await db.query.subscriptions.findFirst({
+    where: (row, { and, inArray, eq, ne }) =>
+      and(eq(row.userId, userId), inArray(row.status, ['active', 'trialing', 'past_due']), ne(row.rail, 'lifetime')),
+    orderBy: (row, { desc }) => [desc(row.createdAt)],
+  });
+  if (recurring && hasSubscriptionAccess(recurring)) return recurring;
+  return findLifetime(db, userId);
+}
+
+/** The caller's lifetime purchase, unless it was refunded. */
+export async function findLifetime(db: DbClient, userId: string) {
+  const row = await db.query.subscriptions.findFirst({
+    where: (r, { and, eq }) => and(eq(r.userId, userId), eq(r.rail, 'lifetime'), eq(r.status, 'active')),
+  });
+  return row?.rail === 'lifetime' && row.status === 'active' ? row : null;
+}
+
+/** Trials and the closing offer are for people who have never subscribed. */
+export async function hasSubscribedBefore(db: DbClient, userId: string): Promise<boolean> {
+  const row = await db.query.subscriptions.findFirst({ where: (r, { eq }) => eq(r.userId, userId) });
+  return Boolean(row);
 }

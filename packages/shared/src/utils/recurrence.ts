@@ -33,7 +33,12 @@ export function parseRrule(rule: string): RecurrenceParts {
   if (parts.BYDAY && byday.length === 0) throw new Error(`BYDAY values must be ${Object.keys(DAY_INDEX).join('|')}`);
   const count = parts.COUNT ? Number(parts.COUNT) : null;
   if (count !== null && (!Number.isInteger(count) || count < 1)) throw new Error('COUNT must be a positive integer');
-  return { freq, interval, byday, count, until: parts.UNTIL ?? null };
+  // Both spellings are in stored rules: the app writes YYYY-MM-DD, and ending a
+  // series on the server writes RFC 5545's YYYYMMDD. An unread UNTIL used to
+  // be ignored, so a series that had been ended carried on for ever.
+  const until = parts.UNTIL?.replace(/^(\d{4})(\d{2})(\d{2})(T.*)?$/, '$1-$2-$3') ?? null;
+  if (until !== null && !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new Error('UNTIL must be a date');
+  return { freq, interval, byday, count, until };
 }
 
 function toUtcDate(d: Date): string {

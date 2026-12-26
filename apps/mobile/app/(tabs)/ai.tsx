@@ -205,9 +205,6 @@ export default function AiScreen() {
           <View style={styles.headingCopy}>
             <View style={styles.titleRow}>
               <AppText variant="display">{t('ai.askChoply')}</AppText>
-              <View style={[styles.aiBadge, { backgroundColor: theme.aiSoft }]}>
-                <Icon name="sparkles" size={14} color={theme.ai} />
-              </View>
             </View>
             <Meta>{t('ai.chatSubtitle')}</Meta>
           </View>
@@ -281,7 +278,7 @@ export default function AiScreen() {
                   >
                     {!mine ? (
                       <View style={styles.aiLabel}>
-                        <Icon name="sparkles" size={14} color={theme.textSecondary} />
+                        <Icon name="ask-choply" size={14} color={theme.textSecondary} />
                         <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                       </View>
                     ) : null}
@@ -314,7 +311,7 @@ export default function AiScreen() {
             {sending ? (
               <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.aiLabel}>
-                  <Icon name="sparkles" size={14} color={theme.textSecondary} />
+                  <Icon name="ask-choply" size={14} color={theme.textSecondary} />
                   <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
                 </View>
                 {streaming ? (
@@ -431,7 +428,7 @@ export default function AiScreen() {
           ]}
         >
           <View style={[styles.composerGlyph, { backgroundColor: theme.aiSoft }]}>
-            <Icon name="sparkles" size={16} color={theme.ai} />
+            <Icon name="ask-choply" size={16} color={theme.ai} />
           </View>
           <TextInput
             ref={inputRef}

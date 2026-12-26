@@ -155,6 +155,17 @@ export async function searchMessages(query: string, channelId?: string, limit = 
   return hits.slice(0, limit);
 }
 
+/** Everything indexed on this device for the given channels (all of them when
+ *  none are named), newest first. The media pages read links out of it. */
+export async function listIndexed(channelIds?: string[]): Promise<IndexedMessage[]> {
+  const ids = channelIds ?? (await storageKeysWithPrefix(KEY_PREFIX))
+    .map((k) => k.slice(KEY_PREFIX.length))
+    // The index key lives under the same prefix and is not a channel.
+    .filter((k) => k !== 'secret');
+  const rows = (await Promise.all(ids.map(readChannel))).flat();
+  return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 /** Drop one channel's index (left the channel, or cleared the device). */
 export async function clearChannelIndex(channelId: string): Promise<void> {
   await storageDelete(KEY_PREFIX + channelId);

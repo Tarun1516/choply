@@ -87,9 +87,9 @@ export default function Toggle({
             styles.track,
             {
               // Off is structure — the same hairline as every card border. On is
-              // the single secondary colour, the same one the button beside it
-              // uses, so the pair can never disagree.
-              backgroundColor: value ? theme.secondary : theme.border,
+              // the primary action colour, the same one the filled button beside
+              // it uses, so the switch can never read as a foreign blue control.
+              backgroundColor: value ? theme.primary : theme.border,
               opacity: disabled ? 0.45 : 1,
             },
           ]}

@@ -67,7 +67,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
         <AppText style={{ color: theme.text, ...typeScale.titleMedium,}}>{item.name}</AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {item.quantity} {item.unit}
-          {days !== null ? ` · expires in ${days}d` : ''}
+          {days !== null ? `, expires in ${days}d` : ''}
         </AppText>
       </View>
       {expiring ? (

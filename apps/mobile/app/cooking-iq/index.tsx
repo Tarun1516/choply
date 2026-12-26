@@ -100,14 +100,14 @@ export default function CookingIqScreen() {
         <MotionPressable
           onPress={() => router.push('/settings/billing')}
           accessibilityRole="button"
-          accessibilityLabel={`${t('nf.cookingIqTitle')} · Pro`}
+          accessibilityLabel={`${t('nf.cookingIqTitle')} (Pro)`}
           style={[
             styles.proCard,
             { backgroundColor: theme.aiSoft, borderColor: theme.border },
           ]}
         >
-          <Icon name="sparkles" size={20} color={theme.ai} />
-          <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t('nf.cookingIqTitle')} · Pro</AppText>
+          <Icon name="chef-hat" size={20} color={theme.ai} />
+          <AppText style={[typeScale.body, { color: theme.text, flex: 1 }]}>{t('nf.cookingIqTitle')} (Pro)</AppText>
           <Icon name="chevron-right" size={18} color={theme.textSecondary} />
         </MotionPressable>
       ) : error ? (
@@ -145,7 +145,7 @@ export default function CookingIqScreen() {
               </View>
             </RingGauge>
             <AppText style={[typeScale.caption, styles.gaugeCaption, { color: theme.textSecondary }]}>
-              {`Across ${rated.length} ${rated.length === 1 ? 'recipe' : 'recipes'} · ${totalCooks} ${
+              {`Across ${rated.length} ${rated.length === 1 ? 'recipe' : 'recipes'}, ${totalCooks} ${
                 totalCooks === 1 ? 'cook' : 'cooks'
               }`}
             </AppText>
@@ -157,7 +157,7 @@ export default function CookingIqScreen() {
       {insights.map((ins, i) => (
         <Reveal key={ins.id} index={i + 2}>
           <View style={[styles.insight, { backgroundColor: theme.aiSoft, borderColor: theme.border }]}>
-            <StatusPill icon="sparkles" label={t('nf.cookingIqInsightBadge')} tone="ai" />
+            <StatusPill icon="info" label={t('nf.cookingIqInsightBadge')} tone="ai" />
             <AppText style={[typeScale.body, { color: theme.text }]}>{ins.text}</AppText>
           </View>
         </Reveal>
@@ -188,7 +188,7 @@ export default function CookingIqScreen() {
                       {s.recipeTitle ?? s.recipeId.slice(0, 8)}
                     </AppText>
                     {s.insightsAvailable ? (
-                      <StatusPill icon="sparkles" label={t('nf.cookingIqInsightBadge')} tone="ai" />
+                      <StatusPill icon="info" label={t('nf.cookingIqInsightBadge')} tone="ai" />
                     ) : null}
                   </View>
 

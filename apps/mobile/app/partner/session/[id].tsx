@@ -5,6 +5,7 @@
 // (EAS dev build) the screen joins the LiveKit room, publishes mic/camera,
 // and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
+import { askForReviewAfterCook } from '@/lib/reviewPrompt';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -954,12 +955,12 @@ export default function PartnerSessionScreen() {
               <View style={{ gap: spacing[2] }}>
                 <AppText variant="display">{t('partner.cookingPartner')}</AppText>
                 <AppText style={{ color: theme.textSecondary, fontVariant: ['tabular-nums'] }}>
-                  {session.state} · {session.servings ?? 4} {t('partner.servingsUnit')} · {session.language}
-                  {' · '}
+                  {session.state}, {session.servings ?? 4} {t('partner.servingsUnit')}, {session.language}
+                  {', '}
                   {unlimitedMinutes
                     ? t('partner.unlimitedPartnerTime')
                     : minutesRemaining !== null ? t('partner.minLeft', { n: Math.floor(minutesRemaining) }) : t('partner.minUsed', { n: session.minutesConsumed })}
-                  {isLive ? ` · ${t('partner.liveDot')}` : session.livekit ? ` · ${t('partner.connecting')}` : ''}
+                  {isLive ? `, ${t('partner.liveDot')}` : session.livekit ? `, ${t('partner.connecting')}` : ''}
                 </AppText>
               </View>
             </Reveal>
@@ -1299,7 +1300,7 @@ export default function PartnerSessionScreen() {
                   {summaryCard.cookedTitle ?? t('memory.cookedDish')}
                 </AppText>
                 <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>
-                  {`${t('partner.duration')}: ${summaryCard.duration} min · ${summaryCard.tasksCompleted}/${summaryCard.tasksTotal} ${t('partner.sessionTasks').toLowerCase()}`}
+                  {`${t('partner.duration')}: ${summaryCard.duration} min, ${summaryCard.tasksCompleted}/${summaryCard.tasksTotal} ${t('partner.sessionTasks').toLowerCase()}`}
                 </AppText>
                 {summaryCard.substitutions.filter(Boolean).length > 0 ? (
                   <View style={{ gap: spacing[1] }}>
@@ -1351,6 +1352,8 @@ export default function PartnerSessionScreen() {
                 setSummaryCard(null);
                 if (card?.rating) void rateSession(id, card.rating);
                 router.back();
+                // Only a cook that actually happened earns the question.
+                if (card && card.tasksCompleted > 0) void askForReviewAfterCook();
               }}
               style={styles.wide}
             />

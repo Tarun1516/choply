@@ -13,16 +13,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
+import PlanMealSheet, { type SlotKey } from '@/components/calendar/PlanMealSheet';
+import { isoDay } from '@/lib/calendarView';
 import Button from '@/components/Button';
+import FolderSheet, { type FolderMode } from '@/components/FolderSheet';
 import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
 import { Screen, SectionHeader, StatusPill, Meta } from '@/components/ui';
 import { useAudioPlayer } from 'expo-audio';
-import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, deleteRecipe, type RecipeDetail } from '@/lib/endpoints';
+import { fetchRecipe, addRecipeToPantry, scaleRecipe, predictServings, requestVoicePlayback, resolveApiUrl, deleteRecipe, listCollections, type RecipeDetail } from '@/lib/endpoints';
 import { isVaultEncrypted, withVaultDecrypted, type VaultReadFailure } from '@/lib/vaultRead';
 import { useOfflineEndpoint, errorMessage } from '@/lib/useEndpoint';
 import { LoadError, LoadingLine } from '@/components/LoadError';
 import OfflineBanner from '@/components/OfflineBanner';
+import UnitIcon from '@/components/UnitIcon';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
@@ -39,12 +43,19 @@ export default function RecipeDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [servings, setServings] = useState(2);
   const [actionError, setActionError] = useState<string | null>(null);
+  // "Add to calendar": the plan sheet, with this recipe already chosen.
+  const [planSlot, setPlanSlot] = useState<SlotKey | null>(null);
+  const [booked, setBooked] = useState<string | null>(null);
   const [scaleNotes, setScaleNotes] = useState<string[]>([]);
   const [scaleBatches, setScaleBatches] = useState<number | null>(null);
   // FR-1.6: transcript review + audio playback for voice-created recipes.
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<string | null>(null);
+  // Folders: the ones that hold this recipe, and the move/copy sheet.
+  const [filing, setFiling] = useState<FolderMode | null>(null);
+  const [folderNames, setFolderNames] = useState<string[] | null>(null);
+  const [filedNote, setFiledNote] = useState<string | null>(null);
   // Vault read path (docs/10 §2.2): a sealed recipe arrives as ciphertext + the
   // caller's RCK envelope; only the device DEK can turn it into content.
   // Previously every vault recipe rendered as an empty shell — the decrypt
@@ -65,6 +76,14 @@ export default function RecipeDetailScreen() {
   // FR-1.8: a saved recipe stays readable in the kitchen with no signal.
   const { data: recipe, loading, error, retry, stale, cachedAt } = useOfflineEndpoint<RecipeDetail>(`recipe:${id}`, load, [id]);
   const { display } = useUnits();
+
+  const loadFolders = useCallback(() => {
+    listCollections(id).then(
+      (r) => setFolderNames(r.data.filter((f) => f.contains).map((f) => f.name)),
+      () => setFolderNames(null),
+    );
+  }, [id]);
+  React.useEffect(() => { loadFolders(); }, [loadFolders]);
 
   // FR-2.6: hand the discovery chat a seeded prompt about this recipe.
   // /ai/chat/[id] reads `seedAsk` + `contextRecipeId`; the AI tab creates the
@@ -219,7 +238,7 @@ export default function RecipeDetailScreen() {
         </View>
       </Reveal>
 
-      {/* ── Actions: paper tiles, one glyph over one word ────────────────── */}
+      {/* ── Actions: one row, a glyph over a word, no boxes ────────────────── */}
       <Reveal index={1}>
         <View style={styles.actionRow}>
           <ActionPill icon="share" label={t('recipe.shareRecipe')} onPress={() => { haptics.selection(); router.push({ pathname: '/recipe/share', params: { id: recipe.id } }); }} />
@@ -242,6 +261,25 @@ export default function RecipeDetailScreen() {
       {!prediction ? (
         <Button label="How many does this serve?" variant="quiet" small hitSlop={4} onPress={() => { void predict(); }} />
       ) : null}
+
+      {/* ── Folders ──────────────────────────────────────────────────────── */}
+      <View style={styles.folders}>
+        {folderNames ? (
+          <Meta>{folderNames.length ? t('library.inFolders', { names: folderNames.join(', ') }) : t('library.notInFolder')}</Meta>
+        ) : null}
+        <View style={styles.actions}>
+          <Button label={t('library.moveTo')} variant="outline" icon={<Icon name="folder" size={18} color={theme.text} />} onPress={() => setFiling('move')} style={styles.action} />
+          <Button label={t('library.copyTo')} variant="outline" icon={<Icon name="folder-plus" size={18} color={theme.text} />} onPress={() => setFiling('copy')} style={styles.action} />
+        </View>
+        {filedNote ? <Meta>{filedNote}</Meta> : null}
+      </View>
+      <FolderSheet
+        visible={filing !== null}
+        recipeIds={[recipe.id]}
+        initialMode={filing ?? 'copy'}
+        onClose={() => setFiling(null)}
+        onDone={(message) => { setFiledNote(message); loadFolders(); }}
+      />
 
       {/* ── Servings scaler ──────────────────────────────────────────────── */}
       <Card level={1}>
@@ -299,7 +337,12 @@ export default function RecipeDetailScreen() {
                   </AppText>
                 </View>
                 <LocalizedIngredient id={ing.ingredientId} fallback={ing.name} />
-                {disp?.unit ? <Meta>{disp.unit}</Meta> : null}
+                {disp?.unit ? (
+                  <View style={styles.ledgerUnit}>
+                    <UnitIcon unit={disp.unit} size={16} />
+                    <Meta>{disp.unit}</Meta>
+                  </View>
+                ) : null}
                 {!disp ? <Meta>to taste</Meta> : null}
               </View>
             );
@@ -363,9 +406,28 @@ export default function RecipeDetailScreen() {
       ) : null}
 
       <View style={styles.actions}>
-        <Button label="Schedule" variant="outline" onPress={() => router.push('/(tabs)/calendar')} style={styles.action} />
+        <Button label={t('recipe.addToCalendar')} variant="outline" icon={<Icon name="calendar-days" size={18} color={theme.text} />} onPress={() => { setBooked(null); setPlanSlot('dinner'); }} style={styles.action} />
         <Button label="Add to pantry" variant="outline" onPress={addToPantry} style={styles.action} />
       </View>
+      {booked ? (
+        <Pressable onPress={() => router.push('/(tabs)/calendar')} accessibilityRole="link" style={[styles.booked, { backgroundColor: theme.successSoft, borderColor: theme.success }]}>
+          <Icon name="check-circle" size={18} color={theme.successText} />
+          <AppText style={[typeScale.caption, { color: theme.successText, flex: 1 }]}>{booked}</AppText>
+          <Icon name="chevron-right" size={18} color={theme.successText} />
+        </Pressable>
+      ) : null}
+
+      <PlanMealSheet
+        slot={planSlot}
+        date={isoDay(new Date())}
+        preset={{ id: recipe.id, title: recipe.title, servings }}
+        onClose={() => setPlanSlot(null)}
+        onSaved={() => {
+          setPlanSlot(null);
+          setBooked(t('recipe.addedToCalendar'));
+        }}
+      />
+
       {/* Quiet, but the word and the glyph say what it does — never a colour. */}
       <Pressable
         onPress={doDelete}
@@ -396,7 +458,7 @@ function ActionPill({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={[styles.actionPill, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      style={styles.actionPill}
     >
       <Icon name={icon} size={18} color={theme.text} />
       <AppText style={[typeScale.caption, styles.actionPillText, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -454,7 +516,7 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: 'row', gap: spacing[2] },
   actionPill: {
     flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5,
-    paddingVertical: spacing[3], borderRadius: radius.control, borderWidth: 1, minHeight: 64,
+    paddingVertical: spacing[2], minHeight: 56,
   },
   actionPillText: { fontSize: 11, fontWeight: '600' },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[3] },
@@ -464,6 +526,7 @@ const styles = StyleSheet.create({
   noteList: { gap: spacing[1], marginTop: spacing[2] },
   primaryCta: { width: '100%' },
   section: { gap: spacing[3] },
+  ledgerUnit: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   ledgerRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
     paddingVertical: spacing[3], paddingHorizontal: spacing[4], minHeight: 52,
@@ -481,7 +544,12 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', gap: spacing[3], paddingVertical: spacing[4], paddingHorizontal: spacing[4] },
   stepDisc: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   stepText: { flex: 1, paddingTop: 4 },
+  booked: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 48,
+    paddingHorizontal: spacing[3], borderRadius: radius.control, borderWidth: 1,
+  },
   actions: { flexDirection: 'row', gap: spacing[2] },
+  folders: { gap: spacing[2] },
   action: { flex: 1 },
   deleteButton: {
     alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: spacing[1],

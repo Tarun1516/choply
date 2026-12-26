@@ -16,6 +16,8 @@ import { useState } from 'react';
 import { Modal, View, Pressable, Image, ActivityIndicator, Alert, StyleSheet } from 'react-native';
 import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
+import { appendFile } from '@/lib/formFile';
+import { newIdempotencyKey } from '@/lib/idempotency';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
@@ -57,12 +59,12 @@ async function postReceiptPhoto(uri: string): Promise<ReceiptItem[]> {
   const opts = (api as unknown as { opts: { getToken: () => Promise<string | null>; baseUrl: string } }).opts;
   const bearer = await opts.getToken();
   const form = new FormData();
-  // RN fetch accepts { uri, name, type } file parts.
-  form.append('image', { uri, name: 'receipt.jpg', type: 'image/jpeg' } as unknown as Blob);
+  await appendFile(form, 'image', uri, 'receipt.jpg');
   const res = await fetch(`${opts.baseUrl}/pantry/from-receipt`, {
     method: 'POST',
+    // No Content-Type: fetch writes it, with the boundary the server needs.
     headers: {
-      'Content-Type': 'multipart/form-data',
+      'Idempotency-Key': newIdempotencyKey(),
       ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
     },
     body: form,

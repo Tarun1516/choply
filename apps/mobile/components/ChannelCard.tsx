@@ -75,7 +75,7 @@ export default function ChannelCard({
         ) : null}
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>
           {t('community.members', { count: memberCount ?? 0 })}
-          {postCount !== undefined ? ` · ${postCount} posts` : ''}
+          {postCount !== undefined ? `, ${postCount} posts` : ''}
         </AppText>
       </View>
       {onJoin ? (

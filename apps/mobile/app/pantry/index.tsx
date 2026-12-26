@@ -6,7 +6,7 @@
 // tone ranks severity (filled ink → tint + rule → quiet fill → outline) and its
 // glyph names the state.
 import { useCallback, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, Alert, Pressable } from 'react-native';
+import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -19,12 +19,15 @@ import { typeScale } from '@/lib/theme/type';
 import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import EmptyState from '@/components/EmptyState';
 import AppText from '@/components/AppText';
-import Button from '@/components/Button';
 import Tag from '@/components/Tag';
-import Icon, { type IconName } from '@/components/Icon';
+import { type IconName } from '@/components/Icon';
 import { StatusPill, Meta } from '@/components/ui';
 import { LoadError } from '@/components/LoadError';
 import { SkeletonList } from '@/components/Skeleton';
+import UnitIcon from '@/components/UnitIcon';
+import PantryActions, { PANTRY_ACTIONS_CLEARANCE } from '@/components/pantry/PantryActions';
+import { dockClearance } from '@/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 import { haptics } from '@/lib/haptics';
@@ -38,18 +41,19 @@ const VIEWS: Array<{ key: PantryView; labelKey: 'inStock' | 'missing' | 'runOut'
 ];
 
 /** Severity as a rank of value, never a hue: filled ink is the loudest state. */
-function statusPill(status: string): { icon: IconName; tone: 'neutral' | 'ok' | 'warn' | 'bad' } {
+function statusPill(status: string): { icon: IconName; tone: 'neutral' | 'ok' | 'warn' | 'bad' | 'missing' } {
   switch (status) {
     case 'expired': return { icon: 'octagon-alert', tone: 'bad' };
     case 'expiring': return { icon: 'triangle-alert', tone: 'warn' };
     case 'run_out': return { icon: 'circle-minus', tone: 'neutral' };
-    case 'missing': return { icon: 'circle', tone: 'neutral' };
+    case 'missing': return { icon: 'basket', tone: 'missing' };
     default: return { icon: 'circle-check', tone: 'ok' };
   }
 }
 
 export default function PantryScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [view, setView] = useState<PantryView>('in_stock');
   const [items, setItems] = useState<PantryItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,7 +97,7 @@ export default function PantryScreen() {
   }, [load]);
 
   const activeLabel = VIEWS.find((v) => v.key === view)?.labelKey;
-  const summary = `${items.length} ${items.length === 1 ? 'item' : 'items'}${activeLabel ? `  ·  ${t(`pantry.${activeLabel}` as const)}` : ''}`;
+  const summary = `${items.length} ${items.length === 1 ? 'item' : 'items'}${activeLabel ? `, ${t(`pantry.${activeLabel}` as const)}` : ''}`;
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -106,7 +110,7 @@ export default function PantryScreen() {
       />
       <FlatList
         style={styles.root}
-        contentContainerStyle={[styles.content, { paddingTop: spacing[3] }]}
+        contentContainerStyle={[styles.content, { paddingTop: spacing[3], paddingBottom: dockClearance(insets.bottom) + PANTRY_ACTIONS_CLEARANCE }]}
         data={items}
         keyExtractor={(i) => i.id}
         showsVerticalScrollIndicator={false}
@@ -118,7 +122,6 @@ export default function PantryScreen() {
                   <AppText variant="display">{t('pantry.title')}</AppText>
                   {items.length > 0 ? <Meta tabular>{summary}</Meta> : null}
                 </View>
-                <Button label={t('pantry.addButton')} accessibilityLabel={t('pantry.addItem')} small onPress={() => router.push('/pantry/add')} />
               </View>
             </Reveal>
 
@@ -159,28 +162,18 @@ export default function PantryScreen() {
               >
                 <View style={styles.rowCopy}>
                   <AppText variant="titleMedium" numberOfLines={1}>{item.name}</AppText>
-                  <AppText tabular style={[typeScale.caption, { color: theme.textSecondary }]}>
-                    {item.quantity.value} {item.quantity.unit}{item.expiryDate ? ` · ${t('pantry.expiryShort', { date: item.expiryDate })}` : ''}
-                  </AppText>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}>
+                    <UnitIcon unit={item.quantity.unit} size={14} />
+                    <AppText tabular style={[typeScale.caption, { color: theme.textSecondary, flexShrink: 1 }]}>
+                      {item.quantity.value} {item.quantity.unit}{item.expiryDate ? `, ${t('pantry.expiryShort', { date: item.expiryDate })}` : ''}
+                    </AppText>
+                  </View>
                 </View>
                 <StatusPill icon={pill.icon} label={item.status.replace('_', ' ')} tone={pill.tone} />
               </MotionPressable>
             </Reveal>
           );
         }}
-        ListFooterComponent={
-          items.length > 0 ? (
-            <Pressable
-              onPress={() => router.push('/pantry/add')}
-              accessibilityRole="button"
-              accessibilityLabel={t('pantry.addItem')}
-              style={styles.footerAction}
-            >
-              <Icon name="plus" size={18} color={theme.textSecondary} />
-              <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('pantry.addItem')}</AppText>
-            </Pressable>
-          ) : null
-        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -189,13 +182,14 @@ export default function PantryScreen() {
           />
         }
       />
+      <PantryActions onAdd={() => router.push('/pantry/add')} onChanged={() => void load()} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: spacing[4], paddingBottom: 108, gap: spacing[3] },
+  content: { paddingHorizontal: spacing[4], gap: spacing[3] },
   header: { gap: spacing[6] },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing[3] },
   titleCopy: { flex: 1, gap: spacing[1] },
@@ -206,8 +200,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.card, borderWidth: 1, minHeight: 64,
   },
   rowCopy: { flex: 1, gap: spacing[1] },
-  footerAction: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[2],
-    minHeight: 44, marginTop: spacing[2],
-  },
 });

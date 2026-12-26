@@ -67,7 +67,7 @@ export default function WorkspaceCard({
         </AppText>
         <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
           {t('community.members', { count: memberCount ?? 0 })}
-          {channelCount !== undefined ? ` · ${channelCount} ${t('community.channels')}` : ''}
+          {channelCount !== undefined ? `, ${channelCount} ${t('community.channels')}` : ''}
         </AppText>
         {userRole ? (
           <AppText style={{ color: theme.textSecondary, ...typeScale.caption,marginTop: 4 }}>

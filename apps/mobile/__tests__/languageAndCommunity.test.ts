@@ -72,12 +72,19 @@ describe('community creation lives on the channels page', () => {
 
   it('renders communities, channels, groups and direct messages inline', () => {
     expect(hub).toContain('listCommunities');
-    expect(hub).toContain('listDirectConversations');
     expect(hub).toContain('ComposerSheet');
     expect(hub).toContain("setSheet('community')");
     expect(hub).toContain("setSheet('channel')");
-    expect(hub).toContain("setSheet('group')");
     expect(hub).toContain("setSheet('dm')");
+    // The conversation list moved into the sidebar drawer, and creation
+    // follows the list: the drawer's section "+" hands off to the hub's one
+    // composer with a sheet param, which the hub consumes on focus.
+    const sidebar = read('components/CommunitySidebar.tsx');
+    expect(sidebar).toContain('listDirectConversations');
+    for (const kind of ['community', 'channel', 'group', 'dm']) {
+      expect(sidebar).toContain(`create('${kind}')`);
+      expect(hub).toContain(`sheetParam === '${kind}'`);
+    }
   });
 
   it('exposes all four creation calls through the API client', () => {

@@ -149,7 +149,7 @@ export default function SavingsScreen() {
                 ) : null}
               </View>
               <Meta tabular>
-                {t('nf.savingsVsOrdering')} · {latest.periodStart.slice(0, 7)}
+                {t('nf.savingsVsOrdering')}, {latest.periodStart.slice(0, 7)}
               </Meta>
             </View>
 
@@ -203,7 +203,7 @@ export default function SavingsScreen() {
                 <View style={styles.ledgerCopy}>
                   <AppText style={[typeScale.body, { color: theme.text }]}>{r.periodStart.slice(0, 7)}</AppText>
                   <Meta tabular>
-                    {r.mealsCooked} · {inr(r.foodSavedMinor)}
+                    {r.mealsCooked}, {inr(r.foodSavedMinor)}
                   </Meta>
                 </View>
                 <AppText style={[typeScale.titleMedium, styles.tabular, { color: theme.ink }]}>
@@ -217,7 +217,7 @@ export default function SavingsScreen() {
 
       {rows.length > 0 ? (
         <Button
-          label={monthsUnlocked >= 24 ? t('nf.savingsExportPdf') : `${t('nf.savingsExportPdf')} · Pro`}
+          label={monthsUnlocked >= 24 ? t('nf.savingsExportPdf') : `${t('nf.savingsExportPdf')} (Pro)`}
           variant={monthsUnlocked >= 24 ? 'action' : 'quiet'}
           onPress={() => void exportPdf()}
           disabled={monthsUnlocked < 24}

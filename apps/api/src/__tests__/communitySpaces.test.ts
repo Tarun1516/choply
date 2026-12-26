@@ -256,23 +256,20 @@ describe('invite links', () => {
   });
 
   it('accepts a valid invite and joins the community', async () => {
-    const app = buildApp(makeDb({
-      communityInvites: q({ id: 'invite-1', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: null, revokedAt: null }),
-      channels: q(null, []),
-    }));
+    // Acceptance is one SECURITY DEFINER call (the invitee cannot read a
+    // private invite and cannot write another cook's membership rows under
+    // RLS), so the stub answers with the channel id it joined.
+    const app = buildApp(makeDb({}, { execute: [{ community_id: COMMUNITY_ID }] }));
     const res = await app.request('/communities/join/some-token', { method: 'POST' }, env());
     expect(res.status).toBe(200);
     expect(((await res.json()) as Record<string, unknown>).communityId).toBe(COMMUNITY_ID);
   });
 
-  it('refuses an expired, used-up or revoked invite with the same 404', async () => {
-    for (const invite of [
-      { id: 'i', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: new Date(Date.now() - 1000), revokedAt: null },
-      { id: 'i', communityId: COMMUNITY_ID, uses: 5, maxUses: 5, expiresAt: null, revokedAt: null },
-      { id: 'i', communityId: COMMUNITY_ID, uses: 0, maxUses: null, expiresAt: null, revokedAt: new Date() },
-      null,
-    ]) {
-      const app = buildApp(makeDb({ communityInvites: q(invite) }));
+  it('refuses an expired, used-up, revoked or unknown invite with the same 404', async () => {
+    // Every failure mode is one uniform 404 from the definer returning null;
+    // distinguishing them would confirm that a guessed token once existed.
+    for (const execute of [[], [{ community_id: null }]]) {
+      const app = buildApp(makeDb({}, { execute }));
       const res = await app.request('/communities/join/some-token', { method: 'POST' }, env());
       expect(res.status).toBe(404);
     }

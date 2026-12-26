@@ -1,7 +1,7 @@
 // Route domain: calendar — entries CRUD, move, reminders, inventory checks (API spec §2.8, F5).
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
-import { eq, gte, lte } from 'drizzle-orm';
+import { and, eq, gte, lte, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Env } from '../env';
 import type { DbClient } from '@choply/db';
 import * as s from '@choply/db';
@@ -60,6 +60,8 @@ function toView(entry: typeof s.calendarEntries.$inferSelect) {
     driftFlags: [] as string[],
     recipeAvailable: true,
     cookedAt: entry.cooked ? entry.cookedSessionId : null,
+    cooked: entry.cooked,
+    repeats: Boolean(entry.recurrenceRule),
     createdBy: entry.ownerId,
   };
 }
@@ -70,13 +72,11 @@ calendarRoutes.get('/entries/:id', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
 
-  const wsId = c.get('workspaceId');
-  const entry = await db.query.calendarEntries.findFirst({
-    where: (ce, { and, eq, isNull }) =>
-      and(eq(ce.id, c.req.param('id')), isNull(ce.deletedAt), wsId ? eq(ce.workspaceId, wsId) : eq(ce.ownerId, user.id)),
-  });
-  if (!entry) throw err.notFound('Calendar entry not found');
-  return c.json(await decorateEntry(db, user.id, entry));
+  const raw = c.req.param('id');
+  const entry = await ownedEntry(db, raw, user.id, c.get('workspaceId'));
+  // One day of a series keeps the id it was listed under, so later calls
+  // (servings, reminders, delete) stay about that day.
+  return c.json(await decorateEntry(db, user.id, { ...entry, id: raw.includes('~') ? raw : entry.id }));
 });
 
 /**
@@ -121,16 +121,24 @@ calendarRoutes.get('/', async (c) => {
 
   const tier = await resolveTier(db, user.id);
   const windowDays = PLANS[tier].calendarWindowDays;
+  // The plan limits how far BACK can be read. A month view always starts
+  // before that, so read what the plan allows instead of failing the request;
+  // only a range entirely in the hidden past is refused.
+  let since = from;
   if (windowDays !== -1) {
-    const now = new Date();
-    const windowStart = new Date(now.getTime() - windowDays * 86_400_000);
-    if (start < windowStart) throw err.entitlementPlan(`Free tier reads within a rolling ${windowDays}-day window`);
+    const windowStart = new Date(Date.now() - windowDays * 86_400_000);
+    if (end < windowStart) throw err.entitlementPlan(`Free tier reads within a rolling ${windowDays}-day window`);
+    if (start < windowStart) since = windowStart.toISOString().slice(0, 10);
   }
 
   const wsId = c.get('workspaceId');
   const rows = await db.query.calendarEntries.findMany({
     where: (ce, { and, eq, isNull }) =>
-      and(isNull(ce.deletedAt), wsId ? eq(ce.workspaceId, wsId) : eq(ce.ownerId, user.id), gte(ce.date, from), lte(ce.date, to)),
+      and(
+        isNull(ce.deletedAt), wsId ? eq(ce.workspaceId, wsId) : eq(ce.ownerId, user.id), lte(ce.date, to),
+        // A series that began before the range still has occurrences inside it.
+        or(gte(ce.date, since), isNotNull(ce.recurrenceRule)),
+      ),
     orderBy: (ce, { asc }) => [asc(ce.date)],
   });
 
@@ -149,7 +157,7 @@ calendarRoutes.get('/', async (c) => {
     const exByDate = new Map(exceptions.map((ex) => [ex.occurrenceDate, ex]));
     let occurrences: string[];
     try {
-      occurrences = materializeOccurrences(r.recurrenceRule, r.date, from, to);
+      occurrences = materializeOccurrences(r.recurrenceRule, r.date, since, to);
     } catch {
       occurrences = [r.date]; // malformed rule degrades to the anchor booking
     }
@@ -157,7 +165,7 @@ calendarRoutes.get('/', async (c) => {
       const ex = exByDate.get(occ);
       if (ex?.kind === 'skipped') continue;
       const viewDate = ex?.kind === 'moved' && ex.movedToDate ? ex.movedToDate : occ;
-      if (viewDate < from || viewDate > to) continue;
+      if (viewDate < since || viewDate > to) continue;
       // A single-occurrence move can also change the slot (migration 0024);
       // without this the card would come back in its original slot.
       const viewSlot = ex?.kind === 'moved' && ex.movedToSlot ? ex.movedToSlot : r.slot;
@@ -226,6 +234,7 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
     startMinute?: number;
     endMinute?: number;
     recurrence?: { rule: string };
+    remindAt?: string[];
   };
 
   if (PLANS[tier].calendarWindowDays !== -1) {
@@ -276,14 +285,17 @@ calendarRoutes.post('/entries', validate(createCalendarEntrySchema), async (c) =
     })
     .returning();
 
-  // FR-5.2 defaults: morning-of (09:00) + 1h before the slot's mealtime.
+  // FR-5.2: the cook's own reminder times, else the defaults: morning-of
+  // (09:00) + 1h before the slot's mealtime.
   const SLOT_MEAL_HOUR: Record<string, number> = { breakfast: 8, lunch: 12.5, dinner: 19, snack: 17 };
   const entryDate = new Date(`${body.date}T00:00:00Z`);
   const mealHour = SLOT_MEAL_HOUR[body.slot] ?? 19;
-  const presets = [
-    { kind: 'morning_of', firesAt: new Date(entryDate.getTime() + 9 * 3600_000) },
-    { kind: 'before_1h', firesAt: new Date(entryDate.getTime() + Math.max(0, mealHour - 1) * 3600_000) },
-  ];
+  const presets = body.remindAt
+    ? [...new Set(body.remindAt)].sort().map((at) => ({ kind: 'local_push', firesAt: new Date(at) }))
+    : [
+      { kind: 'morning_of', firesAt: new Date(entryDate.getTime() + 9 * 3600_000) },
+      { kind: 'before_1h', firesAt: new Date(entryDate.getTime() + Math.max(0, mealHour - 1) * 3600_000) },
+    ];
   // The cap is only enforced on PUT /entries/:id/reminders, so booking two
   // meals on Free created four reminders against a cap of three. Clamp rather
   // than reject: the meal itself is valid, and silently dropping the second
@@ -349,7 +361,16 @@ calendarRoutes.patch('/entries/:id', validate(calendarEntryPatchSchema), async (
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
 
-  const body = c.get('validated') as { servings?: number | string; slot?: string; notes?: string };
+  const body = { ...(c.get('validated') as { servings?: number | string; slot?: string; notes?: string }) };
+  // One day's servings is an exception on that day, not a change to the series.
+  const { occurrence } = splitEntryId(c.req.param('id'));
+  if (occurrence && entry.recurrenceRule && body.servings !== undefined) {
+    await overrideOccurrence(db, entry.id, occurrence, { kind: 'modified', servingsOverride: String(body.servings) });
+    if (body.slot === undefined && body.notes === undefined) {
+      return c.json(toView({ ...entry, servings: String(body.servings) }));
+    }
+    delete body.servings;
+  }
   const patch: Record<string, unknown> = {};
   if (body.servings !== undefined) patch.servings = String(body.servings);
   if (body.slot !== undefined) patch.slot = body.slot;
@@ -524,7 +545,15 @@ calendarRoutes.delete('/entries/:id', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
-  await db.update(s.calendarEntries).set({ deletedAt: new Date() }).where(eq(s.calendarEntries.id, entry.id));
+  // Removing one day of a series skips that day; the other days stay.
+  const { occurrence } = splitEntryId(c.req.param('id'));
+  if (occurrence && entry.recurrenceRule) {
+    await overrideOccurrence(db, entry.id, occurrence, { kind: 'skipped' });
+    // Nothing should ring for a day that was removed.
+    await db.delete(s.calendarReminders).where(remindersOf(entry.id, seriesDay(c.req.param('id'), entry)));
+  } else {
+    await db.update(s.calendarEntries).set({ deletedAt: new Date() }).where(eq(s.calendarEntries.id, entry.id));
+  }
   return c.body(null, 204);
 });
 
@@ -537,7 +566,10 @@ calendarRoutes.post('/entries/:id/cooked', async (c) => {
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
 
-  await db.update(s.calendarEntries).set({ cooked: true }).where(eq(s.calendarEntries.id, entry.id));
+  // Cooking one day of a series must not mark every day cooked.
+  if (!entry.recurrenceRule) {
+    await db.update(s.calendarEntries).set({ cooked: true }).where(eq(s.calendarEntries.id, entry.id));
+  }
 
   const ingredients = await db.query.recipeIngredients.findMany({
     where: (i, { eq }) => eq(i.recipeId, entry.recipeId),
@@ -598,7 +630,9 @@ calendarRoutes.get('/entries/:id/reminders', async (c) => {
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
   const entry = await ownedEntry(db, c.req.param('id'), user.id, c.get('workspaceId'));
-  const reminders = await db.query.calendarReminders.findMany({ where: (r, { eq }) => eq(r.entryId, entry.id) });
+  const all = await db.query.calendarReminders.findMany({ where: (r, { eq }) => eq(r.entryId, entry.id) });
+  const day = seriesDay(c.req.param('id'), entry);
+  const reminders = day ? all.filter((r) => isForDay(r, day)) : all;
   return c.json({
     data: reminders.map((r) => ({ id: r.id, offsetMinutes: Math.round((new Date(r.firesAt).getTime() - new Date(`${entry.date}T00:00:00Z`).getTime()) / 60_000), kind: r.kind })),
   });
@@ -620,7 +654,13 @@ calendarRoutes.put('/entries/:id/reminders', validate(remindersSchema), async (c
   if (cap !== -1) {
     // Same global counter the booking path uses, so the cap cannot be enforced
     // on one route and bypassed on the other.
-    const activeElsewhere = await activeReminderCount(db, user.id, entry.id);
+    let activeElsewhere = await activeReminderCount(db, user.id, entry.id);
+    // Changing one day of a series: its other days still count.
+    const series = seriesDay(c.req.param('id'), entry);
+    if (series) {
+      const own = await db.query.calendarReminders.findMany({ where: (r, { eq }) => eq(r.entryId, entry.id) });
+      activeElsewhere += own.filter((r) => !isForDay(r, series) && new Date(r.firesAt) > new Date()).length;
+    }
     if (activeElsewhere + body.reminders.length > cap) {
       throw err.entitlementLimit(`Active reminders limit reached (${cap} on ${tier})`, {
         limit: cap,
@@ -629,11 +669,13 @@ calendarRoutes.put('/entries/:id/reminders', validate(remindersSchema), async (c
     }
   }
 
-  await db.delete(s.calendarReminders).where(eq(s.calendarReminders.entryId, entry.id));
+  const day = seriesDay(c.req.param('id'), entry);
+  await db.delete(s.calendarReminders).where(remindersOf(entry.id, day));
   for (const r of body.reminders) {
     const entryDate = new Date(`${entry.date}T00:00:00Z`);
     await db.insert(s.calendarReminders).values({
       entryId: entry.id,
+      occurrenceDate: day?.occurrence ?? null,
       firesAt: new Date(entryDate.getTime() + r.offsetMinutes * 60_000),
       kind: 'local_push',
       state: 'scheduled',
@@ -715,18 +757,73 @@ async function computeInventoryFlags(db: DbClient, userId: string, recipeId: str
     .filter(Boolean) as { ingredientName: string; kind: string; have?: { value: number; unit: string }; need: { value: number; unit: string }; expiryDate?: string | null }[];
 }
 
-async function ownedEntry(db: DbClient, id: string, userId: string, workspaceId?: string) {
-  // Scope-aware lookup matching the list/get handlers (lines 70/122): when the
-  // caller is scoped to a workspace (X-Workspace-Id), accept workspace-scoped
-  // entries; otherwise resolve the caller's own personal entry. Filtering on
-  // ownerId alone made workspace teammates' entries 404 on every read/mutate.
+async function ownedEntry(db: DbClient, rawId: string, userId: string, workspaceId?: string) {
+  // Scope-aware lookup matching the list handler: when the caller is scoped to
+  // a workspace (X-Workspace-Id), accept workspace-scoped entries; otherwise
+  // resolve the caller's own personal entry. Filtering on ownerId alone made
+  // workspace teammates' entries 404 on every read/mutate.
+  const { entryId, occurrence } = splitEntryId(rawId);
   const entry = await db.query.calendarEntries.findFirst({
     where: (ce, { and, eq, isNull }) => and(
-      eq(ce.id, id),
+      eq(ce.id, entryId),
       isNull(ce.deletedAt),
       workspaceId ? eq(ce.workspaceId, workspaceId) : eq(ce.ownerId, userId),
     ),
   });
   if (!entry) throw err.notFound('Calendar entry not found');
-  return entry;
+  if (!occurrence || !entry.recurrenceRule) return entry;
+
+  // One day of a series, with that day's own changes applied.
+  const exception = await db.query.calendarExceptions.findFirst({
+    where: (ex, { and, eq }) => and(eq(ex.entryId, entry.id), eq(ex.occurrenceDate, occurrence)),
+  });
+  if (exception?.kind === 'skipped') throw err.notFound('Calendar entry not found');
+  const moved = exception?.kind === 'moved';
+  return {
+    ...entry,
+    seriesStart: entry.date,
+    date: moved && exception.movedToDate ? exception.movedToDate : occurrence,
+    slot: moved && exception.movedToSlot ? exception.movedToSlot : entry.slot,
+    servings: exception?.servingsOverride ?? entry.servings,
+  };
+}
+
+/** A recurring booking's days are listed as `<entry id>~<YYYY-MM-DD>`. */
+function splitEntryId(rawId: string): { entryId: string; occurrence: string | null } {
+  const [entryId, occurrence] = rawId.split('~');
+  return { entryId: entryId!, occurrence: occurrence && /^\d{4}-\d{2}-\d{2}$/.test(occurrence) ? occurrence : null };
+}
+
+interface SeriesDay { occurrence: string; isFirst: boolean }
+
+/** Set when the id names one day of a repeating meal. */
+function seriesDay(rawId: string, entry: { date: string; recurrenceRule: string | null; seriesStart?: string }): SeriesDay | null {
+  const { occurrence } = splitEntryId(rawId);
+  if (!occurrence || !entry.recurrenceRule) return null;
+  return { occurrence, isFirst: occurrence === (entry.seriesStart ?? entry.date) };
+}
+
+function isForDay(reminder: { occurrenceDate?: string | null }, day: SeriesDay): boolean {
+  return reminder.occurrenceDate ? reminder.occurrenceDate === day.occurrence : day.isFirst;
+}
+
+/** The SQL twin of isForDay, for deletes. */
+function remindersOf(entryId: string, day: SeriesDay | null) {
+  const whole = eq(s.calendarReminders.entryId, entryId);
+  if (!day) return whole;
+  const thisDay = eq(s.calendarReminders.occurrenceDate, day.occurrence);
+  return and(whole, day.isFirst ? or(thisDay, isNull(s.calendarReminders.occurrenceDate)) : thisDay);
+}
+
+async function overrideOccurrence(
+  db: DbClient,
+  entryId: string,
+  occurrenceDate: string,
+  change: { kind: 'skipped' | 'modified'; servingsOverride?: string },
+) {
+  const set = { kind: change.kind, movedToDate: null, servingsOverride: change.servingsOverride ?? null };
+  await db
+    .insert(s.calendarExceptions)
+    .values({ entryId, occurrenceDate, ...set })
+    .onConflictDoUpdate({ target: [s.calendarExceptions.entryId, s.calendarExceptions.occurrenceDate], set });
 }

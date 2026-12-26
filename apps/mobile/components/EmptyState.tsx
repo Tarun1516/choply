@@ -23,10 +23,8 @@ interface EmptyStateProps {
 /**
  * Empty is a designed state, not a missing one.
  *
- * The mark is a disc sitting in a soft ember halo — the same two-light treatment
- * as the home hero, so an empty screen still belongs to the product. It rises
- * into place, which reads as "this finished loading and there is nothing here"
- * rather than as a static apology.
+ * The mark is a single quiet disc (or an illustration) with a title, a line of
+ * help and, where there is one, the next step.
  */
 export default function EmptyState({ title, body, icon = 'chef-hat', image, actionLabel, onAction }: EmptyStateProps) {
   const theme = useTheme();
@@ -40,7 +38,6 @@ export default function EmptyState({ title, body, icon = 'chef-hat', image, acti
           <Image source={image} style={styles.image} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
           <View style={styles.markWrap}>
-            <View pointerEvents="none" style={[styles.halo, { backgroundColor: theme.secondarySoft }]} />
             <View style={[styles.mark, { backgroundColor: theme.inkSoft }]}>
               <Icon name={icon} size={32} color={theme.primary} />
             </View>
@@ -61,7 +58,6 @@ export default function EmptyState({ title, body, icon = 'chef-hat', image, acti
 const styles = StyleSheet.create({
   container: { paddingVertical: spacing[8], alignItems: 'center', gap: spacing[4] },
   markWrap: { alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', width: 152, height: 152, borderRadius: radius.pill },
   mark: { width: 72, height: 72, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   image: { width: 240, height: 190 },
   copy: { alignItems: 'center', gap: spacing[2], maxWidth: 320 },

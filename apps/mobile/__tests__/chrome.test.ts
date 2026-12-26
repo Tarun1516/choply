@@ -135,15 +135,14 @@ describe('The AI screens offer a way back', () => {
     expect(hidden, 'AI screen that hides its back button').toEqual([]);
   });
 
-  it('uses the new sparkle mark for the assistant, not the old robot', () => {
+  it('uses the Ask Choply mark for the assistant, not the agents mark', () => {
     const chat = read('ai/chat/[id].tsx');
-    // The AI page's identity changed on the product owner's request. The
-    // robot stays on the Agent hub, where "bot" is literal; the assistant is
-    // the sparkle mark across both AI surfaces.
+    // The assistant's mark was chosen by the product owner and is the same on
+    // the home tile and both AI surfaces; "bot" belongs to the agents.
     expect(chat).not.toContain('Illustrations.stories');
-    expect(chat).toMatch(/<Icon name="sparkles"/);
+    expect(chat).toMatch(/<Icon name="ask-choply"/);
     expect(chat).not.toMatch(/<Icon name="bot"/);
-    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="sparkles"/);
+    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="ask-choply"/);
     expect(read('(tabs)/ai.tsx')).not.toMatch(/<Icon name="bot"/);
   });
 });

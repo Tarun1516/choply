@@ -68,7 +68,7 @@ export default function CommentItem({
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <AppText style={{ color: theme.text, ...typeScale.captionStrong,}}>{authorName}</AppText>
-          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>· {timeAgo(createdAt)}</AppText>
+          <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{timeAgo(createdAt)}</AppText>
         </View>
         <AppText style={{ color: theme.text, ...typeScale.body,lineHeight: 18 }}>{body}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

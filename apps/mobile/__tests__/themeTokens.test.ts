@@ -62,7 +62,7 @@ describe('theme tokens (Pantry Warmth)', () => {
     }
   });
 
-  it('keeps the warm ramp monotonic in value, darkest at n1000', () => {
+  it('keeps the ramp monotonic in value, darkest at n1000', () => {
     const steps = Object.keys(ramp) as (keyof typeof ramp)[];
     const lums = steps.map((k) => luminance(ramp[k]));
     for (let i = 1; i < lums.length; i += 1) {
@@ -72,12 +72,11 @@ describe('theme tokens (Pantry Warmth)', () => {
     expect(ramp.n1000).toBe('#000000');
   });
 
-  it('is warm paper, not grey paper: the mid steps carry a little red over blue', () => {
-    for (const key of ['n100', 'n150', 'n200', 'n600', 'n950'] as const) {
+  it('is neutral paper, not cream: the surface steps carry no tint', () => {
+    for (const key of ['n25', 'n50', 'n100', 'n150', 'n200', 'n250', 'n300'] as const) {
       const hex = ramp[key];
-      const r = parseInt(hex.slice(1, 3), 16);
-      const b = parseInt(hex.slice(5, 7), 16);
-      expect(r, `${key} (${hex}) should be warmer than it is cool`).toBeGreaterThan(b);
+      expect(hex.slice(1, 3), `${key} (${hex})`).toBe(hex.slice(3, 5));
+      expect(hex.slice(3, 5), `${key} (${hex})`).toBe(hex.slice(5, 7));
     }
   });
 
@@ -133,6 +132,8 @@ describe('theme contrast (WCAG on the real pairings)', () => {
     ['secondary text on a plate', t.textSecondary, t.surface, BODY],
     ['secondary text on the page', t.textSecondary, t.bg, BODY],
     ['secondary text on a muted plate', t.textSecondary, t.surfaceMuted, BODY],
+    ['"missing from pantry" on its chip', t.missingText, t.missingSoft, BODY],
+    ['"missing from pantry" on a plate', t.missingText, t.surface, BODY],
     ['label on the filled action plate', t.onPrimary, t.primary, BODY],
     ['action colour as text on paper', t.primaryText, t.surface, BODY],
     ['label on the information plate', t.onSecondary, t.secondary, BODY],
@@ -183,8 +184,5 @@ describe('theme contrast (WCAG on the real pairings)', () => {
     for (const banned of ['#F5A623', '#E8A33D', '#0F766E', '#7C3AED', '#5B21B6', '#4C1D95', '#1E1B4B']) {
       expect(all).not.toContain(banned);
     }
-    // …and not back to pure greys either: paper must stay warm.
-    expect(ramp.n100).not.toBe('#F4F4F4');
-    expect(ramp.n200).not.toBe('#E4E4E4');
   });
 });

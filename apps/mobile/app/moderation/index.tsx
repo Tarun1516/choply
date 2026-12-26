@@ -122,8 +122,8 @@ export default function ModerationQueueScreen() {
                   <AppText variant="titleMedium">{reasonLabel(item.reason)}</AppText>
                   <Meta tabular>
                     {t('moderation.reporters', { count: item.reporters })}
-                    {item.post.hiddenByFlags ? ` · ${t('moderation.autoHidden')}` : ''}
-                    {taken ? ` · ${t('moderation.triaged')}` : ''}
+                    {item.post.hiddenByFlags ? `, ${t('moderation.autoHidden')}` : ''}
+                    {taken ? `, ${t('moderation.triaged')}` : ''}
                   </Meta>
                 </View>
                 {!taken ? (

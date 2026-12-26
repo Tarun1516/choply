@@ -11,7 +11,7 @@ import { parseEnv } from '../../scripts/parse-env';
 // part of the value (it documents the field in .env.example).
 function loadRootEnv(): void {
   const here = dirname(fileURLToPath(import.meta.url)); // packages/db
-  for (const candidate of [resolve(here, '.env'), resolve(here, '..', '.env')]) {
+  for (const candidate of [resolve(here, '.env'), resolve(here, '..', '..', '.env')]) {
     let raw: string;
     try {
       raw = readFileSync(candidate, 'utf8');

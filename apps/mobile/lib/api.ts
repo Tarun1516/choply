@@ -110,8 +110,8 @@ export class ApiClient {
   put<T>(path: string, body: unknown, idempotencyKey?: string) {
     return this.request<T>(path, { method: 'PUT', body: JSON.stringify(body), idempotencyKey });
   }
-  del<T>(path: string) {
-    return this.request<T>(path, { method: 'DELETE' });
+  del<T>(path: string, body?: unknown) {
+    return this.request<T>(path, { method: 'DELETE', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   }
   /** Raw Response for binary uploads/downloads and SSE streams. */
   async requestRaw(path: string, init: RequestInit = {}): Promise<Response> {

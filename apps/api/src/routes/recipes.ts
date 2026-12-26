@@ -279,8 +279,9 @@ recipeRoutes.get('/', async (c) => {
   }
 
   const rows = await db.query.recipes.findMany({
-    where: (r, { and, eq, ilike, or, inArray }) => {
-      const conds: ReturnType<typeof eq>[] = [eq(r.ownerId, user.id)];
+    where: (r, { and, eq, ilike, or, inArray, isNull }) => {
+      // A deleted recipe is only tombstoned (DELETE /:id), so hide it here too.
+      const conds: ReturnType<typeof eq>[] = [eq(r.ownerId, user.id), isNull(r.deletedAt) as never];
       if (q) {
         const ors: ReturnType<typeof eq>[] = [
           ilike(r.title ?? '', `%${q}%`),
@@ -665,13 +666,17 @@ recipeRoutes.delete('/:id', async (c) => {
   return c.body(null, 204);
 });
 
-/** POST /recipes/bulk — FR-1.7 bulk actions: delete, add/remove collection.
+/** POST /recipes/bulk — FR-1.7 bulk actions: delete, add/remove/move collection.
+ *  `addToCollection` is "copy to folder": the recipe keeps its other folders.
+ *  `moveToCollection` also takes it out of `fromCollectionId`, or out of every
+ *  other folder of the caller when no source folder is named.
  *  All ids must belong to the caller; unknown ids are skipped (never 404 the
  *  whole batch). Returns per-id results so the UI can reconcile. */
 const bulkSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(100),
-  op: z.enum(['delete', 'addToCollection', 'removeFromCollection', 'addTag', 'removeTag', 'export']),
+  op: z.enum(['delete', 'addToCollection', 'removeFromCollection', 'moveToCollection', 'addTag', 'removeTag', 'export']),
   collectionId: z.string().uuid().optional(),
+  fromCollectionId: z.string().uuid().optional(),
   // FR-1.7 bulk tagging (max 10 labels per call; each label ≤40 chars).
   tags: z.array(z.string().trim().min(1).max(40)).min(1).max(10).optional(),
 });
@@ -679,9 +684,9 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
-  const body = c.get('validated') as { ids: string[]; op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'addTag' | 'removeTag' | 'export'; collectionId?: string; tags?: string[] };
+  const body = c.get('validated') as { ids: string[]; op: 'delete' | 'addToCollection' | 'removeFromCollection' | 'moveToCollection' | 'addTag' | 'removeTag' | 'export'; collectionId?: string; fromCollectionId?: string; tags?: string[] };
 
-  if ((body.op === 'addToCollection' || body.op === 'removeFromCollection') && !body.collectionId) {
+  if ((body.op === 'addToCollection' || body.op === 'removeFromCollection' || body.op === 'moveToCollection') && !body.collectionId) {
     throw err.validation('collectionId is required for collection ops', { collectionId: ['required'] });
   }
   if ((body.op === 'addTag' || body.op === 'removeTag') && !body.tags?.length) {
@@ -740,7 +745,23 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
       .update(s.recipes)
       .set({ deletedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(s.recipes.ownerId, user.id), isNull(s.recipes.deletedAt), inArray(s.recipes.id, [...ownedIds])));
-  } else if (body.op === 'addToCollection') {
+  } else if (body.op === 'addToCollection' || body.op === 'moveToCollection') {
+    // The request is one transaction (middleware/auth), so a move cannot leave
+    // a recipe taken out of one folder and missing from the other.
+    if (body.op === 'moveToCollection' && ownedIds.size > 0) {
+      const mine = await db.query.collections.findMany({
+        where: (cl, { eq }) => eq(cl.ownerId, user.id),
+        columns: { id: true },
+      });
+      const leaving = mine
+        .map((cl) => cl.id)
+        .filter((id) => id !== body.collectionId && (!body.fromCollectionId || id === body.fromCollectionId));
+      if (leaving.length > 0) {
+        await db
+          .delete(s.collectionRecipes)
+          .where(and(inArray(s.collectionRecipes.collectionId, leaving), inArray(s.collectionRecipes.recipeId, [...ownedIds])));
+      }
+    }
     const existing = await db.query.collectionRecipes.findMany({
       where: (cr, { and, eq, inArray }) => and(eq(cr.collectionId, body.collectionId!), inArray(cr.recipeId, [...ownedIds])),
       columns: { recipeId: true },
@@ -948,11 +969,13 @@ recipeRoutes.post('/:id/export.pdf', async (c) => {
 
 // ── Collections / folders (FR-1.7) ──────────────────────────────────────────
 
-/** GET /collections — the caller's folders with recipe counts. */
+/** GET /collections — the caller's folders with recipe counts. With
+ *  `?recipeId=`, each folder also says whether it holds that recipe. */
 recipeRoutes.get('/collections', async (c) => {
   const user = c.get('user');
   const db = c.get('db');
   if (!db) throw err.provider('Database unavailable');
+  const recipeId = c.req.query('recipeId');
 
   const rows = await db.query.collections.findMany({
     where: (col, { and, eq, isNull }) => and(eq(col.ownerId, user.id), isNull(col.deletedAt)),
@@ -964,7 +987,17 @@ recipeRoutes.get('/collections', async (c) => {
       where: (cr, { eq }) => eq(cr.collectionId, col.id),
       columns: { recipeId: true },
     });
-    return { id: col.id, name: col.name, coverUrl: col.coverUrl, recipeCount: members.length, createdAt: col.createdAt };
+    // A deleted recipe leaves its membership row behind; it must not be counted.
+    const live = members.length
+      ? await db.query.recipes.findMany({
+        where: (r, { and, inArray, isNull }) => and(inArray(r.id, members.map((m) => m.recipeId)), isNull(r.deletedAt)),
+        columns: { id: true },
+      })
+      : [];
+    return {
+      id: col.id, name: col.name, coverUrl: col.coverUrl, recipeCount: live.length, createdAt: col.createdAt,
+      ...(recipeId ? { contains: members.some((m) => m.recipeId === recipeId) } : {}),
+    };
   }));
   return c.json({ data });
 });

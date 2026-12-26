@@ -421,6 +421,7 @@ async function tick(): Promise<void> {
 }
 
 if (process.env.CHOPLY_SUPERVISOR_STANDALONE !== 'off') {
+  void initWorkerSentry(); // so a crash outside the poll is reported too
   void tick();
   setInterval(() => void tick(), ROTATION_POLL_MS);
   console.log('[supervisor] cooking-partner agents worker running');

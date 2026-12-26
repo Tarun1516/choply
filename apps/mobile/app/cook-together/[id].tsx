@@ -166,7 +166,7 @@ export default function CookTogetherChatScreen() {
             live && live.tasks.length > 0 ? (
               <View style={{ marginBottom: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
                 <AppText style={{ fontWeight: '600', color: theme.text }}>
-                  {t('sharing.liveProgress')} · {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
+                  {t('sharing.liveProgress')}, {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
                 </AppText>
                 {live.tasks.slice(0, 8).map((task) => (
                   <View key={task.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -209,7 +209,7 @@ export default function CookTogetherChatScreen() {
                 }}
               >
                 <AppText style={{ color: mine ? theme.onAi : theme.textSecondary, ...typeScale.caption,marginBottom: 4 }}>
-                  {item.senderName} · {new Date(item.createdAt).toLocaleTimeString()}
+                  {item.senderName}, {new Date(item.createdAt).toLocaleTimeString()}
                 </AppText>
                 <AppText style={{ color: mine ? theme.onAi : theme.text }}>{item.body}</AppText>
               </View>

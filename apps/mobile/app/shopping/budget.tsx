@@ -184,7 +184,7 @@ export default function BudgetScreen() {
                   <PlatformName platform={a.platform} />
                   <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>
                     {new Date(a.linkedAt).toLocaleDateString()}
-                    {a.scopes.length > 0 ? ` · ${a.scopes.join(', ')}` : ''}
+                    {a.scopes.length > 0 ? `, ${a.scopes.join(', ')}` : ''}
                   </AppText>
                 </View>
                 <AppText style={{ color: a.status === 'linked' ? theme.success : theme.warningText, ...typeScale.captionStrong }}>

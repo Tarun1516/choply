@@ -261,7 +261,7 @@ export default function NotificationsSettingsScreen() {
             <View style={styles.quietHeader}>
               <Icon name="volume-x" size={18} color={theme.textSecondary} />
               <AppText style={[typeScale.captionStrong, { color: theme.text, flex: 1 }]}>
-                {quietSummary ? `${t('notifications.quietHours')} · ${quietSummary}` : t('notifications.quietHours')}
+                {quietSummary ? `${t('notifications.quietHours')}, ${quietSummary}` : t('notifications.quietHours')}
               </AppText>
             </View>
             <View style={styles.quietRow}>

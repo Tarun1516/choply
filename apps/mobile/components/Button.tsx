@@ -96,7 +96,9 @@ export default function Button({
           small && styles.plateSmall,
           { backgroundColor: held ? heldBg : bg },
           bordered ? raisedHighlight(theme, mode) : null,
-          rule ? { borderColor: rule, borderWidth: ruleWidth ?? 1 } : null,
+          // The top edge is named too: raisedHighlight sets borderTopColor, which
+          // outranks the shorthand and left a ruled button with no top outline.
+          rule ? { borderColor: rule, borderTopColor: rule, borderWidth: ruleWidth ?? 1 } : null,
           // The inner hairline needs the plate's own radius to sit inside it.
           { borderRadius: radius.control },
         ]}

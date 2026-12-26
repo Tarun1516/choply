@@ -62,7 +62,7 @@ export default function ReportDialog({
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <AppText style={{ color: theme.text, ...typeScale.subtitle, flex: 1 }}>
-              {targetLabel ? `${t('community.report')} · ${targetLabel}` : t('community.report')}
+              {targetLabel ? `${t('community.report')}, ${targetLabel}` : t('community.report')}
             </AppText>
             <SheetClose onClose={onClose} />
           </View>

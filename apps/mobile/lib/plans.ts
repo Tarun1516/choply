@@ -25,6 +25,8 @@ import {
   FAIR_USE_CAPS,
   PLANS,
   PRICING,
+  priceInrFor,
+  type BillingTerm,
   yearlySavingsPct,
   type PlanEntitlements,
   type PlanTier,
@@ -299,10 +301,18 @@ export function cardLimits(tier: PlanTier): { label: I18nKey; cell: MatrixCell }
 // PRICING is what `GET /billing/plans` mirrors; the screen prefers the values
 // the server sends and falls back to these, so a failed fetch cannot blank the
 // page and a reprice cannot leave a stale number behind in one place only.
-export type Term = 'monthly' | 'yearly';
+export type Term = BillingTerm;
 
 export function listPrice(tier: PlanTier, term: Term): number {
-  return term === 'monthly' ? PRICING[tier].monthlyInr : PRICING[tier].yearlyInr;
+  if (term === 'monthly') return PRICING[tier].monthlyInr;
+  if (term === 'yearly') return PRICING[tier].yearlyInr;
+  return tier === 'free' ? 0 : (priceInrFor(tier, term) ?? Number.NaN);
+}
+
+/** Whether a tier appears under a term. Free is always listed. */
+export function isSoldFor(tier: PlanTier, term: Term): boolean {
+  if (tier === 'free' || term === 'monthly' || term === 'yearly') return true;
+  return priceInrFor(tier, term) !== undefined;
 }
 
 /** `-1` in PRICING means "custom" (Enterprise), not "free". */

@@ -169,7 +169,7 @@ export default function ImportsScreen() {
                       {(row.rawPayload ?? 'Shared content').replace(/^https?:\/\//, '').slice(0, 90)}
                     </AppText>
                     <Meta>
-                      {row.platform ? `${row.platform} · ` : ''}{new Date(row.createdAt).toLocaleString()}
+                      {row.platform ? `${row.platform}, ` : ''}{new Date(row.createdAt).toLocaleString()}
                     </Meta>
                     {row.failureReason ? <Meta>{String(row.failureReason).slice(0, 120)}</Meta> : null}
                     {row.needsReview ? <StatusPill icon="search" label="Low confidence — review" tone="warn" /> : null}

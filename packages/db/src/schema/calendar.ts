@@ -41,6 +41,10 @@ export const calendarReminders = pgTable('calendar_reminders', {
   id: uuid('id').primaryKey().defaultRandom(),
   entryId: uuid('entry_id').notNull().references(() => calendarEntries.id),
   firesAt: timestamp('fires_at', { withTimezone: true }).notNull(),
+  /** The day of a repeating meal this belongs to. NULL: a one-off meal, or the
+   *  first day of a series (set at booking). The fire time alone cannot say:
+   *  a reminder may fire a day early. */
+  occurrenceDate: date('occurrence_date'),
   kind: varchar('kind', { length: 20 }).notNull(),
   state: varchar('state', { length: 10 }).notNull().default('scheduled'),
 });

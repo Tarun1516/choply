@@ -71,7 +71,7 @@ export default function RecipeIndexScreen() {
             <View style={{ flex: 1, gap: 4 }}>
               <AppText style={{ ...typeScale.titleMedium, color: theme.text }} numberOfLines={1}>{item.title}</AppText>
               <AppText style={{ color: theme.textSecondary }} numberOfLines={1}>
-                {[item.cuisine, item.totalMinutes ? t('library.minShort', { count: item.totalMinutes }) : null, item.servings ? t('library.servingsShort', { count: item.servings }) : null].filter(Boolean).join(' · ')}
+                {[item.cuisine, item.totalMinutes ? t('library.minShort', { count: item.totalMinutes }) : null, item.servings ? t('library.servingsShort', { count: item.servings }) : null].filter(Boolean).join(', ')}
               </AppText>
               {item.cookCount > 0 ? <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('calendar.cooked')}</AppText> : null}
             </View>

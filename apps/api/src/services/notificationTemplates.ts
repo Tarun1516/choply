@@ -61,6 +61,13 @@ const TABLE: Record<string, NotificationCopy> = {
   // Community: content-free, because the message is end-to-end encrypted.
   community_mention: { title: 'New mention', body: 'Someone mentioned you in a conversation.', channelId: CH.social },
   community_reply: { title: 'New reply', body: 'Someone replied to your message.', channelId: CH.social },
+  // DM requests (privacy setting "Accept on message") and their outcome.
+  dm_request: { title: 'Message request', body: 'Someone wants to start a direct message with you.', channelId: CH.social },
+  dm_request_accepted: { title: 'Request accepted', body: 'Your message request was accepted.', channelId: CH.social },
+  dm_request_declined: { title: 'Request declined', body: 'Your message request was declined.', channelId: CH.social },
+  // Two-level member removal approval.
+  channel_removal_request: { title: 'Removal needs approval', body: 'A member asked to remove someone from a channel.', channelId: CH.social },
+  channel_removal_resolved: { title: 'Removal request updated', body: 'A member removal request was resolved.', channelId: CH.social },
 };
 
 const DEFAULT_COPY: NotificationCopy = { title: 'Choply', body: 'You have a new update.' };

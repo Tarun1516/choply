@@ -1,20 +1,18 @@
-// Channel feed (FR-12.1/12.3) — the community feed for one channel, with the
-// composer, per-post actions (like / comments), the recipe hand-offs (add to
-// library, draft a cart), FR-12.4 moderation (pin / remove) and safety (report /
-// block) surfaced per post.
+// Channel feed (FR-12.1/12.3) — the chat screen for a channel, group or DM.
 //
-// Presentation — "Paper & Ink". A feed, not a stack of cards: one ruled column,
-// hairline between posts, so reading down the channel feels like one document.
-// The composer's Post plate is the single filled control; everything per-post is
-// icon + word at caption weight, which is how severity and intent travel when
-// there is no hue to lean on.
+// Layout follows the messengers cooks already use: a fixed head (tap the name
+// for the channel's own page), the conversation with the oldest message at the
+// top and the newest at the bottom, and the composer pinned underneath.
+// Scrolling up loads older messages; there are no pages.
+//
+// The composer's send arrow is the single filled intent; everything per-message
+// is icon + word at caption weight.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, StyleSheet, FlatList, RefreshControl, Alert,
-  Pressable, ScrollView, Modal, KeyboardAvoidingView, Platform, Image,
+  ActivityIndicator, View, StyleSheet, FlatList, Alert,
+  Pressable, ScrollView, KeyboardAvoidingView, Platform, Image, type GestureResponderEvent,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import ChoplyTopBar from '@/components/ChoplyTopBar';
 import { typeScale } from '@/lib/theme/type';
@@ -25,10 +23,10 @@ import { ApiClientError } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { gradientDirections, gradients } from '@/lib/theme/surfaces';
+import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import ReportDialog, { type ReportReason } from '@/components/ReportDialog';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
-import { reportContent, blockUser, unblockUser, listChannelMembers, muteChannel, savePost, unsavePost, votePost, applySanction, searchGifs, type ReportTargetType } from '@/lib/endpoints';
+import { reportContent, blockUser, unblockUser, listChannelMembers, hideMessage, votePost, applySanction, searchGifs, getChannelDetail, getPost, joinChannel, type ReportTargetType, type ChannelDetail } from '@/lib/endpoints';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
@@ -36,28 +34,32 @@ import Input from '@/components/Input';
 import EmptyState from '@/components/EmptyState';
 import { LoadError } from '@/components/LoadError';
 import { SkeletonList } from '@/components/Skeleton';
-import { Meta } from '@/components/ui';
+import { dockClearance, Meta } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
-import Reveal from '@/lib/motion/Reveal';
 import UnreadDivider from '@/lib/motion/UnreadDivider';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import { haptics } from '@/lib/haptics';
-import { decryptFile, decryptReply, encryptEdit, encryptFile, encryptForChannel, encryptReaction, getChannelKey, subscribeToChannel } from '@/lib/e2eSession';
-import { decryptMessage, encryptMessage, getCachedConversationKey, threadAad } from '@/lib/e2e';
+import { decryptReply, encryptForChannel, encryptReaction, getChannelKey, subscribeToChannel } from '@/lib/e2eSession';
+import { decryptMessage, getCachedConversationKey, threadAad } from '@/lib/e2e';
 import { storageDelete, storageGet, storageSet } from '@/lib/storage';
-import { indexMessage, removeIndexed, reindexMessage } from '@/lib/messageIndex';
+import { indexMessage, removeIndexed } from '@/lib/messageIndex';
+import * as Clipboard from 'expo-clipboard';
+import MessageMenu, { type MessageAction } from '@/components/community/MessageMenu';
+import ForwardSheet, { type ForwardTarget } from '@/components/community/ForwardSheet';
+import { forwardMessage } from '@/lib/forward';
+import { useKeyboardOpen } from '@/lib/useKeyboardOpen';
 import { extractFirstUrl, previewForText, type LinkPreview } from '@/lib/linkPreview';
-import { getCachedMedia, putCachedMedia } from '@/lib/mediaCache';
+import {
+  openAttachment as decryptAttachment, pickDocuments, pickPhotosAndVideos, uploadAttachment,
+  type OpenedAttachment, type PickedFile, type SealedAttachment,
+} from '@/lib/attachments';
+import { appendOlder, mergeLatest, startsDay, startsUnread, type FeedState } from '@/lib/chatFeed';
+import { useInvertedWheel } from '@/lib/useInvertedWheel';
+import { useLayout } from '@/lib/theme/layout';
+import BottomSheet from '@/components/community/BottomSheet';
+import AttachmentPreview from '@/components/community/AttachmentPreview';
 import { useSession } from '@/lib/session';
 import { newIdempotencyKey } from '@/lib/idempotency';
-
-interface PostAttachment {
-  id: string;
-  mimeCiphertext: string;
-  nameCiphertext: string;
-  fileKeySealed: string;
-  byteSize: number;
-}
 
 interface Post {
   id: string;
@@ -83,11 +85,13 @@ interface Post {
   replyCount?: number;
   /** Net votes (server-maintained). */
   score?: number;
+  /** This viewer's own vote: 1, -1 or 0. */
+  myVote?: number;
   /** Grouped chips: tag is opaque, ciphertext is the encrypted emoji. */
   reactions?: Array<{ tag: string; count: number; mine: boolean; ciphertext: string; emoji?: string | null }>;
   /** Encrypted attachments (mime/name are ciphertext). A message may carry
    *  several; each is decrypted independently. */
-  attachments?: PostAttachment[];
+  attachments?: SealedAttachment[];
   /** True when reports hid this post pending a moderator decision. */
   underReview?: boolean;
   /** Local only: an optimistic row that has not reached the server yet. */
@@ -95,19 +99,75 @@ interface Post {
   createdAt: string;
 }
 
+interface PostPage {
+  data: Post[];
+  page?: { nextCursor: string | null };
+  canModerate?: boolean;
+}
+
+/** Decrypt one top-level message on this device. The server stored an envelope
+ *  it cannot open; a message this device holds no key for stays locked rather
+ *  than showing garbage. The AAD binds the SENDER's client id (the row id is
+ *  unknown at encrypt time). */
+async function decodePost(p: Post, channelId: string, key: string | null): Promise<Post> {
+  return {
+    ...p,
+    plain: p.ciphertext
+      ? (key
+        ? await decryptMessage(p.ciphertext, key, { channelId, senderId: p.author.id, messageId: p.clientId ?? p.id, kind: 'post' }).catch(() => null)
+        : null)
+      : p.text,
+    // Reaction chips are encrypted too; the tag lets us group without knowing
+    // the emoji. One member's copy is enough to render the chip.
+    reactions: await Promise.all((p.reactions ?? []).map(async (r) => ({
+      ...r,
+      emoji: key
+        ? await decryptMessage(r.ciphertext, key, { channelId, senderId: p.author.id, messageId: p.id, kind: 'reaction' }).catch(() => null)
+        : null,
+    }))),
+  };
+}
+
+/** Offline search (Phase 7): remember what this device just decrypted in the
+ *  local encrypted index. Best-effort; a full index never blocks the feed. */
+function indexRows(rows: Post[], channelId: string): void {
+  void Promise.all(rows
+    .filter((p) => p.plain)
+    .map((p) => indexMessage({
+      id: p.id, channelId, senderId: p.author.id, senderName: p.author.displayName,
+      text: p.plain ?? '', createdAt: p.createdAt,
+    })))
+    .catch(() => undefined);
+}
+
 interface Comment {
   id: string;
   authorId: string;
   body: string;
   createdAt: string;
+  /** Public identity of the comment's author, from GET /posts/:id/comments. */
+  authorName?: string | null;
+  authorAvatarUrl?: string | null;
 }
 
+// The message field: one line at rest, growing to about five before it scrolls.
+const COMPOSER_PADDING = 9;
+const COMPOSER_MIN = 22 + COMPOSER_PADDING * 2;
+const COMPOSER_MAX = 22 * 5 + COMPOSER_PADDING * 2;
+
 export default function ChannelFeedScreen() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, thread: threadParam, focus } = useLocalSearchParams<{ id: string; name?: string; thread?: string; focus?: string }>();
   const theme = useTheme();
+  const layout = useLayout();
+  const insets = useSafeAreaInsets();
   const { user } = useSession();
   const viewerId = user?.id ?? '';
-  const [posts, setPosts] = useState<Post[]>([]);
+  // Newest first; drawn in an inverted list so the newest sits at the bottom.
+  const [feed, setFeed] = useState<FeedState<Post>>({ items: [], cursor: null });
+  const posts = feed.items;
+  const setPosts = useCallback((update: (items: Post[]) => Post[]) => {
+    setFeed((f) => ({ ...f, items: update(f.items) }));
+  }, []);
   const [draft, setDraft] = useState('');
   const [openComments, setOpenComments] = useState<string | null>(null);
   // FR-12.4 moderator controls: the API returns the viewer's channel role so a
@@ -115,7 +175,10 @@ export default function ChannelFeedScreen() {
   const [canModerate, setCanModerate] = useState(false);
   const [commentsByPost, setCommentsByPost] = useState<Record<string, Comment[]>>({});
   const [commentDraft, setCommentDraft] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const loadingOlder = useRef(false);
+  const listRef = useRef<FlatList<Post>>(null);
   const [error, setError] = useState<string | null>(null);
   // The feed used to paint its empty state before the first response landed,
   // which read as "this channel is empty" for anyone on a slow connection.
@@ -127,10 +190,17 @@ export default function ChannelFeedScreen() {
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   // Phase 1: reactions (quick row + picker), edit, delete, thread panel and the
   // per-message action sheet.
-  const [menuFor, setMenuFor] = useState<Post | null>(null);
-  const [editing, setEditing] = useState<{ post: Post; text: string } | null>(null);
+  // The long-pressed message: where the press landed, and whether it was
+  // inside the thread panel (which needs its own copy of the menu).
+  const [menu, setMenu] = useState<{ post: Post; at: { x: number; y: number }; inThread: boolean } | null>(null);
+  const [forwarding, setForwarding] = useState<Post | null>(null);
+  const [forwardBusy, setForwardBusy] = useState<string | null>(null);
+  const [composerHeight, setComposerHeight] = useState(COMPOSER_MIN);
+  const keyboardOpen = useKeyboardOpen();
   const [threadFor, setThreadFor] = useState<Post | null>(null);
   const [replies, setReplies] = useState<Post[]>([]);
+  const [repliesCursor, setRepliesCursor] = useState<string | null>(null);
+  const repliesRef = useRef<FlatList<Post>>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [pickerFor, setPickerFor] = useState<Post | null>(null);
   // Sanction sheet: a moderator acts on an author straight from a message.
@@ -141,11 +211,11 @@ export default function ChannelFeedScreen() {
   const [sort, setSort] = useState<'new' | 'top'>('new');
   // Phase 2 media: each encrypted attachment, decrypted on this device into
   // an object URL for preview, keyed by attachment id.
-  const [attachments, setAttachments] = useState<Record<string, { url: string; mime: string; name: string }>>({});
-  const [attaching, setAttaching] = useState(false);
-  // The id of the message just sent: the attach button uploads to it (an
-  // attachment belongs to one message, so it is chosen after sending).
-  const [lastSentId, setLastSentId] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<Record<string, OpenedAttachment>>({});
+  // Files chosen with "+", sent together with the next message.
+  const [pendingFiles, setPendingFiles] = useState<PickedFile[]>([]);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   // Where this cook left off last time. Fetched ONCE before the first read
   // mark, so the "new messages" divider stays put for this visit.
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
@@ -157,21 +227,14 @@ export default function ChannelFeedScreen() {
   const [keyState, setKeyState] = useState<'unknown' | 'ok' | 'missing'>('unknown');
   const [channelMembers, setChannelMembers] = useState<string[]>([]);
   const [sharingKey, setSharingKey] = useState(false);
+  // This channel's role settings and the viewer's own capabilities (owner /
+  // admin / member, read-only, may add or remove). Null until the first load.
+  const [channelDetail, setChannelDetail] = useState<ChannelDetail | null>(null);
 
-  /** True for the single row where the "new messages" divider belongs: the
-   *  newest post that is not newer than the previous read mark. */
-  const showNewDivider = useCallback((item: Post, index: number): boolean => {
-    if (!seenUntil || index === 0) return false;
-    if (new Date(item.createdAt).getTime() > new Date(seenUntil).getTime()) return false;
-    const newer = posts[index - 1];
-    return Boolean(newer && new Date(newer.createdAt).getTime() > new Date(seenUntil).getTime());
-  }, [posts, seenUntil]);
   // Polling: the open channel refreshes quietly while it is on screen (no
   // spinner), which is the Workers-friendly update path before SSE.
   const [typers, setTypers] = useState<string[]>([]);
-  // Phase 3: my vote per post, saved ids and mention suggestions.
-  const [myVotes, setMyVotes] = useState<Record<string, number>>({});
-  const [savedIds, setSavedIds] = useState<string[]>([]);
+  // Phase 3: saved ids and mention suggestions.
   // GIF picker (Phase 7): the grid and its query, loaded only while open.
   const [gifOpen, setGifOpen] = useState(false);
   const [gifQuery, setGifQuery] = useState('');
@@ -183,53 +246,56 @@ export default function ChannelFeedScreen() {
   // has no active subscription. Renders the paywall in place of the feed.
   const [paywalled, setPaywalled] = useState(false);
 
+  // Which conversation + order is on screen: a slow response for the previous
+  // one must not land in this one.
+  const viewRef = useRef('');
+  viewRef.current = `${id}:${sort}`;
+
   const load = useCallback(async (_opts: { quiet?: boolean } = {}) => {
     if (!id) return;
+    const view = `${id}:${sort}`;
     try {
-      const res = await api.get<{ data: Post[]; canModerate?: boolean }>(`/channels/${id}/posts${sort === 'top' ? '?sort=top' : ''}`);
+      const res = await api.get<PostPage>(`/channels/${id}/posts${sort === 'top' ? '?sort=top' : ''}`);
+      // The channel's own settings decide whether members may write (the
+      // read-only toggle) and whether this viewer can manage (owner/admin).
+      // One request covers both, so the composer and the settings glyph do
+      // not need a second round-trip before first paint.
+      const detail = await api.get<ChannelDetail>(`/channels/${id}`).catch(() => null);
+      setChannelDetail(detail);
       // Resolve the conversation key ONCE for the whole page. Every decrypt
       // used to look it up on its own, which meant one keychain read per
       // message per refresh; now the key (or its absence) is decided here and
       // every row reuses it. getChannelKey also prefers the channel's EXISTING
       // key over minting a new one, which is what made a member's own sent
       // messages unreadable.
-      const memberIds = roster.map((m) => m.id);
-      const key = await getChannelKey(id, memberIds).catch(() => null);
+      //
+      // Read the member list here instead of trusting the `roster` effect:
+      // that effect ran AFTER this load on first paint, so memberIds was
+      // always [] and a creator's key was sealed to nobody (or a joiner could
+      // never receive it). One request, and the ids are current.
+      const membersNow = await listChannelMembers(id)
+        .then((r) => r.data.map((m) => m.id))
+        .catch(() => roster.map((m) => m.id));
+      const detailNow = detail ?? await getChannelDetail(id).catch(() => null);
+      const key = await getChannelKey(id, membersNow, detailNow?.keyCoverage).catch(() => null);
       // No key on this device although the channel is locked: it already has a
       // key held by other members. Say so, and offer to ask one of them to
       // share it, instead of a bare "encrypted" that looks like a bug.
       setKeyState(key ? 'ok' : 'missing');
-      setChannelMembers(memberIds);
-      // Decrypt locally: the server stored an envelope it cannot open. A post
-      // this device holds no key for stays locked rather than showing garbage.
-      const rows = await Promise.all((res.data ?? []).map(async (p) => ({
-        ...p,
-        // The AAD binds the SENDER's client id (the row id is unknown at
-        // encrypt time), so that is the id used to decrypt.
-        plain: p.ciphertext
-          ? (key
-            ? await decryptMessage(p.ciphertext, key, { channelId: id, senderId: p.author.id, messageId: p.clientId ?? p.id, kind: 'post' }).catch(() => null)
-            : null)
-          : p.text,
-        // Reaction chips are encrypted too; the tag lets us group without
-        // knowing the emoji. One member's copy is enough to render the chip.
-        reactions: await Promise.all((p.reactions ?? []).map(async (r) => ({
-          ...r,
-          emoji: key
-            ? await decryptMessage(r.ciphertext, key, { channelId: id, senderId: p.author.id, messageId: p.id, kind: 'reaction' }).catch(() => null)
-            : null,
-        }))),
-      })));
-      setPosts(rows);
-      // Offline search (Phase 7): remember what this device just decrypted in
-      // the local encrypted index. Best-effort; a full index never blocks the feed.
-      void Promise.all(rows
-        .filter((p) => p.plain)
-        .map((p) => indexMessage({
-          id: p.id, channelId: id, senderId: p.author.id, senderName: p.author.displayName,
-          text: p.plain ?? '', createdAt: p.createdAt,
-        })))
-        .catch(() => undefined);
+      setChannelMembers(membersNow);
+      // Auto-share: when this device DOES hold the key and the server's
+      // coverage shows fewer sealed devices than member devices, share it
+      // right away. The manual "Share key" button then disappears exactly
+      // when it has done its job (the banner only shows when we have no key).
+      if (key && detailNow?.keyCoverage && detailNow.keyCoverage.sealedDevices < detailNow.keyCoverage.memberDevices) {
+        const { grantKeyToNewMembers } = await import('@/lib/e2eSession');
+        void grantKeyToNewMembers(id, membersNow).catch(() => undefined);
+      }
+      const rows = await Promise.all((res.data ?? []).map((p) => decodePost(p, id, key)));
+      if (viewRef.current !== view) return;
+      const nextCursor = res.page?.nextCursor ?? null;
+      setFeed((prev) => (sort === 'top' ? { items: rows, cursor: null } : mergeLatest(prev, rows, nextCursor)));
+      indexRows(rows, id);
       setCanModerate(Boolean(res.canModerate));
       setError(null);
       // "New messages" divider: remember where this cook left off BEFORE the
@@ -246,7 +312,7 @@ export default function ChannelFeedScreen() {
       // state: it is the paywall, with the channel's own name and plan list.
       if (e instanceof ApiClientError && e.isSubscriptionRequired) {
         setPaywalled(true);
-        setPosts([]);
+        setFeed({ items: [], cursor: null });
         setError(null);
       } else {
         setError(e instanceof Error ? e.message : 'Failed to load');
@@ -256,17 +322,70 @@ export default function ChannelFeedScreen() {
     }
   }, [id, sort]);
 
+  // Another conversation or another order starts from an empty feed.
+  useEffect(() => {
+    setFeed({ items: [], cursor: null });
+    setLoaded(false);
+    setOlderError(false);
+  }, [id, sort]);
+
   useEffect(() => {
     void load();
   }, [load]);
 
+  /** The page above the oldest message on screen. */
+  const loadOlder = useCallback(async () => {
+    const before = feed.cursor;
+    if (!id || !before || sort !== 'new' || loadingOlder.current) return;
+    loadingOlder.current = true;
+    setOlderBusy(true);
+    setOlderError(false);
+    const view = `${id}:${sort}`;
+    try {
+      const res = await api.get<PostPage>(`/channels/${id}/posts?before=${before}`);
+      const key = await getCachedConversationKey(id);
+      const rows = await Promise.all((res.data ?? []).map((p) => decodePost(p, id, key)));
+      if (viewRef.current !== view) return;
+      setFeed((prev) => appendOlder(prev, rows, res.page?.nextCursor ?? null));
+      indexRows(rows, id);
+    } catch {
+      setOlderError(true);
+    } finally {
+      loadingOlder.current = false;
+      setOlderBusy(false);
+    }
+  }, [feed.cursor, id, sort]);
+
+  /** Re-read one message. A reaction or edit on an old message is outside the
+   *  newest page, so reloading the feed would never show it. */
+  const refreshPost = useCallback(async (postId: string) => {
+    if (!id) return;
+    const fresh = await getPost<Post>(postId).catch(() => null);
+    if (!fresh) return;
+    const row = await decodePost(fresh, id, await getCachedConversationKey(id));
+    setPosts((prev) => prev.map((p) => (p.id === postId ? row : p)));
+  }, [id, setPosts]);
+
+  // A message that is only files arrives just before its files do (they upload
+  // onto it), so look again shortly instead of showing an empty row.
+  useEffect(() => {
+    const waiting = posts.some((p) => !p.pending && p.plain === '' && !(p.attachments?.length)
+      && Date.now() - new Date(p.createdAt).getTime() < 60_000);
+    if (!waiting) return;
+    const timer = setTimeout(() => { void load({ quiet: true }); }, 4_000);
+    return () => clearTimeout(timer);
+  }, [load, posts]);
+
+  useInvertedWheel(listRef, sort === 'new', posts.length > 0);
+  useInvertedWheel(repliesRef, threadFor !== null, replies.length > 0);
+
   // Live updates over Server-Sent Events: the server pushes ids as messages
   // land and we refetch (and decrypt) quietly. Replaces 10s polling.
   useEffect(() => {
-    if (!id || menuFor || editing || threadFor) return;
+    if (!id || menu || threadFor) return;
     const unsubscribe = subscribeToChannel(id, { onEvent: () => { void load({ quiet: true }); } });
     return unsubscribe;
-  }, [id, load, menuFor, editing, threadFor]);
+  }, [id, load, menu, threadFor]);
 
   // Who is typing: poll the ephemeral presence list, and announce while there
   // is unsent text in the composer (debounced by the KV TTL).
@@ -311,7 +430,8 @@ export default function ChannelFeedScreen() {
     if (!id || !viewerId) return;
     setGifOpen(false);
     const messageId = crypto.randomUUID();
-    const envelope = await encryptForChannel(id, viewerId, messageId, url, 'post');
+    const membersForKey = channelMembers.length ? channelMembers : roster.map((r) => r.id);
+    const envelope = await encryptForChannel(id, viewerId, messageId, url, 'post', membersForKey);
     if (!envelope) { Alert.alert(t('community.noEncryptionKey')); return; }
     try {
       await api.post(`/channels/${id}/posts`, { kind: 'text', clientId: messageId, ...envelope });
@@ -365,14 +485,17 @@ export default function ChannelFeedScreen() {
   }, [draft, draftKey, id, viewerId]);
 
   const publish = useCallback(async () => {
-    if (!draft.trim() || !id || !viewerId) return;
+    if ((!draft.trim() && pendingFiles.length === 0) || !id || !viewerId || sending) return;
     const text = draft.trim();
+    const files = pendingFiles;
+    setSending(true);
     try {
       // The message id is generated here so it can be bound into the AAD
       // before the server assigns one: a ciphertext can then never be
       // replayed under a different post id.
       const messageId = newIdempotencyKey();
-      const envelope = await encryptForChannel(id, viewerId, messageId, text, 'post');
+      const membersForKey = channelMembers.length ? channelMembers : roster.map((r) => r.id);
+      const envelope = await encryptForChannel(id, viewerId, messageId, text, 'post', membersForKey);
       if (!envelope) {
         Alert.alert(t('community.couldNotPost'), t('community.noEncryptionKey'));
         return;
@@ -384,33 +507,73 @@ export default function ChannelFeedScreen() {
       const optimistic: Post = {
         id: messageId,
         clientId: messageId,
-        author: { id: viewerId, displayName: user?.displayName ?? '', avatarUrl: user?.avatarUrl ?? null, cookedCount: 0 },
+        author: { id: viewerId, displayName: user?.displayName || user?.username || '', avatarUrl: user?.avatarUrl ?? null, cookedCount: 0 },
         kind: 'text', recipeId: null, text: null, plain: text,
         mediaUrls: [], likeCount: 0, commentCount: 0, likedByMe: false, pinned: false,
         createdAt: new Date().toISOString(), pending: true,
       };
       setPosts((prev) => [optimistic, ...prev]);
       setDraft('');
-      const post = await api.post<{ id: string }>(`/channels/${id}/posts`, {
-        kind: 'text',
-        text: undefined,
-        ciphertext: envelope.ciphertext,
-        encryptionMeta: envelope.encryptionMeta,
-        clientId: messageId,
-        mentionedUserIds: mentionedIds.length ? mentionedIds : undefined,
-      });
+      setPendingFiles([]);
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+      let post: { id: string };
+      try {
+        post = await api.post<{ id: string }>(`/channels/${id}/posts`, {
+          kind: 'text',
+          text: undefined,
+          ciphertext: envelope.ciphertext,
+          encryptionMeta: envelope.encryptionMeta,
+          clientId: messageId,
+          mentionedUserIds: mentionedIds.length ? mentionedIds : undefined,
+        });
+      } catch (e) {
+        // The send failed: drop the optimistic row and hand the text and files
+        // back so nothing is lost, then say what went wrong.
+        setPosts((prev) => prev.filter((p) => p.id !== messageId));
+        setDraft((d) => (d ? d : text));
+        setPendingFiles(files);
+        throw e;
+      }
       // F12 funnel: a created channel is only interesting if it gets content.
       track(ANALYTICS_EVENTS.channelPostAdded, { channel_id: id, post_id: post.id });
-      setLastSentId(post.id);
+
+      if (files.length) {
+        let uploaded = 0;
+        try {
+          const key = await getCachedConversationKey(id);
+          if (!key) throw new Error(t('community.noEncryptionKey'));
+          for (const file of files) {
+            await uploadAttachment(file, key, { channelId: id, senderId: viewerId, postId: post.id });
+            uploaded += 1;
+          }
+        } catch (e) {
+          // A message that was only files, with none delivered, is nothing.
+          if (!text && uploaded === 0) {
+            await api.del(`/posts/${post.id}`).catch(() => undefined);
+            setPosts((prev) => prev.filter((p) => p.id !== messageId));
+          }
+          setPendingFiles(files.slice(uploaded));
+          Alert.alert(t('community.couldNotAttach'), e instanceof Error ? e.message : t('common.unknown'));
+        }
+      }
       void load({ quiet: true });
     } catch (e) {
-      // The send failed: drop the optimistic row and hand the text back so it
-      // is not lost, then say what went wrong.
-      setPosts((prev) => prev.filter((p) => !p.pending));
-      setDraft((d) => (d ? d : text));
       Alert.alert(t('community.couldNotPost'), e instanceof Error ? e.message : t('common.unknown'));
+    } finally {
+      setSending(false);
     }
-  }, [draft, id, load, mentionedIds, user?.displayName, user?.avatarUrl, viewerId]);
+  }, [channelMembers, draft, id, load, mentionedIds, pendingFiles, roster, sending, setPosts, user?.displayName, user?.avatarUrl, user?.username, viewerId]);
+
+  /** Choose photos, videos or documents for the next message. */
+  const choose = useCallback(async (pick: () => Promise<PickedFile[]>) => {
+    setAttachOpen(false);
+    try {
+      const files = await pick();
+      if (files.length) setPendingFiles((prev) => [...prev, ...files].slice(0, 5));
+    } catch (e) {
+      Alert.alert(t('community.couldNotAttach'), e instanceof Error ? e.message : t('common.unknown'));
+    }
+  }, []);
 
   const toggleLike = useCallback(async (post: Post) => {
     try {
@@ -434,60 +597,49 @@ export default function ChannelFeedScreen() {
         if (!payload) { Alert.alert(t('community.couldNotReact'), t('community.noEncryptionKey')); return; }
         await api.post(`/posts/${post.id}/reactions`, payload);
       }
-      setMenuFor(null);
+      setMenu(null);
       setPickerFor(null);
-      void load();
+      void refreshPost(post.id);
     } catch (e) {
       Alert.alert(t('community.couldNotReact'), e instanceof Error ? e.message : t('common.unknown'));
     }
-  }, [id, load, viewerId]);
+  }, [id, refreshPost, viewerId]);
 
-  /** Save an edit. The edit count is bound into the AAD, so the server can
-   *  never serve an older ciphertext as the newest version. */
-  const saveEdit = useCallback(async () => {
-    if (!editing || !id || !viewerId) return;
-    const text = editing.text.trim();
-    if (!text) return;
-    const nextCount = (editing.post.editCount ?? 0) + 1;
-    try {
-      const envelope = await encryptEdit(id, viewerId, editing.post.id, text, nextCount);
-      if (!envelope) { Alert.alert(t('community.couldNotEdit'), t('community.noEncryptionKey')); return; }
-      await api.request(`/posts/${editing.post.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(envelope),
-      });
-      // The local search index keeps the newest text (never the old one).
-      void reindexMessage({
-        id: editing.post.id, channelId: id, senderId: viewerId, senderName: editing.post.author.displayName,
-        text, createdAt: editing.post.createdAt,
-      }).catch(() => undefined);
-      setEditing(null);
-      void load();
-    } catch (e) {
-      Alert.alert(t('community.couldNotEdit'), e instanceof Error ? e.message : t('common.unknown'));
-    }
-  }, [editing, id, load, viewerId]);
+  const closeThread = useCallback(() => { setThreadFor(null); setReplies([]); setRepliesCursor(null); }, []);
 
-  const deleteMessage = useCallback((post: Post) => {
-    Alert.alert(t('community.removePostTitle'), t('community.removePostBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.del(`/posts/${post.id}`);
-            // A deleted message must not survive in search.
-            void removeIndexed(post.id, id ?? '').catch(() => undefined);
-            setMenuFor(null);
-            void load();
-          } catch (e) {
-            Alert.alert(t('community.couldNotDelete'), e instanceof Error ? e.message : t('common.unknown'));
-          }
+  /** Take a message off this screen (and out of local search). */
+  const dropMessage = useCallback((postId: string) => {
+    void removeIndexed(postId, id ?? '').catch(() => undefined);
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    setReplies((prev) => prev.filter((p) => p.id !== postId));
+    setThreadFor((open) => (open?.id === postId ? null : open));
+  }, [id, setPosts]);
+
+  /** "Delete for me" hides it here only; "for everyone" removes the message. */
+  const deleteMessage = useCallback((post: Post, everyone: boolean) => {
+    setMenu(null);
+    Alert.alert(
+      t(everyone ? 'community.deleteForEveryone' : 'community.deleteForMe'),
+      t(everyone ? 'community.deleteForEveryoneBody' : 'community.deleteForMeBody'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (everyone) await api.del(`/posts/${post.id}`);
+              else await hideMessage(post.id);
+              dropMessage(post.id);
+              void load({ quiet: true });
+            } catch (e) {
+              Alert.alert(t('community.couldNotDelete'), e instanceof Error ? e.message : t('common.unknown'));
+            }
+          },
         },
-      },
-    ]);
-  }, [load]);
+      ],
+    );
+  }, [dropMessage, load]);
 
   /** Open the thread panel for one message (replies are posts with parentId).
    *
@@ -496,26 +648,64 @@ export default function ChannelFeedScreen() {
    *  rebuild from the stored row. It used to be `clientId ?? id` here and
    *  `clientId ?? id` at send time, but the row id always exists for a fetched
    *  parent, so the two could disagree and every reply became unreadable. */
+  const fetchReplies = useCallback(async (parentId: string, before?: string) => {
+    const res = await api.get<PostPage>(`/posts/${parentId}/replies${before ? `?before=${before}` : ''}`);
+    const rows = await Promise.all((res.data ?? []).map(async (p) => ({
+      ...p,
+      plain: p.ciphertext ? await decryptReply(id!, parentId, { id: p.clientId ?? p.id, senderId: p.author.id, ciphertext: p.ciphertext }) : p.text,
+    })));
+    return { rows, cursor: res.page?.nextCursor ?? null };
+  }, [id]);
+
   const openReplies = useCallback(async (post: Post) => {
     try {
-      const res = await api.get<{ data: Post[] }>(`/posts/${post.id}/replies`);
-      const rows = await Promise.all((res.data ?? []).map(async (p) => ({
-        ...p,
-        plain: p.ciphertext ? await decryptReply(id!, post.id, { id: p.clientId ?? p.id, senderId: p.author.id, ciphertext: p.ciphertext }) : p.text,
-      })));
+      const { rows, cursor } = await fetchReplies(post.id);
       setReplies(rows);
+      setRepliesCursor(cursor);
       setThreadFor(post);
     } catch (e) {
       Alert.alert(t('community.thread'), e instanceof Error ? e.message : t('common.unknown'));
     }
-  }, [id]);
+  }, [fetchReplies]);
+
+  /** Scrolled to the top of a long thread: bring in the replies above. */
+  const loadOlderReplies = useCallback(async () => {
+    if (!threadFor || !repliesCursor || loadingOlder.current) return;
+    loadingOlder.current = true;
+    try {
+      const { rows, cursor } = await fetchReplies(threadFor.id, repliesCursor);
+      setReplies((prev) => [...rows.filter((r) => !prev.some((p) => p.id === r.id)), ...prev]);
+      setRepliesCursor(cursor);
+    } catch {
+      /* scrolling up again retries */
+    } finally {
+      loadingOlder.current = false;
+    }
+  }, [fetchReplies, repliesCursor, threadFor]);
+
+  // Arriving from the media pages: open the thread that holds the file, even
+  // when that message is far older than the first page.
+  const openedThread = useRef<string | null>(null);
+  useEffect(() => {
+    if (!id || !threadParam || !loaded || openedThread.current === threadParam) return;
+    openedThread.current = threadParam;
+    void (async () => {
+      try {
+        const parent = await getPost<Post>(threadParam);
+        await openReplies(await decodePost(parent, id, await getCachedConversationKey(id)));
+      } catch (e) {
+        Alert.alert(t('community.thread'), e instanceof Error ? e.message : t('common.unknown'));
+      }
+    })();
+  }, [id, loaded, openReplies, threadParam]);
 
   const sendReply = useCallback(async () => {
     if (!threadFor || !replyDraft.trim() || !id || !viewerId) return;
     const messageId = newIdempotencyKey();
     try {
+      const membersForKey = channelMembers.length ? channelMembers : roster.map((r) => r.id);
       const envelope = await encryptForChannel(
-        id, viewerId, messageId, replyDraft.trim(), 'post', [], threadAad(threadFor.id),
+        id, viewerId, messageId, replyDraft.trim(), 'post', membersForKey, threadAad(threadFor.id),
       );
       if (!envelope) { Alert.alert(t('community.couldNotPost'), t('community.noEncryptionKey')); return; }
       await api.post(`/channels/${id}/posts`, {
@@ -528,7 +718,7 @@ export default function ChannelFeedScreen() {
     } catch (e) {
       Alert.alert(t('community.couldNotPost'), e instanceof Error ? e.message : t('common.unknown'));
     }
-  }, [id, load, openReplies, replyDraft, threadFor, viewerId]);
+  }, [channelMembers, id, load, openReplies, replyDraft, roster, threadFor, viewerId]);
 
   /** Share this channel's key with every member device that lacks it. Only a
    *  device that already holds the key can do this; the API re-checks that the
@@ -551,43 +741,15 @@ export default function ChannelFeedScreen() {
     }
   }, [channelMembers, id, load, sharingKey]);
 
-  const quote = useCallback((post: Post) => {
-    const quoted = (post.plain ?? post.text ?? '').split('\n').map((l) => `> ${l}`).join('\n');
-    setDraft((d) => `${quoted}\n${d}`);
-    setMenuFor(null);
-  }, []);
-
   /** Up/down vote; voting the same value again toggles it off. */
   const vote = useCallback(async (post: Post, value: 1 | -1) => {
     try {
-      const res = await votePost(post.id, (myVotes[post.id] ?? 0) === value ? 0 : value);
-      setMyVotes((prev) => ({ ...prev, [post.id]: res.myVote }));
-      setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, score: res.score } : p)));
+      const res = await votePost(post.id, (post.myVote ?? 0) === value ? 0 : value);
+      setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, score: res.score, myVote: res.myVote } : p)));
     } catch (e) {
       Alert.alert(t('community.couldNotVote'), e instanceof Error ? e.message : t('common.unknown'));
     }
-  }, [myVotes]);
-
-  const toggleSave = useCallback(async (post: Post) => {
-    const saved = savedIds.includes(post.id);
-    try {
-      if (saved) { await unsavePost(post.id); setSavedIds((prev) => prev.filter((x) => x !== post.id)); }
-      else { await savePost(post.id); setSavedIds((prev) => [...prev, post.id]); }
-      setMenuFor(null);
-    } catch (e) {
-      Alert.alert(t('community.couldNotSave'), e instanceof Error ? e.message : t('common.unknown'));
-    }
-  }, [savedIds]);
-
-  const mute = useCallback(async () => {    if (!id) return;
-    try {
-      await muteChannel(id, new Date(Date.now() + 8 * 3_600_000).toISOString());
-      Alert.alert(t('community.muteChannel'), t('community.channelMuted'));
-    } catch (e) {
-      Alert.alert(t('community.couldNotMute'), e instanceof Error ? e.message : t('common.unknown'));
-    }
-    setMenuFor(null);
-  }, [id]);
+  }, [setPosts]);
 
   /** Apply a sanction to a message's author. A temporary silence/suspend by
    *  default: a permanent ban is a deliberate choice in the sheet. */
@@ -611,75 +773,42 @@ export default function ChannelFeedScreen() {
     }
   }, [id, load, sanctionBusy, sanctionFor, sanctionKind]);
 
-  /** Decrypt attachments for inline preview: fetch ciphertext, open the
-   *  sealed file key, decrypt the bytes, hand them to the renderer as blob
-   *  URLs. Runs at most once per attachment (cached in `attachments`). */
-  const openAttachment = useCallback(async (post: Post, attachment: PostAttachment) => {
+  /** Decrypt one attachment for inline preview. Runs at most once per
+   *  attachment (cached in `attachments`). */
+  const openAttachment = useCallback(async (post: Post, attachment: SealedAttachment) => {
     if (!id || attachments[attachment.id]) return;
     try {
       const key = await getCachedConversationKey(id);
       if (!key) return;
-      const aad = { channelId: id, senderId: post.author.id, messageId: post.id, kind: 'post' as const };
-      // Metadata first: mime and name are encrypted too.
-      const [mime, name] = await Promise.all([
-        decryptMessage(attachment.mimeCiphertext, key, { ...aad, extra: 'mime' }),
-        decryptMessage(attachment.nameCiphertext, key, { ...aad, extra: 'name' }),
-      ]);
-      // Thumbnail cache: decrypted bytes were already produced on this device
-      // once, so skip the download + decrypt entirely on a hit.
-      const cached = await getCachedMedia(attachment.id, mime);
-      if (cached) {
-        setAttachments((prev) => ({ ...prev, [attachment.id]: { url: cached, mime, name } }));
-        return;
-      }
-      const res = await api.requestRaw(`/attachments/${attachment.id}`);
-      if (!res.ok || !res.body) throw new Error(String(res.status));
-      // Stream the ciphertext into the decryptor: memory stays bounded by one
-      // frame instead of the whole file.
-      const plain = await decryptFile(streamToAsyncIterable(res.body), attachment.fileKeySealed, key, {
-        channelId: id, senderId: post.author.id, postId: post.id,
-      });
-      // Persist for the next visit; fall back to an in-memory URL if there is
-      // no cache (web without the Cache API, or a read-only FS).
-      const url = (await putCachedMedia(attachment.id, mime, plain)) ?? await bytesToUri(plain, mime);
-      setAttachments((prev) => ({ ...prev, [attachment.id]: { url, mime, name } }));
+      const opened = await decryptAttachment(attachment, key, { channelId: id, senderId: post.author.id, postId: post.id });
+      setAttachments((prev) => ({ ...prev, [attachment.id]: opened }));
     } catch {
       /* preview is best-effort; the message text still renders */
     }
   }, [attachments, id]);
 
-  /** Pick images or videos, encrypt each, upload them to the message just sent. */
-  const attachMedia = useCallback(async (postId: string) => {
-    if (!id || !viewerId || attaching) return;
-    setAttaching(true);
-    try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return;
-      // Several at once: a message can carry more than one file.
-      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos'], quality: 0.9, allowsMultipleSelection: true, selectionLimit: 5 });
-      if (picked.canceled || !picked.assets?.length) return;
-      const key = await getCachedConversationKey(id);
-      if (!key) { Alert.alert(t('community.couldNotAttach'), t('community.noEncryptionKey')); return; }
-      for (const asset of picked.assets) {
-        const bytes = new Uint8Array(await (await fetch(asset.uri)).arrayBuffer());
-        const encrypted = await encryptFile(bytes, key, { channelId: id, senderId: viewerId, postId });
-        const meta = await encryptMessage(asset.mimeType ?? 'application/octet-stream', key, { channelId: id, senderId: viewerId, messageId: postId, kind: 'post', extra: 'mime' });
-        const name = await encryptMessage(asset.fileName ?? 'attachment', key, { channelId: id, senderId: viewerId, messageId: postId, kind: 'post', extra: 'name' });
-        const form = new FormData();
-        form.append('media', new Blob([toBlobPart(encrypted.ciphertext)], { type: 'application/octet-stream' }), 'blob.bin');
-        form.append('mimeCiphertext', meta.ciphertext);
-        form.append('nameCiphertext', name.ciphertext);
-        form.append('fileKeySealed', encrypted.sealedFileKey);
-        const res = await api.requestRaw(`/posts/${postId}/attachments`, { method: 'POST', body: form });
-        if (!res.ok) throw new Error(String(res.status));
-      }
-      void load({ quiet: true });
-    } catch (e) {
-      Alert.alert(t('community.couldNotAttach'), e instanceof Error ? e.message : t('common.unknown'));
-    } finally {
-      setAttaching(false);
-    }
-  }, [attaching, id, load, viewerId]);
+  /** Fetch the comment list and its author names + avatars. Kept separate from
+   *  the open/close toggle so posting a comment refreshes the open thread
+   *  instead of closing it. */
+  const loadComments = useCallback(async (post: Post): Promise<Comment[]> => {
+    const res = await api.get<{ data: Array<Record<string, unknown>> | Comment[] }>(`/posts/${post.id}/comments`);
+    const rows = (res.data ?? []) as Array<Record<string, unknown>>;
+    const mapped: Comment[] = rows.map((r) => ({
+      id: String(r.id),
+      authorId: String(r.authorId ?? r.author_id ?? ''),
+      body: String(r.body ?? r.text ?? ''),
+      createdAt: String(r.createdAt ?? r.created_at ?? ''),
+      // The API enriches comments with the author's public identity
+      // (name + avatar) through public_cook; older rows/DB doubles may
+      // not carry it, so both shapes are accepted.
+      authorName: (r.authorName as string | null | undefined)
+        ?? ((r.author as { displayName?: string } | null | undefined)?.displayName ?? null),
+      authorAvatarUrl: (r.authorAvatarUrl as string | null | undefined)
+        ?? ((r.author as { avatarUrl?: string | null } | null | undefined)?.avatarUrl ?? null),
+    }));
+    setCommentsByPost((prev) => ({ ...prev, [post.id]: mapped }));
+    return mapped;
+  }, []);
 
   const openThread = useCallback(
     async (post: Post) => {
@@ -688,37 +817,43 @@ export default function ChannelFeedScreen() {
         return;
       }
       try {
-        const res = await api.get<{ data: Array<Record<string, unknown>> | Comment[] }>(`/posts/${post.id}/comments`);
-        const rows = (res.data ?? []) as Array<Record<string, unknown>>;
-        const mapped: Comment[] = rows.map((r) => ({
-          id: String(r.id),
-          authorId: String(r.authorId ?? r.author_id ?? ''),
-          body: String(r.body ?? r.text ?? ''),
-          createdAt: String(r.createdAt ?? r.created_at ?? ''),
-        }));
-        setCommentsByPost((prev) => ({ ...prev, [post.id]: mapped }));
+        await loadComments(post);
         setOpenComments(post.id);
       } catch {
         Alert.alert(t('community.commentsUnavailableTitle'), t('community.commentsUnavailableBody'));
       }
     },
-    [openComments],
+    [openComments, loadComments],
   );
 
   const submitComment = useCallback(
     async (post: Post) => {
       const text = commentDraft.trim();
-      if (!text) return;
+      if (!text || !viewerId) return;
+      const tempId = `pending-${Date.now()}`;
+      // Show the comment at once with the signed-in cook's own name + avatar;
+      // the server refresh below replaces it with the stored public identity.
+      const optimistic: Comment = {
+        id: tempId,
+        authorId: viewerId,
+        body: text,
+        createdAt: new Date().toISOString(),
+        authorName: user?.displayName || user?.username || null,
+        authorAvatarUrl: user?.avatarUrl ?? null,
+      };
+      setCommentsByPost((prev) => ({ ...prev, [post.id]: [...(prev[post.id] ?? []), optimistic] }));
+      setCommentDraft('');
       try {
         await api.post<{ id: string }>(`/posts/${post.id}/comments`, { text });
-        setCommentDraft('');
         setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, commentCount: p.commentCount + 1 } : p)));
-        void openThread(post);
+        await loadComments(post);
       } catch (e) {
+        setCommentsByPost((prev) => ({ ...prev, [post.id]: (prev[post.id] ?? []).filter((c) => c.id !== tempId) }));
+        setCommentDraft((d) => (d ? d : text));
         Alert.alert(t('community.couldNotComment'), e instanceof Error ? e.message : t('common.unknown'));
       }
     },
-    [commentDraft, openThread],
+    [commentDraft, loadComments, user?.avatarUrl, user?.displayName, user?.username, viewerId],
   );
 
   // FR-12.4 — pin/unpin (the server toggles) and remove/restore a post.
@@ -809,191 +944,243 @@ export default function ChannelFeedScreen() {
     }
   }, [blockedIds]);
 
+  const openMenu = (post: Post, e: GestureResponderEvent, inThread = false) => {
+    if (post.pending) return;
+    haptics.selection();
+    setMenu({ post, at: { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, inThread });
+  };
+
+  /** Run an action that opens its own sheet, leaving the thread panel first so
+   *  two sheets are never stacked. */
+  const afterThread = (inThread: boolean, next: () => void) => {
+    setMenu(null);
+    if (!inThread) { next(); return; }
+    closeThread();
+    setTimeout(next, 350);
+  };
+
+  const messageActions = (): MessageAction[] => {
+    if (!menu) return [];
+    const { post, inThread } = menu;
+    const mine = post.author.id === viewerId;
+    const text = post.plain ?? post.text ?? '';
+    const actions: Array<MessageAction | false> = [
+      Boolean(text) && {
+        key: 'copy', icon: 'copy', label: t('community.copy'),
+        onPress: () => { setMenu(null); void Clipboard.setStringAsync(text); },
+      },
+      {
+        key: 'reply', icon: 'reply', label: t('community.reply'),
+        onPress: () => {
+          setMenu(null);
+          if (inThread) setReplyDraft((d) => `@${post.author.displayName} ${d}`);
+          else void openReplies(post);
+        },
+      },
+      Boolean(text || post.attachments?.length) && {
+        key: 'forward', icon: 'forward', label: t('community.forward'),
+        onPress: () => afterThread(inThread, () => setForwarding(post)),
+      },
+      { key: 'hide', icon: 'trash', label: t('community.deleteForMe'), onPress: () => deleteMessage(post, false) },
+      mine && {
+        key: 'delete', icon: 'trash', label: t('community.deleteForEveryone'), destructive: true,
+        onPress: () => deleteMessage(post, true),
+      },
+      !mine && {
+        key: 'report', icon: 'flag', label: t('community.report'), destructive: true,
+        onPress: () => afterThread(inThread, () => setReportTarget({ targetType: 'post', targetId: post.id, label: post.author.displayName })),
+      },
+      !mine && canModerate && {
+        key: 'sanction', icon: 'shield-check', label: t('moderation.sanctionAuthor'),
+        onPress: () => afterThread(inThread, () => setSanctionFor(post)),
+      },
+    ];
+    return actions.filter((a): a is MessageAction => Boolean(a));
+  };
+
+  const forward = async (target: ForwardTarget) => {
+    const post = forwarding;
+    if (!post || !id || !viewerId) return;
+    setForwardBusy(target.id);
+    try {
+      await forwardMessage({
+        channelId: id, postId: post.id, senderId: post.author.id,
+        text: post.plain ?? post.text ?? '', attachments: post.attachments,
+      }, target.id, viewerId);
+      setForwarding(null);
+      Alert.alert(t('community.forwarded'), target.name);
+      if (target.id === id) void load({ quiet: true });
+    } catch (e) {
+      Alert.alert(t('community.couldNotForward'), e instanceof Error ? e.message : t('common.unknown'));
+    } finally {
+      setForwardBusy(null);
+    }
+  };
+
+  // Tapping the head opens the channel's own page: about, people, rules, media.
+  const kind = channelDetail?.kind ?? 'channel';
+  const title = name || (kind === 'dm' ? t('community.directMessage') : channelDetail?.name) || t('community.channel');
+  const openInfo = () => {
+    haptics.selection();
+    router.push({ pathname: '/community/channels/info/[id]', params: { id: id ?? '', name: title } } as never);
+  };
+  const canSend = (Boolean(draft.trim()) || pendingFiles.length > 0) && !sending;
+  const canCompose = !paywalled && !(channelDetail && !channelDetail.canPost);
+  const column = { width: '100%' as const, maxWidth: layout.contentMax, alignSelf: 'center' as const, paddingHorizontal: spacing[4] };
+  const inverted = sort === 'new';
+  const textHeight = draft ? composerHeight : COMPOSER_MIN;
+  // The dock floats over the bottom of the screen, and steps aside while typing.
+  const composerGap = keyboardOpen ? spacing[2] : dockClearance(insets.bottom, spacing[2]);
+
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      {/* The wash sits behind everything, the bar above it: an absolute fill
+          rendered after the top bar used to paint over the chrome, which is
+          why the navbar disappeared inside a channel. */}
       <LinearGradient
         colors={gradients(theme, theme.mode).page}
         {...gradientDirections.toBottom}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <FlatList
-        style={styles.root}
-        contentContainerStyle={[styles.content, { paddingTop: spacing[3] }]}
-        data={posts}
-        keyExtractor={(p) => p.id}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            {/* Channel head, Discord's way: # and the name on one line, the
-                topic/meta under it, and the channel tools (search, sort) as
-                plain glyphs on the right. No hero, no display face. */}
-            <Reveal>
-              <View style={styles.titleRow}>
-                <Icon name="hash" size={24} color={theme.textSecondary} />
-                <View style={styles.titleCopy}>
-                  <AppText variant="title" numberOfLines={1}>{name ?? t('community.channel')}</AppText>
-                </View>
-                <Pressable
-                  onPress={() => router.push({ pathname: '/community/search', params: { id: id ?? '', name: name ?? '' } } as never)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('community.searchMessages')}
-                  hitSlop={8}
-                  style={styles.titleAction}
-                >
-                  <Icon name="search" size={20} color={theme.text} />
-                </Pressable>
-                <Pressable
-                  onPress={() => { haptics.selection(); setSort(sort === 'new' ? 'top' : 'new'); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={sort === 'new' ? t('community.sortNew') : t('community.sortTop')}
-                  hitSlop={6}
-                  style={styles.titleAction}
-                >
-                  <Icon name="arrow-up-down" size={20} color={theme.text} />
-                </Pressable>
-              </View>
-              <View style={styles.channelMeta}>
-                <Icon name="lock" size={14} color={theme.textSecondary} />
-                <Meta numberOfLines={1}>
-                  {t('community.encryptedMeta')}
-                  {roster.length ? ` · ${t('community.onlineCount', { online: roster.filter((m) => m.online).length, total: roster.length })}` : ''}
-                  {posts.length === 0
-                    ? ` · ${t('community.noPostsYet')}`
-                    : ` · ${posts.length} ${posts.length === 1 ? 'post' : 'posts'}`}
-                  {` · ${sort === 'new' ? t('community.sortNew') : t('community.sortTop')}`}
-                </Meta>
-              </View>
-            </Reveal>
+      <ChoplyTopBar channelId={id} communityId={channelDetail?.communityId ?? undefined} />
 
-            {/* The composer, Discord's way: one rounded bar. A "+" opens the
-                attach actions on the left, the field fills the middle, and the
-                send arrow sits at the right edge, tinted only when there is
-                something to send. */}
-            <View style={[styles.composerBox, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-              <Pressable
-                onPress={() => { haptics.selection(); void attachMedia(lastSentId ?? ''); }}
-                disabled={!lastSentId || attaching}
-                accessibilityRole="button"
-                accessibilityLabel={t('community.attachMedia')}
-                hitSlop={6}
-                style={[styles.composerAction, { opacity: lastSentId ? 1 : 0.4 }]}
-              >
-                <Icon name="plus" size={20} color={theme.text} />
-              </Pressable>
-              <Input
-                value={draft}
-                onChangeText={onChangeDraft}
-                placeholder={t('community.sharePlaceholder')}
-                accessibilityLabel={t('community.sharePlaceholder')}
-                multiline
-                style={styles.composerInput}
+      {/* Channel head, Discord's way: # and the name on one line, the meta
+          under it, and the channel tools as plain glyphs on the right. */}
+      <View style={[column, styles.header, { borderBottomColor: theme.border }]}>
+        <View style={styles.titleRow}>
+          <Pressable
+            onPress={openInfo}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            accessibilityHint={t('community.openInfoHint')}
+            style={styles.titleButton}
+          >
+            <Icon name={kind === 'dm' ? 'message-circle' : kind === 'group' ? 'users' : 'hash'} size={24} color={theme.textSecondary} />
+            <AppText variant="title" numberOfLines={1} style={styles.titleCopy}>{title}</AppText>
+            <Icon name="chevron-right" size={14} color={theme.textSecondary} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push({ pathname: '/community/search', params: { id: id ?? '', name: title } } as never)}
+            accessibilityRole="button"
+            accessibilityLabel={t('community.searchMessages')}
+            hitSlop={8}
+            style={styles.titleAction}
+          >
+            <Icon name="search" size={20} color={theme.text} />
+          </Pressable>
+          <Pressable
+            onPress={() => { haptics.selection(); setSort(sort === 'new' ? 'top' : 'new'); }}
+            accessibilityRole="button"
+            accessibilityLabel={sort === 'new' ? t('community.sortNew') : t('community.sortTop')}
+            accessibilityState={{ selected: sort === 'top' }}
+            hitSlop={6}
+            style={styles.titleAction}
+          >
+            <Icon name="arrow-up-down" size={20} color={sort === 'top' ? theme.primaryText : theme.text} />
+          </Pressable>
+          <Pressable
+            onPress={openInfo}
+            accessibilityRole="button"
+            accessibilityLabel={t('community.settingsTitle')}
+            hitSlop={6}
+            style={styles.titleAction}
+          >
+            <Icon name="gear" size={20} color={theme.text} />
+          </Pressable>
+        </View>
+        <View style={styles.channelMeta}>
+          <Icon name="lock" size={14} color={theme.textSecondary} />
+          <Meta numberOfLines={1}>
+            {t('community.encryptedMeta')}
+            {roster.length ? `, ${t('community.onlineCount', { online: roster.filter((m) => m.online).length, total: roster.length })}` : ''}
+            {`, ${sort === 'new' ? t('community.sortNew') : t('community.sortTop')}`}
+          </Meta>
+        </View>
+      </View>
+
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={[column, styles.notices]}>
+          {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
+          {/* The channel is encrypted but this device holds no key: say what
+              that means and give the one action that fixes it. */}
+          {keyState === 'missing' && !paywalled ? (
+            <View style={[styles.keyBanner, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+              <Icon name="lock" size={18} color={theme.textSecondary} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="captionStrong">{t('community.noKeyTitle')}</AppText>
+                <Meta>{t('community.noKeyBody')}</Meta>
+              </View>
+              <Button
+                label={t('community.shareKey')}
+                small
+                inline
+                variant="outline"
+                loading={sharingKey}
+                onPress={() => void shareChannelKey()}
               />
-              <Pressable
-                onPress={() => { haptics.selection(); setGifOpen(true); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('community.gif')}
-                hitSlop={6}
-                style={styles.composerAction}
-              >
-                <Icon name="image" size={20} color={theme.text} />
-              </Pressable>
-              <Pressable
-                onPress={() => void publish()}
-                disabled={!draft.trim()}
-                accessibilityRole="button"
-                accessibilityLabel={t('community.post')}
-                style={styles.composerAction}
-              >
-                <Icon name="arrow-up" size={20} color={draft.trim() ? theme.primary : theme.textSecondary} />
-              </Pressable>
             </View>
-            {/* Mention autocomplete: the client resolves @name against the
-                roster because the server cannot read the message text. */}
-            {mentionMatches.length > 0 ? (
-              <View style={[styles.mentionList, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-                {mentionMatches.map((m) => (
-                  <Pressable
-                    key={m.id}
-                    onPress={() => pickMention(m)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`@${m.displayName}`}
-                    style={styles.mentionRow}
-                  >
-                    <AppText variant="captionStrong">@{m.displayName}</AppText>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            {typers.length > 0 ? (
-              <View style={styles.typingRow}>
-                <View style={styles.typingDots}>
-                  {[0, 1, 2].map((i) => <View key={i} style={[styles.typingDot, { backgroundColor: theme.textSecondary }]} />)}
-                </View>
-                <Meta>{t('community.typing', { count: typers.length })}</Meta>
-              </View>
-            ) : null}
+          ) : null}
+        </View>
 
-            {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
-            {!loaded ? <SkeletonList rows={3} /> : null}
-            {/* The channel is encrypted but this device holds no key: say what
-                that means and give the one action that fixes it. */}
-            {keyState === 'missing' ? (
-              <View style={[styles.keyBanner, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
-                <Icon name="lock" size={18} color={theme.textSecondary} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="captionStrong">{t('community.noKeyTitle')}</AppText>
-                  <Meta>{t('community.noKeyBody')}</Meta>
-                </View>
-                <Button
-                  label={t('community.shareKey')}
-                  small
-                  inline
-                  variant="outline"
-                  loading={sharingKey}
-                  onPress={() => void shareChannelKey()}
-                />
-              </View>
-            ) : null}
-            {/* Paid channel, no active subscription: the paywall is the
-                content. The composer stays hidden with the feed. */}
-            {paywalled ? (
-              <View style={[styles.paywall, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-                <Icon name="lock" size={24} color={theme.text} />
-                <AppText variant="titleMedium">{t('community.paidChannel')}</AppText>
-                <Meta>{t('community.paidChannelBody')}</Meta>
-                <Button
-                  label={t('community.subscribe')}
-                  variant="action"
-                  onPress={() => router.push({ pathname: '/community/channels/subscribe', params: { id: id ?? '', name: name ?? '' } } as never)}
-                  style={{ alignSelf: 'stretch' }}
-                />
-                {/* The channel's own staff are not subscribers: they get in
-                    without paying (the API checks the role, not this button). */}
-                <Button
-                  label={t('community.openChannel')}
-                  variant="outline"
-                  onPress={() => { setPaywalled(false); void load(); }}
-                  style={{ alignSelf: 'stretch' }}
-                />
-              </View>
-            ) : null}
+        {/* Paid channel, no active subscription: the paywall is the content.
+            The composer stays hidden with the feed. */}
+        {paywalled ? (
+          <ScrollView style={styles.root} contentContainerStyle={column}>
+            <View style={[styles.paywall, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              <Icon name="lock" size={24} color={theme.text} />
+              <AppText variant="titleMedium">{t('community.paidChannel')}</AppText>
+              <Meta>{t('community.paidChannelBody')}</Meta>
+              <Button
+                label={t('community.subscribe')}
+                variant="action"
+                onPress={() => router.push({ pathname: '/community/channels/subscribe', params: { id: id ?? '', name: title } } as never)}
+                style={{ alignSelf: 'stretch' }}
+              />
+              {/* The channel's own staff are not subscribers: they get in
+                  without paying (the API checks the role, not this button). */}
+              <Button
+                label={t('community.openChannel')}
+                variant="outline"
+                onPress={() => { setPaywalled(false); void load(); }}
+                style={{ alignSelf: 'stretch' }}
+              />
+            </View>
+          </ScrollView>
+        ) : !loaded ? (
+          <View style={[column, styles.root]}><SkeletonList rows={4} /></View>
+        ) : posts.length === 0 ? (
+          <View style={[column, styles.root]}>
+            {error ? null : <EmptyState icon="message-circle" title={t('community.noPostsYet')} />}
           </View>
-        }
-        ListEmptyComponent={
-          error || !loaded || paywalled ? null : <EmptyState icon="message-circle" title={t('community.noPostsYet')} />
-        }
-        renderItem={({ item, index }) => (
-          <Reveal index={index} distance={8}>
-            {/* "New messages" divider: the list is newest-first, so it sits
-                above the first post at or below the previous read mark. */}
-            {showNewDivider(item, index) ? <UnreadDivider label={t('community.newMessages')} /> : null}
-            {/* Date separator, Discord's way: a full date in small tracked
-                caps on a rule, once per day. The list is newest-first, so the
-                separator belongs above the FIRST post of each day, which is
-                where the day changes when read top-down. */}
-            {new Date(item.createdAt).toDateString() !== new Date(posts[index - 1]?.createdAt ?? item.createdAt).toDateString() ? (
+        ) : (
+        <FlatList
+          // Remount on a change of order: flipping `inverted` in place leaves
+          // the scroll position of the other layout behind.
+          key={sort}
+          ref={listRef}
+          style={styles.root}
+          contentContainerStyle={[column, styles.content]}
+          data={posts}
+          inverted={inverted}
+          keyExtractor={(p) => p.id}
+          keyboardShouldPersistTaps="handled"
+          maintainVisibleContentPosition={inverted ? { minIndexForVisible: 0 } : undefined}
+          onEndReached={() => void loadOlder()}
+          onEndReachedThreshold={0.5}
+          // The "footer" of an inverted list is its visual TOP: older messages.
+          ListFooterComponent={
+            olderBusy ? (
+              <ActivityIndicator color={theme.textSecondary} accessibilityLabel={t('common.loading')} style={styles.olderRow} />
+            ) : olderError ? (
+              <Button label={t('community.loadEarlier')} variant="quiet" small onPress={() => void loadOlder()} />
+            ) : null
+          }
+          renderItem={({ item, index }) => (
+          <View>
+            {/* Date separator, Discord's way: a full date on a rule, once per
+                day, above that day's first message. */}
+            {inverted && startsDay(posts, index, feed.cursor !== null) ? (
               <View style={styles.dateRow}>
                 <View style={[styles.dateRule, { backgroundColor: theme.border }]} />
                 <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>
@@ -1002,16 +1189,22 @@ export default function ChannelFeedScreen() {
                 <View style={[styles.dateRule, { backgroundColor: theme.border }]} />
               </View>
             ) : null}
-            <View style={[styles.post, { borderBottomColor: theme.border }]}>
+            {inverted && startsUnread(posts, index, seenUntil) ? <UnreadDivider label={t('community.newMessages')} /> : null}
+            <Pressable
+              onLongPress={(e) => openMenu(item, e)}
+              delayLongPress={350}
+              accessible={false}
+              style={[styles.post, { borderBottomColor: theme.border }]}
+            >
               {/* Discord's message anatomy: the avatar in the gutter, a
-                  header line (name · time) with the body under it. The whole
+                  header line (name, time) with the body under it. The whole
                   header is the message's menu target. */}
               <View style={styles.postRow}>
                 <ProfileAvatar uri={item.author.avatarUrl} name={item.author.displayName} size={36} />
                 <View style={styles.postMain}>
                   <Pressable
-                    onPress={() => { haptics.selection(); setMenuFor(item); }}
-                    onLongPress={() => { haptics.selection(); setMenuFor(item); }}
+                    onPress={(e) => openMenu(item, e)}
+                    onLongPress={(e) => openMenu(item, e)}
                     accessibilityRole="button"
                     accessibilityLabel={t('community.messageActions')}
                     style={styles.postHead}
@@ -1031,38 +1224,20 @@ export default function ChannelFeedScreen() {
                     ) : null}
                   </Pressable>
 
-              {editing?.post.id === item.id ? (
-                <View style={styles.editBox}>
-                  <Input
-                    value={editing.text}
-                    onChangeText={(text) => setEditing({ post: item, text })}
-                    multiline
-                    autoFocus
-                    accessibilityLabel={t('community.editMessage')}
-                  />
-                  <View style={styles.editActions}>
-                    <Button label={t('common.cancel')} variant="quiet" small onPress={() => setEditing(null)} />
-                    <Button label={t('common.save')} variant="action" small onPress={() => void saveEdit()} />
-                  </View>
+              {item.plain ? <AppText variant="bodyLarge">{item.plain}</AppText> : null}
+              {item.plain ? <LinkPreviewCard text={item.plain} active={index < 8} /> : null}
+              {item.underReview ? (
+                <View style={styles.lockedRow}>
+                  <Icon name="shield-check" size={14} color={theme.textSecondary} />
+                  <Meta>{t('moderation.underReview')}</Meta>
                 </View>
-              ) : (
-                <>
-                  {item.plain ? <AppText variant="bodyLarge">{item.plain}</AppText> : null}
-                  {item.plain ? <LinkPreviewCard text={item.plain} active={index < 8} /> : null}
-                  {item.underReview ? (
-                    <View style={styles.lockedRow}>
-                      <Icon name="shield-check" size={14} color={theme.textSecondary} />
-                      <Meta>{t('moderation.underReview')}</Meta>
-                    </View>
-                  ) : null}
-                  {item.ciphertext && !item.plain ? (
-                    <View style={styles.lockedRow}>
-                      <Icon name="lock" size={14} color={theme.textSecondary} />
-                      <Meta>{t('community.encryptedNoKey')}</Meta>
-                    </View>
-                  ) : null}
-                </>
-              )}
+              ) : null}
+              {item.ciphertext && item.plain == null ? (
+                <View style={styles.lockedRow}>
+                  <Icon name="lock" size={14} color={theme.textSecondary} />
+                  <Meta>{t('community.encryptedNoKey')}</Meta>
+                </View>
+              ) : null}
 
               {/* Encrypted attachments: each decrypted on demand into a blob
                   URL. Images preview inline; video and files show a chip. */}
@@ -1072,6 +1247,7 @@ export default function ChannelFeedScreen() {
                   attachment={att}
                   resolved={attachments[att.id]}
                   onOpen={() => void openAttachment(item, att)}
+                  onLongPress={(e) => openMenu(item, e)}
                 />
               ))}
 
@@ -1127,20 +1303,20 @@ export default function ChannelFeedScreen() {
                     onPress={() => { haptics.selection(); void vote(item, 1); }}
                     accessibilityRole="button"
                     accessibilityLabel={t('community.upvote')}
-                    accessibilityState={{ selected: myVotes[item.id] === 1 }}
-                    style={styles.action}
+                    accessibilityState={{ selected: item.myVote === 1 }}
+                    style={[styles.action, styles.voteButton, item.myVote === 1 ? { backgroundColor: theme.voteUpSoft } : null]}
                   >
-                    <Icon name="arrow-up" size={18} color={myVotes[item.id] === 1 ? theme.primaryText : theme.textSecondary} />
+                    <Icon name="arrow-up" size={18} color={item.myVote === 1 ? theme.voteUp : theme.textSecondary} stroke={item.myVote === 1 ? 2.4 : undefined} />
                   </MotionPressable>
-                  <AppText tabular style={[typeScale.captionStrong, { color: theme.text }]}>{item.score ?? 0}</AppText>
+                  <AppText tabular style={[typeScale.captionStrong, { color: item.myVote === 1 ? theme.voteUp : item.myVote === -1 ? theme.error : theme.text }]}>{item.score ?? 0}</AppText>
                   <MotionPressable
                     onPress={() => { haptics.selection(); void vote(item, -1); }}
                     accessibilityRole="button"
                     accessibilityLabel={t('community.downvote')}
-                    accessibilityState={{ selected: myVotes[item.id] === -1 }}
-                    style={styles.action}
+                    accessibilityState={{ selected: item.myVote === -1 }}
+                    style={[styles.action, styles.voteButton, item.myVote === -1 ? { backgroundColor: theme.errorSoft } : null]}
                   >
-                    <Icon name="arrow-up" size={18} color={myVotes[item.id] === -1 ? theme.primaryText : theme.textSecondary} />
+                    <Icon name="arrow-down" size={18} color={item.myVote === -1 ? theme.error : theme.textSecondary} stroke={item.myVote === -1 ? 2.4 : undefined} />
                   </MotionPressable>
                 </View>
                 <MotionPressable
@@ -1168,16 +1344,6 @@ export default function ChannelFeedScreen() {
                   </AppText>
                 </MotionPressable>
 
-                {/* FR-12.4 — report + block, per author. */}
-                <MotionPressable
-                  onPress={() => { haptics.selection(); setReportTarget({ targetType: 'post', targetId: item.id, label: item.author.displayName }); }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('community.report')}
-                  style={styles.actionText}
-                >
-                  <Icon name="info" size={14} color={theme.textSecondary} />
-                  <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{t('community.report')}</AppText>
-                </MotionPressable>
                 <MotionPressable
                   onPress={() => { haptics.selection(); void toggleBlock(item.author.id, item.author.displayName); }}
                   accessibilityRole="button"
@@ -1193,7 +1359,7 @@ export default function ChannelFeedScreen() {
                 {/* The menu itself stays reachable after the header moved:
                     one quiet overflow control at the end of the action row. */}
                 <MotionPressable
-                  onPress={() => { haptics.selection(); setMenuFor(item); }}
+                  onPress={(e) => openMenu(item, e)}
                   accessibilityRole="button"
                   accessibilityLabel={t('community.messageActions')}
                   hitSlop={8}
@@ -1231,8 +1397,16 @@ export default function ChannelFeedScreen() {
                 <View style={[styles.thread, { borderTopColor: theme.border }]}>
                   {(commentsByPost[item.id] ?? []).map((c) => (
                     <View key={c.id} style={styles.comment}>
+                      <View style={styles.commentHead}>
+                        <ProfileAvatar uri={c.authorAvatarUrl ?? null} name={c.authorName ?? user?.displayName ?? undefined} size={24} />
+                        <AppText style={[typeScale.captionStrong, { color: theme.text }]} numberOfLines={1}>
+                          {c.authorName
+                            || (c.authorId === viewerId ? (user?.displayName || user?.username) : null)
+                            || t('community.cook')}
+                        </AppText>
+                        <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{new Date(c.createdAt).toLocaleString()}</AppText>
+                      </View>
                       <AppText style={{ color: theme.text }}>{c.body}</AppText>
-                      <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{new Date(c.createdAt).toLocaleString()}</AppText>
                     </View>
                   ))}
                   {(commentsByPost[item.id] ?? []).length === 0 ? (
@@ -1249,17 +1423,144 @@ export default function ChannelFeedScreen() {
               ) : null}
                 </View>
               </View>
-            </View>
-          </Reveal>
+            </Pressable>
+          </View>
         )}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }}
-            tintColor={theme.primary}
-          />
-        }
-      />
+        />
+        )}
+
+        {/* Composer, pinned under the conversation. */}
+        {canCompose ? (
+          <View style={[column, styles.composerArea, { paddingBottom: composerGap }]}>
+            {typers.length > 0 ? (
+              <View style={styles.typingRow}>
+                <View style={styles.typingDots}>
+                  {[0, 1, 2].map((i) => <View key={i} style={[styles.typingDot, { backgroundColor: theme.textSecondary }]} />)}
+                </View>
+                <Meta>{t('community.typing', { count: typers.length })}</Meta>
+              </View>
+            ) : null}
+            {/* Mention autocomplete: the client resolves @name against the
+                roster because the server cannot read the message text. */}
+            {mentionMatches.length > 0 ? (
+              <View style={[styles.mentionList, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+                {mentionMatches.map((m) => (
+                  <Pressable
+                    key={m.id}
+                    onPress={() => pickMention(m)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`@${m.displayName}`}
+                    style={styles.mentionRow}
+                  >
+                    <AppText variant="captionStrong">@{m.displayName}</AppText>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {pendingFiles.length > 0 ? (
+              <View style={styles.chipRow}>
+                {pendingFiles.map((f, i) => (
+                  <Pressable
+                    key={`${f.uri}-${i}`}
+                    onPress={() => setPendingFiles((prev) => prev.filter((_, at) => at !== i))}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('common.remove')} ${f.name}`}
+                    style={[styles.chip, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                  >
+                    <Icon name={f.mime.startsWith('image/') ? 'image' : f.mime.startsWith('video/') ? 'video' : 'file-text'} size={14} color={theme.text} />
+                    <AppText variant="captionStrong" numberOfLines={1} style={styles.pendingName}>{f.name}</AppText>
+                    <Icon name="x" size={14} color={theme.textSecondary} />
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+            {/* The composer, Discord's way: one rounded bar. "+" holds every
+                attach action, the field fills the middle, and the send arrow
+                is tinted only when there is something to send. */}
+            <View style={[styles.composerBox, styles.composerPill, { width: layout.dockWidth, borderColor: theme.border, backgroundColor: theme.surface }, elevation(2, theme, theme.mode)]}>
+              <Pressable
+                onPress={() => { haptics.selection(); setAttachOpen(true); }}
+                accessibilityRole="button"
+                accessibilityLabel={t('community.attachMedia')}
+                hitSlop={6}
+                style={styles.composerAction}
+              >
+                <Icon name="plus" size={20} color={theme.text} />
+              </Pressable>
+              <Input
+                value={draft}
+                onChangeText={onChangeDraft}
+                // One short word: a long prompt wrapped onto a second line and
+                // left the field with its own scrollbar.
+                placeholder={t('community.messagePlaceholder')}
+                accessibilityLabel={t('community.sharePlaceholder')}
+                multiline
+                // The browser gives a textarea two rows unless told otherwise.
+                {...({ rows: 1 } as object)}
+                onContentSizeChange={(e) => {
+                  // The browser's figure includes the padding; a phone's does not.
+                  const measured = Math.ceil(e.nativeEvent.contentSize.height) + (Platform.OS === 'web' ? 0 : COMPOSER_PADDING * 2);
+                  setComposerHeight(Math.min(COMPOSER_MAX, Math.max(COMPOSER_MIN, measured)));
+                }}
+                style={[styles.composerInput, { height: textHeight, minHeight: textHeight, paddingTop: 0 }]}
+                inputStyle={[styles.composerText, { height: textHeight }, Platform.OS === 'web' && textHeight < COMPOSER_MAX ? ({ overflow: 'hidden' } as object) : null]}
+              />
+              <Pressable
+                onPress={() => void publish()}
+                disabled={!canSend}
+                accessibilityRole="button"
+                accessibilityLabel={t('community.post')}
+                style={styles.composerAction}
+              >
+                <Icon name="arrow-up" size={20} color={canSend ? theme.primary : theme.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+        ) : channelDetail?.joinRequired && !paywalled ? (
+          // This public channel lets people in one by one.
+          <View style={[column, styles.composerArea, { paddingBottom: composerGap }]}>
+            <View style={[styles.keyBanner, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+              <Icon name={channelDetail.joinPending ? 'clock' : 'users'} size={18} color={theme.textSecondary} />
+              <View style={{ flex: 1, gap: spacing[2] }}>
+                <Meta>{channelDetail.joinPending ? t('community.joinRequestSent') : t('community.joinApprovalBanner')}</Meta>
+                {channelDetail.joinPending ? null : (
+                  <Button
+                    label={t('community.requestToJoin')}
+                    small
+                    inline
+                    onPress={() => {
+                      void joinChannel(id!)
+                        .then(() => getChannelDetail(id!))
+                        .then(setChannelDetail)
+                        .catch((e) => setError(e instanceof Error ? e.message : t('errors.unknown')));
+                    }}
+                  />
+                )}
+              </View>
+            </View>
+          </View>
+        ) : channelDetail && !channelDetail.canPost && !paywalled ? (
+          // Read-only members (channel setting): the owner and admins may
+          // still write, everyone else sees why there is no composer.
+          <View style={[column, styles.composerArea, { paddingBottom: composerGap }]}>
+            <View style={[styles.keyBanner, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+              <Icon name="lock" size={18} color={theme.textSecondary} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="captionStrong">{t('community.settingsReadOnly')}</AppText>
+                <Meta>{t('community.readOnlyBanner')}</Meta>
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+
+      {/* What "+" offers. */}
+      <BottomSheet visible={attachOpen} onClose={() => setAttachOpen(false)} title={t('community.attachMedia')}>
+        <MenuAction icon="image" label={t('community.attachPhotos')} onPress={() => void choose(pickPhotosAndVideos)} />
+        <MenuAction icon="file-text" label={t('community.attachDocument')} onPress={() => void choose(pickDocuments)} />
+        <MenuAction icon="sparkles" label={t('community.gif')} onPress={() => { setAttachOpen(false); setGifOpen(true); }} />
+      </BottomSheet>
+
       {/* FR-12.4 — the moderation report sheet. */}
       <ReportDialog
         visible={reportTarget !== null}
@@ -1268,84 +1569,22 @@ export default function ChannelFeedScreen() {
         onSubmit={(reason, details) => void submitReport(reason, details)}
       />
 
-      {/* Per-message actions: the Slack hover menu, as a bottom sheet. */}
-      <BottomSheet visible={menuFor !== null} onClose={() => setMenuFor(null)} title={t('community.messageActions')}>
-        {menuFor ? (
-          <>
-            {/* Quick reactions: one tap adds/removes. */}
-            <View style={styles.quickRow}>
-              {QUICK_EMOJI.map((e) => (
-                <Pressable
-                  key={e}
-                  onPress={() => void react(menuFor, e)}
-                  accessibilityRole="button"
-                  accessibilityLabel={e}
-                  style={[styles.quickEmoji, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}
-                >
-                  <AppText style={styles.quickEmojiText}>{e}</AppText>
-                </Pressable>
-              ))}
-              <Pressable
-                onPress={() => { setPickerFor(menuFor); setMenuFor(null); }}
-                accessibilityRole="button"
-                accessibilityLabel={t('community.pickEmoji')}
-                style={[styles.quickEmoji, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}
-              >
-                <Icon name="plus" size={18} color={theme.textSecondary} />
-              </Pressable>
-            </View>
-            <MenuAction icon="message-circle" label={t('community.replyInThread')} onPress={() => { setMenuFor(null); void openReplies(menuFor); }} />
-            <MenuAction icon="star" label={savedIds.includes(menuFor.id) ? t('community.unsave') : t('community.save')} onPress={() => void toggleSave(menuFor)} />
-            <MenuAction icon="bell" label={t('community.muteChannel')} onPress={() => void mute()} />
-            {/* Phase 6: the channel's learning layer (courses, events, ranks). */}
-            <MenuAction
-              icon="book-open"
-              label={t('community.classroom')}
-              onPress={() => { setMenuFor(null); router.push({ pathname: '/community/channels/classroom', params: { id: id ?? '', name: name ?? '' } } as never); }}
-            />
-            {/* Phase 7: search runs on this device over what it decrypted. */}
-            <MenuAction
-              icon="search"
-              label={t('community.searchMessages')}
-              onPress={() => { setMenuFor(null); router.push({ pathname: '/community/search', params: { id: id ?? '', name: name ?? '' } } as never); }}
-            />
-            {/* Paid channel: the owner manages plans, a member sees their
-                subscription. Both screens re-check the role on the server. */}
-            <MenuAction
-              icon="credit-card"
-              label={t('community.managePlans')}
-              onPress={() => { setMenuFor(null); router.push({ pathname: '/community/channels/plans', params: { id: id ?? '', name: name ?? '' } } as never); }}
-            />
-            <MenuAction
-              icon="receipt-text"
-              label={t('community.mySubscription')}
-              onPress={() => { setMenuFor(null); router.push({ pathname: '/community/channels/subscribe', params: { id: id ?? '', name: name ?? '' } } as never); }}
-            />
-            {canModerate ? (
-              <MenuAction
-                icon="shield-check"
-                label={t('moderation.openQueue')}
-                onPress={() => { setMenuFor(null); router.push({ pathname: '/moderation', params: { channelId: id } } as never); }}
-              />
-            ) : null}
-            {canModerate && menuFor.author.id !== viewerId ? (
-              <MenuAction
-                icon="alert-triangle"
-                label={t('moderation.sanctionAuthor')}
-                destructive
-                onPress={() => { setSanctionFor(menuFor); setMenuFor(null); }}
-              />
-            ) : null}
-            {menuFor.author.id === viewerId ? (
-              <MenuAction icon="sliders-horizontal" label={t('community.editMessage')} onPress={() => { setEditing({ post: menuFor, text: menuFor.plain ?? '' }); setMenuFor(null); }} />
-            ) : null}
-            <MenuAction icon="corner-down-right" label={t('community.quote')} onPress={() => quote(menuFor)} />
-            {menuFor.author.id === viewerId || canModerate ? (
-              <MenuAction icon="circle-minus" label={t('community.deleteMessage')} destructive onPress={() => deleteMessage(menuFor)} />
-            ) : null}
-          </>
-        ) : null}
-      </BottomSheet>
+      {/* Long-press menu, beside the message. */}
+      <MessageMenu
+        anchor={menu && !menu.inThread ? menu.at : null}
+        onClose={() => setMenu(null)}
+        actions={messageActions()}
+        emoji={QUICK_EMOJI}
+        onReact={(e) => { if (menu) void react(menu.post, e); }}
+        onMoreEmoji={() => { setPickerFor(menu?.post ?? null); setMenu(null); }}
+      />
+
+      <ForwardSheet
+        visible={forwarding !== null}
+        busyId={forwardBusy}
+        onClose={() => setForwarding(null)}
+        onPick={(target) => void forward(target)}
+      />
 
       {/* Full emoji picker. */}
       <BottomSheet visible={pickerFor !== null} onClose={() => setPickerFor(null)} title={t('community.pickEmoji')}>
@@ -1423,23 +1662,59 @@ export default function ChannelFeedScreen() {
         ) : null}
       </BottomSheet>
 
-      {/* Thread panel: parent excerpt, replies, its own composer. */}
-      <BottomSheet visible={threadFor !== null} onClose={() => { setThreadFor(null); setReplies([]); }} title={t('community.thread')}>
+      {/* Thread panel: the message, its replies (oldest at the top), and its
+          own composer. */}
+      <BottomSheet visible={threadFor !== null} onClose={closeThread} title={t('community.thread')}>
         {threadFor ? (
-          <View style={{ gap: spacing[3] }}>
-            <View style={[styles.threadParent, { borderColor: theme.border }]}>
-              <AppText variant="captionStrong">{threadFor.author.displayName}</AppText>
-              <AppText numberOfLines={3} style={{ color: theme.textSecondary }}>{threadFor.plain ?? ''}</AppText>
-            </View>
-            <ScrollView style={styles.threadScroll} keyboardShouldPersistTaps="handled">
-              {replies.length === 0 ? <Meta>{t('community.noRepliesYet')}</Meta> : null}
-              {replies.map((r) => (
-                <View key={r.id} style={[styles.threadReply, { borderColor: theme.border }]}>
-                  <AppText variant="captionStrong">{r.author.displayName}</AppText>
-                  <AppText>{r.plain ?? t('community.encryptedNoKey')}</AppText>
-                </View>
-              ))}
-            </ScrollView>
+          <View style={styles.threadPanel}>
+            <FlatList
+              ref={repliesRef}
+              style={styles.threadScroll}
+              data={[...replies].reverse()}
+              inverted
+              keyExtractor={(r) => r.id}
+              keyboardShouldPersistTaps="handled"
+              onEndReached={() => void loadOlderReplies()}
+              onEndReachedThreshold={0.3}
+              renderItem={({ item: r }) => (
+                <Pressable
+                  onLongPress={(e) => openMenu(r, e, true)}
+                  delayLongPress={350}
+                  accessibilityHint={t('community.messageActions')}
+                  style={[styles.threadReply, { borderColor: theme.border }, r.id === focus ? { backgroundColor: theme.surfaceMuted } : null]}
+                >
+                  <View style={styles.threadReplyHead}>
+                    <ProfileAvatar uri={r.author.avatarUrl} name={r.author.displayName} size={24} />
+                    <AppText variant="captionStrong" numberOfLines={1} style={{ flex: 1 }}>
+                      {r.author.displayName || t('community.cook')}
+                    </AppText>
+                    <AppText tabular style={[typeScale.caption, { color: theme.textSecondary }]}>
+                      {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </AppText>
+                  </View>
+                  {r.plain ? <AppText>{r.plain}</AppText> : r.plain == null ? <AppText>{t('community.encryptedNoKey')}</AppText> : null}
+                  {(r.attachments ?? []).map((att) => (
+                    <AttachmentPreview key={att.id} attachment={att} resolved={attachments[att.id]} onOpen={() => void openAttachment(r, att)} onLongPress={(e) => openMenu(r, e, true)} />
+                  ))}
+                </Pressable>
+              )}
+              // Visual top of an inverted list: the message being discussed.
+              ListFooterComponent={
+                <Pressable
+                  onLongPress={(e) => openMenu(threadFor, e, true)}
+                  delayLongPress={350}
+                  accessibilityHint={t('community.messageActions')}
+                  style={[styles.threadParent, { borderColor: theme.border }, threadFor.id === focus ? { backgroundColor: theme.surfaceMuted } : null]}
+                >
+                  <AppText variant="captionStrong">{threadFor.author.displayName}</AppText>
+                  {threadFor.plain ? <AppText style={{ color: theme.textSecondary }}>{threadFor.plain}</AppText> : null}
+                  {(threadFor.attachments ?? []).map((att) => (
+                    <AttachmentPreview key={att.id} attachment={att} resolved={attachments[att.id]} onOpen={() => void openAttachment(threadFor, att)} onLongPress={(e) => openMenu(threadFor, e, true)} />
+                  ))}
+                  {replies.length === 0 ? <Meta>{t('community.noRepliesYet')}</Meta> : null}
+                </Pressable>
+              }
+            />
             <View style={[styles.composerBox, { borderColor: theme.border, backgroundColor: theme.surface }]}>
               <Input
                 value={replyDraft}
@@ -1458,6 +1733,7 @@ export default function ChannelFeedScreen() {
                 <Icon name="arrow-up" size={20} color={replyDraft.trim() ? theme.primary : theme.textSecondary} />
               </Pressable>
             </View>
+            <MessageMenu anchor={menu?.inThread ? menu.at : null} onClose={() => setMenu(null)} actions={messageActions()} />
           </View>
         ) : null}
       </BottomSheet>
@@ -1498,7 +1774,11 @@ function LinkPreviewCard({ text, active }: { text: string; active: boolean }) {
   return (
     <View style={[styles.previewCard, { borderColor: theme.border, backgroundColor: theme.surface }]}>
       {preview.imageUrl ? (
-        <Image source={{ uri: preview.imageUrl }} style={styles.previewImage} accessibilityIgnoresInvertColors />
+        <Image
+          source={{ uri: preview.imageUrl }}
+          style={preview.youtube ? styles.previewImageYouTube : styles.previewImage}
+          accessibilityIgnoresInvertColors
+        />
       ) : null}
       <View style={styles.previewCopy}>
         {preview.siteName ? <Meta numberOfLines={1}>{preview.siteName}</Meta> : null}
@@ -1506,35 +1786,6 @@ function LinkPreviewCard({ text, active }: { text: string; active: boolean }) {
         {preview.description ? <Meta numberOfLines={2}>{preview.description}</Meta> : null}
       </View>
     </View>
-  );
-}
-
-/** Minimal bottom sheet shared by the menu, picker and thread panel. */
-function BottomSheet({ visible, onClose, title, children }: {
-  visible: boolean; onClose: () => void; title: string; children: React.ReactNode;
-}) {
-  const theme = useTheme();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={[styles.sheetBackdrop, { backgroundColor: theme.overlay }]} onPress={onClose} accessibilityLabel={t('common.close')}>
-          <Pressable
-            style={[styles.sheet, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            onPress={(e) => e.stopPropagation()}
-            accessibilityViewIsModal
-          >
-            <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
-            <View style={styles.sheetHead}>
-              <AppText variant="titleMedium" style={{ flex: 1 }}>{title}</AppText>
-              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={8}>
-                <Icon name="x" size={20} color={theme.text} />
-              </Pressable>
-            </View>
-            {children}
-          </Pressable>
-        </Pressable>
-      </KeyboardAvoidingView>
-    </Modal>
   );
 }
 
@@ -1555,107 +1806,36 @@ function MenuAction({ icon, label, onPress, destructive }: {
   );
 }
 
-/** Inline preview of an encrypted attachment. Nothing is decrypted until the
- *  cook asks for it, so a long feed does not download every file. Images render
- *  inline once decrypted; video opens in an inline player; anything else is a
- *  chip that opens the decrypted file in the platform viewer. */
-function AttachmentPreview({ attachment, resolved, onOpen }: {
-  attachment: { id: string; byteSize: number };
-  resolved?: { url: string; mime: string; name: string };
-  onOpen: () => void;
-}) {
-  const theme = useTheme();
-  const isVideo = Boolean(resolved?.mime.startsWith('video/'));
-  // expo-video needs a player even for an empty source; it is created once the
-  // decrypted URL exists, so a locked attachment costs nothing.
-  const player = useVideoPlayer(resolved && isVideo ? resolved.url : null, (p) => { p.loop = false; });
-  if (resolved?.mime.startsWith('image/')) {
-    return <Image source={{ uri: resolved.url }} style={styles.attachmentImage} resizeMode="cover" accessibilityLabel={resolved.name} />;
-  }
-  if (resolved && isVideo) {
-    return (
-      <View style={styles.attachmentVideo}>
-        <VideoView player={player} nativeControls contentFit="contain" style={styles.attachmentVideoView} />
-      </View>
-    );
-  }
-  return (
-    <MotionPressable
-      onPress={() => { haptics.selection(); onOpen(); }}
-      accessibilityRole="button"
-      accessibilityLabel={resolved?.name ?? t('community.attachment')}
-      style={[styles.attachmentChip, { borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}
-    >
-      <Icon name="download" size={18} color={theme.text} />
-      <View style={{ flex: 1 }}>
-        <AppText variant="captionStrong" numberOfLines={1}>{resolved?.name ?? t('community.attachment')}</AppText>
-        <Meta tabular>{`${Math.max(1, Math.round(attachment.byteSize / 1024))} KB`}</Meta>
-      </View>
-      <AppText style={[typeScale.captionStrong, { color: theme.primaryText }]}>{resolved ? t('community.open') : t('community.decrypt')}</AppText>
-    </MotionPressable>
-  );
-}
-
-/** Turn decrypted bytes into a URI the renderer/player can use.
- *
- *  Web: a Blob URL. Native: URL.createObjectURL does not exist (and
- *  expo-video cannot play a blob URL), so the bytes are written to a cache
- *  file and the player gets its file:// URI. That is why video waits for the
- *  whole file before playing: a partial file is not a playable source. */
-async function bytesToUri(bytes: Uint8Array, mime: string): Promise<string> {
-  const blobUrl = (() => {
-    try { return URL.createObjectURL(new Blob([toBlobPart(bytes)], { type: mime })); } catch { return null; }
-  })();
-  if (blobUrl) return blobUrl;
-  const { File, Paths } = await import('expo-file-system');
-  const ext = mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin';
-  const file = new File(Paths.cache, `attachment-${Date.now()}.${ext}`);
-  file.create({ overwrite: true });
-  file.write(bytes);
-  return file.uri;
-}
-
-/** Adapter: a web ReadableStream as an async iterable of chunks. */
-async function* streamToAsyncIterable(stream: ReadableStream<Uint8Array>): AsyncGenerator<Uint8Array> {
-  const reader = stream.getReader();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      if (value) yield value;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-/** Narrow a Uint8Array to a BlobPart: TS types Uint8Array over a possibly
- *  shared buffer, which Blob rejects. */
-function toBlobPart(bytes: Uint8Array): ArrayBuffer {
-  const copy = new ArrayBuffer(bytes.length);
-  new Uint8Array(copy).set(bytes);
-  return copy;
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1 },  content: { paddingHorizontal: spacing[4], paddingBottom: spacing[16] },
-  header: { gap: spacing[4], paddingBottom: spacing[4] },
+  root: { flex: 1 },
+  content: { paddingVertical: spacing[2] },
   // Channel head: # + name, tools right, meta line under.
+  header: { paddingBottom: spacing[2], borderBottomWidth: StyleSheet.hairlineWidth },
+  notices: { gap: spacing[2] },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  titleCopy: { flex: 1, gap: 0 },
+  titleButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 44 },
+  titleCopy: { flexShrink: 1 },
   titleAction: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   channelMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingLeft: spacing[1] },
+  composerArea: { gap: spacing[2], paddingTop: spacing[2] },
+  olderRow: { paddingVertical: spacing[3] },
+  pendingName: { maxWidth: 160 },
+  voteButton: { justifyContent: 'center', borderRadius: radius.pill },
+  threadPanel: { gap: spacing[3], flexShrink: 1 },
   // The composer: one rounded bar, actions inside it, like Discord's.
   composerBox: {
     flexDirection: 'row', alignItems: 'center', gap: spacing[1],
     borderWidth: 1, borderRadius: radius.control, paddingHorizontal: spacing[1],
   },
   composerInput: { flex: 1, borderWidth: 0, backgroundColor: 'transparent' },
+  composerText: { paddingVertical: COMPOSER_PADDING, lineHeight: 22 },
+  // The same pill as the floating dock: its width, height and round ends.
+  // The vertical padding keeps a tall message clear of the rounded edge.
+  composerPill: { alignSelf: 'center', minHeight: 60, borderRadius: 30, paddingHorizontal: spacing[2], paddingVertical: spacing[2] },
   composerAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   // Discord's date separator: a small date between two rules.
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingTop: spacing[3] },
   dateRule: { flex: 1, height: StyleSheet.hairlineWidth },
-  flex: { flex: 1 },
   typingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   typingDots: { flexDirection: 'row', gap: 3 },
   typingDot: { width: 4, height: 4, borderRadius: radius.pill },
@@ -1673,6 +1853,8 @@ const styles = StyleSheet.create({
   action: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44, minWidth: 44 },
   actionText: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 44 },
   thread: { gap: spacing[3], paddingTop: spacing[3], borderTopWidth: 1 },
+  comment: { gap: spacing[1] },
+  commentHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   lockedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   gifGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   gifCell: { width: '31%', aspectRatio: 1 },
@@ -1684,26 +1866,13 @@ const styles = StyleSheet.create({
   },
   previewCard: { borderWidth: 1, borderRadius: radius.control, overflow: 'hidden', maxWidth: 420 },
   previewImage: { width: '100%', height: 140, resizeMode: 'cover' },
+  // YouTube's hqdefault thumbnail is 480x360 (4:3): keep that exact ratio.
+  previewImageYouTube: { width: '100%', aspectRatio: 4 / 3, resizeMode: 'cover' },
   previewCopy: { padding: spacing[3], gap: spacing[1] },
-  newDivider: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[2] },
-  newRule: { flex: 1, height: StyleSheet.hairlineWidth },
   sanctionKinds: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   sanctionKind: {
     paddingHorizontal: spacing[3], minHeight: 40, borderRadius: radius.control, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
-  },
-  comment: { gap: 2 },
-  menuButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  attachButton: {
-    width: 44, height: 44, borderRadius: radius.control, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  attachmentImage: { width: '100%', height: 180, borderRadius: radius.control },
-  attachmentVideo: { borderRadius: radius.control, overflow: 'hidden' },
-  attachmentVideoView: { width: '100%', height: 200, backgroundColor: '#000000' },
-  attachmentChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing[2],
-    padding: spacing[2], borderRadius: radius.control, borderWidth: 1,
   },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   chip: {
@@ -1712,26 +1881,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, borderWidth: 1, minHeight: 32,
   },
   replyLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: 32 },
-  editBox: { gap: spacing[2] },
-  editActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing[2] },
-  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
-  quickEmoji: {
-    width: 44, height: 44, borderRadius: radius.control, borderWidth: 1,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  quickEmojiText: { fontSize: 20 },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   emojiCell: { width: '12.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   emojiCellText: { fontSize: 24 },
   menuAction: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 48 },
-  sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
-  sheet: {
-    borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
-    borderWidth: 1, padding: spacing[4], paddingBottom: spacing[6], gap: spacing[3], maxHeight: '85%',
-  },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: radius.pill },
-  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   threadParent: { gap: spacing[1], padding: spacing[3], borderWidth: 1, borderRadius: radius.control },
-  threadScroll: { maxHeight: 320 },
+  threadScroll: { maxHeight: 360, flexGrow: 0 },
   threadReply: { gap: spacing[1], paddingVertical: spacing[2], borderBottomWidth: StyleSheet.hairlineWidth },
+  threadReplyHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

@@ -7,6 +7,8 @@ export const patchProfileSchema = z.object({
   displayName: z.string().min(1).max(60).optional(),
   avatarUrl: z.string().url().optional(),
   bio: z.string().max(280).optional(),
+  /** Public handle: lower-case letters, digits and underscores. */
+  username: z.string().regex(/^[a-z0-9_]{3,30}$/).optional(),
 });
 export const patchSettingsSchema = z.object({
   language: z.string().optional(),
@@ -18,7 +20,15 @@ export const patchSettingsSchema = z.object({
     cuisinePrefs: z.array(z.string()),
     skillLevel: z.enum(['beginner', 'home', 'pro']),
   }).optional(),
-  voice: z.object({ partnerVoice: z.string(), speechLocale: z.string() }).optional(),
+  voice: z.object({ partnerVoice: z.string().optional(), speechLocale: z.string() }).optional(),
+  /** Cooking skill on its own, without rewriting the dietary preferences. */
+  skillLevel: z.enum(['beginner', 'home', 'pro']).optional(),
+  // What a new cook told us during onboarding.
+  onboarding: z.object({
+    goal: z.enum(['save_recipes', 'plan_meals', 'waste_less', 'learn_to_cook', 'save_money']).optional(),
+    obstacle: z.enum(['deciding', 'time', 'missing_ingredients', 'scattered_recipes', 'skills']).optional(),
+    heardFrom: z.enum(['friend', 'instagram', 'youtube', 'app_store', 'search', 'x_twitter', 'other']).optional(),
+  }).optional(),
   consentToggles: z.object({ pantryContext: z.boolean(), memoryPersonalization: z.boolean() }).optional(),
   // Per-type push opt-outs (docs/05 §13 inbox routing; PRD §10 preferences).
   notificationPrefs: z.object({
@@ -259,6 +269,10 @@ export const createCalendarEntrySchema = z.object({
   endMinute: minuteOfDay.optional(),
   // RRULE subset (FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=1|COUNT=n) — docs/05 §10.
   recurrence: z.object({ rule: z.string() }).optional(),
+  // The instants the cook asked to be reminded at (their clock, so the server
+  // never guesses a time zone). Omitted keeps the two default reminders; an
+  // empty list means no reminder.
+  remindAt: z.array(z.string().datetime({ offset: true })).max(32).optional(),
 }).refine(
   (v) => v.startMinute === undefined || v.endMinute === undefined || v.endMinute > v.startMinute,
   { message: 'endMinute must be after startMinute', path: ['endMinute'] },
@@ -352,11 +366,24 @@ export const recallSchema = z.object({ query: z.string().min(1).max(1000), limit
 export const wipeMemorySchema = z.object({ confirm: z.boolean(), categories: z.array(z.string()).optional() });
 
 // ── Community ──
+/** Role settings a creator can set at creation time (and change later):
+ *  whether plain members may add/remove people, and whether members can post
+ *  at all (read-only). Admins and the owner always can. */
+const communityRoleSettings = {
+  membersCanAdd: z.boolean().optional(),
+  membersCanRemove: z.boolean().optional(),
+  readOnlyMembers: z.boolean().optional(),
+  /** The positive form of readOnlyMembers: can plain members post at all?
+   *  Defaults to true. A creator's "daily updates" channel sets this false
+   *  (only the owner/admins post) while a discussion channel leaves it on. */
+  membersCanPost: z.boolean().optional(),
+};
 export const createChannelSchema = z.object({
   name: z.string().min(1).max(80),
   description: z.string().optional(),
   coverUrl: z.string().optional(),
   visibility: z.enum(['public', 'private']),
+  ...communityRoleSettings,
 });
 
 // Community spaces (Discord/Slack-shaped): a community groups channels; a
@@ -366,6 +393,7 @@ export const createCommunitySchema = z.object({
   description: z.string().max(280).optional(),
   iconUrl: z.string().optional(),
   visibility: z.enum(['public', 'private']).optional(),
+  ...communityRoleSettings,
 });
 export const createGroupSchema = z.object({
   name: z.string().min(1).max(80),
@@ -373,6 +401,37 @@ export const createGroupSchema = z.object({
 });
 export const directMessageSchema = z.object({
   userId: z.string().uuid(),
+});
+
+/** Who may start a DM with me. */
+export const dmPolicySchema = z.enum(['anyone', 'mutual', 'request']);
+export const updateDmPolicySchema = z.object({ dmPolicy: dmPolicySchema });
+
+/** A member-management write: add by role / change role. 'admin' is the UI
+ *  word for the stored 'moderator' role. */
+export const channelMemberRoleSchema = z.object({
+  userId: z.string().uuid(),
+  role: z.enum(['member', 'moderator', 'admin', 'owner']),
+});
+export const channelMemberRoleUpdateSchema = z.object({
+  role: z.enum(['member', 'moderator', 'admin']),
+});
+
+/** Per-channel / per-community role settings, editable by managers. */
+export const communitySettingsSchema = z.object({
+  membersCanAdd: z.boolean().optional(),
+  membersCanRemove: z.boolean().optional(),
+  readOnlyMembers: z.boolean().optional(),
+  membersCanPost: z.boolean().optional(),
+  joinApproval: z.boolean().optional(),
+  name: z.string().min(1).max(80).optional(),
+  description: z.string().max(280).optional(),
+});
+
+/** Ask to remove a member (owner requests remove directly). */
+export const removalRequestSchema = z.object({
+  targetId: z.string().uuid(),
+  reason: z.string().min(3).max(280),
 });
 export const createPostSchema = z.object({
   // 'text' was missing here even though the community composer
@@ -464,9 +523,16 @@ export const checkoutOrderSchema = z.object({
   term: z.enum(['monthly', 'yearly']),
 });
 
-// Razorpay subscription creation — same sellable plan/term gate as one-time
-// orders; kept as a named schema so the two contracts can diverge safely.
-export const subscriptionCreateSchema = checkoutOrderSchema;
+// Razorpay subscription creation. `offer` asks for the closing offer; the
+// server decides whether the caller may have it.
+export const subscriptionCreateSchema = z.object({
+  planTier: z.enum(['pro', 'ai_pro_plus', 'team']),
+  term: z.enum(['weekly', 'monthly', 'yearly']),
+  offer: z.literal('closing').optional(),
+});
+
+// One-time lifetime purchase. Pro only (see PRICING).
+export const lifetimeCreateSchema = z.object({ planTier: z.literal('pro') });
 
 export const auditRetentionSchema = z.object({
   retentionDays: z.number().int().min(1).max(3650).optional(),

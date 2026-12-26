@@ -116,7 +116,12 @@ describe("The Cook's Ledger — the redesign contract", () => {
     expect(src).toContain('height: 44');
     expect(src).toContain('width: 44');
     expect(src).toContain('height: 44');
-    expect(src).toContain('message-circle');
+    // The pill's first control is the notification bell (it opens the
+    // notification center and carries the unread badge); the AI entry point
+    // lives in the dock and on home, not in the chrome.
+    expect(src).toContain('name="bell"');
+    expect(src).toContain("router.push('/notifications')");
+    expect(src).toContain('useUnreadNotificationCount');
     expect(src).toContain('calendar-days');
     // The provider photo (Google, via Clerk's imageUrl) is preferred, and the
     // display name drives the monogram fallback when there is no photo.
@@ -155,7 +160,6 @@ describe('v2 — motion and data-viz contract', () => {
     // The web libraries these were ported from ship no reduce-motion handling;
     // that must not become our regression.
     for (const path of [
-      'lib/motion/Reveal.tsx',
       'lib/motion/usePressSpring.ts',
       'lib/motion/AnimatedNumber.tsx',
       'components/SegmentedControl.tsx',

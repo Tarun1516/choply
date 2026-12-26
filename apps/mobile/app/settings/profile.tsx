@@ -1,7 +1,7 @@
-// Profile: display name + bio + avatar URL → PATCH /me (FR-12.5 lightweight
-// community profile fields live here too).
+// Profile: display name, username, bio and photo (FR-12.5 lightweight community
+// profile fields live here too), and deleting the account.
 //
-// Presentation: one plate for the three fields, one rule for the photo step, one
+// Presentation: one plate for the fields, one rule for the photo step, one
 // filled plate for Save. The avatar preview is the only mark on the screen, so
 // the empty-state letter is ink on paper rather than a coloured disc.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -16,6 +16,9 @@ import { radius, spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
+import DeleteAccountDialog from '@/components/DeleteAccountDialog';
+import Icon from '@/components/Icon';
+import { displayUserId } from '@/lib/userId';
 import Input from '@/components/Input';
 import ProfileAvatar from '@/components/ProfileAvatar';
 import ProviderGlyph from '@/components/ProviderGlyph';
@@ -64,17 +67,21 @@ export default function ProfileScreen() {
   const { user, refreshMe } = useSession();
   const theme = useTheme();
   const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (user?.displayName) setDisplayName(user.displayName);
+    if (user?.username) setUsername(user.username);
     void (async () => {
       try {
         const me = await import('@/lib/endpoints').then((m) => m.fetchMe());
         setBio((me as unknown as { bio?: string }).bio ?? '');
         setAvatarUrl((me as unknown as { avatarUrl?: string }).avatarUrl ?? '');
+        if (me.username) setUsername(me.username);
       } catch {
         /* profile fetch already handled by the session */
       }
@@ -109,12 +116,17 @@ export default function ProfileScreen() {
   };
 
   const save = async () => {
+    const handle = username.trim().toLowerCase();
+    if (handle && !/^[a-z0-9_]{3,30}$/.test(handle)) {
+      Alert.alert(t('settings.couldNotSaveTitle'), t('community.usernameInvalid'));
+      return;
+    }
     setBusy(true);
     try {
       await updateMe({
         displayName: displayName.trim(),
+        ...(handle ? { username: handle } : {}),
         ...(bio.trim() ? { bio: bio.trim() } : {}),
-        ...(avatarUrl.trim().startsWith('http') ? { avatarUrl: avatarUrl.trim() } : {}),
       });
       await refreshMe();
       Alert.alert(t('common.saved'));
@@ -177,11 +189,11 @@ export default function ProfileScreen() {
           {karma ? (
             <AccountRow
               label={t('settings.communityKarma')}
-              value={`${karma.karma >= 0 ? '+' : ''}${karma.karma} · ${karma.upvotes}▲ ${karma.downvotes}▼`}
+              value={`${karma.karma >= 0 ? '+' : ''}${karma.karma}, ${karma.upvotes}▲ ${karma.downvotes}▼`}
             />
           ) : null}
           {user?.username ? <AccountRow label={t('settings.accountUsername')} value={user.username} /> : null}
-          {user?.id ? <AccountRow label={t('settings.accountUserId')} value={user.id} mono /> : null}
+          {user?.id ? <AccountRow label={t('settings.accountUserId')} value={displayUserId(user.id)} mono /> : null}
         </Card>
       </Reveal>
 
@@ -193,6 +205,18 @@ export default function ProfileScreen() {
             placeholder={t('settings.displayNamePlaceholder')}
             accessibilityLabel={t('settings.displayNamePlaceholder')}
           />
+          {/* The public handle cooks search for in community search and the
+              DM picker: lower-case letters, numbers and underscores. */}
+          <Input
+            value={username}
+            onChangeText={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+            placeholder={t('community.usernameLabel')}
+            accessibilityLabel={t('community.usernameLabel')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={30}
+            icon={<AppText style={[typeScale.body, { color: theme.textSecondary }]}>@</AppText>}
+          />
           <Input
             value={bio}
             onChangeText={setBio}
@@ -201,13 +225,6 @@ export default function ProfileScreen() {
             multiline
             multilineHeight={96}
             maxLength={280}
-          />
-          <Input
-            value={avatarUrl}
-            onChangeText={setAvatarUrl}
-            placeholder={t('settings.avatarUrlPlaceholder')}
-            accessibilityLabel={t('settings.avatarUrlPlaceholder')}
-            autoCapitalize="none"
           />
         </Card>
       </Reveal>
@@ -231,6 +248,16 @@ export default function ProfileScreen() {
           />
         </View>
       </Reveal>
+
+      <Reveal index={4}>
+        <Button
+          label={t('settings.deleteAccountAction')}
+          variant="danger"
+          icon={<Icon name="trash" size={18} color={theme.error} />}
+          onPress={() => setDeleteOpen(true)}
+        />
+      </Reveal>
+      <DeleteAccountDialog visible={deleteOpen} onClose={() => setDeleteOpen(false)} />
     </Screen>
   );
 }

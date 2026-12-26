@@ -41,7 +41,7 @@ export default function SettingsScreen() {
         date: new Date(user.memberSince).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }),
       })
     : null;
-  const identityLine = [signedInWith, memberSince].filter(Boolean).join(' · ');
+  const identityLine = [signedInWith, memberSince].filter(Boolean).join(', ');
   return (
     <Screen topInset={false}>
       <ChoplyTopBar />
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
               ) : null}
               <Meta numberOfLines={1}>
                 {user
-                  ? [`Signed in as ${user.email ?? name ?? t('settings.accountDetails')}`, identityLine, `${user.plan} plan`].filter(Boolean).join(' · ')
+                  ? [`Signed in as ${user.email ?? name ?? t('settings.accountDetails')}`, identityLine, `${user.plan} plan`].filter(Boolean).join(', ')
                   : t('settings.noAccountDetails')}
               </Meta>
             </View>
@@ -84,7 +84,7 @@ export default function SettingsScreen() {
         <Card padded={false}>
           <SettingRow icon="credit-card" label={t('settings.pricingTitle')} detail={t('settings.pricingSubtitle')} onPress={() => router.push('/settings/billing')} first />
           <SettingRow icon="sliders-horizontal" label={t('settings.usageLink')} detail={t('settings.usageLinkDesc')} onPress={() => router.push('/settings/usage')} />
-          <SettingRow icon="languages" label="Language" detail="36 languages · RTL supported" onPress={() => router.push('/settings/language')} />
+          <SettingRow icon="languages" label="Language" detail="36 languages, RTL supported" onPress={() => router.push('/settings/language')} />
           <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
           <SettingRow icon="shield-check" label="Security" detail="What Choply can and cannot see" onPress={() => router.push('/settings/security')} />
           <SettingRow icon="sliders-horizontal" label="Privacy controls" detail="Memory, export and account deletion" onPress={() => router.push('/settings/privacy')} />

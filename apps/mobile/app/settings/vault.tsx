@@ -240,7 +240,7 @@ export default function VaultSettingsScreen() {
             accessibilityLabel={t('onboarding.vaultRequiredTitle')}
             style={[styles.upsell, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}
           >
-            <Icon name="sparkles" size={20} color={theme.ai} />
+            <Icon name="lock" size={20} color={theme.ai} />
             <View style={styles.upsellCopy}>
               <AppText style={[typeScale.titleMedium, { color: theme.text }]}>{t('onboarding.vaultRequiredTitle')}</AppText>
               <Meta>{t('paywall.upgradeTo', { plan: t('billing.pro') })}</Meta>

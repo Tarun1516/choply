@@ -3,7 +3,7 @@
 // GET /imports/:id polls pipeline status. The extraction pipeline itself runs
 // in apps/workers (Trigger.dev extractRecipe.job.ts) — this route validates +
 // persists the request row.
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { eq, type SQL } from 'drizzle-orm';
 import type { Env } from '../env';
@@ -15,6 +15,7 @@ import { trackEvent } from '../lib/metrics';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
+import { uploadVideoToGemini } from '../services/geminiFiles';
 import { PLANS, ANALYTICS_EVENTS, createImportSchema, pageEnvelope, type ImportStatus } from '@choply/shared';
 
 /**
@@ -52,7 +53,29 @@ export function canonicalizeUrl(input: string): string | null {
   return canonical;
 }
 
+/** Container types a phone shares → the names Gemini accepts for them. */
+const VIDEO_TYPES: Record<string, string> = {
+  'video/mp4': 'video/mp4',
+  'video/quicktime': 'video/mov',
+  'video/webm': 'video/webm',
+  'video/3gpp': 'video/3gpp',
+  'video/mpeg': 'video/mpeg',
+};
+/** Below the API-wide 32 MB body ceiling. */
+export const MAX_SHARED_VIDEO_BYTES = 30 * 1024 * 1024;
+
 export const importRoutes = new Hono<{ Bindings: Env }>();
+
+/** Start the extraction job, keeping the Worker alive until Trigger.dev has it:
+ *  an un-awaited request is cancelled once the response is sent. */
+function enqueueExtraction(c: Context<{ Bindings: Env }>, importId: string): void {
+  const sent = triggerTask(c.env, 'extract-recipe', { importId });
+  try {
+    c.executionCtx.waitUntil(sent);
+  } catch {
+    void sent; // no execution context (local stack, tests)
+  }
+}
 
 importRoutes.get('/', async (c) => {
   const user = c.get('user');
@@ -153,15 +176,60 @@ importRoutes.get('/', async (c) => {
   await db.insert(s.imports).values({
     id: importId,
     ownerId: user.id,
-    rawPayload: body.url ?? body.text ?? body.mediaDataUrl ?? body.mediaUploadId ?? '',
+    // Chosen by kind: a stray `url` on a media import must not become its
+    // payload (the worker reads some payloads as references to stored files).
+    rawPayload:
+      (body.kind === 'url' ? body.url : body.kind === 'text' ? body.text : (body.mediaDataUrl ?? body.mediaUploadId)) ?? '',
     payloadKind: body.kind === 'media' ? 'media' : body.kind,
     status: 'queued',
     idempotencyKey: c.req.header('Idempotency-Key')!,
   });
 
   // Pipeline enqueue — the extraction worker picks the row up immediately.
-  void triggerTask(c.env, 'extract-recipe', { importId });
+  enqueueExtraction(c, importId);
 
+  return c.json({ importId, status: 'queued' }, 202);
+});
+
+/**
+ * POST /imports/video — a video FILE shared from the phone (not a link). The
+ * body is the raw bytes, `Content-Type` its video type. The worker watches it
+ * and builds the recipe from what is said and shown.
+ */
+importRoutes.post('/video', idempotency(), async (c) => {
+  const user = c.get('user');
+  const db = c.get('db');
+  if (!db) throw err.provider('Database unavailable');
+  if (!c.env.GEMINI_API_KEY) throw err.provider('Video import is not configured on this deployment');
+
+  const type = (c.req.header('Content-Type') ?? '').split(';')[0]!.trim().toLowerCase();
+  const mime = VIDEO_TYPES[type];
+  if (!mime) throw new ApiError('UNSUPPORTED_MEDIA', 'Share an MP4, MOV, WebM, 3GP or MPEG video');
+  const bytes = await c.req.arrayBuffer();
+  if (bytes.byteLength === 0) throw err.validation('The video is empty', { body: ['required'] });
+  if (bytes.byteLength > MAX_SHARED_VIDEO_BYTES) {
+    throw new ApiError('PAYLOAD_TOO_LARGE', 'Shared videos are capped at 30 MB — share the post link instead');
+  }
+
+  trackEvent(c.env, user.id, ANALYTICS_EVENTS.shareReceived, { kind: 'media', platform: 'video' });
+
+  // Upload before charging, so a failed upload costs the cook nothing.
+  const name = await uploadVideoToGemini(c.env.GEMINI_API_KEY, bytes, mime).catch(() => {
+    throw err.provider('Could not upload the video — try again');
+  });
+  const tier = await resolveTier(db, user.id);
+  await consumeQuota(db, user.id, 'importsCount', PLANS[tier].socialImportsPerMonth, 'monthly', 'pro');
+
+  const importId = crypto.randomUUID();
+  await db.insert(s.imports).values({
+    id: importId,
+    ownerId: user.id,
+    rawPayload: `gemini-video:${name}|${mime}`,
+    payloadKind: 'media',
+    status: 'queued',
+    idempotencyKey: c.req.header('Idempotency-Key')!,
+  });
+  enqueueExtraction(c, importId);
   return c.json({ importId, status: 'queued' }, 202);
 });
 
@@ -200,7 +268,7 @@ importRoutes.post('/:id/retry', idempotency(), async (c) => {
   }
 
   await db.update(s.imports).set({ status: 'queued', failureReason: null }).where(eq(s.imports.id, row.id));
-  void triggerTask(c.env, 'extract-recipe', { importId: row.id });
+  enqueueExtraction(c, row.id);
   return c.json({ importId: row.id, status: 'queued' }, 202);
 });
 

@@ -153,6 +153,7 @@ export async function clearAccountScopedStorage(): Promise<void> {
     'choply.lww.queue',
     'choply.analytics.queue',
     'choply.activeWorkspaceId',
+    'choply.lastActiveAt',
   ];
   for (const k of exact) await storageDelete(k);
   for (const prefix of ['choply.offlineCache.', 'choply.offline.recipe.', 'choply.cache.', 'choply.lww.']) {

@@ -10,6 +10,9 @@ export const profiles = pgTable('profiles', {
   id: uuid('id').primaryKey(),
   clerkId: text('clerk_id').unique(),
   displayName: text('display_name').notNull(),
+  /** Public handle for discovery: unique, lower-case. Nullable only for rows
+   *  that predate 0050 (all are backfilled by the migration). */
+  username: text('username'),
   avatarUrl: text('avatar_url'),
   phone: text('phone'),
   email: text('email'),
@@ -35,9 +38,16 @@ export const userSettings = pgTable('user_settings', {
   units: text('units').notNull().default('metric'),
   dietaryPrefs: jsonb('dietary_prefs').notNull().default('[]'),
   skillLevel: text('skill_level').notNull().default('beginner'),
+  /** Onboarding answers: goal, obstacle and how they heard about us. */
+  onboardingAnswers: jsonb('onboarding_answers'),
   expiryWarningDays: integer('expiry_warning_days').notNull().default(3),
   memoryToggles: jsonb('memory_toggles').notNull().default('{"preferences":true,"cook_history":true,"session_summaries":true}'),
   darkMode: text('dark_mode').notNull().default('auto'),
+  /** Who may start a direct message with this cook:
+   *  'anyone' — any Choply user
+   *  'mutual' — only cooks sharing a community/channel/group with them
+   *  'request' — the first message arrives as a request to accept or decline */
+  dmPolicy: varchar('dm_policy', { length: 16 }).notNull().default('anyone'),
   // changes.md §5 — one-time partner capture-mode sheet. Mirrored to the
   // ACCOUNT so a reinstall on the same device never re-shows the sheet; the
   // on-device flag is only the fast path. Null last_frame_mode = never chose.

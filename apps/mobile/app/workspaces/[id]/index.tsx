@@ -171,7 +171,7 @@ export default function WorkspaceDetailScreen() {
         renderItem={({ item }) => (
           <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
             <AppText style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</AppText>
-            <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId} · {item.role}</AppText>
+            <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId}, {item.role}</AppText>
           </View>
         )}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}

@@ -1,14 +1,16 @@
 // Metro config for the pnpm monorepo: route CSS through NativeWind (v4 API —
 // withNativeWind wrapper; there is no `nativewind/transformer` subpath in
 // nativewind 4.x).
-const { getDefaultConfig } = require('expo/metro-config');
+// Expo's default config plus the debug ids that let Sentry match a crash to
+// its source map.
+const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 const { withNativeWind } = require('nativewind/metro');
 const path = require('node:path');
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');
 
-const config = getDefaultConfig(projectRoot);
+const config = getSentryExpoConfig(projectRoot);
 
 // ── Watch only what the app actually compiles ─────────────────────────────
 // ENOSPC root cause. Linux gives every user ONE shared inotify budget
