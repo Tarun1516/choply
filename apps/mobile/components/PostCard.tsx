@@ -49,7 +49,7 @@ export default function PostCard({
       accessibilityLabel={`Post by ${authorName}`}
       style={{
         backgroundColor: theme.surface,
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.border,
         padding: 16,
@@ -61,7 +61,7 @@ export default function PostCard({
           style={{
             width: 32,
             height: 32,
-            borderRadius: 16,
+            borderRadius: 0,
             backgroundColor: theme.primarySoft,
             alignItems: 'center',
             justifyContent: 'center',

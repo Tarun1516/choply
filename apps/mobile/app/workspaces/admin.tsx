@@ -71,7 +71,7 @@ export default function AdminConsoleScreen() {
           </AppText>
         }
         renderItem={({ item }) => (
-          <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
+          <View style={{ padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <AppText style={{ fontWeight: '600', color: theme.text }}>{item.name}</AppText>
               <AppText style={{ color: theme.textSecondary }}>{item.type}</AppText>

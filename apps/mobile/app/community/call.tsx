@@ -171,11 +171,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, paddingHorizontal: spacing[5], paddingTop: spacing[3], gap: spacing[5] },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  headerGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  headerGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   stage: { minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: spacing[3] },
   controls: { flexDirection: 'row', gap: spacing[3] },
   roster: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], justifyContent: 'center' },
-  peer: { minWidth: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[2] },
+  peer: { minWidth: 40, height: 40, borderRadius: 0, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[2] },
   control: { flex: 1, borderWidth: 1, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: spacing[1] },
   stretch: { alignSelf: 'stretch' },
 });

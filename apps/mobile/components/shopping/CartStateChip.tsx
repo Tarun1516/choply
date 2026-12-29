@@ -29,7 +29,7 @@ export function cartStateColor(state: CartState, theme: ReturnType<typeof useThe
     case 'draft':
       return theme.ai;
     case 'confirmed':
-      return theme.secondary;
+      return theme.textSecondary;
     case 'ordered':
       return theme.success;
     case 'failed':
@@ -46,7 +46,7 @@ export default function CartStateChip({ state }: { state: CartState }) {
     <View
       style={{
         alignSelf: 'flex-start',
-        borderRadius: 10,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: color,
         backgroundColor: theme.surfaceMuted,

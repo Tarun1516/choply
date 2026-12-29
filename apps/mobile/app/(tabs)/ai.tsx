@@ -34,7 +34,7 @@ import { t, translateLiteral } from '@/lib/i18n';
 
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { elevation } from '@/lib/theme/surfaces';
 import { Illustrations } from '@/lib/illustrations';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -455,10 +455,10 @@ export default function AiScreen() {
                 void send(input);
               }
             }}
-            style={[
+            style={[{ fontFamily: fontFamily.system }, [
               styles.composerInput,
               { color: theme.text, height: composerHeight },
-            ]}
+            ]]}
           />
           <MotionPressable
             onPress={() => {
@@ -503,8 +503,8 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '88%', padding: spacing[4], borderRadius: radius.card, borderWidth: 1, gap: spacing[2] },
   // One squared corner on each side is what tells the eye who is speaking
   // without needing an avatar column.
-  bubbleUser: { alignSelf: 'flex-end', borderBottomRightRadius: 6 },
-  bubbleAi: { alignSelf: 'flex-start', borderBottomLeftRadius: 6 },
+  bubbleUser: { alignSelf: 'flex-end', borderBottomRightRadius: 0 },
+  bubbleAi: { alignSelf: 'flex-start', borderBottomLeftRadius: 0 },
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   messageActions: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap', marginTop: spacing[1] },
   dotsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingVertical: spacing[1] },

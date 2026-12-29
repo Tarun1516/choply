@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   header: { gap: spacing[1] },
   section: { gap: spacing[3] },
   radio: {
-    width: 20, height: 20, borderRadius: 10, borderWidth: 1.5,
+    width: 20, height: 20, borderRadius: 0, borderWidth: 1.5,
     alignItems: 'center', justifyContent: 'center',
   },
   row: {

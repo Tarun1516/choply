@@ -58,7 +58,7 @@ import { useSession } from '@/lib/session';
 import { setLastFrameMode } from '@/lib/partnerMode';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { elevation } from '@/lib/theme/surfaces';
 import MotionPressable from '@/lib/motion/MotionPressable';
@@ -1198,7 +1198,7 @@ export default function PartnerSessionScreen() {
                     placeholder={t('channel.composerPlaceholder')}
                     placeholderTextColor={theme.textSecondary}
                     onSubmitEditing={() => void sendCtChat()}
-                    style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
+                    style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]}
                   />
                   <Button label={t('channel.post')} variant="support" loading={ctSending} onPress={() => void sendCtChat()} />
                 </View>
@@ -1252,7 +1252,7 @@ export default function PartnerSessionScreen() {
                 borderRadius: radius.control,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: theme.ink,
+                backgroundColor: theme.primary,
                 opacity: ending ? 0.7 : 1,
               }}
             >
@@ -1275,7 +1275,7 @@ export default function PartnerSessionScreen() {
           placeholder={t('partner.askOrType')}
           placeholderTextColor={theme.textSecondary}
           onSubmitEditing={() => void sendTyped()}
-          style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
+          style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]}
         />
         <Button label={t('common.send')} variant="support" loading={thinking} onPress={() => void sendTyped()} />
       </View>
@@ -1286,8 +1286,8 @@ export default function PartnerSessionScreen() {
           <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
             <AppText variant="title">{t('partner.swapTitle')}</AppText>
             <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('partner.swapBody')}</AppText>
-            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
+            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
+            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
             {/* A sheet is its own surface, so its confirm may be filled. */}
             <Button label={t('partner.replanRemaining')} variant="action" onPress={() => void applyReplan()} style={styles.wide} />
             <Button label={t('common.cancel')} variant="quiet" onPress={() => setReplanVisible(false)} style={styles.wide} />
@@ -1392,8 +1392,8 @@ export default function PartnerSessionScreen() {
         <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
           <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
             <AppText variant="titleMedium">{t('partner.timerSheetTitle')}</AppText>
-            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
+            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
+            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]]} />
             <Button label={t('partner.startTimer')} variant="action" onPress={() => void addTimer()} style={styles.wide} />
             <Button label={t('common.cancel')} variant="quiet" onPress={() => setTimerModalVisible(false)} style={styles.wide} />
           </View>

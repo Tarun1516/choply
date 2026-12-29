@@ -182,7 +182,7 @@ export default function ChannelMembers({ channelId, onChanged }: {
       </View>
 
       {notice ? (
-        <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+        <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
           <Icon name="check-circle" size={14} color={theme.secondaryText} />
           <AppText style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
         </View>

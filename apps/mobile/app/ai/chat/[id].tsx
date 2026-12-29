@@ -32,7 +32,7 @@ import CitationChip from './CitationChip';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { elevation } from '@/lib/theme/surfaces';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
@@ -447,7 +447,7 @@ export default function ChatScreen() {
                 placeholder={t('ai.proposal.variantPlaceholder')}
                 placeholderTextColor={theme.textSecondary}
                 accessibilityLabel={t('ai.proposal.variantPlaceholder')}
-                style={[styles.field, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
+                style={[{ fontFamily: fontFamily.system }, [styles.field, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]]}
                 onSubmitEditing={() => void requestVariant()}
               />
               <Button
@@ -480,11 +480,11 @@ export default function ChatScreen() {
           onChangeText={setInput}
           placeholder={t('ai.askPlaceholder')}
           placeholderTextColor={theme.textSecondary}
-          style={[
+          style={[{ fontFamily: fontFamily.system }, [
             styles.field,
             styles.composerField,
             { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
-          ]}
+          ]]}
           onSubmitEditing={send}
           returnKeyType="send"
           editable={!busy}
@@ -549,8 +549,8 @@ const styles = StyleSheet.create({
     maxWidth: '88%', padding: spacing[4],
     borderRadius: radius.card, borderWidth: 1, gap: spacing[2],
   },
-  bubbleUser: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
-  bubbleAi: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
+  bubbleUser: { alignSelf: 'flex-end', borderTopRightRadius: 0 },
+  bubbleAi: { alignSelf: 'flex-start', borderTopLeftRadius: 0 },
   aiLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
   messageActions: { flexDirection: 'row', gap: spacing[2], flexWrap: 'wrap', marginTop: spacing[1] },
   dots: { paddingVertical: spacing[1] },

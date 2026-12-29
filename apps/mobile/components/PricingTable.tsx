@@ -33,7 +33,7 @@ export default function PricingTable({
   return (
     <View
       style={{
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.border,
         overflow: 'hidden',

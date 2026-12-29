@@ -265,6 +265,6 @@ const styles = StyleSheet.create({
   techTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2] },
   techMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], flexWrap: 'wrap' },
   ratingInline: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 2 },
-  trackFill: { height: '100%', borderRadius: 3 },
+  track: { height: 6, borderRadius: 0, overflow: 'hidden', marginTop: 2 },
+  trackFill: { height: '100%', borderRadius: 0 },
 });

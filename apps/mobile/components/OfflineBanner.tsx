@@ -18,7 +18,7 @@ export default function OfflineBanner({ cachedAt, onRetry }: { cachedAt: number 
         alignItems: 'center',
         gap: 8,
         padding: 10,
-        borderRadius: 10,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.warning,
         backgroundColor: theme.warningSoft,

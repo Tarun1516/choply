@@ -371,11 +371,11 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3], padding: spacing[2] },
   rowMore: { width: 48, height: 64, alignItems: 'center', justifyContent: 'center' },
   // Concentric: an 8pt inset inside a 16pt card radius.
-  thumb: { width: 68, height: 68, borderRadius: radius.card - spacing[2], backgroundColor: 'rgba(0,0,0,0.06)' },
+  thumb: { width: 68, height: 68, borderRadius: 0, backgroundColor: 'rgba(128,128,128,0.18)' },
   thumbFallback: { alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, gap: 3 },
   tagRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 2 },
   tagPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
-  checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 22, height: 22, borderRadius: 0, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   offlineBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], padding: spacing[3], borderRadius: radius.control, borderWidth: 1 },
 });

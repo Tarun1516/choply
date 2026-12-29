@@ -149,7 +149,7 @@ export default function CommunitySpaceScreen() {
           ) : null}
 
           {notice ? (
-            <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+            <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
               <Icon name="info" size={18} color={theme.secondaryText} />
               <AppText selectable style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
             </View>

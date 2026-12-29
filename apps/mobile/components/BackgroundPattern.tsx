@@ -33,7 +33,7 @@ export default function BackgroundPattern({ variant = 'dots', opacity = 0.18 }: 
             style={{
               width: 6,
               height: 6,
-              borderRadius: 3,
+              borderRadius: 0,
               margin: 12,
               backgroundColor: theme.primary,
               opacity,
@@ -67,7 +67,7 @@ export default function BackgroundPattern({ variant = 'dots', opacity = 0.18 }: 
               left: -40,
               right: -40,
               height: 60,
-              borderRadius: 30,
+              borderRadius: 0,
               backgroundColor: theme.ai,
               opacity: 0.3,
             }}
@@ -91,7 +91,7 @@ export default function BackgroundPattern({ variant = 'dots', opacity = 0.18 }: 
           right: -60,
           width: 220,
           height: 220,
-          borderRadius: 110,
+          borderRadius: 0,
           backgroundColor: theme.primary,
           opacity,
         }}
@@ -103,7 +103,7 @@ export default function BackgroundPattern({ variant = 'dots', opacity = 0.18 }: 
           left: -60,
           width: 260,
           height: 260,
-          borderRadius: 130,
+          borderRadius: 0,
           backgroundColor: theme.ai,
           opacity,
         }}

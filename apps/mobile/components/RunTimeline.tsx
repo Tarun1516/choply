@@ -48,7 +48,7 @@ export default function RunTimeline({ events }: RunTimelineProps) {
                 style={{
                   width: 12,
                   height: 12,
-                  borderRadius: 6,
+                  borderRadius: 0,
                   backgroundColor: color,
                   marginTop: 8,
                 }}

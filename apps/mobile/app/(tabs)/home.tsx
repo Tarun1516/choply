@@ -99,14 +99,14 @@ export default function HomeScreen() {
           {/* The ink base is painted on the container as well as by the
               gradient: if the gradient fails to paint (or a child lays out past
               it), white hero labels must still land on ink, not on paper. */}
-          <View style={[styles.heroClip, { backgroundColor: theme.inverseSurface }]}>
+          <View style={[styles.heroClip, { backgroundColor: hero[0] }]}>
             <LinearGradient colors={hero} {...gradientDirections.diagonal} style={StyleSheet.absoluteFill} />
 
             <View style={styles.heroBody}>
               <AppText style={[typeScale.display, { color: theme.onPrimary }]}>
                 What&rsquo;s cooking?
               </AppText>
-              <AppText style={[typeScale.body, styles.heroSub, { color: theme.onInverseSurfaceMuted }]}>
+              <AppText style={[typeScale.body, styles.heroSub, { color: theme.onPhoto }]}>
                 Your recipes, your week, and a partner at the stove.
               </AppText>
 
@@ -114,7 +114,7 @@ export default function HomeScreen() {
               <View style={styles.weekStrip}>
                 {week.map((d) => (
                   <View key={d.iso} style={styles.weekCell}>
-                    <AppText style={[typeScale.caption, styles.weekInitial, { color: theme.onInverseSurface }]}>
+                    <AppText style={[typeScale.caption, styles.weekInitial, { color: theme.onScrim }]}>
                       {d.initial}
                     </AppText>
                     <View
@@ -144,8 +144,8 @@ export default function HomeScreen() {
 
               <View style={styles.heroFoot}>
                 <View style={styles.heroMeta}>
-                  <Icon name="clock" size={14} color={theme.onInverseSurfaceMuted} />
-                  <AppText style={[typeScale.caption, { color: theme.onInverseSurfaceMuted }]} numberOfLines={1}>
+                  <Icon name="clock" size={14} color={theme.onPhoto} />
+                  <AppText style={[typeScale.caption, { color: theme.onPhoto }]} numberOfLines={1}>
                     {plannedCount === 0
                       ? date
                       : `${plannedCount} ${plannedCount === 1 ? 'meal' : 'meals'} planned${nextMeal?.title ? `, ${nextMeal.title}` : ''}`}
@@ -155,7 +155,7 @@ export default function HomeScreen() {
                 <View style={styles.heroActions}>
                   <Button
                     label="Start cooking"
-                    variant="inverse"
+                    variant="action"
                     onPress={() => router.push('/partner/setup')}
                   />
                   <MotionPressable

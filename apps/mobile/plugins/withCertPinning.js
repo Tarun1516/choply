@@ -4,7 +4,7 @@
 // app.json → extra.certPinning so a rotation is a reviewed config change, not a
 // native-code edit. iOS has no equivalent Info.plist pinning; true iOS pinning
 // needs a native URLSessionDelegate and is intentionally not faked here.
-const { withAndroidManifest, withDangerousMod, AndroidConfig } = require('@expo/config-plugins');
+const { withAndroidManifest, withDangerousMod, AndroidConfig } = require('expo/config-plugins');
 const fs = require('node:fs');
 const path = require('node:path');
 

@@ -75,7 +75,7 @@ export default function ShoppingListScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error }}>{error}</AppText>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 0, paddingHorizontal: 16, paddingVertical: 12 }}>
           <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
       </View>
@@ -114,7 +114,7 @@ export default function ShoppingListScreen() {
             onPress={() => router.push(`/shopping/cart/${item.id}`)}
             accessibilityRole="button"
             accessibilityLabel={t('shopping.viewList')}
-            style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
+            style={{ padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>

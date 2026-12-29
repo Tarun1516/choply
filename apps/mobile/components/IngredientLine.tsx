@@ -49,7 +49,7 @@ export default function IngredientLine({
           style={{
             width: 22,
             height: 22,
-            borderRadius: 6,
+            borderRadius: 0,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1,
@@ -58,7 +58,7 @@ export default function IngredientLine({
           }}
         >
           {isChecked ? (
-            <Icon name="check" size={16} color={theme.text} />
+            <Icon name="check" size={16} color={theme.onInverseSurface} />
           ) : null}
         </Pressable>
       ) : null}

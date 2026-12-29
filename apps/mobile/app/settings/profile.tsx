@@ -162,7 +162,7 @@ export default function ProfileScreen() {
             <View style={styles.identityRow}>
               {user?.email ? <Meta>{user.email}</Meta> : <Meta>{t('settings.notSignedIn')}</Meta>}
               {user?.plan ? (
-                <View style={[styles.planChip, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+                <View style={[styles.planChip, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
                   <AppText style={[typeScale.caption, { color: theme.secondaryText }]}>
                     {user.plan.charAt(0).toUpperCase() + user.plan.slice(1)}
                   </AppText>

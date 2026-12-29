@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: 'transparent',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E7E0D8',
+    borderColor: 'rgba(128,128,128,0.4)',
     minWidth: 72,
   },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },

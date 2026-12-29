@@ -1,7 +1,7 @@
 // ConfirmDialog: generic yes/no confirmation sheet. Used for destructive
 // actions (delete, leave workspace, cancel subscription).
 import { Modal, Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t, translateLiteral } from '@/lib/i18n';
 import Button from './Button';
@@ -61,7 +61,7 @@ export default function ConfirmDialog({
             width: '100%',
             maxWidth: 360,
             backgroundColor: theme.bg,
-            borderRadius: 16,
+            borderRadius: 0,
             padding: 20,
             gap: 12,
           }}
@@ -80,15 +80,15 @@ export default function ConfirmDialog({
                 onChangeText={onChangeConfirmText}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={{
+                style={[{ fontFamily: fontFamily.system }, {
                   borderWidth: 1,
                   borderColor: theme.border,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   paddingHorizontal: 12,
                   paddingVertical: 12,
                   backgroundColor: theme.surfaceMuted,
                   color: theme.text,
-                  ...typeScale.body,}}
+                  ...typeScale.body,}]}
                 accessibilityLabel={t('common.confirm')}
               />
             </View>

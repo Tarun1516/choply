@@ -1,6 +1,6 @@
 # Uneats — Design System
 
-> **Mobile authority (2026-11-28):** the mobile app ships on the "Cook's Ledger" world documented in `apps/mobile/DESIGN.md` — ink `#170249` leads every ordinary action, saffron `#E85D04` is the single warm moment per screen (start-cooking CTA, End Recipe), teal `#0F766E` marks AI presence. The token tables below remain the brand baseline and the fallback for any new surface; where the two disagree on mobile, DESIGN.md wins.
+> **Mobile authority (2026-12-29):** the mobile app ships on the theme documented in `apps/mobile/DESIGN.md` — red `#9C1616` (light) / `#C11615` (dark), neutral greys, square corners, hard offset shadows and JetBrains Mono. The colour, type, radius and elevation tables below describe an earlier palette and are kept for history; where the two disagree, DESIGN.md wins. The behaviour and accessibility specs still apply.
 
 
 | | |

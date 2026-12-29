@@ -32,6 +32,7 @@ export default function Input({
   const theme = useTheme();
   const locale = useAppLanguage();
   const borderColor = error ? theme.error : theme.border;
+
   const placeholder = typeof props.placeholder === 'string' ? translateLiteral(props.placeholder) : props.placeholder;
   const accessibilityLabel = typeof props.accessibilityLabel === 'string'
     ? translateLiteral(props.accessibilityLabel)
@@ -69,8 +70,8 @@ export default function Input({
   const field = (
     <View
       style={[styles.wrapper, {
-        backgroundColor: theme.surfaceMuted,
-        borderColor: focused && !error ? theme.primary : borderColor,
+        backgroundColor: theme.input,
+        borderColor: focused && !error ? theme.ring : borderColor,
         borderWidth: focused ? 2 : 1,
       }, multiline && { height: multilineHeight ?? 110, alignItems: 'flex-start', paddingTop: spacing[2] },
       bare && {
@@ -125,5 +126,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3], gap: spacing[2],
   },
   icon: { alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minWidth: 0, height: '100%', ...typeScale.body },
+  // No lineHeight on the input itself: it mis-centres single-line text on Android.
+  input: { flex: 1, minWidth: 0, height: '100%', fontFamily: typeScale.body.fontFamily, fontSize: typeScale.body.fontSize },
 });

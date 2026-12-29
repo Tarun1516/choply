@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, paddingHorizontal: spacing[5], paddingTop: spacing[3], gap: spacing[5] },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  headerGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  headerGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   section: { gap: spacing[3] },
   plate: { gap: spacing[3] },
   chipRail: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },

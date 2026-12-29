@@ -1831,7 +1831,7 @@ const styles = StyleSheet.create({
   composerText: { paddingVertical: COMPOSER_PADDING, lineHeight: 22 },
   // The same pill as the floating dock: its width, height and round ends.
   // The vertical padding keeps a tall message clear of the rounded edge.
-  composerPill: { alignSelf: 'center', minHeight: 60, borderRadius: 30, paddingHorizontal: spacing[2], paddingVertical: spacing[2] },
+  composerPill: { alignSelf: 'center', minHeight: 60, borderRadius: 0, paddingHorizontal: spacing[2], paddingVertical: spacing[2] },
   composerAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   // Discord's date separator: a small date between two rules.
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingTop: spacing[3] },

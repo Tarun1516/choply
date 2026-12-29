@@ -21,7 +21,7 @@ import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
@@ -203,7 +203,7 @@ export default function NotificationsSettingsScreen() {
                   styles.savedChip,
                   {
                     backgroundColor: saveState === 'failed' ? theme.surfaceMuted : theme.secondarySoft,
-                    borderColor: saveState === 'failed' ? theme.error : theme.secondary,
+                    borderColor: saveState === 'failed' ? theme.error : theme.border,
                   },
                 ]}
                 accessibilityLiveRegion="polite"
@@ -276,7 +276,7 @@ export default function NotificationsSettingsScreen() {
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
                   accessibilityLabel={`${t('notifications.quietFrom')} — ${t('notifications.quietHours')}`}
-                  style={[styles.timeField, { borderColor: quietInvalid ? theme.error : theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
+                  style={[{ fontFamily: fontFamily.system }, [styles.timeField, { borderColor: quietInvalid ? theme.error : theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]]}
                 />
               </View>
               <View style={styles.fieldCol}>
@@ -290,7 +290,7 @@ export default function NotificationsSettingsScreen() {
                   keyboardType="numbers-and-punctuation"
                   maxLength={5}
                   accessibilityLabel={`${t('notifications.quietTo')} — ${t('notifications.quietHours')}`}
-                  style={[styles.timeField, { borderColor: quietInvalid ? theme.error : theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
+                  style={[{ fontFamily: fontFamily.system }, [styles.timeField, { borderColor: quietInvalid ? theme.error : theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]]}
                 />
               </View>
             </View>

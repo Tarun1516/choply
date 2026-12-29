@@ -43,7 +43,7 @@ export default function WorkspaceCard({
         alignItems: 'center',
         gap: 12,
         padding: 16,
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: isActive ? theme.primary : theme.border,
         backgroundColor: isActive ? theme.primarySoft : theme.surface,
@@ -53,7 +53,7 @@ export default function WorkspaceCard({
         style={{
           width: 44,
           height: 44,
-          borderRadius: 10,
+          borderRadius: 0,
           backgroundColor: theme.surfaceMuted,
           alignItems: 'center',
           justifyContent: 'center',

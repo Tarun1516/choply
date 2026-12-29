@@ -74,7 +74,7 @@ function DefaultFallback({ err, onReset }: { err: Error; onReset: () => void }) 
       <Pressable
         onPress={onReset}
         accessibilityRole="button"
-        style={{ marginTop: 8, backgroundColor: theme.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10 }}
+        style={{ marginTop: 8, backgroundColor: theme.primary, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 0 }}
       >
         <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('errors.tryAgain')}</AppText>
       </Pressable>

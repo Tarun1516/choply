@@ -85,6 +85,7 @@ export default function SettingsScreen() {
           <SettingRow icon="credit-card" label={t('settings.pricingTitle')} detail={t('settings.pricingSubtitle')} onPress={() => router.push('/settings/billing')} first />
           <SettingRow icon="sliders-horizontal" label={t('settings.usageLink')} detail={t('settings.usageLinkDesc')} onPress={() => router.push('/settings/usage')} />
           <SettingRow icon="languages" label="Language" detail="36 languages, RTL supported" onPress={() => router.push('/settings/language')} />
+          <SettingRow icon="sun" label="Appearance" detail="Light, dark or follow the system" onPress={() => router.push('/settings/appearance')} />
           <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
           <SettingRow icon="shield-check" label="Security" detail="What Uneats can and cannot see" onPress={() => router.push('/settings/security')} />
           <SettingRow icon="sliders-horizontal" label="Privacy controls" detail="Memory, export and account deletion" onPress={() => router.push('/settings/privacy')} />

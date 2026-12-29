@@ -41,6 +41,6 @@ This folder is the **complete build specification**. It is written so that AI co
 - **Backend:** Neon (Postgres + Auth + Realtime + Storage + pgvector) + Hono API on Cloudflare Workers + BullMQ workers
 - **Live AI:** Gemini Live API (primary), OpenAI Realtime API (fallback)
 - **Monetization:** RevenueCat + Razorpay (India), plans exactly as defined in PRD §8
-- **Brand:** Ember Saffron `#E85D04` primary, Curry Leaf Teal `#0F766E` AI accent — full palette in `11-Design-System.md`
+- **Brand:** red on neutral light and dark themes, JetBrains Mono — see `apps/mobile/DESIGN.md`
 
 Every requirement in `01-PRD.md` has a stable ID (`FR-x.y`). Reference these IDs in commit messages and PR titles for traceability.

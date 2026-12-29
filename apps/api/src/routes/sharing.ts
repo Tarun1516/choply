@@ -658,12 +658,20 @@ publicRoutes.get('/r/:token/view', async (c) => {
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(link.title ?? 'Shared recipe')} · Uneats</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;background:#FFFBF7;color:#1C1917}h1{color:#E85D04}a{color:#0F766E}</style>
+<style>
+:root{color-scheme:light dark;--bg:#FFFFFF;--fg:#0D0D0D;--card:#DCDBDB;--border:#191919;--red:#9C1616;--shadow:3px 3px 0 0 rgba(0,0,0,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#050505;--fg:#EBEBEB;--card:#0D0D0D;--border:#404040;--red:#F4453C;--shadow:5px 5px 0 1px rgba(0,0,0,1)}}
+body{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:-0.01em;line-height:1.6;max-width:640px;margin:0 auto;padding:24px 16px;background:var(--bg);color:var(--fg)}
+main{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);padding:20px}
+h1{color:var(--red);line-height:1.25}a{color:var(--red)}footer{margin-top:24px}
+</style>
 </head>
 <body>
+<main>
 <h1>${esc(link.title ?? 'Shared recipe')}</h1>
 ${bodyHtml}
-<p>Made with <strong>Uneats — Cooking Partner</strong></p>
+</main>
+<footer>Made with <strong>Uneats — Cooking Partner</strong></footer>
 </body></html>`);
 });
 

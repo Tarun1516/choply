@@ -98,6 +98,6 @@ export default function JoinChannelScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: spacing[3], alignItems: 'flex-start', marginTop: spacing[4] },
-  glyph: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: 48, height: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

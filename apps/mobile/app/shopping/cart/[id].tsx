@@ -162,7 +162,7 @@ export default function CartDetailScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</AppText>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 0, paddingHorizontal: 16, paddingVertical: 12 }}>
           <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
@@ -210,7 +210,7 @@ export default function CartDetailScreen() {
             return (
               <View
                 key={item.id}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
               >
                 <View style={{ width: 92, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <UnitIcon unit={item.unit} size={14} />
@@ -239,7 +239,7 @@ export default function CartDetailScreen() {
         </View>
 
         {/* Estimated total vs the unchecked-prices notice (quote is time-boxed) */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 10, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderRadius: 0, backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }}>
           <AppText style={{ color: theme.primaryText, fontWeight: '600' }}>{t('shopping.estimatedTotal')}</AppText>
           <AppText style={{ color: theme.primaryText, ...typeScale.titleMedium,fontVariant: ['tabular-nums'] }}>
             {estimatedInr == null ? t('shopping.pricesUnchecked') : formatInr(estimatedInr)}
@@ -255,7 +255,7 @@ export default function CartDetailScreen() {
           <Pressable
             onPress={() => void copyAsList()}
             disabled={exporting}
-            style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: exporting ? 0.6 : 1 }}
+            style={{ padding: 16, borderRadius: 0, alignItems: 'center', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, opacity: exporting ? 0.6 : 1 }}
             accessibilityRole="button"
           >
             <AppText style={{ color: theme.text, fontWeight: '600' }}>{exporting ? `${t('common.loading')}` : t('shopping.copyAsText')}</AppText>
@@ -264,7 +264,7 @@ export default function CartDetailScreen() {
           <Pressable
             onPress={() => setPickerOpen(true)}
             disabled={!canCheckout || busy}
-            style={{ padding: 16, borderRadius: 10, alignItems: 'center', backgroundColor: theme.primary, opacity: canCheckout && !busy ? 1 : 0.5 }}
+            style={{ padding: 16, borderRadius: 0, alignItems: 'center', backgroundColor: theme.primary, opacity: canCheckout && !busy ? 1 : 0.5 }}
             accessibilityRole="button"
             accessibilityState={{ disabled: !canCheckout }}
           >

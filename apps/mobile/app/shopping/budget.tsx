@@ -81,7 +81,7 @@ export default function BudgetScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
         <AppText style={{ color: theme.error, textAlign: 'center' }}>{error ?? t('shopping.loadFailed')}</AppText>
-        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Pressable onPress={() => void load()} style={{ backgroundColor: theme.primary, borderRadius: 0, paddingHorizontal: 16, paddingVertical: 12 }}>
           <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('common.retry')}</AppText>
         </Pressable>
         <Pressable onPress={() => router.back()} accessibilityRole="button">
@@ -113,7 +113,7 @@ export default function BudgetScreen() {
         <AppText style={{ color: theme.textSecondary, marginTop: -8 }}>{summary.month}</AppText>
 
         {/* Spent / limit / remaining — overBudget turns the row error-red */}
-        <View style={{ padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: summary.budget.alert ? theme.error : theme.border, gap: 12 }}>
+        <View style={{ padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: summary.budget.alert ? theme.error : theme.border, gap: 12 }}>
           <AppText style={{ ...typeScale.display, color: theme.text }}>
             {t('shopping.spentThisMonth', { amount: formatMinor(summary.totalMinor) })}
           </AppText>
@@ -133,11 +133,11 @@ export default function BudgetScreen() {
           ) : null}
           {/* Utilization bar (QuotaBar-style, screen-local to avoid shared edits) */}
           {capMinor != null && capMinor > 0 ? (
-            <View style={{ height: 8, borderRadius: 10, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}>
+            <View style={{ height: 8, borderRadius: 0, backgroundColor: theme.surfaceMuted, overflow: 'hidden' }}>
               <View
                 style={{
                   height: 8,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   width: `${Math.min(100, summary.budget.pct)}%`,
                   backgroundColor: summary.budget.alert ? theme.error : theme.primary,
                 }}
@@ -155,7 +155,7 @@ export default function BudgetScreen() {
             summary.topLabels.map((l) => (
               <View
                 key={l.label}
-                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
               >
                 <AppText style={{ color: theme.text, flex: 1 }} numberOfLines={1}>
                   {l.label}
@@ -178,7 +178,7 @@ export default function BudgetScreen() {
             accounts.map((a) => (
               <View
                 key={a.id}
-                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}
               >
                 <View style={{ flex: 1, gap: 4 }}>
                   <PlatformName platform={a.platform} />

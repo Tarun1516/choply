@@ -167,12 +167,12 @@ function SegmentFill({
 const styles = StyleSheet.create({
   track: {
     flexDirection: 'row',
-    borderRadius: 999,
+    borderRadius: 0,
     borderWidth: 1,
     padding: PADDING,
     overflow: 'hidden',
   },
   item: { flex: 1, height: HEIGHT - PADDING * 2 },
-  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
+  fill: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 0 },
   label: { fontWeight: '600' },
 });

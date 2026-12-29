@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   planCol: { width: 76, alignItems: 'center', gap: 2, paddingHorizontal: 2 },
   centered: { textAlign: 'center' },
   cellValue: { textAlign: 'center' },
-  currentDot: { width: 5, height: 5, borderRadius: 3 },
+  currentDot: { width: 5, height: 5, borderRadius: 0 },
   tableFoot: { padding: spacing[2], alignItems: 'center' },
 
   // The "identical everywhere" and fair-use notes

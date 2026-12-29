@@ -156,7 +156,7 @@ export default function ConnectedAppsScreen() {
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {notice ? (
         <Reveal>
-          <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+          <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
             <Icon name="check-circle" size={18} color={theme.secondaryText} />
             <AppText style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
           </View>
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, maxHeight: '86%',
   },
   sheetBody: { padding: spacing[4], gap: spacing[3] },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginTop: spacing[2] },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 0, marginTop: spacing[2] },
   sheetHead: { alignItems: 'center', gap: spacing[2] },
   sheetTitle: { textAlign: 'center' },
   scopeList: { gap: spacing[2] },

@@ -170,7 +170,7 @@ export default function ReceiptScanSheet({ visible, onClose, onAccept }: Props) 
         ) : (
           <>
             {photoUri ? (
-              <Pressable onPress={() => void read()} disabled={reading} accessibilityRole="button" accessibilityLabel={t('pantry.readReceipt')} style={[styles.primaryBtn, { backgroundColor: theme.ai }]}>
+              <Pressable onPress={() => void read()} disabled={reading} accessibilityRole="button" accessibilityLabel={t('pantry.readReceipt')} style={[styles.primaryBtn, { backgroundColor: theme.primary }]}>
                 {reading ? <ActivityIndicator color={theme.onFilled} /> : <AppText style={[styles.primaryBtnText, { color: theme.onFilled }]}>{t('pantry.readReceipt')}</AppText>}
               </Pressable>
             ) : (
@@ -198,14 +198,14 @@ function makeStyles(theme: ReturnType<typeof useTheme>) {
     title: { ...typeScale.title, color: theme.text },
     close: { ...typeScale.subtitle,color: theme.textSecondary, paddingHorizontal: 4 },
     hint: { color: theme.textSecondary },
-    preview: { flex: 1, borderRadius: 10, backgroundColor: theme.text },
+    preview: { flex: 1, borderRadius: 0, backgroundColor: theme.text },
     reviewTitle: { fontWeight: '600', color: theme.text },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },
     rowText: { flex: 1, color: theme.text },
     remove: { color: theme.error, fontWeight: '600' },
-    primaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center' },
+    primaryBtn: { padding: 16, borderRadius: 0, alignItems: 'center' },
     primaryBtnText: { color: theme.onFilled, fontWeight: '600' },
-    secondaryBtn: { padding: 16, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+    secondaryBtn: { padding: 16, borderRadius: 0, alignItems: 'center', borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
     secondaryBtnText: { fontWeight: '600', color: theme.text },
   });
 }

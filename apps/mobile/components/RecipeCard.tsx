@@ -89,7 +89,7 @@ export default function RecipeCard({
               style={{
                 width: 32,
                 height: 32,
-                borderRadius: 16,
+                borderRadius: 0,
                 borderWidth: 2,
                 borderColor: theme.textSecondary,
                 opacity: 0.4,
@@ -101,7 +101,7 @@ export default function RecipeCard({
                 style={{
                   width: 12,
                   height: 12,
-                  borderRadius: 6,
+                  borderRadius: 0,
                   borderWidth: 2,
                   borderColor: theme.textSecondary,
                 }}
@@ -132,7 +132,7 @@ export default function RecipeCard({
             }}
           >
             {isAiSource ? <Icon name="brain" size={12} color={theme.ai} /> : null}
-            <AppText style={{ ...typeScale.captionStrong, color: isAiSource ? theme.ai : theme.textInverse }}>
+            <AppText style={{ ...typeScale.captionStrong, color: isAiSource ? theme.ai : theme.onScrim }}>
               {sourceLabel}
             </AppText>
           </View>
@@ -152,8 +152,8 @@ export default function RecipeCard({
               backgroundColor: 'rgba(0,0,0,0.55)',
             }}
           >
-            <Icon name="users" size={12} color={theme.textInverse} />
-            <AppText style={{ ...typeScale.captionStrong, color: theme.textInverse }}>
+            <Icon name="users" size={12} color={theme.onScrim} />
+            <AppText style={{ ...typeScale.captionStrong, color: theme.onScrim }}>
               {t('recipe.servings', { count: servings })}
             </AppText>
           </View>

@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   ends: { flexDirection: 'row', gap: spacing[2] },
   end: { flex: 1, gap: 2, padding: spacing[2], borderRadius: radius.control, borderWidth: 1 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], minHeight: 44 },
-  checkbox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 22, height: 22, borderRadius: 0, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   block: { gap: spacing[3] },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   chip: { paddingHorizontal: spacing[3], minHeight: 36, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

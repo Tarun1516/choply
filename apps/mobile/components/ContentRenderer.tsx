@@ -47,7 +47,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
               <View key={i} style={{ gap: 4 }}>
                 {b.items.map((item, j) => (
                   <View key={j} style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: theme.primary }} />
+                    <View style={{ width: 6, height: 6, borderRadius: 0, backgroundColor: theme.primary }} />
                     <AppText style={{ color: theme.text, ...typeScale.bodyLarge,flex: 1 }}>{item}</AppText>
                   </View>
                 ))}
@@ -57,7 +57,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
             return (
               <View
                 key={i}
-                style={{ padding: 12, borderRadius: 12, backgroundColor: theme.surfaceMuted }}
+                style={{ padding: 12, borderRadius: 0, backgroundColor: theme.surfaceMuted }}
               >
                 <AppText style={{ color: theme.textSecondary, ...typeScale.body,fontStyle: 'italic' }}>{b.text}</AppText>
               </View>
@@ -68,7 +68,7 @@ export default function ContentRenderer({ blocks, style }: ContentRendererProps)
                 key={i}
                 style={{
                   height: 160,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   backgroundColor: theme.surfaceMuted,
                   alignItems: 'center',
                   justifyContent: 'center',

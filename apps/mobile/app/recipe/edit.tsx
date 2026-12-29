@@ -825,10 +825,10 @@ export default function RecipeEditScreen() {
                         autoCapitalize="none"
                         autoCorrect={false}
                         accessibilityLabel={t('recipe.searchCanonical')}
-                        style={[
+                        style={[{ fontFamily: fontFamily.system }, [
                           styles.pickerInput,
                           { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
-                        ]}
+                        ]]}
                       />
                       {suggestions.length === 0 ? (
                         <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('recipe.noCanonicalResults')}</AppText>
@@ -1098,7 +1098,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  modalScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 10, 8, 0.48)' },
+  modalScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
   sheet: { padding: spacing[5], gap: spacing[3], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderWidth: 1 },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   sheetGlyph: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },

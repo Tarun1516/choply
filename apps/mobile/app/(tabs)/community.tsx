@@ -160,7 +160,7 @@ export default function CommunityScreen() {
 
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {notice ? (
-        <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+        <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
           <Icon name="check-circle" size={16} color={theme.secondaryText} />
           <AppText selectable style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
         </View>
@@ -446,7 +446,7 @@ const styles = StyleSheet.create({
   },
   communityTile: { width: 32, height: 32, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },
   toolBadge: {
-    position: 'absolute', top: -5, right: -9, minWidth: 15, height: 15, borderRadius: 8,
+    position: 'absolute', top: -5, right: -9, minWidth: 15, height: 15, borderRadius: 0,
     borderWidth: 1.5, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center',
   },
   toolBadgeText: { fontSize: 8, lineHeight: 10, fontVariant: ['tabular-nums'] },

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Pressable, StyleSheet, Modal } from 'react-native';
 import { Tabs, router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import Svg from 'react-native-svg';
 import { haptics } from '@/lib/haptics';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -15,14 +14,10 @@ import MotionPressable from '@/lib/motion/MotionPressable';
 import { DOCK_TABS, DOCK_VIEWBOX, DockGlyphPaths } from '@/components/DockGlyphs';
 
 /**
- * The dock is the artwork, not a redrawing of it.
- *
- * `iPhone 17.svg` draws a 340x60 frosted pill at x30..370 / y780..840 with five
- * glyphs inside it. `DockGlyphs` carries those exact paths, and rendering them
- * inside the dock's own viewBox puts every glyph where the file puts it — so
- * the bar cannot drift from the reference. The four tabs are the slots the app
- * actually navigates to; the centre glyph is the add action, drawn in ember
- * because it is the one thing in the chrome that starts something.
+ * The dock: a square plate with a hard shadow, carrying the five glyphs from
+ * `iPhone 17.svg`. `DockGlyphs` holds those exact paths; rendering them in the
+ * dock's viewBox puts each glyph where the file puts it. The live tab sits on
+ * the sidebar-accent block; the centre add action is a red block.
  */
 const SLOTS = [
   { key: 'home', label: 'Home', glyph: 0 },
@@ -34,6 +29,8 @@ const SLOTS = [
 
 // The SVG's pill: 340 x 60, radius 30 (= pill), five glyph slots.
 const DOCK_HEIGHT = 60;
+/** Side of the square behind the live tab and the add action. */
+const BLOCK = 44;
 /** The pill's left edge in the artwork, used to place the tap targets. */
 const PILL_X = DOCK_VIEWBOX.x;
 
@@ -57,13 +54,6 @@ export function FloatingDock() {
     return pathname === `/${s.key}` || pathname === `/(tabs)/${s.key}`;
   });
 
-  // Selection is carried by value, exactly as the artwork carries it: the live
-  // glyph is full ink, the rest are a tint of that same ink. No sliding pill
-  // behind the icon — the reference has none, and adding one is what made the
-  // bar look busy before.
-  const activeColor = theme.ink;
-  const inactiveColor = 'rgba(0,0,0,0.42)';
-
   return (
     <View
       pointerEvents="box-none"
@@ -72,23 +62,28 @@ export function FloatingDock() {
       <View
         style={[
           styles.dockPill,
-          {
-            width: pillWidth,
-            // The artwork's own hairline (its 1.36pt #E0E0E0 at 20%), which is
-            // the value the base file actually draws.
-            borderColor: 'rgba(224,224,224,0.85)',
-            backgroundColor: 'rgba(255,253,252,0.80)',
-          },
+          { width: pillWidth, borderColor: theme.border, backgroundColor: theme.sidebar },
           elevation(2, theme, theme.mode),
         ]}
       >
-        <BlurView intensity={30} tint="light" style={styles.dockBlur}>
-          {/* Top-edge light: the pill is lit from above like every other plate. */}
-          <View
-            pointerEvents="none"
-            style={[styles.topLight, { backgroundColor: '#FFFFFF' }]}
-          />
+        <View style={styles.dockBlur}>
+          {/* Blocks behind the live tab and the add action. */}
+          {SLOTS.map((slot, i) => {
+            const tab = DOCK_TABS[i];
+            const fill = i === 2 ? theme.primary : i === active ? theme.sidebarAccent : null;
+            if (!tab || !fill) return null;
+            const left = (tab.centreX - PILL_X) * dockScale - BLOCK / 2 - 1;
+            return (
+              <View
+                key={slot?.key ?? 'action'}
+                pointerEvents="none"
+                style={[styles.block, { left, backgroundColor: fill }]}
+              />
+            );
+          })}
           {/* The five glyphs, verbatim, in the artwork's coordinate space. */}
+          {/* Wrapped so the glyphs paint above the positioned blocks on web. */}
+          <View pointerEvents="none">
           <Svg
             width="100%"
             height={DOCK_HEIGHT}
@@ -96,11 +91,11 @@ export function FloatingDock() {
             pointerEvents="none"
           >
             {DOCK_TABS.map((tab, i) => {
-              const slot = SLOTS[i];
-              const tint = i === 2 ? theme.primary : SLOTS[active] === slot && slot ? activeColor : inactiveColor;
+              const tint = i === 2 ? theme.onPrimary : i === active ? theme.sidebarAccentText : theme.sidebarText;
               return <DockGlyphPaths key={tab.name} tab={tab} color={tint} />;
             })}
           </Svg>
+          </View>
 
           {/* Tap targets sit on the glyph centres the artwork defines, so the
               hit area never drifts away from the drawing. */}
@@ -137,7 +132,7 @@ export function FloatingDock() {
               );
             })}
           </View>
-        </BlurView>
+        </View>
       </View>
 
       <ActionSheet open={sheetOpen} onClose={() => setSheetOpen(false)} />
@@ -159,16 +154,16 @@ function ActionSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       title: 'Add recipe',
       body: 'Import a link, record a voice note, or write your own',
       href: '/recipe/edit',
-      tint: theme.inkSoft,
-      ink: theme.text,
+      tint: theme.primary,
+      ink: theme.onPrimary,
     },
     {
       icon: 'chef-hat' as const,
       title: 'Start session',
       body: 'Cook hands-free with voice and step guidance',
       href: '/partner/setup',
-      tint: theme.surfaceMuted,
-      ink: theme.text,
+      tint: theme.secondary,
+      ink: theme.onSecondary,
     },
   ];
 
@@ -178,7 +173,7 @@ function ActionSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Pressable
           style={[
             styles.sheet,
-            { backgroundColor: theme.surface, borderColor: theme.border },
+            { backgroundColor: theme.popover, borderColor: theme.border },
             elevation(3, theme, theme.mode),
           ]}
           onPress={(e) => e.stopPropagation()}
@@ -199,7 +194,8 @@ function ActionSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
                 accessibilityLabel={opt.title}
                 style={[
                   styles.sheetOption,
-                  { borderColor: theme.border, backgroundColor: theme.surfaceMuted },
+                  { borderColor: theme.border, backgroundColor: theme.bg },
+                  elevation(1, theme, theme.mode),
                 ]}
               >
                 <View style={[styles.sheetIcon, { backgroundColor: opt.tint }]}>
@@ -251,23 +247,23 @@ const styles = StyleSheet.create({
     // so the outer tabs survive on a 320pt device.
     height: DOCK_HEIGHT,
     borderRadius: radius.pill,
-    overflow: 'hidden',
     borderWidth: 1,
   },
   dockBlur: { width: '100%', height: '100%', justifyContent: 'center' },
   tapTarget: { position: 'absolute', height: DOCK_HEIGHT },
-  topLight: { position: 'absolute', top: 0, left: 24, right: 24, height: 1, opacity: 0.5 },
+  block: { position: 'absolute', top: (DOCK_HEIGHT - BLOCK) / 2 - 1, width: BLOCK, height: BLOCK },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
+    borderTopWidth: 1,
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
     paddingBottom: spacing[6],
     gap: spacing[3],
   },
   sheetHead: { gap: 2 },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: spacing[2] },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 0, marginBottom: spacing[2] },
   sheetRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing[3] },
   sheetOption: {
     flex: 1, alignItems: 'center', justifyContent: 'flex-start',

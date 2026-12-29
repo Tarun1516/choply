@@ -27,7 +27,7 @@ export default function AuditScreen() {
         <AppText style={{ ...typeScale.title,}}>{t('workspaces.auditLog')}</AppText>
         <AppText style={{ color:theme.textSecondary }}>{t('workspaces.auditSubtitle')}</AppText>
         <FlatList data={rows} keyExtractor={r=>r.id} contentContainerStyle={{ gap:8 }} renderItem={({item})=>(
-          <View style={{ padding:12, borderRadius:12, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
+          <View style={{ padding:12, borderRadius:0, backgroundColor: theme.surface, borderWidth:1, borderColor:theme.border }}>
             <AppText style={{ fontWeight:'600' }}>{item.action}</AppText>
             <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{item.targetType ?? ''} {item.targetId?.slice(0,8) ?? ''}, {new Date(item.createdAt).toLocaleString()}</AppText>
             <AppText style={{ color:theme.textSecondary, ...typeScale.caption }}>{t('workspaces.byActor', { actor: item.actorId.slice(0,8) })}</AppText>

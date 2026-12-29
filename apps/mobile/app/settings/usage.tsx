@@ -196,7 +196,7 @@ export default function UsageScreen() {
                         <View
                           style={[
                             styles.trackFill,
-                            { width: `${pct}%`, backgroundColor: warn ? theme.warning : theme.ink },
+                            { width: `${pct}%`, backgroundColor: warn ? theme.primary : theme.ink },
                           ]}
                         />
                       </View>

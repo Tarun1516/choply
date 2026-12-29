@@ -388,7 +388,7 @@ export default function RecipeDetailScreen() {
           {(recipe.steps || []).map((s) => (
             <View key={s.position} style={[styles.stepRow, s.position > 1 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
               <View style={[styles.stepDisc, { backgroundColor: theme.ink }]}>
-                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onFilled }]}>
+                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onInverseSurface }]}>
                   {s.position}
                 </AppText>
               </View>

@@ -94,7 +94,7 @@ export default function Toggle({
             },
           ]}
         >
-          <Animated.View style={[styles.thumb, { backgroundColor: theme.surface }, thumbStyle]} />
+          <Animated.View style={[styles.thumb, { backgroundColor: theme.bg, borderColor: theme.border }, thumbStyle]} />
         </View>
       </Pressable>
     </View>
@@ -109,10 +109,9 @@ const styles = StyleSheet.create({
   thumb: {
     width: THUMB,
     height: THUMB,
-    borderRadius: THUMB / 2,
+    borderRadius: 0,
     // A hairline keeps the thumb visible at the off position, where a pure white
     // thumb on a pale track would otherwise disappear.
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(20,10,8,0.10)',
+    borderWidth: 1,
   },
 });

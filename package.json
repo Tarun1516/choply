@@ -15,7 +15,6 @@
     "test": "turbo run test",
     "db:generate": "pnpm --filter @uneats/db db:generate",
     "db:migrate": "pnpm --filter @uneats/db db:migrate",
-    "gen:theme": "pnpm --filter @uneats/config gen:theme",
     "gen:i18n": "pnpm --filter @uneats/shared gen:i18n",
     "check:rls": "tsx scripts/check-rls-coverage.ts",
     "check:spacing": "tsx scripts/check-spacing.ts",

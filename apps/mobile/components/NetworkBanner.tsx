@@ -24,7 +24,9 @@ export default function NetworkBanner({
   return (
     <View
       style={{
-        backgroundColor: theme.warning,
+        backgroundColor: theme.warningSoft,
+        borderBottomWidth: 1,
+        borderColor: theme.border,
         paddingHorizontal: 16,
         paddingVertical: 8,
         flexDirection: 'row',

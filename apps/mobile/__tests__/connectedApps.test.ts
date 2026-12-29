@@ -92,7 +92,8 @@ describe('The switch is one colour', () => {
   });
 
   it('bundles only the weights the type scale can render', () => {
-    expect(existsSync(resolve(mobileRoot, 'assets/fonts/Inter-Regular.otf'))).toBe(true);
-    expect(existsSync(resolve(mobileRoot, 'assets/fonts/Inter-SemiBold.otf'))).toBe(true);
+    for (const face of ['400Regular', '600SemiBold', '700Bold']) {
+      expect(existsSync(resolve(mobileRoot, `assets/fonts/JetBrainsMono_${face}.ttf`))).toBe(true);
+    }
   });
 });

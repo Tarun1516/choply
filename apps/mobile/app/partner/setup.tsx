@@ -73,12 +73,6 @@ export default function PartnerSetupScreen() {
   const [starting, setStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const setTransientMode = theme.setTransientMode;
-  React.useEffect(() => {
-    setTransientMode('dark');
-    return () => setTransientMode(null);
-  }, [setTransientMode]);
-
   const loadRecipes = useCallback(() => listRecipes(), []);
   const loadMinutes = useCallback(() => fetchMinutesBalance(), []);
   const recipesState = useEndpoint(loadRecipes);
@@ -399,8 +393,8 @@ function SettingRow({ icon, label, detail, value, onValueChange }: {
 
 const styles = StyleSheet.create({
   heading: { gap: spacing[1] },
-  // The art is drawn on true transparency with indigo outlines, so it reads on
-  // both the light page and this screen's transient dark stage.
+  // The art is drawn on true transparency, so it sits on the light and the
+  // dark page alike.
   heroArt: { width: 180, height: 120, marginBottom: spacing[2] },
   section: { gap: spacing[3] },
   hero: {

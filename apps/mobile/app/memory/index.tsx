@@ -17,7 +17,7 @@ import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import EmptyState from '@/components/EmptyState';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
@@ -427,10 +427,10 @@ export default function MemoryScreen() {
                       multiline
                       placeholder={t('memory.editPlaceholder')}
                       placeholderTextColor={theme.textSecondary}
-                      style={[
+                      style={[{ fontFamily: fontFamily.system }, [
                         styles.editField,
                         { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
-                      ]}
+                      ]]}
                     />
                     <View style={styles.chipRow}>
                       {CATEGORIES.map((c) => (

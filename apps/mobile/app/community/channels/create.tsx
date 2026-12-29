@@ -174,7 +174,7 @@ export default function CreateChannelScreen() {
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  headingGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  headingGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   form: { gap: spacing[3] },
   group: { gap: spacing[2] },
   settingRow: {

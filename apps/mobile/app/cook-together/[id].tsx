@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import UneatsTopBar from '@/components/UneatsTopBar';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useLocalSearchParams } from 'expo-router';
 import { useSession } from '@/lib/session';
@@ -164,7 +164,7 @@ export default function CookTogetherChatScreen() {
           contentContainerStyle={{ padding: 16, gap: 8 }}
           ListHeaderComponent={
             live && live.tasks.length > 0 ? (
-              <View style={{ marginBottom: 8, padding: 12, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+              <View style={{ marginBottom: 8, padding: 12, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
                 <AppText style={{ fontWeight: '600', color: theme.text }}>
                   {t('sharing.liveProgress')}, {t('partner.stepSubtitle', { n: live.currentPosition, label: '' })}
                 </AppText>
@@ -202,7 +202,7 @@ export default function CookTogetherChatScreen() {
                   alignSelf: mine ? 'flex-end' : 'flex-start',
                   maxWidth: '80%',
                   padding: 12,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   backgroundColor: mine ? theme.ai : theme.surface,
                   borderWidth: mine ? 0 : 1,
                   borderColor: theme.border,
@@ -226,17 +226,17 @@ export default function CookTogetherChatScreen() {
             placeholderTextColor={theme.textSecondary}
             multiline
             accessibilityLabel={t('community.writeCommentPlaceholder')}
-            style={{
+            style={[{ fontFamily: fontFamily.system }, {
               flex: 1,
               minHeight: 40,
               maxHeight: 120,
               borderWidth: 1,
               borderColor: theme.border,
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 12,
               backgroundColor: theme.bg,
               color: theme.text,
-            }}
+            }]}
           />
           <Pressable
             onPress={() => void send()}
@@ -246,7 +246,7 @@ export default function CookTogetherChatScreen() {
             style={{
               paddingHorizontal: 16,
               paddingVertical: 12,
-              borderRadius: 10,
+              borderRadius: 0,
               backgroundColor: draft_.trim().length === 0 ? theme.border : theme.primary,
               opacity: sending ? 0.6 : 1,
             }}

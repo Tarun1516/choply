@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import Icon from './Icon';
 import AppText from './AppText';
 import ProfileAvatar from './ProfileAvatar';
@@ -38,7 +37,7 @@ function isCommunityRoute(pathname: string): boolean {
   return pathname === '/community' || pathname === '/(tabs)/community' || pathname.startsWith('/community/');
 }
 
-/** SVG-derived chrome: 37x38 squircle, 88x40 frosted pill, 36x36 avatar. */
+/** Top chrome: square 44pt plates with a border and hard shadow. */
 export default function UneatsTopBar({ onBack, showBack = true, channelId, communityId, showSidebar }: UneatsTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -50,8 +49,6 @@ export default function UneatsTopBar({ onBack, showBack = true, channelId, commu
   // rather than on focus: the top bar renders on screens both inside and
   // outside the tab navigator, and only the former deliver focus events.
   const unread = useUnreadNotificationCount(pathname);
-  // Every glyph in the chrome is full ink: it is the only value with enough
-  // contrast against both the glass pill and the page wash.
   const iconColor = theme.ink;
 
   const handleBack = () => {
@@ -103,8 +100,8 @@ export default function UneatsTopBar({ onBack, showBack = true, channelId, commu
       </View>
 
       <View style={styles.rightContainer}>
-        <View style={[styles.pillWrapper, { borderColor: theme.glassBorder, backgroundColor: theme.glassFill }]}>
-          <BlurView intensity={24} tint="light" style={styles.pillBlur}>
+        <View style={[styles.pillWrapper, { borderColor: theme.border, backgroundColor: theme.surface }, elevation(1, theme, theme.mode)]}>
+          <View style={styles.pillBlur}>
             <View style={styles.pillInner}>
               {/* The bell, not a chat bubble: this opens the notification
                   center (unread/read, mentions, replies, DMs, app alerts),
@@ -125,7 +122,7 @@ export default function UneatsTopBar({ onBack, showBack = true, channelId, commu
                   </View>
                 ) : null}
               </Pressable>
-              <View style={[styles.pillDivider, { backgroundColor: theme.glassBorder }]} />
+              <View style={[styles.pillDivider, { backgroundColor: theme.border }]} />
               <Pressable
                 onPress={() => { haptics.selection(); router.push('/(tabs)/calendar'); }}
                 accessibilityRole="button"
@@ -135,7 +132,7 @@ export default function UneatsTopBar({ onBack, showBack = true, channelId, commu
                 <Icon name="calendar-days" size={20} color={iconColor} />
               </Pressable>
             </View>
-          </BlurView>
+          </View>
         </View>
 
         <Pressable
@@ -167,26 +164,20 @@ const styles = StyleSheet.create({
   // Two controls stacked: back above, sidebar below, both 44pt plates.
   leftStack: { alignItems: 'flex-start', gap: 8 },
   rightContainer: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  // A solid plate, not glass. The previous version was 80%-transparent white
-  // over a #F7EDE9 page — a 1.06:1 difference, which is why nobody could see
-  // it. An opaque surface with an opaque border reads as a control at any
-  // scroll position and over any content behind it.
   backButton: {
     width: 44, height: 44, borderRadius: radius.control,
     borderWidth: 1, alignItems: 'center', justifyContent: 'center',
   },
   pillWrapper: {
-    height: 44, borderRadius: 22, overflow: 'hidden', borderWidth: 1,
+    height: 44, borderWidth: 1,
   },
   pillBlur: { height: '100%', justifyContent: 'center' },
   pillInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 2 },
   pillIconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  // The unread count, sitting on the bell's top-right corner: a filled plate
-  // ringed in the surface colour so it reads over the glass pill, and small
-  // enough that it never becomes the loudest thing in the chrome.
+  // The unread count, on the bell's top-right corner.
   badge: {
     position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16,
-    borderRadius: 8, borderWidth: 1.5, paddingHorizontal: 3,
+    borderRadius: radius.pill, borderWidth: 1.5, paddingHorizontal: 3,
     alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { fontSize: 9, lineHeight: 11, fontVariant: ['tabular-nums'] },
