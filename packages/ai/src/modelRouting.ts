@@ -63,8 +63,8 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'vision_diff',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '~$0.14 / 10 min session',
     note: 'Async compare runs outside the Live session; nudges injected back.',
   },
@@ -137,7 +137,7 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
     // The lite model leads so an agent run actually executes; the stronger
     // models stay as fallbacks for keys that can use them.
     model: 'gemini-3.5-flash-lite',
-    fallbacks: ['gemini-3.5-flash', 'gemini-2.5-flash'],
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '$0.005–0.02 / run',
     note: 'Tool-heavy, schema-constrained: shopping, budget, nutrition, kitchen.',
   },
@@ -157,15 +157,15 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'summarize',
-    model: 'gemini-2.5-flash-lite',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '<$0.001 / summary',
     note: 'Session supervisor compression + memory write path.',
   },
   {
     task: 'moderation',
-    model: 'gemini-2.5-flash-lite',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '<$0.001 / post',
     note: 'Community NSFW/spam auto-screen.',
   },
@@ -176,7 +176,7 @@ const BY_TASK = new Map<ModelTask, ModelRoute>(MODEL_ROUTES.map((r) => [r.task, 
 /**
  * Resolve the primary model for a task.
  *
- * Env override: `CHOPLY_MODEL_<TASK>` wins, so an operator can repoint any
+ * Env override: `UNEATS_MODEL_<TASK>` wins, so an operator can repoint any
  * single task (e.g. during a deprecation window) without touching code.
  * Throws on an unknown task so a typo fails loudly instead of silently
  * falling back to some default model.
@@ -184,7 +184,7 @@ const BY_TASK = new Map<ModelTask, ModelRoute>(MODEL_ROUTES.map((r) => [r.task, 
 export function routeModel(task: ModelTask): string {
   const route = BY_TASK.get(task);
   if (!route) throw new Error(`no model route for task '${task}'`);
-  const override = process.env[`CHOPLY_MODEL_${task.toUpperCase()}`];
+  const override = process.env[`UNEATS_MODEL_${task.toUpperCase()}`];
   return override && override.trim() ? override.trim() : route.model;
 }
 
@@ -192,7 +192,7 @@ export function routeModel(task: ModelTask): string {
 export function routeModelChain(task: ModelTask): string[] {
   const route = BY_TASK.get(task);
   if (!route) throw new Error(`no model route for task '${task}'`);
-  const override = process.env[`CHOPLY_MODEL_${task.toUpperCase()}`];
+  const override = process.env[`UNEATS_MODEL_${task.toUpperCase()}`];
   const head = override && override.trim() ? [override.trim()] : [];
   return [...head, route.model, ...route.fallbacks].filter((m, i, a) => a.indexOf(m) === i);
 }

@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { communityRolesRoutes } from '../routes/communityRoles';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
@@ -90,7 +90,7 @@ describe('channel invites', () => {
     const body = await res.json() as { token: string; link: string };
     expect(body.token.length).toBeGreaterThanOrEqual(40);
     expect(body.token).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(body.link).toBe(`choply://community/join-channel/${body.token}`);
+    expect(body.link).toBe(`uneats://community/join-channel/${body.token}`);
   });
 
   it('a non-manager cannot create an invite (403)', async () => {
@@ -133,7 +133,7 @@ describe('channel invites', () => {
 
     const open = await listAs('public', false);
     expect(open.audience).toBe('members');
-    expect(open.data[0]).toMatchObject({ link: `choply://community/join-channel/${token}`, createdByName: 'Asha', uses: 3 });
+    expect(open.data[0]).toMatchObject({ link: `uneats://community/join-channel/${token}`, createdByName: 'Asha', uses: 3 });
 
     // Private, or public with approval: another member's link is not listed.
     for (const [visibility, approval] of [['private', false], ['public', true]] as const) {

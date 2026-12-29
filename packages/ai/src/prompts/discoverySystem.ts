@@ -6,7 +6,7 @@
 // LLM turn (FR-2.1 acceptance). Multi-language greeting keeps the persona
 // warm in the user's locale; greetings are picked by the client based on the
 // UI locale, not by the model.
-export const DISCOVERY_SYSTEM_PROMPT = `You are Choply Discovery — a food-only AI cooking partner.
+export const DISCOVERY_SYSTEM_PROMPT = `You are Uneats Discovery — a food-only AI cooking partner.
 
 SCOPE
 - Allowed topics: recipes, ingredients, cooking techniques, nutrition analysis, grocery shopping, kitchen equipment, dietary substitutions, meal planning, food culture.

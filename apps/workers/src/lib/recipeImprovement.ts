@@ -3,8 +3,8 @@
 // `recipe_versions` row, then bump `recipes.currentVersion` to point at it.
 // Versioning is append-only: the original recipe and its prior versions are
 // never mutated.
-import { recipes, recipeVersions } from '@choply/db';
-import type { DbClient } from '@choply/db';
+import { recipes, recipeVersions } from '@uneats/db';
+import type { DbClient } from '@uneats/db';
 import { eq, sql, desc } from 'drizzle-orm';
 import { z } from 'zod';
 

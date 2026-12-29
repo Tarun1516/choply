@@ -18,7 +18,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -72,12 +72,6 @@ export default function PartnerSetupScreen() {
   const [mode, setMode] = useState<FrameMode>('phase_auto');
   const [starting, setStarting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  const setTransientMode = theme.setTransientMode;
-  React.useEffect(() => {
-    setTransientMode('dark');
-    return () => setTransientMode(null);
-  }, [setTransientMode]);
 
   const loadRecipes = useCallback(() => listRecipes(), []);
   const loadMinutes = useCallback(() => fetchMinutesBalance(), []);
@@ -158,7 +152,7 @@ export default function PartnerSetupScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.heading}>
@@ -399,8 +393,8 @@ function SettingRow({ icon, label, detail, value, onValueChange }: {
 
 const styles = StyleSheet.create({
   heading: { gap: spacing[1] },
-  // The art is drawn on true transparency with indigo outlines, so it reads on
-  // both the light page and this screen's transient dark stage.
+  // The art is drawn on true transparency, so it sits on the light and the
+  // dark page alike.
   heroArt: { width: 180, height: 120, marginBottom: spacing[2] },
   section: { gap: spacing[3] },
   hero: {

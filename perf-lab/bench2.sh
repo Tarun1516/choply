@@ -1,7 +1,7 @@
 #!/bin/bash
 # 7 rounds, pinned to one core, all times listed; then median.
-BIN="$1"; TRACE=/home/tarun/choply/perf-lab/trace/big.perfetto-trace
-cd /home/tarun/choply/perf-lab/app || exit 1
+BIN="$1"; TRACE=/home/tarun/Uneats/perf-lab/trace/big.perfetto-trace
+cd /home/tarun/Uneats/perf-lab/app || exit 1
 echo "== $(basename "$BIN") =="
 for i in $(seq 1 7); do
   /usr/bin/time -f "%e %M" taskset -c 0 "$BIN" import perfetto --input "$TRACE" \

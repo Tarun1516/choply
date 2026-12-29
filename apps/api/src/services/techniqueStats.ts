@@ -3,8 +3,8 @@
 // aggregate over the session's own durable rows — never recipe plaintext,
 // never camera content (FR-3.13).
 import { and, eq, inArray } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 
 export interface ComplianceResult {
   onPathRate: number | null;

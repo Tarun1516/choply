@@ -1,4 +1,4 @@
-# Choply - Cooking partner
+# Uneats - Cooking partner
 
 **Tittle :**  AI recipe tracker, can save any kind of recipe from all kind of social media and can have the AI assistant ability to speak, see out and interact with the user when they are cooking. 
 
@@ -188,4 +188,4 @@ Primary gradient:  #E85D04  →  #F4A261AI gradient:       #0F766E  →  #14B8A6
 - Live session: subtitles **white text + 70% black scrim**, not colored text.
 - Don’t rely on red alone for expired — pair with icon + label.
 
-[Choply - Doc](Choply%20-%20Cooking%20partner/Choply%20-%20Doc%2039c0c765ef8280328aa4df19147c8390.md)
+[Uneats - Doc](Uneats%20-%20Cooking%20partner/Uneats%20-%20Doc%2039c0c765ef8280328aa4df19147c8390.md)

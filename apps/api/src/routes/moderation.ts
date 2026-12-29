@@ -16,11 +16,11 @@
 import { Hono } from 'hono';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
-import { sanctionSchema, moderationActionSchema, communityRulesSchema } from '@choply/shared';
+import { sanctionSchema, moderationActionSchema, communityRulesSchema } from '@uneats/shared';
 
 export const moderationRoutes = new Hono<{ Bindings: Env }>();
 

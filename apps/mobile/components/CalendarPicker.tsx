@@ -77,7 +77,7 @@ export default function CalendarPicker({ value, selected, range, onChange, initi
     <View
       style={{
         backgroundColor: theme.surface,
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.border,
         padding: 12,
@@ -133,7 +133,7 @@ export default function CalendarPicker({ value, selected, range, onChange, initi
                 style={{
                   width: 32,
                   height: 32,
-                  borderRadius: 16,
+                  borderRadius: 0,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: chosen ? theme.primary : 'transparent',

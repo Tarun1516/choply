@@ -1,8 +1,8 @@
-// Sharing a video into Choply: the parts that each broke it once.
+// Sharing a video into Uneats: the parts that each broke it once.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { extractionOutputSchema } from '@choply/shared';
+import { extractionOutputSchema } from '@uneats/shared';
 import { tidyModelJson } from '../gemini';
 import { socialHost } from '../fetchers';
 

@@ -89,8 +89,8 @@ describe('invoice number format', () => {
     expect(financialYearLabel(new Date('2026-03-31T00:00:00Z'))).toBe('25-26');
   });
 
-  it('formats CHOPLY/<FY>/<zero-padded seq>', () => {
-    expect(formatInvoiceNumber(123, new Date('2026-09-07T00:00:00Z'))).toBe('CHOPLY/26-27/000123');
+  it('formats UNEATS/<FY>/<zero-padded seq>', () => {
+    expect(formatInvoiceNumber(123, new Date('2026-09-07T00:00:00Z'))).toBe('UNEATS/26-27/000123');
   });
 });
 
@@ -98,13 +98,13 @@ describe('buildInvoicePreview', () => {
   it('builds an intra-state preview with CGST+SGST', () => {
     const inv = buildInvoicePreview({
       amountMinor: 10000,
-      description: 'Choply Pro monthly',
+      description: 'Uneats Pro monthly',
       sellerStateCode: '29',
       customerGstin: '29AAACC1234E1Z5',
       invoiceSeq: 7,
       issueDate: new Date('2026-09-07T00:00:00Z'),
     });
-    expect(inv.invoiceNumber).toBe('CHOPLY/26-27/000007');
+    expect(inv.invoiceNumber).toBe('UNEATS/26-27/000007');
     expect(inv.taxMinor).toBe(1800);
     expect(inv.totalMinor).toBe(11800);
     expect(inv.breakup.type).toBe('CGST+SGST');
@@ -114,7 +114,7 @@ describe('buildInvoicePreview', () => {
   it('builds an inter-state preview with IGST', () => {
     const inv = buildInvoicePreview({
       amountMinor: 10000,
-      description: 'Choply Pro monthly',
+      description: 'Uneats Pro monthly',
       sellerStateCode: '29',
       customerGstin: '27AAACC1234E1Z5',
       invoiceSeq: 8,

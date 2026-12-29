@@ -4,8 +4,8 @@
 // other screens can link to.
 import { useCallback, useEffect, useState } from 'react';
 import { View, FlatList, RefreshControl, Pressable, TextInput } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
-import { typeScale } from '@/lib/theme/type';
+import UneatsTopBar from '@/components/UneatsTopBar';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
 import { listRecipes, type RecipeSummary } from '@/lib/endpoints';
@@ -37,7 +37,7 @@ export default function RecipeIndexScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}
@@ -52,7 +52,7 @@ export default function RecipeIndexScreen() {
               onSubmitEditing={() => void load(q)}
               placeholder={t('library.searchPlaceholder')}
               placeholderTextColor={theme.textSecondary}
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, backgroundColor: theme.surface, color: theme.text }}
+              style={[{ fontFamily: fontFamily.system }, { borderWidth: 1, borderColor: theme.border, borderRadius: 0, padding: 12, backgroundColor: theme.surface, color: theme.text }]}
             />
             {error ? <AppText style={{ color: theme.error }}>{error}</AppText> : null}
           </View>
@@ -63,9 +63,9 @@ export default function RecipeIndexScreen() {
             onPress={() => router.push(`/recipe/${item.id}`)}
             accessibilityRole="button"
             accessibilityLabel={item.title}
-            style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+            style={{ flexDirection: 'row', gap: 12, padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
           >
-            <View style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 56, height: 56, borderRadius: 0, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               {item.coverUrl ? null : <Icon name="utensils-crossed" size={22} color={theme.textSecondary} />}
             </View>
             <View style={{ flex: 1, gap: 4 }}>

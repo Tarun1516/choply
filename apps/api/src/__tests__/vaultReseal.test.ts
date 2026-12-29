@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { recipeRoutes } from '../routes/recipes';
 import { sendError, ApiError, err } from '../middleware/errors';
 

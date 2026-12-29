@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -51,7 +51,7 @@ export default function CommunitySpaceScreen() {
       setCommunity(found);
       setChannels(list.data);
       setError(null);
-      if (found?.isMember && viewerId && !(await storageGet(`choply.welcome.${viewerId}.${id}`))) {
+      if (found?.isMember && viewerId && !(await storageGet(`uneats.welcome.${viewerId}.${id}`))) {
         setWelcome(await getCommunityRules(id).then((r) => r.data).catch(() => [] as string[]));
       }
     } catch (e) {
@@ -65,7 +65,7 @@ export default function CommunitySpaceScreen() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const dismissWelcome = async () => {
-    await storageSet(`choply.welcome.${viewerId}.${id}`, '1');
+    await storageSet(`uneats.welcome.${viewerId}.${id}`, '1');
     setWelcome(null);
   };
 
@@ -92,7 +92,7 @@ export default function CommunitySpaceScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar communityId={id} />
+      <UneatsTopBar communityId={id} />
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {loading ? <SkeletonList rows={4} /> : null}
       {!loading && !community && !error ? <EmptyState icon="users" title={t('community.notFound')} /> : null}
@@ -149,7 +149,7 @@ export default function CommunitySpaceScreen() {
           ) : null}
 
           {notice ? (
-            <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+            <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
               <Icon name="info" size={18} color={theme.secondaryText} />
               <AppText selectable style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
             </View>

@@ -1380,3 +1380,12 @@ begin
   create policy post_hides_delete on post_hides for delete using (user_id = app_current_user_id());
 end
 $post_hides_rls$;
+
+-- ── agent routines and cards · owner only ──
+alter table automation_routines enable row level security;
+create policy automation_routines_owner on automation_routines for all
+  using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());
+
+alter table automation_cards enable row level security;
+create policy automation_cards_owner on automation_cards for all
+  using (user_id = app_current_user_id()) with check (user_id = app_current_user_id());

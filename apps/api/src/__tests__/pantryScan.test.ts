@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { pantryRoutes } from '../routes/pantry';
 import { addMonths, isoDate, normalizeProduct, qualityFor } from '../services/productScan';
 import { sendError, ApiError, err } from '../middleware/errors';

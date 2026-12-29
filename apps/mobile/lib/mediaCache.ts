@@ -12,8 +12,8 @@ import { Platform } from 'react-native';
 
 const MAX_ENTRIES = 100;
 const MAX_AGE_MS = 7 * 24 * 3_600_000;
-const WEB_CACHE = 'choply-media-v1';
-const FILE_PREFIX = 'choply-media-';
+const WEB_CACHE = 'uneats-media-v1';
+const FILE_PREFIX = 'uneats-media-';
 
 interface Entry { uri: string; at: number }
 // In-memory index of what is cached, in insertion order (LRU by touch).

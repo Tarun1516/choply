@@ -5,7 +5,7 @@
 // Deliberately NOT a full offline cache of the JS bundle: Metro's dev output
 // changes on every edit, and a stale cached bundle is exactly the "I fixed it
 // but the app still shows the old screen" trap. Only the shell is cached.
-const CACHE = 'choply-shell-v1';
+const CACHE = 'uneats-shell-v1';
 const SHELL = ['/'];
 
 self.addEventListener('install', (event) => {

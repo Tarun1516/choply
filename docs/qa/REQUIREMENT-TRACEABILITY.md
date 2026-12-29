@@ -1,4 +1,4 @@
-# Choply — PRD requirement traceability
+# Uneats — PRD requirement traceability
 
 **Source of truth:** `docs/01-PRD.md` (F1–F12, entitlement matrix §9, NFR §10).
 **Executed:** 2 December 2026 against a real local stack — embedded Postgres 18.4

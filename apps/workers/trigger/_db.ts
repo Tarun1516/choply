@@ -1,4 +1,4 @@
-import { createDbClient } from '@choply/db';
+import { createDbClient } from '@uneats/db';
 
 /** Shared DB handle for jobs — service role, DATABASE_URL only (workers are RLS-exempt). */
 export function db() {

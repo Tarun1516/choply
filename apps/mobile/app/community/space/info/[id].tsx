@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -55,7 +55,7 @@ export default function CommunityInfoScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar communityId={id} />
+      <UneatsTopBar communityId={id} />
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {loading ? <SkeletonList rows={5} /> : null}
 

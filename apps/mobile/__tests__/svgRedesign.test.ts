@@ -24,7 +24,7 @@ describe("The Cook's Ledger — the redesign contract", () => {
     // world); absence is the strongest form of this contract.
     expect(existsSync(resolve(mobileRoot, 'components/SvgIcons.tsx'))).toBe(false);
     const files = [
-      'app/(tabs)/_layout.tsx', 'components/ChoplyTopBar.tsx',
+      'app/(tabs)/_layout.tsx', 'components/UneatsTopBar.tsx',
       'components/ProfileAvatar.tsx',
     ];
     for (const path of files) {
@@ -34,59 +34,20 @@ describe("The Cook's Ledger — the redesign contract", () => {
     }
   });
 
-  it('sets the whole app in Inter, loaded from vendored files', () => {
-    const type = read('lib/theme/type.ts');
-    // v5: one face for the whole product, in the two weights that are bundled.
-    expect(type).toContain('Inter_400Regular');
-    expect(type).toContain('Inter_600SemiBold');
-    expect(type).toContain('fontFamily.display');
-    expect(type).toContain('fontFamily.system');
-    // A custom family does not synthesise weights, so nothing in the scale may
-    // ask for a bold that the files cannot render.
-    expect(type, 'weights ride on the family name').not.toMatch(/fontWeight: '(500|600|700)'/);
-    // The files are vendored: the app must not wait on a font CDN to paint.
+  it('sets the whole app in JetBrains Mono, loaded from vendored files', () => {
     const loader = read('lib/theme/useDisplayFont.ts');
-    expect(loader).toContain("require('../../assets/fonts/Inter-Regular.otf')");
-    expect(loader).toContain("require('../../assets/fonts/Inter-SemiBold.otf')");
-    expect(loader).not.toContain('@expo-google-fonts');
-    expect(existsSync(resolve(mobileRoot, 'assets/fonts/Inter-Regular.otf'))).toBe(true);
-    expect(existsSync(resolve(mobileRoot, 'assets/fonts/Inter-SemiBold.otf'))).toBe(true);
-  });
-
-  it('leads with a pure neutral, not a brand hue', () => {
-    const tokens = read('lib/theme/tokens.ts');
-    // v3 (Paper & Ink): the lead is ink from a neutral ramp, and the SVG
-    // supplies the hairline the whole chrome is drawn with. Every superseded
-    // brand hue must be gone, not merely unused.
-    expect(tokens).toContain('export const ramp = {');
-    expect(tokens).toContain("hairline: '#E0E0E0'");
-    for (const gone of ['#170249', '#B7A6F0', '#221A14', '#B34700', '#0F766E']) {
-      expect(tokens, `${gone} belongs to a superseded world`).not.toContain(gone);
+    for (const face of ['400Regular', '600SemiBold', '700Bold']) {
+      expect(loader).toContain(`require('../../assets/fonts/JetBrainsMono_${face}.ttf')`);
+      expect(existsSync(resolve(mobileRoot, `assets/fonts/JetBrainsMono_${face}.ttf`))).toBe(true);
     }
-  });
-
-  it('is a rounded-rectangle scale, never a capsule', () => {
-    const tokens = read('lib/theme/tokens.ts');
-    const radius = tokens.match(/export const radius = \{([^}]*)\}/);
-    expect(radius).toBeTruthy();
-    // v5 rounder: control -> card -> sheet is strictly increasing, and the card
-    // curve is large enough to read as a rounded rectangle...
-    const body = radius![1] ?? '';
-    const num = (key: string) => Number(body.match(new RegExp(`${key}: (\\d+)`))?.[1] ?? NaN);
-    const control = num('control');
-    const card = num('card');
-    const sheet = num('sheet');
-    expect(control).toBeLessThan(card);
-    expect(card).toBeLessThanOrEqual(sheet);
-    expect(card, 'a card must look rounded, not square').toBeGreaterThanOrEqual(24);
-    // ...and small enough that it is clamped only on the very smallest plate:
-    // radius > half the height would turn an 84pt row into a capsule.
-    expect(card, 'above 42 the 84pt row becomes a pill').toBeLessThanOrEqual(42);
+    // A custom family does not synthesise weights, so the scale must not ask.
+    expect(read('lib/theme/type.ts'), 'weights ride on the family name').not.toMatch(/fontWeight: '(500|600|700)'/);
+    expect(loader).not.toContain('@expo-google-fonts');
   });
 
   it('keeps the dock at the SVG geometry, drawn from the base file\'s own paths', () => {
     const src = read('app/(tabs)/_layout.tsx');
-    // v3 goes back to the base file's own numbers — a 340x60 pill (radius 30)
+    // v3 goes back to the base file's own numbers — a 340x60 bar
     // with glyph-only slots — capped to the viewport so a 320pt device cannot
     // clip the outer tabs.
     expect(src).toContain('const pillWidth = layout.dockWidth;');
@@ -109,7 +70,7 @@ describe("The Cook's Ledger — the redesign contract", () => {
   });
 
   it('keeps the top bar geometry and a 44px accessible avatar target', () => {
-    const src = read('components/ChoplyTopBar.tsx');
+    const src = read('components/UneatsTopBar.tsx');
     // v1 drew a 37x38 squircle from the SVG; v2 puts every chrome control on the
     // 44pt tap floor.
     expect(src).toContain('width: 44');
@@ -150,8 +111,7 @@ describe("The Cook's Ledger — the redesign contract", () => {
   it('keeps the live session dark and subtitles on a heavy scrim', () => {
     const session = read('app/partner/session/[id].tsx');
     expect(session).toContain("setTransientMode('dark')");
-    // v4 moved the scrim onto the warm-black stage colour; the job is the same.
-    expect(read('lib/theme/tokens.ts')).toMatch(/scrim: 'rgba\(20, 10, 8, 0\.72\)'/);
+    expect(read('components/SubtitleOverlay.tsx')).toContain("OPAQUE_SCRIM = 'rgba(0,0,0,0.95)'");
   });
 });
 

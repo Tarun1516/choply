@@ -2,8 +2,8 @@
 // shared pure units.scaling function in packages/shared. This file owns the
 // golden fixtures; the shared util does the math.
 
-import type { RecipeInput } from '@choply/shared';
-import { scaleQuantity } from '@choply/shared';
+import type { RecipeInput } from '@uneats/shared';
+import { scaleQuantity } from '@uneats/shared';
 
 export interface ScalingGolden {
   id: string;

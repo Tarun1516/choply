@@ -112,7 +112,7 @@ async function main() {
   spawnStack(jwksUrl);
   try {
     await waitFor(`${API}/health`);
-    const token = await new SignJWT({ sub: USER_ID, email: 'sidebar@choply.test' })
+    const token = await new SignJWT({ sub: USER_ID, email: 'sidebar@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h')
       .sign(await importPKCS8(privateKeyPem, 'RS256'));
@@ -152,8 +152,8 @@ async function main() {
     // English, chosen: the same storage the app reads on first paint.
     await page.goto(WEB, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
-      localStorage.setItem('choply.locale', 'en');
-      localStorage.setItem('choply.localeChosen', '1');
+      localStorage.setItem('uneats.locale', 'en');
+      localStorage.setItem('uneats.localeChosen', '1');
     });
 
     // ── The hub ────────────────────────────────────────────────────────────

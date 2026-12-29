@@ -3,7 +3,7 @@
 import { askForReviewAfterCook } from '@/lib/reviewPrompt';
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, Alert, ScrollView, Image, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { bookMeal, moveCalendarEntry, deleteCalendarEntry, updateCalendarEntryNotes, type MoveScope } from '@/lib/endpoints';
@@ -272,7 +272,7 @@ export default function CalendarEntryScreen() {
   if (!entry) {
     return (
       <Screen topInset={false}>
-        <ChoplyTopBar />
+        <UneatsTopBar />
         {loadError ? <LoadError message={loadError} onRetry={() => void load()} /> : <SkeletonList rows={4} />}
       </Screen>
     );
@@ -289,7 +289,7 @@ export default function CalendarEntryScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       {/* What is being cooked, and when: the dish leads, the date is a
           sentence under it rather than a code beside it. */}

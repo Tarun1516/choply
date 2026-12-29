@@ -42,7 +42,7 @@ export default function ChannelCard({
         paddingHorizontal: 16,
         paddingVertical: 12,
         backgroundColor: theme.surface,
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.border,
       }}
@@ -51,7 +51,7 @@ export default function ChannelCard({
         style={{
           width: 48,
           height: 48,
-          borderRadius: 10,
+          borderRadius: 0,
           backgroundColor: theme.primarySoft,
           alignItems: 'center',
           justifyContent: 'center',
@@ -87,7 +87,7 @@ export default function ChannelCard({
           style={{
             paddingHorizontal: 12,
             paddingVertical: 8,
-            borderRadius: 999,
+            borderRadius: 0,
             backgroundColor: theme.primary,
           }}
         >

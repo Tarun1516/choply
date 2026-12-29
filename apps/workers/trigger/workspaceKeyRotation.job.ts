@@ -19,7 +19,7 @@ import {
   recipeKeyEnvelopes,
   workspaceKeyRotationLog,
   workspaceMembers,
-} from '@choply/db';
+} from '@uneats/db';
 import { db } from './_db';
 
 export interface WorkspaceKeyRotationInput {

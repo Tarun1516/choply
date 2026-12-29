@@ -1,4 +1,4 @@
-<title>Choply Completeness Audit</title>
+<title>Uneats Completeness Audit</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -116,8 +116,8 @@ ul.clean li{margin:7px 0}
 
 <header class="hero">
   <div class="eyebrow">Feature completeness · re-derived from source</div>
-  <h1>Choply</h1>
-  <p class="lede">An independent audit of the Choply repo against its own requirements and spec: every functional requirement scored 0–1, every claim tied to a file and line. The repo's existing status report was ignored and every number here re-derived.</p>
+  <h1>Uneats</h1>
+  <p class="lede">An independent audit of the Uneats repo against its own requirements and spec: every functional requirement scored 0–1, every claim tied to a file and line. The repo's existing status report was ignored and every number here re-derived.</p>
   <div class="meta-row">
     <span><b>Date</b> 2026-12-02</span>
     <span><b>Scope</b> 75 FRs · 12 features · 9 cross-cutting areas</span>
@@ -228,7 +228,7 @@ ul.clean li{margin:7px 0}
 </section>
 
 <footer>
-  <span id="footer-line">Choply completeness audit · 2026-12-02 · generated from source, not from the repo's own status reports</span>
+  <span id="footer-line">Uneats completeness audit · 2026-12-02 · generated from source, not from the repo's own status reports</span>
   <p class="small" style="margin-top:10px; font-family:var(--font-body); color:var(--ink-3)">Method: each of the 75 FRs scored 1.0 / 0.5 / 0.25 / 0.0 (implemented / partial / impaired / absent) from a line-by-line read of the route, screen, worker and schema; F1, F2, F3, F5, F8 and the delivery gates were then re-checked by an independent adversarial pass that refuted several auditor claims in both directions (F1 up, F2 down, F8 up). Prior status documents in the repo were deliberately ignored and every figure re-derived. Runtime correctness is not claimed — no vendor credentials, device or production database were available.</p>
 </footer>
 
@@ -263,7 +263,7 @@ const GATES = [
 const DEFECTS = [
   ["p0","Cooking Partner opens at /partner/session/undefined","The setup screen reads <code>session.id</code>, but the API returns <code>{ sessionId }</code>. Every session screen's first GET 404s. <code>setup.tsx:62</code> vs <code>partner.ts:231</code>."],
   ["p0","The live voice worker is never started","<code>agentWorker.ts</code> — the process that bridges mic/camera to Gemini Live — is not launched by any script, CI job or deploy config. Speech-to-speech, barge-in, live subtitles and compaction never run. <code>workers/package.json:9</code>."],
-  ["p0","Android share target can never fire","The generated manifest contains <code>android.intent.action.android.intent.action.SEND</code> — the action is double-prefixed. Sharing a reel to Choply does nothing. <code>AndroidManifest.xml:45</code>."],
+  ["p0","Android share target can never fire","The generated manifest contains <code>android.intent.action.android.intent.action.SEND</code> — the action is double-prefixed. Sharing a reel to Uneats does nothing. <code>AndroidManifest.xml:45</code>."],
   ["p0","Workspace creation fails under enforced RLS","Creating a workspace inserts the creator's member row, but the only INSERT policy requires a <code>members.invite</code> permission the creator can't hold yet. <code>workspaces.ts:65</code> vs <code>rls/workspaces.sql:38</code>."],
   ["p0","Join-request flow 403s for the people it's for","<code>POST /workspaces/:id/join-requests</code> is gated on membership, so a non-member who searches a workspace and asks to join is rejected. <code>workspaces.ts:438</code>."],
   ["p1","SCIM bypasses row-level security entirely","<code>/v1/scim</code> mounts outside the RLS-binding middleware and reads every tenant's profiles and memberships through one global bearer secret. <code>index.ts:88</code>, <code>scim.ts:242</code>."],

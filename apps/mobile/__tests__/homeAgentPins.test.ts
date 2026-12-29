@@ -36,9 +36,9 @@ describe('agent pins', () => {
   });
 
   it('a corrupt stored value reads as empty', async () => {
-    store.set('choply.homeAgents', '{not json');
+    store.set('uneats.homeAgents', '{not json');
     expect(await readPinnedAgents()).toEqual([]);
-    store.set('choply.homeAgents', JSON.stringify([{ nope: true }, { type: 'x', name: 'X' }]));
+    store.set('uneats.homeAgents', JSON.stringify([{ nope: true }, { type: 'x', name: 'X' }]));
     expect(await readPinnedAgents()).toEqual([{ type: 'x', name: 'X' }]);
   });
 });

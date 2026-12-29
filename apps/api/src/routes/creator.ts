@@ -7,15 +7,15 @@
 import { Hono } from 'hono';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
 import { trackEvent } from '../lib/metrics';
 import {
   creatorApplySchema, creatorProductSchema, creatorPurchaseConfirmSchema, creatorStatusSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const creatorRoutes = new Hono<{ Bindings: Env }>();
 

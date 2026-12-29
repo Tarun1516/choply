@@ -4,7 +4,7 @@
 > decided by the user on 2026-12-15:
 >
 > * **User pays ₹200** (the creator's sticker price)
-> * **Choply keeps 10%** (₹20)
+> * **Uneats keeps 10%** (₹20)
 > * **Payment-gateway fee ~2%** is also deducted (₹4)
 > * **Creator receives ₹176**
 >
@@ -29,7 +29,7 @@ Notes that keep this honest:
 - `fee_bps` (1000 = 10%) and `gateway_bps` (200 = 2%) live on the plan, defaulted
   from `creator_profiles.fee_bps` and an env default, so changing the rate is
   data, not code.
-- The checkout screen MUST itemize: "Creator subscription ₹200 + Choply fee →
+- The checkout screen MUST itemize: "Creator subscription ₹200 + Uneats fee →
   you pay ₹200; creator receives ₹176". The user pays exactly the sticker price;
   the fees come out of it.
 

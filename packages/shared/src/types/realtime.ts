@@ -1,5 +1,5 @@
 // Realtime message types — docs/06-API-Specification.md §3.
-// LiveKit data channel (choply.control) + realtime polling payloads.
+// LiveKit data channel (uneats.control) + realtime polling payloads.
 
 // ── LiveKit data channel: server → client ──
 export type ServerToClientMsg =

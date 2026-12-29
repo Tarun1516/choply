@@ -1,4 +1,4 @@
-# Choply — Development Roadmap
+# Uneats — Development Roadmap
 
 > Build order, milestones, testing, launch, budget, and risks. Companion to PRD `01-PRD.md` (FR IDs are normative), Tech Stack `03-Tech-Stack.md` (D1–D12 locked), Security `10-Security-RBAC-E2E.md`.
 >
@@ -86,7 +86,7 @@ Legend: **FR-x.y** = PRD requirement ID · **Exit criteria** are testable · **S
 
 ### M3 — AI Surface: Discovery, Memory, Languages · Weeks 13–16 (Oct 26 – Nov 21, 2026)
 
-**Goal:** the "ask Choply" habit and long-term partner feel.
+**Goal:** the "ask Uneats" habit and long-term partner feel.
 
 | FR | Scope |
 |---|---|

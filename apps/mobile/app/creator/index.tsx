@@ -15,7 +15,7 @@ import {
   listMyPurchases, fetchCreatorEarnings, type CreatorProduct,
   fetchCreatorDashboard, fetchCreatorPayouts, type CreatorDashboard,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -146,7 +146,7 @@ export default function CreatorScreen() {
         key: order.keyId,
         amount: order.amountMinor,
         currency: 'INR',
-        name: 'Choply',
+        name: 'Uneats',
         description: product.title,
         order_id: order.orderId,
       });
@@ -181,7 +181,7 @@ export default function CreatorScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <View style={styles.headerCopy}>

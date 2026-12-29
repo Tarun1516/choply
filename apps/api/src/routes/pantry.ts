@@ -2,8 +2,8 @@
 import { Hono } from 'hono';
 import { eq, or, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
@@ -15,7 +15,7 @@ import { generateJsonAcrossChain } from '../lib/gemini';
 import { isoDate, qualityFor, readProduct, type ScannedProduct } from '../services/productScan';
 import {
   PLANS, pantryItemInputSchema, consumeSchema, pageEnvelope, convertToUnit, pantryPatchSchema, pantryFromRecipeSchema, scaleQuantity, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const pantryRoutes = new Hono<{ Bindings: Env }>();
 

@@ -60,7 +60,7 @@ export default function ProviderMark({ brandColor, monogram, size = 52, muted = 
           source={{ uri: logo }}
           onError={() => setLogoFailed(true)}
           // Inset a little so the logo does not touch the tile's rounded edge.
-          style={{ width: size * 0.72, height: size * 0.72, borderRadius: size * 0.18 }}
+          style={{ width: size * 0.72, height: size * 0.72, borderRadius: 0 }}
           resizeMode="contain"
         />
       ) : (

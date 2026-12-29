@@ -15,8 +15,8 @@ import { storageGet } from '../lib/storage';
 describe('language choice persistence', () => {
   it('persists both the selected locale and the completed-choice marker', async () => {
     await setLanguage('en', { markChosen: true });
-    expect(await storageGet('choply.locale')).toBe('en');
-    expect(await storageGet('choply.localeChosen')).toBe('1');
+    expect(await storageGet('uneats.locale')).toBe('en');
+    expect(await storageGet('uneats.localeChosen')).toBe('1');
     await expect(hasChosenLanguage()).resolves.toBe(true);
   });
 });

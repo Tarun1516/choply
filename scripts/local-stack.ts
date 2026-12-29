@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 // Local development stack: embedded Postgres + seeded schema + real API server.
-// Runs the full Choply API against a local ephemeral database with RLS enforced,
+// Runs the full Uneats API against a local ephemeral database with RLS enforced,
 // REAL Clerk authentication, and fail-closed placeholders for external services.
 //
 // Usage: pnpm tsx scripts/local-stack.ts
@@ -544,16 +544,16 @@ async function startApiServer() {
 
   // A failed bind must explain itself. Without this the process dies on an
   // unhandled 'error' event with a bare EADDRINUSE, which is indistinguishable
-  // from a Choply stack already running — when in practice the port is often
+  // from a Uneats stack already running — when in practice the port is often
   // held by something entirely unrelated (Docker publishes 8787 by default).
   httpServer.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
       console.error(
-        `\n❌ Port ${PORT} is already in use, so the Choply API could not start.\n\n` +
+        `\n❌ Port ${PORT} is already in use, so the Uneats API could not start.\n\n` +
           `   Find the owner:\n` +
           `     ss -ltnp | grep ${PORT}          # Linux\n` +
           `     lsof -i :${PORT}                 # macOS\n\n` +
-          `   Then either stop it, or run Choply on another port:\n` +
+          `   Then either stop it, or run Uneats on another port:\n` +
           `     LOCAL_STACK_PORT=8795 pnpm tsx scripts/local-stack.ts\n` +
           `   and point the app at it in apps/mobile/.env:\n` +
           `     EXPO_PUBLIC_API_BASE_URL=http://localhost:8795/v1\n`,

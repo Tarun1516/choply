@@ -143,8 +143,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@choply/db', '@choply/db/*', '@choply/ai', '@choply/ai/*'],
-              message: 'Mobile must not import @choply/db or @choply/ai (server-only). Use @choply/shared.',
+              group: ['@uneats/db', '@uneats/db/*', '@uneats/ai', '@uneats/ai/*'],
+              message: 'Mobile must not import @uneats/db or @uneats/ai (server-only). Use @uneats/shared.',
             },
           ],
         },

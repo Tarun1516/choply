@@ -6,7 +6,7 @@
 // — honest bookkeeping instead of a silent no-op.
 import { task } from '@trigger.dev/sdk/v3';
 import { eq } from 'drizzle-orm';
-import { shoppingCarts, shoppingCartItems, agentSchedules, inboxItems } from '@choply/db';
+import { shoppingCarts, shoppingCartItems, agentSchedules, inboxItems } from '@uneats/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 
@@ -35,7 +35,7 @@ async function fetchQuotes(items: Array<{ id: string; name: string }>): Promise<
   const key = process.env.GROCERY_DATA_API_KEY;
   if (!key || items.length === 0) return null;
   try {
-    const res = await fetch('https://api.choply-grocery-data.internal/v1/quote', {
+    const res = await fetch('https://api.uneats-grocery-data.internal/v1/quote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({ items: items.map((i) => i.name) }),

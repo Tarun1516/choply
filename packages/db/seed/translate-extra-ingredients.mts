@@ -6,7 +6,7 @@
 // Tagged LLM_TRANSLATED so a human reviewer can filter them later.
 // Re-runnable: writes an atomic output file the seed file can import.
 //
-// Run: pnpm --filter @choply/db tsx seed/translate-extra-ingredients.mts
+// Run: pnpm --filter @uneats/db tsx seed/translate-extra-ingredients.mts
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

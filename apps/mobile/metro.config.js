@@ -22,10 +22,10 @@ const config = getSentryExpoConfig(projectRoot);
 // watchFolders name the whole monorepo (node_modules, apps/api, apps/workers,
 // packages/db, packages/ai) = 22,338 directories, so `expo start` died with:
 //   Error: ENOSPC: System limit for number of file watchers reached
-//     at #watchdir (FallbackWatcher.js) ... path: '/home/tarun/choply/apps/api'
+//     at #watchdir (FallbackWatcher.js) ... path: '/home/tarun/Uneats/apps/api'
 //
 // Metro's file map therefore watches ONLY first-party source: this app plus the
-// two workspace packages it imports (@choply/shared, @choply/config). Measured:
+// two workspace packages it imports (@uneats/shared, @uneats/config). Measured:
 // 80 directories (70 mobile + 8 shared + 2 config) instead of 22,338 — a 99.6%
 // cut, which fits even in the ~2,600 leftover on a busy host. Observed inotify
 // watches for a running `expo start`: 144 (was: ENOSPC before the file map was

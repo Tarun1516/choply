@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = '/home/tarun/choply';
+const ROOT = '/home/tarun/Uneats';
 const SLOT = Number(process.env.PROBE_SLOT ?? 734);
 const API_PORT = 8790 + SLOT;
 const PG_PORT = 55449 + SLOT;
@@ -99,7 +99,7 @@ async function main() {
   spawnStack(jwksUrl);
   try {
     await waitFor(`${API}/health`);
-    token = await new SignJWT({ sub: USER_ID, email: 'probe@choply.test' })
+    token = await new SignJWT({ sub: USER_ID, email: 'probe@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'probe-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h')
       .sign(await importPKCS8(privateKeyPem, 'RS256'));
@@ -177,7 +177,7 @@ async function main() {
     }
 
     // cross-user ownership: second user token
-    const otherToken = await new SignJWT({ sub: `other-${Date.now()}`, email: 'other@choply.test' })
+    const otherToken = await new SignJWT({ sub: `other-${Date.now()}`, email: 'other@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'probe-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h')
       .sign(await importPKCS8(privateKeyPem, 'RS256'));

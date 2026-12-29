@@ -1,6 +1,6 @@
 // RFC 9457-style error envelope (API spec §1.9). Single source of truth for
-// code → HTTP mapping lives in @choply/shared/constants/errorCodes.ts.
-import { ERROR_CODES, ERROR_HTTP_STATUS, type ErrorCode } from '@choply/shared';
+// code → HTTP mapping lives in @uneats/shared/constants/errorCodes.ts.
+import { ERROR_CODES, ERROR_HTTP_STATUS, type ErrorCode } from '@uneats/shared';
 import type { Context } from 'hono';
 
 export class ApiError extends Error {

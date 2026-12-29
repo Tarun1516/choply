@@ -45,7 +45,7 @@ async function main() {
   }
   console.log('✅ stack up');
 
-  const token = await new SignJWT({ sub: 'browser-fixture-user', email: 'browser@choply.test', iat: Math.floor(Date.now() / 1000) })
+  const token = await new SignJWT({ sub: 'browser-fixture-user', email: 'browser@uneats.test', iat: Math.floor(Date.now() / 1000) })
     .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
     .setIssuer(CLERK_ISSUER).setExpirationTime('1h').sign(key);
 
@@ -66,7 +66,7 @@ async function main() {
       event: {
         type: 'INITIAL_PURCHASE',
         app_user_id: 'browser-fixture-user',
-        product_id: 'choply_pro_monthly',
+        product_id: 'uneats_pro_monthly',
         event_id: `fixture-${Date.now()}`,
       },
     }),

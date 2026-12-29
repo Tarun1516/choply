@@ -30,8 +30,8 @@ import {
   yearlySavingsPct,
   type PlanEntitlements,
   type PlanTier,
-} from '@choply/shared';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+} from '@uneats/shared';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 
 /** Cheapest first — the order a person compares in. */
 export const PLAN_TIERS: readonly PlanTier[] = ['free', 'pro', 'ai_pro_plus', 'team', 'enterprise'];

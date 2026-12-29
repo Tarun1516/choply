@@ -12,7 +12,7 @@ import {
   type ModelTask,
 } from './modelRouting';
 
-const ENV_KEYS = allModelTasks().map((t) => `CHOPLY_MODEL_${t.toUpperCase()}`);
+const ENV_KEYS = allModelTasks().map((t) => `UNEATS_MODEL_${t.toUpperCase()}`);
 
 afterEach(() => {
   for (const k of ENV_KEYS) delete process.env[k];
@@ -52,31 +52,31 @@ describe('model routing table', () => {
     expect(routeModel('discovery_chat')).toBe('gemini-3.5-flash');
   });
 
-  it('uses frontier reasoning only for the complex agent task', () => {
-    expect(routeModel('agent_complex')).toBe('gemini-2.5-pro');
-    expect(routeModel('agent_cheap')).toBe('gemini-2.5-flash');
+  it('keeps both agent tasks on a model new keys can call', () => {
+    expect(routeModel('agent_complex')).toBe('gemini-3.5-flash-lite');
+    expect(routeModel('agent_cheap')).toBe('gemini-3.5-flash-lite');
   });
 });
 
 describe('env override', () => {
   it('repoints a single task without touching the others', () => {
-    process.env.CHOPLY_MODEL_DISCOVERY_CHAT = 'gemini-3-pro-preview';
+    process.env.UNEATS_MODEL_DISCOVERY_CHAT = 'gemini-3-pro-preview';
     expect(routeModel('discovery_chat')).toBe('gemini-3-pro-preview');
     // Every other task is unaffected — this is the "one-line edit" property.
-    expect(routeModel('agent_cheap')).toBe('gemini-2.5-flash');
-    expect(routeModel('vision_diff')).toBe('gemini-2.5-flash');
+    expect(routeModel('agent_cheap')).toBe('gemini-3.5-flash-lite');
+    expect(routeModel('vision_diff')).toBe('gemini-3.5-flash');
   });
 
   it('ignores a blank override', () => {
-    process.env.CHOPLY_MODEL_DISCOVERY_CHAT = '   ';
+    process.env.UNEATS_MODEL_DISCOVERY_CHAT = '   ';
     expect(routeModel('discovery_chat')).toBe('gemini-3.5-flash');
   });
 
   it('puts the override first in the fallback chain, without duplicates', () => {
-    process.env.CHOPLY_MODEL_VISION_DIFF = 'gemini-2.5-pro';
+    process.env.UNEATS_MODEL_VISION_DIFF = 'gemini-2.5-pro';
     const chain = routeModelChain('vision_diff');
     expect(chain[0]).toBe('gemini-2.5-pro');
-    expect(chain).toContain('gemini-2.5-flash');
+    expect(chain).toContain('gemini-3.5-flash');
     expect(new Set(chain).size).toBe(chain.length);
   });
 

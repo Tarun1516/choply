@@ -5,7 +5,7 @@ import { storageDelete, storageGet, storageSet } from './storage';
 
 export const INACTIVITY_LIMIT_DAYS = 45;
 
-export const LAST_ACTIVE_KEY = 'choply.lastActiveAt';
+export const LAST_ACTIVE_KEY = 'uneats.lastActiveAt';
 
 /** No record (a fresh sign-in, or the first run with this rule) is not stale. */
 export function isStale(lastActive: string | null, now: number = Date.now()): boolean {

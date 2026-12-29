@@ -11,7 +11,7 @@
 import { useCallback, useState, useEffect } from 'react';
 import { View, StyleSheet, RefreshControl } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Tag from '@/components/Tag';
@@ -101,7 +101,7 @@ export default function ImportsScreen() {
       }
     topInset={false}
     >
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.heading}>
           <AppText variant="display">Imports</AppText>

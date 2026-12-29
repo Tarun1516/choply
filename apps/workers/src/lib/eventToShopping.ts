@@ -3,8 +3,8 @@
 // ingredient lines needed for the menu), this helper creates a draft
 // shopping cart so the user can review + check out from one place. The cart
 // stays in 'draft' state — checkout is never auto-triggered.
-import { shoppingCarts, shoppingCartItems } from '@choply/db';
-import type { DbClient } from '@choply/db';
+import { shoppingCarts, shoppingCartItems } from '@uneats/db';
+import type { DbClient } from '@uneats/db';
 
 export interface HandoffInput {
   ownerId: string;

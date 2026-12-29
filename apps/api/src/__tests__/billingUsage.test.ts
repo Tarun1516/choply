@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { billingRoutes } from '../routes/billing';
 import { resolvePartnerBudget } from '../services/partnerMetering';
 import { sendError, ApiError, err } from '../middleware/errors';

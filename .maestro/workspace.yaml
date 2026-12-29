@@ -1,6 +1,6 @@
 # Workspace invite flow — owner invites, invitee accepts, both notified.
 # Asserts: dual notifications land; the new member can read the WS library.
-appId: app.choply
+appId: app.uneats
 ---
 - launchApp
 - tapOn: "Workspaces"
@@ -8,12 +8,12 @@ appId: app.choply
 - tapOn: "Test Kitchen"
 - tapOn: "Members"
 - tapOn: "Invite"
-- inputText: "teammate@choply.app"
+- inputText: "teammate@uneats.app"
 - tapOn: "Send"
 - assertVisible: "Invite sent"
 - # Switch user (test fixture).
 - signOut
-- signIn: "teammate@choply.app"
+- signIn: "teammate@uneats.app"
 - tapOn: "Inbox"
 - assertVisible: "Test Kitchen"
 - tapOn: "Accept"

@@ -45,7 +45,7 @@ export default function AgentCard({
         alignItems: 'center',
         gap: 12,
         padding: 16,
-        borderRadius: 16,
+        borderRadius: 0,
         borderWidth: 1,
         borderColor: theme.border,
         backgroundColor: theme.surface,
@@ -55,7 +55,7 @@ export default function AgentCard({
         style={{
           width: 40,
           height: 40,
-          borderRadius: 20,
+          borderRadius: 0,
           backgroundColor: theme.aiSoft,
           alignItems: 'center',
           justifyContent: 'center',
@@ -72,7 +72,7 @@ export default function AgentCard({
             style={{
               width: 8,
               height: 8,
-              borderRadius: 4,
+              borderRadius: 0,
               backgroundColor: theme[dotKey] as string,
             }}
           />

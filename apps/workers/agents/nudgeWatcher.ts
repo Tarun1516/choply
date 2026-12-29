@@ -20,7 +20,7 @@
 // Threshold is the §4.2 confidence model: >= 0.7 speaks, < 0.7 stays silent
 // (a low-confidence guess out loud during a live cook is worse than silence).
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { sessionEvents } from '@choply/db';
+import { sessionEvents } from '@uneats/db';
 
 export const NUDGE_POLL_MS = 4_000;
 /** §4.2 vision confidence gate — below this the AI says nothing. */

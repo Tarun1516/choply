@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { useSession } from '@/lib/session';
 import { updateMe, uploadAvatar } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -150,7 +150,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {/* The account you are actually signed in as, read from the session and
           /me — not a generic title. This block used to be a stock "users" glyph
           over the word "Profile", which is why the page read as a mock-up. */}
@@ -162,7 +162,7 @@ export default function ProfileScreen() {
             <View style={styles.identityRow}>
               {user?.email ? <Meta>{user.email}</Meta> : <Meta>{t('settings.notSignedIn')}</Meta>}
               {user?.plan ? (
-                <View style={[styles.planChip, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+                <View style={[styles.planChip, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
                   <AppText style={[typeScale.caption, { color: theme.secondaryText }]}>
                     {user.plan.charAt(0).toUpperCase() + user.plan.slice(1)}
                   </AppText>

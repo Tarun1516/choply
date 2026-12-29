@@ -78,7 +78,7 @@ export interface Env {
       it (to a stand-in gateway); production leaves it unset. */
   RAZORPAY_API_BASE?: string;
   /** Paid-channel platform fee in basis points. Default 1000 = the agreed 10%
-   *  (@choply/shared DEFAULT_PLATFORM_FEE_BPS); separate from the 15% on
+   *  (@uneats/shared DEFAULT_PLATFORM_FEE_BPS); separate from the 15% on
    *  creator_profiles.fee_bps, which prices one-off products. */
   SUBSCRIPTION_FEE_BPS?: string;
   /** Optional pre-created Razorpay plan IDs (reusable resources). When unset
@@ -111,9 +111,9 @@ export interface Env {
    *  never be set in production. */
   ALLOW_UNSIGNED_SAML_FOR_TESTS?: string;
   /** M6 invoicing — seller GSTIN (never hardcoded; missing → GSTIN_NOT_CONFIGURED). */
-  CHOPLY_GSTIN?: string;
+  UNEATS_GSTIN?: string;
   /** M6 invoicing — seller state code for CGST/SGST vs IGST (default 29/Karnataka). */
-  CHOPLY_SELLER_STATE?: string;
+  UNEATS_SELLER_STATE?: string;
   /** Comma-separated platform-admin identities for /v1/admin. A paid Team /
    *  Enterprise subscription is a customer entitlement, not platform staff. */
   PLATFORM_ADMIN_USER_IDS?: string;

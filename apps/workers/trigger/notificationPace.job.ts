@@ -5,7 +5,7 @@
 
 import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { and, eq, lte } from 'drizzle-orm';
-import { calendarReminders, calendarEntries, inboxItems } from '@choply/db';
+import { calendarReminders, calendarEntries, inboxItems } from '@uneats/db';
 import { db } from './_db';
 
 export interface NotificationPaceOutput {

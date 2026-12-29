@@ -1,4 +1,4 @@
-// Join a community by invite link: choply://community/join/<token>
+// Join a community by invite link: uneats://community/join/<token>
 //
 // The token is the whole authority; the API checks that it is unexpired, not
 // revoked and under its use cap, and returns the community to open. This
@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -49,7 +49,7 @@ export default function JoinCommunityScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.card}>
         <View style={[styles.glyph, { backgroundColor: theme.surfaceMuted }]}>
           <Icon name="users" size={24} color={theme.text} />
@@ -83,6 +83,6 @@ const styles = StyleSheet.create({
   // No plate: an invite is a short statement, and a bordered card around four
   // lines is the lazy container. The glyph tile and the action carry it.
   card: { gap: spacing[3], alignItems: 'flex-start', marginTop: spacing[4] },
-  glyph: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: 48, height: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

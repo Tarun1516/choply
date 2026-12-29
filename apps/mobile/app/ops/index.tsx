@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { getWorkspaceIdSnapshot } from '@/lib/client';
 import { fetchCompliance, fetchDishCosts, createOrg, listOrgs, fetchOrgComparison } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -98,7 +98,7 @@ export default function OpsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <View style={styles.headerCopy}>

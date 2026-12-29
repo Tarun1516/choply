@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const dbDir = resolve(here, '..');
 const PORT = 55441;
-const DATA_DIR = '/tmp/choply_calendar_move';
+const DATA_DIR = '/tmp/uneats_calendar_move';
 const SUPER_URL = `postgres://postgres:postgres@localhost:${PORT}/postgres`;
 
 let PoolCtor: typeof import('pg').Pool | null = null;

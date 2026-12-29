@@ -1,4 +1,4 @@
-# Choply — Security, E2E Encryption & RBAC
+# Uneats — Security, E2E Encryption & RBAC
 
 > Normative security specification. Implements PRD F6 (E2E Vault), F7 (Workspaces & RBAC), and the security/privacy NFRs in PRD §10. Crypto decisions follow Tech Stack D8 (libsodium envelope encryption). Every mechanism here is buildable as-written by an AI coding agent.
 >
@@ -41,7 +41,7 @@
 ```mermaid
 flowchart TB
     subgraph T0["Trust Zone 0 — User Device (trusted)"]
-        APP[Choply App<br/>RN + Expo]
+        APP[Uneats App<br/>RN + Expo]
         KS[Secure Enclave / Android Keystore<br/>UMK, identity private key]
         LDB[(PowerSync SQLite<br/>decrypted local cache)]
         APP --- KS
@@ -52,7 +52,7 @@ flowchart TB
         NET[Internet / ISP / hostile Wi-Fi]
     end
 
-    subgraph T2["Trust Zone 2 — Choply Infra (semi-trusted: honest-but-curious)"]
+    subgraph T2["Trust Zone 2 — Uneats Infra (semi-trusted: honest-but-curious)"]
         API[Hono API<br/>Cloudflare Workers]
         SB[(Neon Postgres + RLS<br/>ciphertext recipes, public keys only)]
         PS[PowerSync service]
@@ -141,7 +141,7 @@ Per-recipe:  RCK (Recipe Content Key, 256-bit random)
 ```mermaid
 sequenceDiagram
     participant S as Sharer device
-    participant API as Choply API/DB
+    participant API as Uneats API/DB
     participant R as Recipient device
 
     Note over S: User taps "Share to @priya"
@@ -169,7 +169,7 @@ Revocation = delete the envelope row (+ rotate RCK and re-encrypt the body if "r
   - The token path segment is an opaque 128-bit random ID, not derived from the key.
   - The viewer page MUST NOT include the hash in any `fetch`, `sendBeacon`, analytics event, or error report (Sentry `beforeSend` strips `location.hash`; PostHog autocapture disabled on `/r/*`).
   - Server stores: `share_links(id, recipe_id, token_hash, permission[view|cook_together], expires_at, revoked_at, created_by)`. **Only a hash of the token is stored** so a DB dump cannot mint viewer sessions.
-  - Web viewer flow: `GET /r/{token}` → server returns recipe ciphertext (+ nonce) if link active → viewer JS decrypts in-browser with libsodium-wasm using the fragment key. No Choply account required (PRD acceptance: "shared link opens for recipient without a Choply account").
+  - Web viewer flow: `GET /r/{token}` → server returns recipe ciphertext (+ nonce) if link active → viewer JS decrypts in-browser with libsodium-wasm using the fragment key. No Uneats account required (PRD acceptance: "shared link opens for recipient without a Uneats account").
 - Permissioned links (recipient must be logged in) instead box the RCK to the recipient's pubkey per §2.4 and carry **no key in the fragment**.
 - Cook-together (FR-6.2): participants fetch the ciphertext + their envelope, decrypt locally, and subscribe to a polling channel carrying **task/timer/step state only** (no recipe content — recipe content is rendered from each participant's local decryption).
 - CSP and hardening for the viewer: §6.7.
@@ -190,8 +190,8 @@ Revocation = delete the envelope row (+ rotate RCK and re-encrypt the body if "r
 - **Primary:** 64-digit recovery phrase shown once at vault setup; user confirms by re-entering 3 random groups. `recoveryKEK = Argon2id(phrase, salt)` wraps UMK + identity privkey → stored as opaque blob in `user_key_backups`.
 - **Secondary:** vault-password-derived KEK backup (same blob format, different slot) — enables "new phone, same password" restore.
 - **Restore on new device:** download blob → prompt phrase/password → Argon2id → unwrap UMK → re-store in new device's keystore → pull all envelopes → resume.
-- **Key loss = data loss, by design.** If both phrase and password are lost and no logged-in device remains, vault recipes are **cryptographically unrecoverable — Choply support cannot help**. Mandatory UX copy (verbatim, PRD FR-6.5 "messaging must be explicit"):
-  - Setup screen: *"Your recipes are end-to-end encrypted. If you lose this recovery phrase and sign out of all devices, your encrypted recipes are gone forever. We cannot recover them — not even Choply."*
+- **Key loss = data loss, by design.** If both phrase and password are lost and no logged-in device remains, vault recipes are **cryptographically unrecoverable — Uneats support cannot help**. Mandatory UX copy (verbatim, PRD FR-6.5 "messaging must be explicit"):
+  - Setup screen: *"Your recipes are end-to-end encrypted. If you lose this recovery phrase and sign out of all devices, your encrypted recipes are gone forever. We cannot recover them — not even Uneats."*
   - Recovery-phrase screen: *"Write these 64 digits down and keep them somewhere safe. Don't screenshot them."* (screenshot attempt → warning, `FLAG_SECURE` on Android.)
   - Settings: persistent "Vault recovery: ✅ configured / ⚠️ not configured" status chip.
 
@@ -420,8 +420,8 @@ All other workspace-gated tables (`workspace_invites`, `workspace_join_requests`
 
 ### 5.3 UPI Autopay mandates (Razorpay)
 
-- Mandate creation is user-initiated with UPI PIN authorization (AFA) at ₹15,000 max; Choply stores only Razorpay's `mandate_id`.
-- RBI pre-debit notification (24–48h) is surfaced as a Choply push: "Auto-buy of up to ₹X will execute on {date} — review/pause."
+- Mandate creation is user-initiated with UPI PIN authorization (AFA) at ₹15,000 max; Uneats stores only Razorpay's `mandate_id`.
+- RBI pre-debit notification (24–48h) is surfaced as a Uneats push: "Auto-buy of up to ₹X will execute on {date} — review/pause."
 - Pause/revoke mandate in-app → Razorpay revoke API → confirmed state shown.
 
 ### 5.4 Webhook verification
@@ -477,7 +477,7 @@ No secrets in the binary (§8.1). The app ships only: Neon anon key (public by d
 
 ### 6.6 Partner session media path
 
-- Ephemeral tokens (15-min TTL, single-use) minted by the API after entitlement check; media flows app ↔ LiveKit ↔ Gemini over DTLS-SRTP. Choply infra does not terminate media.
+- Ephemeral tokens (15-min TTL, single-use) minted by the API after entitlement check; media flows app ↔ LiveKit ↔ Gemini over DTLS-SRTP. Uneats infra does not terminate media.
 - Camera frames: processed in-session only; retention = none beyond provider session unless the user taps "save photo" (FR-3.13). Session-summary photos are user-initiated uploads → R2 with per-user prefix + signed URLs.
 
 ### 6.7 Shared-recipe web viewer hardening
@@ -493,7 +493,7 @@ No secrets in the binary (§8.1). The app ships only: Neon anon key (public by d
 
 ### 7.1 Data-minimization defaults
 
-- **Camera frames: process-only default (FR-3.13)** — never written to disk by Choply; "save photo" is an explicit per-session action.
+- **Camera frames: process-only default (FR-3.13)** — never written to disk by Uneats; "save photo" is an explicit per-session action.
 - Voice-note audio: stored only because FR-1.6 attaches it to the recipe; delete recipe or "delete audio only" both offered; Indic STT (Sarvam) processes and returns transcript.
 - Analytics events (PRD §11) carry ids and enums, never recipe text, pantry contents, or free-text chat.
 

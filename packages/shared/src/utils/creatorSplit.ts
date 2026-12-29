@@ -1,8 +1,8 @@
 // Creator-subscription split (Phase 5).
 //
-// The user pays the creator's sticker price; Choply's platform fee and the
+// The user pays the creator's sticker price; Uneats's platform fee and the
 // payment-gateway fee come OUT of it. Decided terms (2026-12-15):
-//   user pays 200  →  Choply 10% (20) + gateway ~2% (4)  →  creator 176
+//   user pays 200  →  Uneats 10% (20) + gateway ~2% (4)  →  creator 176
 //
 // Kept in shared (not the API) because the checkout screen must show the SAME
 // itemization the server will charge: a second implementation on the client
@@ -13,7 +13,7 @@ export const DEFAULT_GATEWAY_FEE_BPS = 200;     // ~2% (Razorpay, estimated)
 
 export interface SplitInput {
   amountMinor: number;
-  /** Choply's cut, basis points (1000 = 10%). */
+  /** Uneats's cut, basis points (1000 = 10%). */
   feeBps?: number;
   /** Estimated payment-gateway fee, basis points (200 = 2%). */
   gatewayBps?: number;

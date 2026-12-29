@@ -14,7 +14,7 @@ export function errorMessage(e: unknown): string {
     // local stack defaults to :8790), which reads as "app not connected".
     const base = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
     return base
-      ? `Can't reach the Choply backend at ${base}. Is the local stack running? Check your connection and try again.`
+      ? `Can't reach the Uneats backend at ${base}. Is the local stack running? Check your connection and try again.`
       : 'You are offline. Check your connection and try again.';
   }
   // A real Error already says what happened ("Chat quota reached", a timeout,

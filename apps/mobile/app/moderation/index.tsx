@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -95,7 +95,7 @@ export default function ModerationQueueScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.head}>
         <AppText variant="display">{t('moderation.queueTitle')}</AppText>
         <Meta>{t('moderation.queueSubtitle')}</Meta>

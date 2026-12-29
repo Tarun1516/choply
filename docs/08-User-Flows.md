@@ -1,4 +1,4 @@
-# Choply — User Flows & State Machines
+# Uneats — User Flows & State Machines
 
 > Companion to `01-PRD.md`. Every flow references its FR IDs. All diagrams are Mermaid. Where a flow makes a promise (invites, join requests, auto-buy confirmation), that promise is **normative** — implement exactly as drawn.
 >
@@ -40,7 +40,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[OS Share Sheet → Choply] --> B{Logged in?}
+    A[OS Share Sheet → Uneats] --> B{Logged in?}
     B -->|No| C[Cache share locally<br/>process after next login FR-1.1]
     C --> D
     B -->|Yes| D[Enqueue ingest job BullMQ<br/>state: queued]
@@ -70,16 +70,16 @@ flowchart TD
 sequenceDiagram
     participant IG as Instagram app
     participant OS as OS Share Sheet
-    participant EXT as Choply Share Extension
+    participant EXT as Uneats Share Extension
     participant API as Hono API
     participant W as Ingest worker (Trigger.dev)
-    participant APP as Choply app
+    participant APP as Uneats app
 
-    IG->>OS: User taps Share → Choply
+    IG->>OS: User taps Share → Uneats
     OS->>EXT: Deliver URL (text/plain)
     EXT->>API: POST /v1/imports (JWT from shared keychain)
     API-->>EXT: 202 { importId, state: queued }
-    EXT-->>IG: Dismiss + toast "Saving to Choply…"
+    EXT-->>IG: Dismiss + toast "Saving to Uneats…"
     API->>W: Enqueue ingest job
     W->>W: Fetch → Gemini extraction → validate
     W->>API: PATCH import { state: ready, recipeId }
@@ -122,7 +122,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A[Entry: Home Ask Choply / AI tab /<br/>Find similar FR-2.6] --> B[User query: something spicy<br/>with paneer, 20 min, no onion-garlic]
+    A[Entry: Home Ask Uneats / AI tab /<br/>Find similar FR-2.6] --> B[User query: something spicy<br/>with paneer, 20 min, no onion-garlic]
     B --> C{On-topic? FR-2.1}
     C -->|No| D[Polite refusal + redirect<br/>one LLM turn max, no tool spend]
     C -->|Yes| E[Tools: web_search, fetch_page,<br/>social_fetch, youtube_transcript,<br/>recipe_site_parse]
@@ -222,7 +222,7 @@ Recipe compiles to a task list at session start; the task list is the AI's worki
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant APP as Choply app (RN)
+    participant APP as Uneats app (RN)
     participant LK as LiveKit Agent worker
     participant VD as Vision-diff worker
     participant DB as Neon

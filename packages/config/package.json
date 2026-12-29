@@ -1,11 +1,10 @@
 {
-  "name": "@choply/config",
+  "name": "@uneats/config",
   "version": "0.1.0",
   "private": true,
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "gen:theme": "tsx src/theme/build.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
@@ -14,7 +13,11 @@
   },
   "devDependencies": {
     "@types/node": "^22.7.5",
-    "tsx": "^4.19.2",
     "typescript": "^5.6.3"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme": "./src/theme/tokens.ts",
+    "./package.json": "./package.json"
   }
 }

@@ -15,7 +15,7 @@ export type FrameModePref = 'continuous' | 'ondemand' | 'phase_auto';
 /** Default when nothing is chosen or a dismissal happens without a pick. */
 export const DEFAULT_MODE: FrameModePref = 'phase_auto';
 
-const KEY_PREFIX = 'choply.partnerMode.';
+const KEY_PREFIX = 'uneats.partnerMode.';
 
 function seenKey(userId: string): string {
   return `${KEY_PREFIX}seen.${userId}`;

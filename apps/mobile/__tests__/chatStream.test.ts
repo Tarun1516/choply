@@ -45,7 +45,7 @@ describe('readChatStream', () => {
   });
 
   it('surfaces a provider failure as a human error and keeps partial text', async () => {
-    const failure = "Choply has hit the AI service's usage limit. Please try again in a minute.";
+    const failure = "Uneats has hit the AI service's usage limit. Please try again in a minute.";
     const result = await readChatStream(
       sse([
         token('Here is a start'),

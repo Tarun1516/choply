@@ -1,14 +1,9 @@
-// Appearance settings: theme only. Language & units live in
+// Appearance settings: light, dark or follow the system. Language & units live in
 // settings/language.tsx, the single switcher. All controls are tokens-only
 // via useTheme().
 //
-// The dark palette was removed by product decision (ThemeProvider pins the
-// resolved mode to 'light'), so Dark and System are not offered here: a radio
-// that changes nothing is worse than no radio. When a dark palette ships,
-// extend THEME_OPTIONS again.
-import { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
 import { spacing } from '@/lib/theme/tokens';
@@ -20,7 +15,7 @@ import { Meta, Screen } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
-const THEME_OPTIONS: ThemePreference[] = ['light'];
+const THEME_OPTIONS: ThemePreference[] = ['system', 'light', 'dark'];
 
 const THEME_ICONS: Record<ThemePreference, IconName> = {
   light: 'sun',
@@ -42,22 +37,9 @@ export default function AppearanceScreen() {
   // The local copy was initialised to 'system' and never re-synced, so the
   // segmented control showed "System" selected even after the user picked dark.
   const themeChoice = theme.preference;
-  // C6: the theme is pinned to light until there is a session. Normally
-  // unreachable (settings sit behind auth) but a deep link can land here
-  // signed out, and a control that silently ignores taps reads as broken.
-  const locked = theme.themeLocked;
-
-  const pickTheme = useCallback(
-    (choice: ThemePreference) => {
-      if (theme.themeLocked) return;
-      theme.setMode(choice);
-    },
-    [theme],
-  );
-
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">{t('settings.appearance')}</AppText>
@@ -65,17 +47,16 @@ export default function AppearanceScreen() {
       </Reveal>
 
       <Reveal index={1}>
-        <Card padded={false} style={locked ? styles.locked : undefined}>
+        <Card padded={false}>
           {THEME_OPTIONS.map((opt, i) => {
             const selected = themeChoice === opt;
             return (
               <MotionPressable
                 key={opt}
-                onPress={() => pickTheme(opt)}
-                disabled={locked}
+                onPress={() => theme.setMode(opt)}
                 accessibilityRole="radio"
                 accessibilityLabel={themeLabel(opt)}
-                accessibilityState={{ checked: selected, disabled: locked }}
+                accessibilityState={{ checked: selected }}
                 style={[
                   styles.row,
                   i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
@@ -90,10 +71,6 @@ export default function AppearanceScreen() {
           })}
         </Card>
       </Reveal>
-
-      {locked ? (
-        <Meta>{t('settings.themeLockedUntilSignIn')}</Meta>
-      ) : null}
     </Screen>
   );
 }
@@ -104,5 +81,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing[3],
     minHeight: 60, paddingHorizontal: spacing[4], paddingVertical: spacing[2],
   },
-  locked: { opacity: 0.5 },
 });

@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -154,7 +154,7 @@ export default function AgentDetailScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.heading}>
           <AppText variant="display">{t(meta.nameKey)}</AppText>

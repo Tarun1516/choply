@@ -16,7 +16,7 @@ import {
   recipeKeyEnvelopes, subscriptions, usageCounters, addonPurchases,
   workspaceMembers, workspaceJoinRequests, channelMembers, posts, comments,
   likes, reports,
-} from '@choply/db';
+} from '@uneats/db';
 import { db } from './_db';
 
 export const accountPurge = schedules.task({

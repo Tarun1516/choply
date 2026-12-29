@@ -44,7 +44,7 @@ export const userSettings = pgTable('user_settings', {
   memoryToggles: jsonb('memory_toggles').notNull().default('{"preferences":true,"cook_history":true,"session_summaries":true}'),
   darkMode: text('dark_mode').notNull().default('auto'),
   /** Who may start a direct message with this cook:
-   *  'anyone' — any Choply user
+   *  'anyone' — any Uneats user
    *  'mutual' — only cooks sharing a community/channel/group with them
    *  'request' — the first message arrives as a request to accept or decline */
   dmPolicy: varchar('dm_policy', { length: 16 }).notNull().default('anyone'),

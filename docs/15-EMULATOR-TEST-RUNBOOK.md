@@ -17,7 +17,7 @@ Before running this runbook, you need:
 | An Expo account | https://expo.dev | ✅ |
 | LiveKit Cloud project | https://cloud.livekit.io | ✅ |
 | Gemini API key with **Live API access** | https://aistudio.google.com | ✅ |
-| A Choply user account on the **Pro** or **AI Pro+** plan (partner sessions are gated) | Create via the app or Neon console | ✅ |
+| A Uneats user account on the **Pro** or **AI Pro+** plan (partner sessions are gated) | Create via the app or Neon console | ✅ |
 | Environment file with `EXPO_PUBLIC_*` + server secrets in place | See `.env.example` | ✅ |
 
 > **Note:** Certificate pinning is **not implemented**. The previous header allowlist and placeholder pins were removed (they were security theatre); the app trusts the OS store. See `docs/CERT_PINS.md`.
@@ -59,8 +59,8 @@ When the .apk is ready:
 # boot the AVD
 emulator -avd Pixel_10_Pro
 # install + launch
-adb install -r build/choply-dev.apk
-adb shell am start -n app.choply/.MainActivity
+adb install -r build/uneats-dev.apk
+adb shell am start -n app.uneats/.MainActivity
 ```
 
 Alternatively press **Run → Run 'app'** in Android Studio after `eas build --profile development --platform android` completes the Gradle sync.
@@ -69,7 +69,7 @@ Alternatively press **Run → Run 'app'** in Android Studio after `eas build --p
 
 ```bash
 # from repo root; builds, installs and launches the debug-signed release APK
-ORG_GRADLE_PROJECT_reactNativeArchitectures=x86_64 pnpm --filter @choply/mobile android:release
+ORG_GRADLE_PROJECT_reactNativeArchitectures=x86_64 pnpm --filter @uneats/mobile android:release
 ```
 
 The arch override drops the first build from tens of minutes to ~3–4 minutes; without it Gradle builds every ABI. The release APK bundles JS at build time, so a new `.env` requires a rebuild. See the README's "Run the app" section for details.
@@ -95,7 +95,7 @@ The runtime proof lives in **two log streams**:
 ### a. Mobile-side (`adb logcat` in another terminal):
 
 ```bash
-adb -s emulator-5554 logcat -v time Choply:V ReactNativeJS:V *:S
+adb -s emulator-5554 logcat -v time Uneats:V ReactNativeJS:V *:S
 ```
 
 What to look for, in order:
@@ -131,7 +131,7 @@ When the session ends:
 
 1. Tap **End Recipe** → confirm the session summary renders.
 2. Verify the **cook history** entry appears at **Memory → Browse**.
-3. Capture the adb logcat output to a file (`adb logcat -d > choply-a2.txt`).
+3. Capture the adb logcat output to a file (`adb logcat -d > uneats-a2.txt`).
 4. Capture the worker stdout to a file.
 
 If both the mobile and worker logs match the expected lines above, **A2 is closed**.
@@ -159,7 +159,7 @@ If both the mobile and worker logs match the expected lines above, **A2 is close
 A faster alternative that doesn't require booting Android: run the existing **vitest** suites that exercise the wiring:
 
 ```bash
-cd /home/tarun/choply
+cd /home/tarun/Uneats
 npx vitest run apps/workers/agents/__tests__/geminiLive.test.ts
 npx vitest run apps/workers/src/lib/__tests__/videoSegmenter.test.ts
 ```

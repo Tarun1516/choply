@@ -1,7 +1,7 @@
 // How a plan price is displayed — pure, and free of React Native imports so
 // the node test project can load it (endpoints.ts pulls in the API client and
 // the RN stack; a display rule should not need any of that to be testable).
-import { PRICING, priceInrFor, type BillingTerm, type PlanTier } from '@choply/shared';
+import { PRICING, priceInrFor, type BillingTerm, type PlanTier } from '@uneats/shared';
 
 export interface PriceFormat {
   /** Word for a custom-priced tier ("Custom"). */

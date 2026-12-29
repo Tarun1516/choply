@@ -2,13 +2,13 @@
 // @livekit/react-native requires a dev build; this wrapper dynamically imports
 // it so Expo Go and web still compile, degrading to "session state only" mode
 // (REST polling) when the native module is absent. When present, the room
-// carries mic audio (+1 FPS camera frames) and the choply.control data channel
+// carries mic audio (+1 FPS camera frames) and the uneats.control data channel
 // (subtitles, task.update, timer.set, vision.flag — docs/09 §3, docs/06 §3).
 //
-// The Choply agents worker joins every active session room as "Choply
+// The Uneats agents worker joins every active session room as "Uneats
 // Partner" (apps/workers/agents/agentWorker.ts): it bridges mic → Gemini Live,
 // speaks model audio back into the room, publishes subtitles over
-// choply.control, and executes tool calls against durable task state.
+// uneats.control, and executes tool calls against durable task state.
 export interface RoomHandle {
   disconnect(): Promise<void>;
   /** True when a live audio/video connection exists (not degraded mode). */
@@ -36,7 +36,7 @@ export interface JoinOptions {
   url: string;
   token: string;
   camera?: boolean;
-  /** Data-channel messages from the agent supervisor (topic choply.control). */
+  /** Data-channel messages from the agent supervisor (topic uneats.control). */
   onControl?: (message: { topic: string; payload: unknown }) => void;
 }
 
@@ -63,7 +63,7 @@ export async function joinRoom(opts: JoinOptions): Promise<RoomHandle> {
     if (typeof registerGlobals === 'function') registerGlobals();
     room.on(mod.RoomEvent.DataReceived ?? 'DataReceived', (payload: Uint8Array, _p: unknown, _t: unknown, topic?: string) => {
       try {
-        opts.onControl?.({ topic: topic ?? 'choply.control', payload: JSON.parse(new TextDecoder().decode(payload)) });
+        opts.onControl?.({ topic: topic ?? 'uneats.control', payload: JSON.parse(new TextDecoder().decode(payload)) });
       } catch {
         opts.onControl?.({ topic: 'raw', payload });
       }
@@ -156,13 +156,13 @@ export async function joinRoom(opts: JoinOptions): Promise<RoomHandle> {
       async publishFrame(base64Jpeg: string): Promise<boolean> {
         try {
           const data = Uint8Array.from(atob(base64Jpeg), (c) => c.charCodeAt(0));
-          // Send as a tiny data-packet on the choply.control topic. Gemini
+          // Send as a tiny data-packet on the uneats.control topic. Gemini
           // Live treats these as in-band video frames (FR-3.4 acceptance).
           // Unreliable delivery: a dropped frame is simply skipped — the next
           // 1 FPS tick replaces it. Keep frames small (quality ≤0.35 JPEG);
           // oversized packets are dropped by the data channel.
           const enc = new TextEncoder().encode(JSON.stringify({ type: 'frame', mime: 'image/jpeg', b64: base64Jpeg }));
-          await room.localParticipant.publishData?.(enc, { reliable: false, topic: 'choply.control' });
+          await room.localParticipant.publishData?.(enc, { reliable: false, topic: 'uneats.control' });
           void data; // data kept on-device only — server never sees it
           return true;
         } catch {

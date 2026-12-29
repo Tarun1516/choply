@@ -33,7 +33,7 @@ export default function AvatarUpload({ uri, name, size = 96, onPress }: AvatarUp
         style={{
           width: size,
           height: size,
-          borderRadius: size / 2,
+          borderRadius: 0,
           backgroundColor: theme.primarySoft,
           alignItems: 'center',
           justifyContent: 'center',

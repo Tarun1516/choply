@@ -1,5 +1,5 @@
 // MCP calendar tools — proxies + descriptions.
-import { calendarBookSchema, calendarCheckInventorySchema } from '@choply/ai';
+import { calendarBookSchema, calendarCheckInventorySchema } from '@uneats/ai';
 
 export { calendarBookSchema, calendarCheckInventorySchema };
 export const CALENDAR_TOOL_DOCS = {

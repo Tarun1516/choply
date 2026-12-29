@@ -26,7 +26,7 @@ export interface StreakStripProps {
 
 export default function StreakStrip({ days, cell = 14, columns = 7, style, color }: StreakStripProps) {
   const theme = useTheme();
-  const top = color ?? theme.secondary;
+  const top = color ?? theme.chart1;
   // Five steps, the lowest being the empty cell — the ramp reads as intensity,
   // and an empty day is a visible cell, not a hole.
   const ramp = [
@@ -48,7 +48,7 @@ export default function StreakStrip({ days, cell = 14, columns = 7, style, color
             accessible
             accessibilityRole="image"
             accessibilityLabel={`${day.date}: ${day.count === 0 ? 'nothing cooked' : `${day.count} cooked`}`}
-            style={{ width: cell, height: cell, borderRadius: 3, backgroundColor: ramp[step] ?? theme.surfaceMuted }}
+            style={{ width: cell, height: cell, borderRadius: 0, backgroundColor: ramp[step] ?? theme.surfaceMuted }}
           />
         );
       })}

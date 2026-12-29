@@ -8,14 +8,14 @@
 // the human copy; `value` is the wire value the API expects.
 import { useState } from 'react';
 import { Modal, Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import Button from './Button';
 import SheetClose from './SheetClose';
 import AppText from '@/components/AppText';
 
-/** Wire values must stay in lockstep with `reportSchema` in @choply/shared. */
+/** Wire values must stay in lockstep with `reportSchema` in @uneats/shared. */
 const REASONS = [
   { value: 'spam', labelKey: 'community.reasonSpam' },
   { value: 'nsfw', labelKey: 'community.reasonNsfw' },
@@ -54,8 +54,8 @@ export default function ReportDialog({
           onPress={(e) => e.stopPropagation()}
           style={{
             backgroundColor: theme.bg,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
             padding: 20,
             gap: 16,
           }}
@@ -80,7 +80,7 @@ export default function ReportDialog({
                   style={{
                     paddingHorizontal: 12,
                     paddingVertical: 8,
-                    borderRadius: 10,
+                    borderRadius: 0,
                     borderWidth: 1,
                     borderColor: selected ? theme.primary : theme.border,
                     backgroundColor: selected ? theme.primarySoft : theme.surface,
@@ -104,16 +104,16 @@ export default function ReportDialog({
             placeholder={t('community.reportDetailsPlaceholder')}
             placeholderTextColor={theme.textSecondary}
             multiline
-            style={{
+            style={[{ fontFamily: fontFamily.system }, {
               borderWidth: 1,
               borderColor: theme.border,
-              borderRadius: 10,
+              borderRadius: 0,
               padding: 12,
               backgroundColor: theme.surfaceMuted,
               color: theme.text,
               minHeight: 80,
               textAlignVertical: 'top',
-            }}
+            }]}
             accessibilityLabel={t('community.report')}
           />
           <View style={{ flexDirection: 'row', gap: 8 }}>

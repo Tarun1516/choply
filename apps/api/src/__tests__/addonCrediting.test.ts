@@ -14,9 +14,9 @@
 // issued and the value returned, not about Postgres.
 import { describe, it, expect } from 'vitest';
 import { creditAddon, extraWorkspaceBalance, consumeExtraWorkspaceSlot } from '../services/billingService';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
-import type { AddonType } from '@choply/shared';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
+import type { AddonType } from '@uneats/shared';
 import type { EntitlementSource } from '../services/billingService';
 
 const USER = 'user-1';

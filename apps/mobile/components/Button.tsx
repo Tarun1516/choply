@@ -1,28 +1,10 @@
 // Button — the single press surface for the whole app.
 //
-// Monochrome changes the hierarchy rule. v2 had two filled plates (espresso and
-// saffron) whose jobs were told apart by hue; with hue gone, a second filled
-// plate would just be a second lead. So the ramp of emphasis is now **fill →
-// border → quiet**, and exactly one control on a screen may be filled:
-//
-//   action / ink   solid ink plate, paper label        — the lead (one per screen)
-//   support        paper plate, ink rule, ink label     — the strong secondary
-//   inverse        paper plate for sitting on dark      — inside a hero
-//   outline        paper plate, hairline                — ordinary secondary
-//   quiet          no border, muted fill                — tertiary, in rows
-//   ai             paper plate on a tinted wash         — `sparkles` icon carries AI
-//   danger         paper plate, max-contrast rule       — the *word* carries it
-//
-// Depth comes from a top-lit gradient between two steps of the same ramp plus a
-// one-pixel inner highlight: a black plate lit from above reads as a surface, a
-// flat black rectangle reads as a hole. The shadow sits on a wrapper View,
-// because `overflow: hidden` (needed to clip the gradient) clips iOS's shadow.
-//
-// Semantics are unchanged: 48pt tall, haptic on press, same props, so every
-// existing call site keeps working.
+// Square plate, 1px border, hard offset shadow. Pressing moves the plate into
+// its shadow. One filled red `action` per screen; the variant table (and its
+// contrast test) lives in lib/theme/buttonPalette.ts.
 import React, { useState } from 'react';
 import { StyleSheet, ActivityIndicator, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import AppText from './AppText';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { buttonPalette, type ButtonVariant } from '@/lib/theme/buttonPalette';
@@ -32,8 +14,7 @@ import { typeScale } from '@/lib/theme/type';
 import { haptics } from '@/lib/haptics';
 
 import MotionPressable from '@/lib/motion/MotionPressable';
-import { PRESS_SCALE } from '@/lib/motion/tokens';
-import { elevation, gradientDirections, raisedHighlight } from '@/lib/theme/surfaces';
+import { controlShadow } from '@/lib/theme/surfaces';
 import { translateLiteral } from '@/lib/i18n';
 
 
@@ -59,24 +40,21 @@ export default function Button({
 
   const palette = buttonPalette(theme, mode);
   const spec = palette[variant];
-  const { bg: baseBg, fg: baseFg, heldBg, rule, ruleWidth, plate } = spec;
-  const bordered = variant === 'outline' || Boolean(rule);
+  const { bg: baseBg, fg: baseFg, heldBg, rule, raised } = spec;
   const isDisabled = Boolean(disabled);
   const interactive = !isDisabled && !loading;
-  // A disabled plate is drawn from the muted surface ramp, never by fading the
-  // active colours: white on a 45%-opacity ember plate measured 1.31:1, which
-  // reads as a broken image rather than as a control you cannot press yet.
+  // A disabled plate is drawn from the muted surface, never by fading the
+  // active colours, so its label stays readable.
   const bg = isDisabled ? theme.surfaceMuted : baseBg;
   const fg = isDisabled ? theme.textSecondary : baseFg;
 
+  const sunk = held && interactive;
   return (
     <View
       style={[
         styles.shell,
         small && styles.shellSmall,
         (inline || small) && styles.shellInline,
-        // Only raised plates cast; outline and quiet sit flush with the page.
-        plate || variant === 'outline' ? elevation(1, theme, mode) : null,
         style,
       ]}
       pointerEvents="box-none"
@@ -86,7 +64,7 @@ export default function Button({
         onPressIn={() => setHeld(true)}
         onPressOut={() => setHeld(false)}
         disabled={!interactive}
-        scale={PRESS_SCALE}
+        scale={1}
         accessibilityRole="button"
         accessibilityLabel={text}
         accessibilityState={{ disabled: !interactive, busy: loading }}
@@ -94,27 +72,11 @@ export default function Button({
         style={[
           styles.plate,
           small && styles.plateSmall,
-          { backgroundColor: held ? heldBg : bg },
-          bordered ? raisedHighlight(theme, mode) : null,
-          // The top edge is named too: raisedHighlight sets borderTopColor, which
-          // outranks the shorthand and left a ruled button with no top outline.
-          rule ? { borderColor: rule, borderTopColor: rule, borderWidth: ruleWidth ?? 1 } : null,
-          // The inner hairline needs the plate's own radius to sit inside it.
-          { borderRadius: radius.control },
+          { backgroundColor: sunk ? heldBg : bg, borderColor: rule },
+          raised && !isDisabled && !sunk ? controlShadow(mode) : null,
+          sunk && raised ? styles.sunk : null,
         ]}
       >
-        {/* The gradient IS the plate. A disabled button draws the muted
-            surface instead, so the gradient must not paint over it: keeping it
-            left a disabled ember button red with a secondary-text label on top
-            (the exact unreadable pair the colours above were chosen to avoid). */}
-        {plate && !isDisabled ? (
-          <LinearGradient
-            colors={plate}
-            {...gradientDirections.diagonal}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
-        ) : null}
         {loading ? (
           <ActivityIndicator color={fg} size="small" />
         ) : (
@@ -144,16 +106,18 @@ const styles = StyleSheet.create({
   shellSmall: { alignSelf: 'flex-start' },
   shellInline: { alignSelf: 'flex-start' },
   plate: {
-    height: 48,
+    minHeight: 48,
+    paddingVertical: spacing[2],
+    borderWidth: 1,
     minWidth: 120,
     paddingHorizontal: spacing[5],
     borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
+  sunk: { transform: [{ translateX: 2 }, { translateY: 2 }] },
   // 44, not 40: `small` is a density choice, not an accessibility exemption.
-  plateSmall: { height: 44, paddingHorizontal: spacing[4], minWidth: 0 },
-  content: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  label: { fontSize: 15, fontWeight: '600' },
+  plateSmall: { minHeight: 44, paddingHorizontal: spacing[4], minWidth: 0 },
+  content: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], maxWidth: '100%' },
+  label: { fontSize: 15, textAlign: 'center', flexShrink: 1 },
 });

@@ -148,7 +148,7 @@ async function main() {
       return API;
     });
 
-    const token = await new SignJWT({ sub: USER_ID, email: 'lang@choply.test', email_verified: true })
+    const token = await new SignJWT({ sub: USER_ID, email: 'lang@uneats.test', email_verified: true })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('3h')
       .sign(await importPKCS8(privateKeyPem, 'RS256'));
@@ -219,7 +219,7 @@ async function main() {
         await page.waitForTimeout(2_000);
         await page.screenshot({ path: resolve(LOG_DIR, 'lc-03-tamil-home.png'), fullPage: true });
         const home = await page.evaluate(() => document.body.innerText);
-        assert.ok(/சமைக்க|செய்முறை|முகப்பு|வீடு|Choply/.test(home), `home did not render in Tamil: ${home.slice(0, 300)}`);
+        assert.ok(/சமைக்க|செய்முறை|முகப்பு|வீடு|Uneats/.test(home), `home did not render in Tamil: ${home.slice(0, 300)}`);
         return 'settings and home both in Tamil';
       });
 

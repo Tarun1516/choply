@@ -111,7 +111,7 @@ export default function SyncedRecipeVideo({ sessionId, recipeId, currentStepRef 
   if (loadFailed || steps.length === 0) return null;
 
   return (
-    <View style={{ borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft, gap: 8 }}>
+    <View style={{ borderRadius: 0, overflow: 'hidden', borderWidth: 1, borderColor: theme.ai, backgroundColor: theme.aiSoft, gap: 8 }}>
       {mediaUrl ? (
         <VideoView
           player={player}
@@ -133,7 +133,7 @@ export default function SyncedRecipeVideo({ sessionId, recipeId, currentStepRef 
         accessibilityLabel={t('nf.videoSyncReplay')}
         style={{ padding: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center', backgroundColor: theme.ai }}
       >
-        <AppText style={{ color: theme.onFilled, ...typeScale.captionStrong }}>{t('nf.videoSyncReplay')}</AppText>
+        <AppText style={{ color: theme.onAi, ...typeScale.captionStrong }}>{t('nf.videoSyncReplay')}</AppText>
       </Pressable>
     </View>
   );

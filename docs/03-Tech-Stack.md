@@ -1,4 +1,4 @@
-# Choply — Complete Tech Stack
+# Uneats — Complete Tech Stack
 
 > Every choice has: decision · rationale · alternatives considered · cost · sources. Research current as of July 2026. Read this before writing any code.
 
@@ -119,7 +119,7 @@
 
 ## 6. Agent Orchestration (F4)
 
-**Decision: Mastra (Apache 2.0; used by Replit/Sanity/WorkOS) as the agent service; Vercel AI SDK primitives for UI streaming; all Choply tools (recipe search, pantry, cart, calendar, memory) exposed as MCP servers so Live API function-calling and backend agents share one tool layer.**
+**Decision: Mastra (Apache 2.0; used by Replit/Sanity/WorkOS) as the agent service; Vercel AI SDK primitives for UI streaming; all Uneats tools (recipe search, pantry, cart, calendar, memory) exposed as MCP servers so Live API function-calling and backend agents share one tool layer.**
 
 - Mastra: agents, workflows with suspend-resume (for confirm-before-act), memory, evals, MCP authoring; deploys as Hono routes. LangGraph.js only if durable auditable graphs become a hard Enterprise requirement. [comparison](https://dreaming.press/posts/mastra-vs-vercel-ai-sdk-vs-langgraph-js.html), [TS agent stack 2026](https://www.developersdigest.tech/blog/typescript-ai-agent-stack-2026)
 - Model routing: Gemini Flash for structuring/extraction (cheap, fast), a frontier model (GPT-4.1/Claude-class) only for high-stakes reasoning (Event Planning, Recipe Improvement) — cost guardrails per PRD §10.
@@ -138,7 +138,7 @@ Phased per research (`02-Market-Research.md` §5):
 
 ## 8. E2E Encryption (F6 Vault)
 
-**Decision: libsodium envelope encryption — skip Signal protocol/MLS (they solve group *messaging*, which Choply doesn't need).**
+**Decision: libsodium envelope encryption — skip Signal protocol/MLS (they solve group *messaging*, which Uneats doesn't need).**
 
 - Per-recipe-collection random DEK, **XChaCha20-Poly1305**; DEK wrapped by KEK derived from user secret (**Argon2id**); sharing = asymmetric **Curve25519 box** re-encrypting the DEK to the recipient's public key.
 - Client: `react-native-libsodium` (or `react-native-quick-crypto`). libsignal-client has **no official RN support** (community Expo module exists but immature for our scope). [react-native-libsignal-client](https://github.com/p-num/react-native-libsignal-client)

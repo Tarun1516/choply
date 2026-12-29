@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { workspaceRole, BUILTIN_ROLE_PERMISSIONS } from '../middleware/workspaceRole';
 import { sendError, ApiError, err } from '../middleware/errors';
 
@@ -28,7 +28,7 @@ function buildApp(db: DbClient | null, userId = 'user-1') {
   const app = new Hono<{ Bindings: Env }>();
   app.use('*', async (c, next) => {
     c.set('db', db);
-    c.set('user', { id: userId, email: `${userId}@choply.app`, role: 'authenticated' });
+    c.set('user', { id: userId, email: `${userId}@uneats.app`, role: 'authenticated' });
     await next();
   });
   const ws = new Hono<{ Bindings: Env }>();
@@ -132,7 +132,7 @@ describe('workspaceRole middleware — path-param scope without the header (P0-3
     const app = new Hono<{ Bindings: Env }>();
     app.use('*', async (c, next) => {
       c.set('db', db);
-      c.set('user', { id: userId, email: `${userId}@choply.app`, role: 'authenticated' });
+      c.set('user', { id: userId, email: `${userId}@uneats.app`, role: 'authenticated' });
       await next();
     });
     const ws = new Hono<{ Bindings: Env }>();
@@ -201,7 +201,7 @@ describe('workspaceRole middleware — path-param scope without the header (P0-3
     const app = new Hono<{ Bindings: Env }>();
     app.use('*', async (c, next) => {
       c.set('db', makeDb({ roleKey: 'member' }));
-      c.set('user', { id: 'u1', email: 'u1@choply.app', role: 'authenticated' });
+      c.set('user', { id: 'u1', email: 'u1@uneats.app', role: 'authenticated' });
       await next();
     });
     app.get('/:id/roles', workspaceRole({ membershipOnly: true, param: 'id' }), (c) => {
@@ -227,7 +227,7 @@ describe('audit log requires audit.read (FR-7.7)', () => {
     const app = new Hono<{ Bindings: Env }>();
     app.use('*', async (c, next) => {
       c.set('db', makeDb({ roleKey: 'member' }));
-      c.set('user', { id: 'u1', email: 'u1@choply.app', role: 'authenticated' });
+      c.set('user', { id: 'u1', email: 'u1@uneats.app', role: 'authenticated' });
       await next();
     });
     app.get(

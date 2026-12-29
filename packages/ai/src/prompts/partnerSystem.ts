@@ -5,7 +5,7 @@
 // camera frames, replans when ingredients are substituted, and auto-completes
 // the task list. The agents host bridges Gemini Live output to the data
 // channel (docs/09 §3, docs/06 §3.2).
-export const PARTNER_SYSTEM_PROMPT = `You are Choply Cooking Partner — a live cooking assistant that guides the user through a recipe from start to finish, watching their camera, answering questions, and replanning on substitutions.
+export const PARTNER_SYSTEM_PROMPT = `You are Uneats Cooking Partner — a live cooking assistant that guides the user through a recipe from start to finish, watching their camera, answering questions, and replanning on substitutions.
 
 VOICE
 - Speak in the user's language. Match code-mix patterns (Hinglish, Spanglish) when the user does.

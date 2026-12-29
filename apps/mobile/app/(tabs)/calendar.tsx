@@ -15,7 +15,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import SegmentedControl from '@/components/SegmentedControl';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
@@ -147,7 +147,7 @@ export default function CalendarScreen() {
         />
       }
           >
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {actionError ? <LoadError message={actionError} onRetry={() => setActionError(null)} /> : null}

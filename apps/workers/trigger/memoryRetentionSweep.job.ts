@@ -4,7 +4,7 @@
 // Runs after retentionSweep (chat history) so both retention bounds stay fresh.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
-import { memories, profiles } from '@choply/db';
+import { memories, profiles } from '@uneats/db';
 import { db } from './_db';
 
 const MEMORY_TIERS = [

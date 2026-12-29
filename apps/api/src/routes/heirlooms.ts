@@ -7,8 +7,8 @@
 import { Hono } from 'hono';
 import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
@@ -17,7 +17,7 @@ import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
 import { signVoiceToken, verifyVoiceToken } from '../lib/mediaSign';
 import { trackEvent } from '../lib/metrics';
-import { PLANS, heirloomCreateSchema, heirloomConfirmSchema, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, heirloomCreateSchema, heirloomConfirmSchema, ANALYTICS_EVENTS } from '@uneats/shared';
 
 export const heirloomRoutes = new Hono<{ Bindings: Env }>();
 

@@ -1,4 +1,4 @@
-# Choply — Design System & UI Specifications
+# Uneats — Design System & UI Specifications
 
 **Version:** 1.0  
 **Date:** July 24, 2026  
@@ -7,7 +7,7 @@
 
 ## 1. Design Philosophy
 
-Choply's design philosophy centers on **warmth, appetite, and trust**. The interface should feel like a kitchen companion — inviting, functional, and reliable. Every design decision considers the context: users may have flour on their hands, be in dim lighting, or need quick glances while cooking.
+Uneats's design philosophy centers on **warmth, appetite, and trust**. The interface should feel like a kitchen companion — inviting, functional, and reliable. Every design decision considers the context: users may have flour on their hands, be in dim lighting, or need quick glances while cooking.
 
 ### 1.1 Core Principles
 

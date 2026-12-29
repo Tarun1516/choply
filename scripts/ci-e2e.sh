@@ -9,8 +9,8 @@ pnpm -r typecheck
 echo "==> pnpm -r test"
 pnpm -r test
 
-echo "==> pnpm --filter @choply/shared gen:i18n"
-pnpm --filter @choply/shared gen:i18n
+echo "==> pnpm --filter @uneats/shared gen:i18n"
+pnpm --filter @uneats/shared gen:i18n
 
 echo "==> verify vault no-plaintext"
 pnpm exec tsx scripts/verify-vault-no-plaintext.ts

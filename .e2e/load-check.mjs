@@ -98,7 +98,7 @@ async function main() {
   try {
     await waitFor(`${API}/health`);
     const key = await importPKCS8(privateKeyPem, 'RS256');
-    const TOKEN_A = await new SignJWT({ sub: USER_A, email: 'asha@choply.test', email_verified: true })
+    const TOKEN_A = await new SignJWT({ sub: USER_A, email: 'asha@uneats.test', email_verified: true })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' }).setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h').sign(key);
 
     const ch = await hit(TOKEN_A, 'POST', '/channels', { name: 'Load test kitchen', visibility: 'public' });

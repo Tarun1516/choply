@@ -4,8 +4,6 @@ import {
   type ViewProps, type ScrollViewProps, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { gradientDirections, gradients } from '@/lib/theme/surfaces';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -29,7 +27,7 @@ export function dockClearance(bottomInset: number, gap: number = DOCK_GAP): numb
 
 /** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
  *
- *  `topInset` — pass `false` when a `<ChoplyTopBar />` is the first child.
+ *  `topInset` — pass `false` when a `<UneatsTopBar />` is the first child.
  *  The top bar pads the status bar itself; padding here as well pushed every
  *  chrome screen ~44–47pt down on a notched device. */
 export function Screen({
@@ -65,20 +63,9 @@ export function Screen({
       {scroll ? <View style={{ height: dockClearance(insets.bottom) }} /> : null}
     </View>
   );
-  // The wash sits behind the scroll, not inside it, so it stays put while the
-  // content moves — a gradient that scrolls with the page reads as a band.
-  const wash = (
-    <LinearGradient
-      colors={gradients(theme, theme.mode).page}
-      {...gradientDirections.toBottom}
-      style={StyleSheet.absoluteFill}
-      pointerEvents="none"
-    />
-  );
   if (!scroll) {
     return (
       <View style={[styles.screen, { backgroundColor: theme.bg }, style]} {...props}>
-        {wash}
         {/* Non-scrolling screens must still fill the viewport: `inner` is
             content-sized by default so a chat composer with flex:1 gets real
             height instead of collapsing to its content and falling under the
@@ -89,7 +76,6 @@ export function Screen({
   }
   return (
     <View style={[styles.screen, { backgroundColor: theme.bg }, style]}>
-      {wash}
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.scrollContent}
@@ -171,15 +157,15 @@ export function StatusPill({ icon, label, tone = 'neutral' }: {
   const theme = useTheme();
   const map = {
     neutral: { bg: 'transparent', color: theme.textSecondary, rule: theme.border },
-    ok: { bg: theme.surfaceMuted, color: theme.text, rule: 'transparent' },
+    ok: { bg: theme.surfaceMuted, color: theme.text, rule: theme.surfaceMuted },
     warn: { bg: theme.inkSoft, color: theme.text, rule: theme.inkBorder },
-    bad: { bg: theme.ink, color: theme.onInverseSurface, rule: 'transparent' },
-    ai: { bg: theme.aiSoft, color: theme.text, rule: 'transparent' },
+    bad: { bg: theme.destructive, color: theme.onDestructive, rule: theme.destructive },
+    ai: { bg: theme.aiSoft, color: theme.text, rule: theme.border },
     missing: { bg: theme.missingSoft, color: theme.missingText, rule: theme.missing },
   } as const;
   const t = map[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: tone === 'neutral' || tone === 'warn' || tone === 'missing' ? 1 : 0 }]}>
+    <View style={[styles.pill, { backgroundColor: t.bg, borderColor: t.rule, borderWidth: 1 }]}>
       <Icon name={icon} size={12} color={t.color} />
       <AppText style={[typeScale.captionStrong, { color: t.color }]}>{translateLiteral(label)}</AppText>
     </View>

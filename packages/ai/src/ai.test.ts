@@ -1,4 +1,4 @@
-// Smoke tests for the @choply/ai package — exercise the pure-logic exports.
+// Smoke tests for the @uneats/ai package — exercise the pure-logic exports.
 // LLM-backed evals live in apps/workers (Trigger nightly); these are unit
 // tests that don't need network or a DB.
 

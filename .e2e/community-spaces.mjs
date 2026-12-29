@@ -80,7 +80,7 @@ function spawnStack(jwksUrl) {
     // The payout is a platform-admin action (allowlist from env, never a JWT
     // claim). A's verified email is the allowlist identity here; an
     // unverified email would never be accepted.
-    PLATFORM_ADMIN_EMAILS: 'asha@choply.test',
+    PLATFORM_ADMIN_EMAILS: 'asha@uneats.test',
     NODE_ENV: 'development',
   };
   delete env.CLERK_SECRET_KEY;
@@ -136,9 +136,9 @@ async function main() {
     const mint = (sub, email) => new SignJWT({ sub, email, email_verified: true })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h').sign(key);
-    TOKEN_A = await mint(USER_A, 'asha@choply.test');
-    TOKEN_B = await mint(USER_B, 'bimal@choply.test');
-    TOKEN_C = await mint(USER_C, 'chitra@choply.test');
+    TOKEN_A = await mint(USER_A, 'asha@uneats.test');
+    TOKEN_B = await mint(USER_B, 'bimal@uneats.test');
+    TOKEN_C = await mint(USER_C, 'chitra@uneats.test');
 
     const meA = await hit(TOKEN_A, 'GET', '/me');
     const meB = await hit(TOKEN_B, 'GET', '/me');

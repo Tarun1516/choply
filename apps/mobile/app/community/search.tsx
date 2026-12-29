@@ -2,7 +2,7 @@
 //
 // Two things a cook searches for in the community section:
 //
-//   Cooks  every Choply user, by username or display name, so anyone is
+//   Cooks  every Uneats user, by username or display name, so anyone is
 //          discoverable and can be messaged. This is server-side
 //          (GET /users/search) because the directory is public identity,
 //          not message content.
@@ -24,7 +24,7 @@ import { typeScale } from '@/lib/theme/type';
 import { searchMessages, type SearchHit } from '@/lib/messageIndex';
 import { openDirectMessage, searchCooks, type CookHit } from '@/lib/endpoints';
 import { errorMessage } from '@/lib/useEndpoint';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Input from '@/components/Input';
@@ -119,7 +119,7 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {scope === 'cooks' ? (
         <FlatList
           data={cooks}

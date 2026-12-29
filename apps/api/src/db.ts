@@ -4,7 +4,7 @@
 // evaluates with real identity via app_current_user_id().
 // The service role is NEVER used here — only in apps/workers (API spec §5.2).
 import { sql } from 'drizzle-orm';
-import { createDbClient, type DbClient } from '@choply/db';
+import { createDbClient, type DbClient } from '@uneats/db';
 import type { Env } from './env';
 
 export function getDb(env: Env): DbClient | null {

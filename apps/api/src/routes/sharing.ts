@@ -5,8 +5,8 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { eq, and, gt, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
@@ -14,7 +14,7 @@ import { mintInviteToken, rebuildInviteToken } from '../lib/inviteTokens';
 import { trackEvent } from '../lib/metrics';
 import {
   PLANS, createShareLinkSchema, cookTogetherSchema, joinCookTogetherSchema, coEditProposalSchema, resolveCoEditSchema, LIMITS, cookMessageSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { randomBytes, createHash } from 'node:crypto';
 
 export const sharingRoutes = new Hono<{ Bindings: Env }>();
@@ -122,7 +122,7 @@ sharingRoutes.post('/recipes/:id/share-links', validate(createShareLinkSchema), 
 
 /**
  * POST /recipes/:id/share-grants — wrap an existing link's access to a named
- * Choply recipient (docs/10 §2.2): the CLIENT wraps the recipe RCK to the
+ * Uneats recipient (docs/10 §2.2): the CLIENT wraps the recipe RCK to the
  * recipient's public key and posts the opaque envelope; the server stores it
  * against (recipe, principal_type='user'). The server never sees plaintext
  * keys. Recipient removal = delete the envelope row (rotate on the client).
@@ -163,7 +163,7 @@ sharingRoutes.post('/recipes/:id/share-grants', validate(z.object({ linkToken: z
  * The mobile editor calls this when the user toggles Vault ON; subsequent
  * reads fetch ciphertext and unseal locally.
  */
-import { sealRecipeBodySchema, finalizeEncryptionSchema, finalizeArchiveSchema } from '@choply/shared';
+import { sealRecipeBodySchema, finalizeEncryptionSchema, finalizeArchiveSchema } from '@uneats/shared';
 sharingRoutes.post('/recipes/:id/seal', validate(sealRecipeBodySchema), async (c) => {
   const user = c.get('user');
   const db = c.get('db');
@@ -593,7 +593,7 @@ publicRoutes.get('/r/:token', publicRateLimit, async (c) => {
     const b64 = (v: Buffer | string | null) => (v instanceof Buffer ? v.toString('base64') : (v ?? null));
     // preview_blob (CONTEXT §Share Link): client-encrypted card — the key
     // lives in the URL fragment, never sent to server. Accountless viewers
-    // decrypt locally; "Sign up to cook this" is the CTA (no Choply account
+    // decrypt locally; "Sign up to cook this" is the CTA (no Uneats account
     // needed to VIEW when permitted).
     return c.json({
       encrypted: true,
@@ -635,14 +635,14 @@ publicRoutes.get('/r/:token/view', async (c) => {
     | { title: string | null; permission: string; vault_encrypted: boolean; body: { servings?: number | string; ingredients?: Array<{ name?: string; qty?: number; unit?: string }>; steps?: Array<{ text?: string }> } | null; state: string }
     | undefined;
   if (!link || link.state !== 'active') {
-    return c.html('<!doctype html><meta charset="utf-8"><title>Choply</title><p>This link is not available.</p>', 404);
+    return c.html('<!doctype html><meta charset="utf-8"><title>Uneats</title><p>This link is not available.</p>', 404);
   }
 
   const esc = (s: unknown) =>
     String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const body = link.body ?? {};
   const bodyHtml = link.vault_encrypted
-    ? '<p>This recipe is end-to-end encrypted. Open the Choply app to decrypt and view it.</p>'
+    ? '<p>This recipe is end-to-end encrypted. Open the Uneats app to decrypt and view it.</p>'
     : `
       ${body.servings ? `<p><strong>Servings:</strong> ${esc(body.servings)}</p>` : ''}
       <h2>Ingredients</h2>
@@ -657,13 +657,21 @@ publicRoutes.get('/r/:token/view', async (c) => {
   return c.html(`<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(link.title ?? 'Shared recipe')} · Choply</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;background:#FFFBF7;color:#1C1917}h1{color:#E85D04}a{color:#0F766E}</style>
+<title>${esc(link.title ?? 'Shared recipe')} · Uneats</title>
+<style>
+:root{color-scheme:light dark;--bg:#FFFFFF;--fg:#0D0D0D;--card:#DCDBDB;--border:#191919;--red:#9C1616;--shadow:3px 3px 0 0 rgba(0,0,0,1)}
+@media (prefers-color-scheme:dark){:root{--bg:#050505;--fg:#EBEBEB;--card:#0D0D0D;--border:#404040;--red:#F4453C;--shadow:5px 5px 0 1px rgba(0,0,0,1)}}
+body{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:-0.01em;line-height:1.6;max-width:640px;margin:0 auto;padding:24px 16px;background:var(--bg);color:var(--fg)}
+main{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);padding:20px}
+h1{color:var(--red);line-height:1.25}a{color:var(--red)}footer{margin-top:24px}
+</style>
 </head>
 <body>
+<main>
 <h1>${esc(link.title ?? 'Shared recipe')}</h1>
 ${bodyHtml}
-<p>Made with <strong>Choply — Cooking Partner</strong></p>
+</main>
+<footer>Made with <strong>Uneats — Cooking Partner</strong></footer>
 </body></html>`);
 });
 

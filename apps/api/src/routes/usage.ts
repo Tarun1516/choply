@@ -3,10 +3,10 @@
 import { Hono } from 'hono';
 import { eq, and, desc, gte } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
-import { PLANS, periodStart, periodResetAt } from '@choply/shared';
+import { PLANS, periodStart, periodResetAt } from '@uneats/shared';
 
 export const usageRoutes = new Hono<{ Bindings: Env }>();
 

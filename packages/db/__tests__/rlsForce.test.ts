@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const dbDir = resolve(here, '..');
 const PORT = 55437;
-const DATA_DIR = '/tmp/choply_rls_force';
+const DATA_DIR = '/tmp/uneats_rls_force';
 const SUPER_URL = `postgres://postgres:postgres@localhost:${PORT}/postgres`;
 
 const USER_A = '00000000-0000-0000-0000-aaaaaaaaaaaa';

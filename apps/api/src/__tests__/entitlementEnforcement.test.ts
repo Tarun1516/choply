@@ -12,7 +12,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLANS } from '@choply/shared';
+import { PLANS } from '@uneats/shared';
 
 const apiSrc = join(dirname(fileURLToPath(import.meta.url)), '..');
 

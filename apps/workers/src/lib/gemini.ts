@@ -1,7 +1,7 @@
 // Gemini client (Google AI REST) — Flash extraction + embeddings, with retry
 // and cost telemetry. No SDK dependency: plain fetch + zod.
-import { extractionOutputSchema, type ExtractionOutput } from '@choply/shared';
-import { routeModel, routeModelChain } from '@choply/ai';
+import { extractionOutputSchema, type ExtractionOutput } from '@uneats/shared';
+import { routeModel, routeModelChain } from '@uneats/ai';
 import { guardedFetch } from './ssrf';
 // Config-driven (docs/09 §1). GEMINI_EXTRACT_MODEL stays honoured so an
 // operator can still pin the extractor without a release.
@@ -147,6 +147,7 @@ export async function extractRecipeFromPayload(input: { kind: string; raw: strin
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
               'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
               'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
+              'Write the description and steps in your own plain words rather than copying the creator’s text. ' +
               'Extract ONLY what is shown/said/on-screen — never invent. If the payload is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { text: `payloadKind: ${input.kind}\n${input.raw.slice(0, 60_000)}` },
@@ -192,6 +193,7 @@ export async function extractRecipeFromImage(imageBase64: string, mimeType = 'im
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
               'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
               'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
+              'Write the description and steps in your own plain words rather than copying the creator’s text. ' +
               'Read ONLY what is visible on screen — never invent. If the image is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { inlineData: { mimeType, data: b64 } },
@@ -564,7 +566,7 @@ export async function analyzeFrame(opts: {
     systemInstruction: {
       parts: [{
         text:
-          'You are Choply\'s vision path-checker. Compare the cooktop frame against the step\'s expected state. Respond ONLY with JSON {"onPath":boolean,"confidence":number,"observation":string}; observation ≤12 words, kind and specific. If lighting is too poor to judge return onPath=true, confidence 0.3, say lighting is poor.',
+          'You are Uneats\'s vision path-checker. Compare the cooktop frame against the step\'s expected state. Respond ONLY with JSON {"onPath":boolean,"confidence":number,"observation":string}; observation ≤12 words, kind and specific. If lighting is too poor to judge return onPath=true, confidence 0.3, say lighting is poor.',
       }],
     },
     generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },

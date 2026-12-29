@@ -1,12 +1,12 @@
-# Choply Maestro flows (C5 of missing.md). Skeletons that run on the
+# Uneats Maestro flows (C5 of missing.md). Skeletons that run on the
 # device farm against a staging build. Real flows are filled in by the
 # mobile team; these are the entry points.
 
-appId: app.choply
-name: choply-staging
+appId: app.uneats
+name: uneats-staging
 env:
-  API_BASE_URL: https://api-staging.choply.app/v1
-  WEB_BASE_URL: https://choply-staging.app
+  API_BASE_URL: https://api-staging.uneats.app/v1
+  WEB_BASE_URL: https://uneats-staging.app
 onFlowStart:
   - runScript:
       script: |

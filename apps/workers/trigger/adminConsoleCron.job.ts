@@ -6,7 +6,7 @@
 
 import { schedules, logger } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
-import { evalHistory } from '@choply/db';
+import { evalHistory } from '@uneats/db';
 import { db } from './_db';
 
 const PLAN_PRICE_INR: Record<string, number> = {

@@ -123,7 +123,7 @@ linkPreviewRoutes.get('/link-preview', async (c) => {
     let res: Response | null = null;
     for (let hop = 0; hop < 5; hop++) {
       const r = await fetch(target.toString(), {
-        headers: { Accept: 'text/html', 'User-Agent': 'ChoplyBot/1.0 (+link preview)' },
+        headers: { Accept: 'text/html', 'User-Agent': 'UneatsBot/1.0 (+link preview)' },
         signal: controller.signal,
         redirect: 'manual',
       });

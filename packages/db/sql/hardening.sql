@@ -1,4 +1,4 @@
--- Choply post-migration hardening (apply after drizzle migrations + rls/*.sql).
+-- Uneats post-migration hardening (apply after drizzle migrations + rls/*.sql).
 --
 -- The initial Drizzle migration emits single-column PKs only and no secondary
 -- indexes; docs/05 requires composite PKs on junction/child tables plus the

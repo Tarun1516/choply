@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
+import { Text as RNText, StyleSheet, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { fontFamily, typeScale } from '@/lib/theme/type';
+import { familyForWeight, fontFamily, typeScale } from '@/lib/theme/type';
 import { translateLiteral, useAppLanguage } from '@/lib/i18n';
 
 
@@ -13,7 +13,7 @@ interface Props extends TextProps {
   tabular?: boolean;
 }
 
-/** Single text primitive — system face, semantic tone, one type scale.
+/** Single text primitive — JetBrains Mono, semantic tone, one type scale.
  *
  *  Text is not selectable by default. On web every text node is selectable
  *  unless it says otherwise, so pressing a label to open a row dragged a
@@ -31,26 +31,17 @@ export default function AppText({ style, tone = 'primary', variant, tabular, sel
     inverse: theme.onInverseSurface,
     onPhoto: theme.onPhoto,
   };
+  const flat = StyleSheet.flatten<TextStyle>([styles.base, { color: colors[tone] }, variant ? typeScale[variant] : null,
+    tabular && { fontVariant: ['tabular-nums' as const] }, style]);
+  // Tamil has its own face; otherwise an explicit weight selects the matching
+  // JetBrains Mono file, because custom fonts do not synthesise weights.
+  const family = locale === 'ta'
+    ? fontFamily.tamil
+    : familyForWeight(flat.fontWeight === '400' ? undefined : flat.fontWeight) ?? flat.fontFamily ?? fontFamily.system;
   return (
     <RNText
       selectable={selectable}
-      style={[
-        styles.base,
-        { color: colors[tone] },
-        variant ? typeScale[variant] : null,
-        tabular && { fontVariant: ['tabular-nums'] },
-        style,
-        // Tamizh is a complete script, not a decorative accent. Use the
-        // bundled Tamil face for every AppText instance while that locale is
-        // active so headings, labels and body copy all render in the same
-        // family.
-        //
-        // This must come AFTER `style`: screens routinely pass
-        // `typeScale.body`, and that object carries fontFamily "Inter". If the
-        // locale override ran first, the screen's own style would put Inter
-        // back on top and the Tamil face would never reach the glyphs.
-        locale === 'ta' ? { fontFamily: fontFamily.tamil } : null,
-      ]}
+      style={[flat, { fontFamily: family, fontWeight: '400' }]}
       {...props}
     >
       {typeof children === 'string' ? translateLiteral(children) : children}

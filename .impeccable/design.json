@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-10-30T15:35:00Z",
-  "title": "Design System: Choply — Cooking Partner",
+  "title": "Design System: Uneats — Cooking Partner",
   "extensions": {
     "colorMeta": {
       "saffron": { "role": "primary", "displayName": "Ember Saffron", "canonical": "#E85D04", "tonalRamp": ["#2A1202", "#5A2705", "#8A3C08", "#B34E0A", "#E85D04", "#F58F3E", "#F9B877", "#FBE7D8"] },
@@ -71,7 +71,7 @@
       "kind": "button",
       "refersTo": "button-ai",
       "description": "Teal presence plate for AI surfaces.",
-      "html": "<button class=\"ds-btn-ai\">Ask Choply</button>",
+      "html": "<button class=\"ds-btn-ai\">Ask Uneats</button>",
       "css": ".ds-btn-ai { background: #0F766E; color: #FFFFFF; font-family: -apple-system, 'Inter', sans-serif; font-size: 14px; font-weight: 600; line-height: 21px; padding: 12px 20px; height: 44px; border: none; border-radius: 12px; transition: background 0.15s ease, transform 0.1s ease; } .ds-btn-ai:hover { background: #0B5E58; } .ds-btn-ai:active { transform: scale(0.97); } .ds-btn-ai:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
     },
     {
@@ -123,11 +123,11 @@
       "css": ".ds-chip { background: #FFFCF8; color: #6E6150; font-family: -apple-system, 'Inter', sans-serif; font-size: 12px; font-weight: 600; line-height: 17px; padding: 4px 12px; border: 1px solid #E1D7CA; border-radius: 999px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; } .ds-chip-selected { background: #0F766E; border-color: #0F766E; color: #FFFFFF; } .ds-chip:hover { border-color: #BEB0A0; } .ds-chip:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
     },
     {
-      "name": "Ask-Choply Bar",
+      "name": "Ask-Uneats Bar",
       "kind": "custom",
       "refersTo": "button-ai",
       "description": "The AI entry affordance — teal presence in a hairline-ruled surface shell.",
-      "html": "<button class=\"ds-ask\"><span class=\"ds-ask-icon\">✦</span><span class=\"ds-ask-label\">Ask Choply</span><span class=\"ds-ask-mic\">🎙</span></button>",
+      "html": "<button class=\"ds-ask\"><span class=\"ds-ask-icon\">✦</span><span class=\"ds-ask-label\">Ask Uneats</span><span class=\"ds-ask-mic\">🎙</span></button>",
       "css": ".ds-ask { display: flex; align-items: center; gap: 12px; width: 100%; background: #FFFCF8; border: 1px solid #E1D7CA; border-radius: 14px; padding: 16px; font-family: -apple-system, 'Inter', sans-serif; } .ds-ask-icon { width: 32px; height: 32px; border-radius: 10px; background: #E0F0ED; color: #0F766E; display: flex; align-items: center; justify-content: center; font-size: 16px; } .ds-ask-label { flex: 1; text-align: left; color: #6E6150; font-size: 14px; } .ds-ask-mic { color: #6E6150; font-size: 18px; } .ds-ask:hover { border-color: #38D4BE; } .ds-ask:focus-visible { outline: 2px solid #38D4BE; outline-offset: 2px; }"
     }
   ],

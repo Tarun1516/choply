@@ -2,7 +2,7 @@
 // Wires the session supervisor to LiveKit rooms: joins the session's room as
 // an agent participant, subscribes to the cook's mic track, forwards audio to
 // Gemini Live, publishes model audio back into the room, and mirrors control
-// events (subtitles/task updates) onto the choply.control data channel.
+// events (subtitles/task updates) onto the uneats.control data channel.
 //
 // Deployment: `node --import tsx agents/agentWorker.ts` (or a container) with
 // LIVEKIT_URL/API_KEY/SECRET + GEMINI_API_KEY set. One supervisor runs per
@@ -17,13 +17,14 @@
 import { SessionSupervisor, type SupervisorState } from './sessionSupervisor';
 import { makeToolRouter } from './toolRouter';
 import { db } from './_db';
-import { partnerSessions, sessionTasks, recipes, recipeIngredients } from '@choply/db';
+import { partnerSessions, sessionTasks, recipes, recipeIngredients } from '@uneats/db';
 import { FrameBridge } from './frameBridge';
 import { NativeAudioPublisher } from './nativeAudio';
 import { startAudioBridge, type AudioBridge } from './audioBridge';
+import { createWhistleDetector } from '@uneats/shared';
 import { maybeEnqueueVisionDiff, resetVisionTicker } from './visionTicker';
 import { startNudgeWatcher, resetNudgeWatcher } from './nudgeWatcher';
-import { routeModel } from '@choply/ai';
+import { routeModel } from '@uneats/ai';
 import { initWorkerSentry, captureWorkerError } from '../src/lib/sentry';
 import { eq, inArray } from 'drizzle-orm';
 
@@ -57,13 +58,13 @@ export async function mintAgentToken(room: string): Promise<string | null> {
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const claims = {
     iss: LIVEKIT_API_KEY,
-    sub: `choply-agent-${room}`,
+    sub: `uneats-agent-${room}`,
     jti: room,
     iat: now,
     nbf: now - 5,
     exp: now + 4 * 3600,
     video: { room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true },
-    name: 'Choply Partner',
+    name: 'Uneats Partner',
   };
   const payload = b64url(JSON.stringify(claims));
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(LIVEKIT_API_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -125,7 +126,7 @@ async function superviseSession(sessionId: string): Promise<void> {
   const roomName = session.livekitRoom ?? `partner-${sessionId}`;
   const agentToken = await mintAgentToken(roomName);
 
-  // Talkback + realtime control delivery (docs/06 §3.2 choply.control):
+  // Talkback + realtime control delivery (docs/06 §3.2 uneats.control):
   // subtitles, task ticks, timers, and vision flags ride the LiveKit data
   // channel so the phone speaks them aloud with ~0s delay (REST polling is
   // only the fallback). Lazy RoomServiceClient — null when creds are absent,
@@ -155,7 +156,7 @@ async function superviseSession(sessionId: string): Promise<void> {
   // path (previously the body lived inline in the supervisor deps, so nothing
   // outside the supervisor could reach the data channel).
   const depsPublish = (topic: string, payload: unknown): void => {
-    // choply.control data-channel mirror (docs/06 §3.2). Live delivery via
+    // uneats.control data-channel mirror (docs/06 §3.2). Live delivery via
     // RoomService.SendData when creds are present; the log line keeps local
     // runs observable either way and REST polling covers degraded clients.
     const body = JSON.stringify({ type: topic, ...(payload as Record<string, unknown>) });
@@ -166,7 +167,7 @@ async function superviseSession(sessionId: string): Promise<void> {
         try {
           const { DataPacket_Kind } = await import('livekit-server-sdk');
           await roomSvc!.sendData(session.livekitRoom ?? `partner-${sessionId}`, new TextEncoder().encode(body), DataPacket_Kind.RELIABLE, {
-            topic: 'choply.control',
+            topic: 'uneats.control',
           });
         } catch (e) {
           console.warn(`[control] ${sessionId} ${topic} send failed:`, e instanceof Error ? e.message : e);
@@ -365,16 +366,22 @@ async function superviseSession(sessionId: string): Promise<void> {
   // heard the user and barge-in could not work. Skipped silently when LiveKit
   // credentials are absent (subtitles + TTS still work).
   if (livekitUrl && livekitKey && livekitSecret && agentToken) {
+    const whistles = createWhistleDetector();
+    let whistleCount = 0;
     audioBridge = await startAudioBridge({
       url: livekitUrl,
       token: agentToken,
       onAudio: (chunkB64) => supervisor.injectAudioChunk(chunkB64),
+      onPcm: (samples) => {
+        const heard = whistles.push(samples);
+        if (heard > 0) depsPublish('cooker.whistle', { count: (whistleCount += heard) });
+      },
       onLog: (msg, extra) => console.warn(`[audio-in] ${sessionId} ${msg}`, extra ?? ''),
     });
   }
 
   // A2 — join the same LiveKit room as a participant so we can subscribe to
-  // the mobile client's `choply.control` data-channel frames and forward them
+  // the mobile client's `uneats.control` data-channel frames and forward them
   // to the Gemini Live session as native video-in. Skipped silently when
   // LiveKit credentials are missing (the supervisor still works without it —
   // just no vision path-check).
@@ -420,7 +427,7 @@ async function tick(): Promise<void> {
   }
 }
 
-if (process.env.CHOPLY_SUPERVISOR_STANDALONE !== 'off') {
+if (process.env.UNEATS_SUPERVISOR_STANDALONE !== 'off') {
   void initWorkerSentry(); // so a crash outside the poll is reported too
   void tick();
   setInterval(() => void tick(), ROTATION_POLL_MS);

@@ -122,7 +122,7 @@ describe('recipe editor screen', () => {
   it('has the AI control that fills the ingredient list from a pasted recipe', () => {
     expect(source).toContain('EXTRACT_RECIPE:');
     expect(source).toContain('extractWithAi');
-    expect(source).toContain('Extract with Choply');
+    expect(source).toContain('Extract with Uneats');
   });
 
   it('uploads a cover photo and can replace it', () => {

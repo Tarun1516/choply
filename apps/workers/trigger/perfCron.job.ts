@@ -5,7 +5,7 @@
 
 import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { sql, and, gte } from 'drizzle-orm';
-import { sessionEvents, evalHistory } from '@choply/db';
+import { sessionEvents, evalHistory } from '@uneats/db';
 import { db } from './_db';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;

@@ -35,7 +35,7 @@ export default function WelcomeScreen() {
       <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignItems: 'center', gap: 16 }}>
         <Image
           source={AppIcon.icon}
-          style={{ width: 112, height: 112, borderRadius: 28 }}
+          style={{ width: 112, height: 112, borderRadius: 0 }}
           resizeMode="contain"
           accessibilityIgnoresInvertColors
           accessibilityLabel={t('common.appName')}

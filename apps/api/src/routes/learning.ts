@@ -21,13 +21,13 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import {
   createCourseSchema, createLessonSchema, updateLessonSchema, createEventSchema, updateCourseSchema, eventRsvpSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { assertPaidAccess } from '../services/subscriptions';
 import { publicCook } from './communitySpaces';
 

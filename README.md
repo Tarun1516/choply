@@ -1,6 +1,6 @@
-# Choply — Cooking Partner
+# Uneats — Cooking Partner
 
-Choply is an AI-native recipe tracker branded as a **Cooking Partner**: save any recipe from any social media app, discover recipes with a food-only AI, and cook with a live voice + camera AI assistant — backed by agentic shopping, pantry inventory, meal calendar, workspaces for homes/hotels/restaurants, and community channels.
+Uneats is an AI-native recipe tracker branded as a **Cooking Partner**: save any recipe from any social media app, discover recipes with a food-only AI, and cook with a live voice + camera AI assistant — backed by agentic shopping, pantry inventory, meal calendar, workspaces for homes/hotels/restaurants, and community channels.
 
 ## Repository layout
 
@@ -51,7 +51,7 @@ local stand-ins for everything production gets from Cloudflare:
 | R2 public bucket / CDN | `http://localhost:8790/media/<key>` |
 
 Avatars, heirloom photos, voice notes and receipts therefore upload and load
-during local development. `pnpm --filter @choply/api dev` runs the same stack;
+during local development. `pnpm --filter @uneats/api dev` runs the same stack;
 `wrangler dev` is only for verifying the Worker runtime itself.
 
 Frontend (web, or `npm run android` for an emulator):

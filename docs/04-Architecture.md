@@ -1,12 +1,12 @@
-# Choply — High-Level Architecture
+# Uneats — High-Level Architecture
 
-> System architecture for the Choply Cooking Partner platform. Binds the decisions locked in `03-Tech-Stack.md` (D1–D12) to concrete components, data flows, scaling and reliability strategies. Table/resource names follow `06-API-Specification.md` §0; schema detail lives in `05-Data-Model.md`; crypto and RBAC internals live in `10-Security-RBAC-E2E.md` (whose KEK→UMK→DEK→RCK hierarchy and RLS approach this document mirrors, using the 06 §0 canonical table names).
+> System architecture for the Uneats Cooking Partner platform. Binds the decisions locked in `03-Tech-Stack.md` (D1–D12) to concrete components, data flows, scaling and reliability strategies. Table/resource names follow `06-API-Specification.md` §0; schema detail lives in `05-Data-Model.md`; crypto and RBAC internals live in `10-Security-RBAC-E2E.md` (whose KEK→UMK→DEK→RCK hierarchy and RLS approach this document mirrors, using the 06 §0 canonical table names).
 
 ---
 
 ## 1. Overview & Principles
 
-Choply is a mobile-first, AI-native system with four runtime planes:
+Uneats is a mobile-first, AI-native system with four runtime planes:
 
 1. **Client plane** — one React Native + Expo codebase (D1) for iOS + Android, offline-first via PowerSync→SQLite, with native share extensions, camera/mic, and background audio.
 2. **API plane** — Hono on Cloudflare Workers in front of **Neon Postgres 16 + pgvector** (pooled connection string; stock Postgres + pgvector per `adr/0013`), with **Clerk** as the identity provider (`adr/0012`) and Cloudflare R2 for media. Realtime state is delivered by authorised polling. Stateless, edge-deployed, entitlement-enforcing.
@@ -17,7 +17,7 @@ Choply is a mobile-first, AI-native system with four runtime planes:
 
 - **Offline-first.** Recipes, pantry, and calendar must work in airplane mode (FR-1.8). PowerSync syncs Postgres→SQLite; writes queue locally and reconcile through the API. polling channels carry *collaboration hints* (live ticks, inbox badges), not the source of truth (06 §3.1).
 - **Media doesn't hairpin through our API (PRD §10).** Live session audio/video flows app ↔ LiveKit ↔ Gemini over DTLS-SRTP, authorized by short-lived ephemeral tokens minted server-side after entitlement checks. The API meters and authorizes; it never terminates media. Camera frames are process-only, never persisted (FR-3.13).
-- **One MCP tool layer (D5).** All Choply capabilities — recipe search, pantry, cart, calendar, memory, import — are authored once as MCP servers in `packages/ai`. Gemini Live function-calling (in-session tools) and Mastra agents (async Agent Hub) consume the *same* tool layer, so a tool bug is fixed once and behavior is consistent between the live partner and background agents.
+- **One MCP tool layer (D5).** All Uneats capabilities — recipe search, pantry, cart, calendar, memory, import — are authored once as MCP servers in `packages/ai`. Gemini Live function-calling (in-session tools) and Mastra agents (async Agent Hub) consume the *same* tool layer, so a tool bug is fixed once and behavior is consistent between the live partner and background agents.
 - **Cost-guardrailed AI (PRD §10).** Every AI-spending route passes the entitlement middleware backed by `usage_counters`; per-plan hard caps, per-session cost ceilings, model routing (Gemini Flash for structuring, frontier models only for high-stakes reasoning), and fair-use soft caps on "unlimited*" tiers. Fail closed: over-cap → typed `402` errors the client turns into paywalls, never silent cutoffs.
 - **Defense in depth.** API middleware (authn → workspace role → entitlement → idempotency → zod) is layer one; Postgres RLS is the final enforcement layer evaluated with real user identity (06 §5.2). The service role key exists only inside workers/webhooks.
 - **Honest-but-curious server.** Vault-enabled recipe content is E2E ciphertext at every server boundary (KEK→UMK→DEK→RCK, D8). The architecture treats the DB dump as a hostile artifact.
@@ -29,10 +29,10 @@ Choply is a mobile-first, AI-native system with four runtime planes:
 ```mermaid
 flowchart LR
     subgraph Client["User devices"]
-        APP["Choply mobile app<br/>Expo RN · iOS + Android<br/>(share extension, camera, mic,<br/>PowerSync SQLite, libsodium)"]
+        APP["Uneats mobile app<br/>Expo RN · iOS + Android<br/>(share extension, camera, mic,<br/>PowerSync SQLite, libsodium)"]
     end
 
-    subgraph Choply["Choply platform"]
+    subgraph Uneats["Uneats platform"]
         API["Hono API<br/>Cloudflare Workers"]
         SB[("Neon Postgres 16 + pgvector<br/>(pooled; stock Postgres,<br/>adr/0013) · R2 uploads<br/>· polling")]
         CL["Clerk (IdP)<br/>OTP · Google · Apple · SAML<br/>(adr/0012)"]
@@ -233,7 +233,7 @@ sequenceDiagram
     APP->>LK: join room (mic; camera on/off per FR-3.1)
     LK->>AGT: dispatch session agent
     AGT->>GL: open session w/ ephemeral token (native audio; 1 FPS JPEG frames in-band)
-    Note over APP,GL: media flows app ↔ LiveKit ↔ Gemini (DTLS-SRTP)<br/>— never through Choply API (PRD §10)
+    Note over APP,GL: media flows app ↔ LiveKit ↔ Gemini (DTLS-SRTP)<br/>— never through Uneats API (PRD §10)
 
     loop Live conversation
         APP->>LK: audio stream (+ frames @1 FPS if camera on)
@@ -242,7 +242,7 @@ sequenceDiagram
         API->>DB: UPDATE session_tasks / session_timers<br/>INSERT session_events (substitution|barge_in|replan|vision_flag)
         DB->>RT: CDC → partner:{sessionId} broadcast
         RT-->>APP: task tick / timer state (cook-together viewers too, FR-6.2)
-        AGT-->>LK: data channel topic choply.control:<br/>task.update · timer.set · subtitle · replan · vision.flag
+        AGT-->>LK: data channel topic uneats.control:<br/>task.update · timer.set · subtitle · replan · vision.flag
         LK-->>APP: live subtitles (white text + 70% scrim, FR-3.2)
     end
 
@@ -429,7 +429,7 @@ Rule zero: **no secrets in the app binary or repo** (CI `gitleaks` gate). The ap
 - **Rejected:** ElectricSQL (maturing), Zero (web-only — disqualified), Firebase (30–50% costlier at mid-scale, weaker relational/RLS model).
 
 ### ADR-003 — One MCP tool layer for Live function-calling and Mastra agents (D5)
-- **Decision:** All Choply tools (recipe, pantry, cart, calendar, memory, import) authored once as MCP servers in `packages/ai`; Gemini Live function declarations and Mastra agents bind to the same servers.
+- **Decision:** All Uneats tools (recipe, pantry, cart, calendar, memory, import) authored once as MCP servers in `packages/ai`; Gemini Live function declarations and Mastra agents bind to the same servers.
 - **Trade-offs accepted:** MCP adds a protocol hop inside our own backend and constrains tool schemas to JSON-schema-ish shapes both runtimes accept; the LiveKit agent must translate Gemini function calls into MCP invocations. In exchange: one implementation, one test suite, identical behavior between the live partner and background agents, and no drift between "what the voice AI can do" and "what agents can do."
 - **Rejected:** Duplicating tools per runtime (drift); LangGraph.js (revisit only if Enterprise demands durable auditable graphs); agentic browser automation for any tool (fragile, ToS-hostile).
 

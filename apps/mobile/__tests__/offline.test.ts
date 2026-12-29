@@ -58,20 +58,20 @@ describe('offline cache (FR-1.8)', () => {
     await writeCache('pantry:all', { data: [{ id: 'a' }] });
     await cacheList('recipes', [{ id: 'r1' }]);
     await enqueueLwwWrite({ entity: 'pantry_items:a', fields: { qty: 2 }, updatedAt: Date.now(), path: '/pantry/items/a' });
-    await storageSet('choply.offline.writes', '[{"path":"/x"}]');
-    await storageSet('choply.offline.shares', '[{"url":"https://x"}]');
-    await storageSet('choply.analytics.queue', '[{"event":"x"}]');
-    await storageSet('choply.activeWorkspaceId', 'ws-1');
-    await storageSet('choply.locale', 'en');
+    await storageSet('uneats.offline.writes', '[{"path":"/x"}]');
+    await storageSet('uneats.offline.shares', '[{"url":"https://x"}]');
+    await storageSet('uneats.analytics.queue', '[{"event":"x"}]');
+    await storageSet('uneats.activeWorkspaceId', 'ws-1');
+    await storageSet('uneats.locale', 'en');
     await clearAccountScopedStorage();
     expect(await readCache('pantry:all')).toBeNull();
     expect(await readCache('recipes:r1')).toBeNull();
     expect(await pendingLwwCount()).toBe(0);
-    expect(await storageGet('choply.offline.writes')).toBeNull();
-    expect(await storageGet('choply.offline.shares')).toBeNull();
-    expect(await storageGet('choply.analytics.queue')).toBeNull();
-    expect(await storageGet('choply.activeWorkspaceId')).toBeNull();
-    expect(await storageGet('choply.locale')).toBe('en');
+    expect(await storageGet('uneats.offline.writes')).toBeNull();
+    expect(await storageGet('uneats.offline.shares')).toBeNull();
+    expect(await storageGet('uneats.analytics.queue')).toBeNull();
+    expect(await storageGet('uneats.activeWorkspaceId')).toBeNull();
+    expect(await storageGet('uneats.locale')).toBe('en');
   });
 
   it('classifies offline vs server errors', () => {

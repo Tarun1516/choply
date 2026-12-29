@@ -1,10 +1,10 @@
 // Middleware 5 — entitlement (spec §1.7, §5.1): plan gate + usage counter
 // checks. Reads the SAME typed constants as GET /billing/entitlements
-// (@choply/shared/constants/plans.ts) — single source of truth.
+// (@uneats/shared/constants/plans.ts) — single source of truth.
 import type { MiddlewareHandler } from 'hono';
-import { PLANS, periodStart, periodResetAt, type PlanTier } from '@choply/shared';
+import { PLANS, periodStart, periodResetAt, type PlanTier } from '@uneats/shared';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { err } from './errors';
 import { findEntitledSubscription } from '../services/subscriptionAccess';
 

@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { View, FlatList, RefreshControl } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { api } from '@/lib/client';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -53,7 +53,7 @@ export default function AdminConsoleScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}
@@ -71,7 +71,7 @@ export default function AdminConsoleScreen() {
           </AppText>
         }
         renderItem={({ item }) => (
-          <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
+          <View style={{ padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <AppText style={{ fontWeight: '600', color: theme.text }}>{item.name}</AppText>
               <AppText style={{ color: theme.textSecondary }}>{item.type}</AppText>

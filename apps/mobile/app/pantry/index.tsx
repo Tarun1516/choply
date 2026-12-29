@@ -10,7 +10,7 @@ import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { listPantry, consumePantry, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -18,6 +18,7 @@ import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { elevation, gradientDirections, gradients } from '@/lib/theme/surfaces';
 import EmptyState from '@/components/EmptyState';
+import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import Tag from '@/components/Tag';
 import { type IconName } from '@/components/Icon';
@@ -101,13 +102,13 @@ export default function PantryScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
       <LinearGradient
         colors={gradients(theme, theme.mode).page}
         {...gradientDirections.toBottom}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
+      <UneatsTopBar />
       <FlatList
         style={styles.root}
         contentContainerStyle={[styles.content, { paddingTop: spacing[3], paddingBottom: dockClearance(insets.bottom) + PANTRY_ACTIONS_CLEARANCE }]}
@@ -124,6 +125,8 @@ export default function PantryScreen() {
                 </View>
               </View>
             </Reveal>
+
+            <Button label="Cook from pantry" variant="support" onPress={() => router.push('/pantry/cook')} />
 
             <Reveal index={1}>
               <View style={styles.viewRow}>

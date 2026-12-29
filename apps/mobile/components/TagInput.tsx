@@ -2,7 +2,7 @@
 // tags are entered as comma- or space-separated strings.
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import AppText from '@/components/AppText';
 
@@ -53,7 +53,7 @@ export default function TagInput({
               gap: 4,
               paddingHorizontal: 12,
               paddingVertical: 4,
-              borderRadius: 10,
+              borderRadius: 0,
               backgroundColor: theme.primarySoft,
               borderWidth: 1,
               borderColor: theme.primary,
@@ -79,15 +79,15 @@ export default function TagInput({
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
         autoCapitalize="none"
-        style={{
+        style={[{ fontFamily: fontFamily.system }, {
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 10,
+          borderRadius: 0,
           paddingHorizontal: 16,
           paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
           color: theme.text,
-          ...typeScale.body,}}
+          ...typeScale.body,}]}
         accessibilityLabel="New tag"
       />
       {suggestions.length > 0 && draft ? (
@@ -105,7 +105,7 @@ export default function TagInput({
                 style={{
                   paddingHorizontal: 12,
                   paddingVertical: 4,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   backgroundColor: theme.surfaceMuted,
                   borderWidth: 1,
                   borderColor: theme.border,

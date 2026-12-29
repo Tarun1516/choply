@@ -3,9 +3,10 @@
 // metering heartbeat, low-minutes banner, auto-end. REST polling is the
 // durable fallback; when @livekit/react-native + livekit-client are present
 // (EAS dev build) the screen joins the LiveKit room, publishes mic/camera,
-// and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
+// and consumes uneats.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { askForReviewAfterCook } from '@/lib/reviewPrompt';
+import { whistleMessage } from '@uneats/shared';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -35,7 +36,7 @@ import {
   type FrameMode,
   type PartnerPhase,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import SubtitleOverlay from '@/components/SubtitleOverlay';
 import SessionCostHud from '@/components/SessionCostHud';
 import TimerPill from '@/components/TimerPill';
@@ -57,7 +58,7 @@ import { useSession } from '@/lib/session';
 import { setLastFrameMode } from '@/lib/partnerMode';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { elevation } from '@/lib/theme/surfaces';
 import MotionPressable from '@/lib/motion/MotionPressable';
@@ -191,6 +192,10 @@ export default function PartnerSessionScreen() {
   const hideToast = useCallback(() => setToast(null), []);
   const cameraRef = useRef<{ takePictureAsync: (o: Record<string, unknown>) => Promise<{ base64?: string }> } | null>(null);
   const liveHandleRef = useRef<RoomHandle | null>(null);
+  // The room listener is set up once, so it reads the steps through a ref.
+  const tasksRef = useRef<typeof tasks>([]);
+  tasksRef.current = tasks;
+  const whistleRef = useRef({ step: -2, from: 0 });
   const endedRef = useRef(false);
   // FR-3.10 reconnect UX pill (spec §3.1: "Reconnecting…" after media loss;
   // local task list + timers keep running meanwhile).
@@ -228,7 +233,7 @@ export default function PartnerSessionScreen() {
   }, []);
 
   // Talkback: speak every subtitle aloud in the session language so the
-  // cook hears Choply from the phone speaker (all 16 locales via OS TTS).
+  // cook hears Uneats from the phone speaker (all 16 locales via OS TTS).
   // Barge-in: a new line interrupts the previous one.
   useEffect(() => {
     if (!subtitle?.trim() || !voiceOn) return;
@@ -496,7 +501,7 @@ export default function PartnerSessionScreen() {
   // FR-3.2: join the LiveKit room when the backend minted creds are present.
   // Guarded dynamic import — returns a degraded no-op handle when the native
   // module is absent (Expo Go), so the screen never errors. Subtitles, task
-  // ticks, timer announcements and vision flags arrive over choply.control.
+  // ticks, timer announcements and vision flags arrive over uneats.control.
   useEffect(() => {
     const lk = (session as unknown as { livekit?: { url: string; participantToken: string } | null })?.livekit;
     if (!lk?.url || !lk?.participantToken || session?.state === 'ended') return;
@@ -514,7 +519,7 @@ export default function PartnerSessionScreen() {
             const topic = msg.topic;
             if (!payload) return;
             const type = (payload as { type?: string }).type ?? topic;
-            if (type === 'subtitle' || type === 'choply.control:subtitle') {
+            if (type === 'subtitle' || type === 'uneats.control:subtitle') {
               const text = (payload as { text?: string }).text;
               if (typeof text === 'string') setSubtitle(text);
             } else if (type === 'task.update' || type === 'task_update') {
@@ -529,6 +534,15 @@ export default function PartnerSessionScreen() {
                 setTimers((prev) => [...prev.filter((x) => x.id !== tm.id), tm]);
                 void scheduleTimerAlarm(tm.id, tm.label, tm.endsAt ?? new Date(Date.now() + 5 * 60000), id);
               }
+            } else if (type === 'cooker.whistle') {
+              const total = (payload as { count?: number }).count;
+              if (typeof total === 'number') {
+                // Counted per step: a new step starts again from one.
+                const step = tasksRef.current.find((x) => x.status === 'active');
+                const key = step?.taskOrder ?? -1;
+                if (whistleRef.current.step !== key) whistleRef.current = { step: key, from: total - 1 };
+                setSubtitle(whistleMessage(total - whistleRef.current.from, step?.label ?? null));
+              }
             } else if (type === 'vision.flag' || type === 'vision_flag') {
               const m = (payload as { message?: string }).message ?? (payload as { observation?: string }).observation;
               if (typeof m === 'string') setSubtitle(t('partner.headsUp', { m }));
@@ -539,7 +553,7 @@ export default function PartnerSessionScreen() {
                 void saveResumeToken(id, handle).catch(() => undefined);
               }
             } else if (typeof (payload as { text?: string }).text === 'string') {
-              // Fallback: any choply.control text frame → subtitle.
+              // Fallback: any uneats.control text frame → subtitle.
               setSubtitle((payload as { text: string }).text);
             }
           },
@@ -921,7 +935,7 @@ export default function PartnerSessionScreen() {
   if (error) {
     return (
       <View style={[styles.stateScreen, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
         <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.inkBorder }]}>
           <Icon name="octagon-alert" size={20} color={theme.text} />
           <AppText style={[typeScale.body, styles.flex, { color: theme.text }]}>{error}</AppText>
@@ -1184,7 +1198,7 @@ export default function PartnerSessionScreen() {
                     placeholder={t('channel.composerPlaceholder')}
                     placeholderTextColor={theme.textSecondary}
                     onSubmitEditing={() => void sendCtChat()}
-                    style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
+                    style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]}
                   />
                   <Button label={t('channel.post')} variant="support" loading={ctSending} onPress={() => void sendCtChat()} />
                 </View>
@@ -1238,7 +1252,7 @@ export default function PartnerSessionScreen() {
                 borderRadius: radius.control,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: theme.ink,
+                backgroundColor: theme.primary,
                 opacity: ending ? 0.7 : 1,
               }}
             >
@@ -1261,7 +1275,7 @@ export default function PartnerSessionScreen() {
           placeholder={t('partner.askOrType')}
           placeholderTextColor={theme.textSecondary}
           onSubmitEditing={() => void sendTyped()}
-          style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]}
+          style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]}
         />
         <Button label={t('common.send')} variant="support" loading={thinking} onPress={() => void sendTyped()} />
       </View>
@@ -1272,8 +1286,8 @@ export default function PartnerSessionScreen() {
           <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
             <AppText variant="title">{t('partner.swapTitle')}</AppText>
             <AppText style={{ color: theme.textSecondary, ...typeScale.body }}>{t('partner.swapBody')}</AppText>
-            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
+            <TextInput placeholder={t('partner.iUsed')} placeholderTextColor={theme.textSecondary} value={subFrom} onChangeText={setSubFrom} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
+            <TextInput placeholder={t('partner.insteadOf')} placeholderTextColor={theme.textSecondary} value={subTo} onChangeText={setSubTo} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
             {/* A sheet is its own surface, so its confirm may be filled. */}
             <Button label={t('partner.replanRemaining')} variant="action" onPress={() => void applyReplan()} style={styles.wide} />
             <Button label={t('common.cancel')} variant="quiet" onPress={() => setReplanVisible(false)} style={styles.wide} />
@@ -1344,6 +1358,18 @@ export default function PartnerSessionScreen() {
                 ) : null}
               </>
             ) : null}
+            {session?.recipeId && summaryCard && summaryCard.tasksCompleted > 0 ? (
+              <Button
+                label="Update pantry and keep notes"
+                variant="support"
+                onPress={() => {
+                  if (summaryCard.rating) void rateSession(id, summaryCard.rating);
+                  setSummaryCard(null);
+                  router.replace({ pathname: '/agents/debrief', params: { recipeId: session.recipeId } });
+                }}
+                style={styles.wide}
+              />
+            ) : null}
             <Button
               label={t('common.done')}
               variant="action"
@@ -1366,8 +1392,8 @@ export default function PartnerSessionScreen() {
         <View style={[styles.backdrop, { backgroundColor: theme.overlay }]}>
           <View style={[styles.sheet, { backgroundColor: theme.surface }, elevation(3, theme, theme.mode)]}>
             <AppText variant="titleMedium">{t('partner.timerSheetTitle')}</AppText>
-            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]} />
-            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]} />
+            <TextInput placeholder={t('partner.timerLabelPlaceholder')} placeholderTextColor={theme.textSecondary} value={timerLabel} onChangeText={setTimerLabel} style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text }]]} />
+            <TextInput placeholder={t('partner.minutes')} placeholderTextColor={theme.textSecondary} value={timerMinutes} onChangeText={setTimerMinutes} keyboardType="decimal-pad" style={[{ fontFamily: fontFamily.system }, [styles.field, { backgroundColor: theme.surfaceMuted, color: theme.text, fontVariant: ['tabular-nums'] }]]} />
             <Button label={t('partner.startTimer')} variant="action" onPress={() => void addTimer()} style={styles.wide} />
             <Button label={t('common.cancel')} variant="quiet" onPress={() => setTimerModalVisible(false)} style={styles.wide} />
           </View>

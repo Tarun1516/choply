@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { runVaultMigration, loadMigrationPayload } from '@/lib/vaultMigration';
 import { getVaultNagState, setVaultNagState, shouldShowVaultNag } from '@/lib/vaultNag';
@@ -119,7 +119,7 @@ export default function VaultSettingsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">{t('settings.vaultPrivacy')}</AppText>

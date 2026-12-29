@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { sharingRoutes, publicRoutes } from '../routes/sharing';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';

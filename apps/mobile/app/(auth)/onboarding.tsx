@@ -34,7 +34,7 @@ interface Draft extends Answers {
   skill: NonNullable<MeSettings['skillLevel']>;
 }
 
-const DRAFT_KEY = 'choply.onboarding.draft';
+const DRAFT_KEY = 'uneats.onboarding.draft';
 const START: Draft = { step: 0, units: 'metric', skill: 'beginner' };
 const STEPS = 6; // demo, goal, obstacle, kitchen, source, ready
 const VAULT_PLANS = new Set(['pro', 'ai_pro_plus', 'team', 'enterprise']);

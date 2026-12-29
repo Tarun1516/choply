@@ -39,7 +39,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build (typecheck + bundle)
-        run: pnpm --filter @choply/api typecheck
+        run: pnpm --filter @uneats/api typecheck
 
       # Apply schema migrations, then the RLS policy files. `secrets` is not
       # available in an `if:` expression, so the guard runs in the shell. RLS is

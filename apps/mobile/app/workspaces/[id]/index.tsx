@@ -2,8 +2,8 @@
 // delete (Owner + typed name confirmation, 7-day soft-delete).
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
-import { typeScale } from '@/lib/theme/type';
+import UneatsTopBar from '@/components/UneatsTopBar';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
 import { useSession } from '@/lib/session';
@@ -107,7 +107,7 @@ export default function WorkspaceDetailScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}
@@ -139,14 +139,14 @@ export default function WorkspaceDetailScreen() {
                   key={l.href}
                   onPress={() => router.push(l.href as never)}
                   accessibilityRole="button"
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 0, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface }}
                 >
                   <AppText style={{ fontWeight: '600' }}>{l.label}</AppText>
                 </Pressable>
               ))}
             </View>
             {canManage ? (
-              <View style={{ marginTop: 8, padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
+              <View style={{ marginTop: 8, padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, gap: 8 }}>
                 <AppText style={{ fontWeight: '600' }}>{t('workspaces.settingsHeader')}</AppText>
                 <TextInput
                   value={draftName}
@@ -154,12 +154,12 @@ export default function WorkspaceDetailScreen() {
                   placeholder={wsName}
                   placeholderTextColor={theme.textSecondary}
                   maxLength={80}
-                  style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }}
+                  style={[{ fontFamily: fontFamily.system }, { borderWidth: 1, borderColor: theme.border, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }]}
                 />
                 <Pressable
                   onPress={() => void doRename()}
                   disabled={savingName || !draftName.trim() || draftName.trim() === wsName}
-                  style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.successText, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
+                  style={{ padding: 12, borderRadius: 0, alignItems: 'center', backgroundColor: theme.successText, opacity: savingName || !draftName.trim() || draftName.trim() === wsName ? 0.5 : 1 }}
                 >
                   <AppText style={{ color: theme.onFilled, fontWeight: '600' }}>{t('workspaces.saveName')}</AppText>
                 </Pressable>
@@ -169,7 +169,7 @@ export default function WorkspaceDetailScreen() {
         }
         ListEmptyComponent={<AppText style={{ color: theme.textSecondary, textAlign: 'center', marginTop: 32 }}>{t('workspaces.noMembers')}</AppText>}
         renderItem={({ item }) => (
-          <View style={{ padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
+          <View style={{ padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}>
             <AppText style={{ fontWeight: '600' }}>{item.displayName ?? t('workspaces.memberFallback')}</AppText>
             <AppText style={{ color: theme.textSecondary }}>{item.email ?? item.userId}, {item.role}</AppText>
           </View>
@@ -177,7 +177,7 @@ export default function WorkspaceDetailScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
         ListFooterComponent={
           isOwner ? (
-            <View style={{ marginTop: 8, padding: 16, borderRadius: 10, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
+            <View style={{ marginTop: 8, padding: 16, borderRadius: 0, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.error, gap: 8 }}>
               <AppText style={{ fontWeight: '600', color: theme.error }}>{t('workspaces.dangerZone')}</AppText>
               <AppText style={{ color: theme.textSecondary, ...typeScale.caption }}>{t('workspaces.deleteHint', { name: wsName })}</AppText>
               <TextInput
@@ -186,14 +186,14 @@ export default function WorkspaceDetailScreen() {
                 placeholder={wsName}
                 placeholderTextColor={theme.textSecondary}
                 autoCapitalize="none"
-                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }}
+                style={[{ fontFamily: fontFamily.system }, { borderWidth: 1, borderColor: theme.border, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 12, color: theme.text, backgroundColor: theme.surface }]}
               />
-              <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 10, alignItems: 'center', backgroundColor: theme.error, opacity: deleting ? 0.6 : 1 }}>
+              <Pressable onPress={() => void doDelete()} disabled={deleting} style={{ padding: 12, borderRadius: 0, alignItems: 'center', backgroundColor: theme.destructive, opacity: deleting ? 0.6 : 1 }}>
                 {/* Filled red plate → white label, always. In dark mode
                     theme.error is the LIGHT ember step meant for text, so ink
                     labels there would sit ink-on-red; white is the one pair
                     that holds on both themes' filled red. */}
-                <AppText style={{ color: '#FFFFFF', fontWeight: '600' }}>{t('workspaces.deleteAction')}</AppText>
+                <AppText style={{ color: theme.onDestructive, fontWeight: '600' }}>{t('workspaces.deleteAction')}</AppText>
               </Pressable>
             </View>
           ) : null

@@ -41,7 +41,7 @@ export default function QuantityStepper({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: theme.surfaceMuted,
-        borderRadius: 10,
+        borderRadius: 0,
         padding: 4,
         gap: 4,
         alignSelf: 'flex-start',
@@ -103,7 +103,7 @@ function StepButton({
       style={{
         width: 32,
         height: 32,
-        borderRadius: 8,
+        borderRadius: 0,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: theme.surface,

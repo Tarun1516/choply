@@ -1,4 +1,4 @@
-// OS share-target helpers (FR-1.1): any app's "Share → Choply" lands here.
+// OS share-target helpers (FR-1.1): any app's "Share → Uneats" lands here.
 // expo-share-intent requires a dev build (config plugin in app.json); the
 // dynamic import keeps Expo Go / web builds compiling without the native module.
 import type { ShareIntent } from 'expo-share-intent';

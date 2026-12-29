@@ -32,7 +32,7 @@ export default function SubtitleOverlay({ text, fromUser = false }: Props) {
         right: 12,
         bottom: 84,
         backgroundColor: reduceTransparency ? OPAQUE_SCRIM : theme.scrim,
-        borderRadius: 10,
+        borderRadius: 0,
         paddingHorizontal: 16,
         paddingVertical: 12,
       }}
@@ -40,7 +40,7 @@ export default function SubtitleOverlay({ text, fromUser = false }: Props) {
       accessibilityLabel={text}
     >
       <AppText style={{ ...typeScale.subtitle, color: theme.onScrim, textAlign: 'center' }}>
-        {!fromUser ? <AppText style={{ color: theme.ai, fontWeight: '600' }}>Choply </AppText> : null}
+        {!fromUser ? <AppText style={{ color: theme.ai, fontWeight: '600' }}>Uneats </AppText> : null}
         {text}
       </AppText>
     </View>

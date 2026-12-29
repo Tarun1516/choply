@@ -12,7 +12,7 @@
 //   4. Ask Gemini for an `onPath` verdict + observation.
 //
 // This is the **frame-to-frame** comparison the prior report flagged as
-// missing. It requires ffmpeg + the gemini-2.5-flash image model.
+// missing. It requires ffmpeg + the vision_diff model.
 //
 // Degradation policy (matches docs/09 §2):
 //   - ffmpeg not installed → return null from `extractReferenceFrame` and let
@@ -61,8 +61,8 @@ export async function extractReferenceFrame(
   segment: ReferenceSegment,
 ): Promise<{ bytes: Uint8Array; mime: 'image/jpeg'; width: number; height: number; timestampSec: number } | null> {
   const cap = await segmentCapFor(startSec(segment));
-  const inputPath = join(tmpdir(), `choply-src-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
-  const outputPath = join(tmpdir(), `choply-frame-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
+  const inputPath = join(tmpdir(), `uneats-src-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
+  const outputPath = join(tmpdir(), `uneats-frame-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
 
   try {
     // 1. Download (or reuse cached bytes if a caller hands them in via the
@@ -139,7 +139,7 @@ export async function compareLiveFrameToReference(args: {
   stepOrder: number;
   referenceSec: number;
   userFrameBase64: string;
-  /** Optional model override — defaults to GEMINI_COMPARE_MODEL or 'gemini-2.5-flash'. */
+  /** Optional model override — defaults to GEMINI_COMPARE_MODEL or the vision_diff route. */
   model?: string;
   apiKey: string;
 }): Promise<ReferenceVerdict> {
@@ -210,10 +210,10 @@ export async function cachedDownloadVideo(url: string): Promise<{ bytes: Uint8Ar
  * enforced by file mtime. Cheap to enable, free to disable.
  */
 export async function diskCachedDownloadVideo(url: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
-  if (!process.env.CHOPLY_VIDEO_CACHE_DIR) return cachedDownloadVideo(url);
+  if (!process.env.UNEATS_VIDEO_CACHE_DIR) return cachedDownloadVideo(url);
   const { createHash } = await import('node:crypto');
   const { stat: fsStat, mkdir: fsMkdir, writeFile: fsWrite, readFile: fsRead } = await import('node:fs/promises');
-  const dir = process.env.CHOPLY_VIDEO_CACHE_DIR;
+  const dir = process.env.UNEATS_VIDEO_CACHE_DIR;
   await fsMkdir(dir, { recursive: true }).catch(() => undefined);
   const key = createHash('sha256').update(url).digest('hex').slice(0, 32);
   const path = join(dir, `${key}.mp4`);

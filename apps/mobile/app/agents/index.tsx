@@ -9,11 +9,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, RefreshControl, Image, Pressable, type ImageSourcePropType } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { listAgents, type AgentBrief } from '@/lib/endpoints';
 import { readPinnedAgents, type PinnedAgent } from '@/lib/homeAgentPins';
 import AddAgentToHomeSheet, { type HomeAgentRequest } from '@/components/AddAgentToHome';import { t } from '@/lib/i18n';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -26,6 +26,7 @@ import Skeleton from '@/components/Skeleton';
 import { LoadError } from '@/components/LoadError';
 import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
+import AutomationsSection from '@/components/automations/AutomationsSection';
 import Reveal from '@/lib/motion/Reveal';
 import { Illustrations } from '@/lib/illustrations';
 
@@ -62,6 +63,7 @@ export default function AgentsHubScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pinned, setPinned] = useState<PinnedAgent[]>([]);
   const [homeRequest, setHomeRequest] = useState<HomeAgentRequest | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => { void readPinnedAgents().then(setPinned); }, []);
 
@@ -85,7 +87,7 @@ export default function AgentsHubScreen() {
     <Screen
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
      topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <View style={styles.headerCopy}>
@@ -101,6 +103,12 @@ export default function AgentsHubScreen() {
         </View>
       </Reveal>
 
+      <AutomationsSection />
+
+      <Button label={showAll ? 'Hide single tools' : 'More single tools'} variant="quiet" small inline onPress={() => setShowAll(!showAll)} />
+
+      {showAll ? (
+      <>
       {/* NF11–NF16 — the kitchen agents share one workspace because they hand
           work to each other: the plan builds the week, the week builds the
           shopping list, the list opens the cart. */}
@@ -210,6 +218,9 @@ export default function AgentsHubScreen() {
             </View>
           </View>
         </Reveal>
+      ) : null}
+
+      </>
       ) : null}
 
       <AddAgentToHomeSheet

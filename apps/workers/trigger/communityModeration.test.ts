@@ -2,7 +2,7 @@
 // Uses the exported `runCommunityModeration` with an injected fake db +
 // mocked fetch (no DATABASE_URL, no network).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { posts, reports } from '@choply/db';
+import { posts, reports } from '@uneats/db';
 import {
   runCommunityModeration,
   keywordVerdictForText,

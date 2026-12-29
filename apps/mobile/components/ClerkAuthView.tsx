@@ -93,7 +93,7 @@ export default function ClerkAuthView({
                   marginTop: 20,
                   paddingVertical: 12,
                   paddingHorizontal: 24,
-                  borderRadius: 10,
+                  borderRadius: 0,
                   borderWidth: 1,
                   borderColor: theme.border,
                   backgroundColor: pressed ? theme.surfaceMuted : 'transparent',
@@ -112,7 +112,7 @@ export default function ClerkAuthView({
                 marginTop: 24,
                 paddingVertical: 16,
                 paddingHorizontal: 32,
-                borderRadius: 10,
+                borderRadius: 0,
                 backgroundColor: pressed ? theme.primaryPressed : theme.primary,
               })}
             >

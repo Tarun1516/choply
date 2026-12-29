@@ -4,7 +4,7 @@
 // running it twice pays nothing), and the Razorpay webhook must never credit a
 // creator subscription from a tampered note or an underpaid order.
 import { describe, it, expect } from 'vitest';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { pendingPayoutMinor, subscriptionIsLive } from '../services/subscriptions';
 import { applyCreatorSubscriptionPayment, applyRazorpayRefund as applyRazorpayRefundForTest } from '../services/billingService';
 

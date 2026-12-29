@@ -4,7 +4,7 @@
 // fully self-contained (no virtualization) — suited to lists of a few hundred.
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { t } from '@/lib/i18n';
 import AppText from '@/components/AppText';
@@ -47,15 +47,15 @@ export default function IngredientPicker({
         onChangeText={setQuery}
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
-        style={{
+        style={[{ fontFamily: fontFamily.system }, {
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 10,
+          borderRadius: 0,
           paddingHorizontal: 16,
           paddingVertical: 12,
           backgroundColor: theme.surfaceMuted,
           color: theme.text,
-          ...typeScale.bodyLarge,}}
+          ...typeScale.bodyLarge,}]}
         accessibilityLabel={t('common.search')}
         autoCapitalize="none"
         autoCorrect={false}
@@ -65,7 +65,7 @@ export default function IngredientPicker({
           style={{
             borderWidth: 1,
             borderColor: theme.border,
-            borderRadius: 10,
+            borderRadius: 0,
             backgroundColor: theme.surface,
             overflow: 'hidden',
           }}

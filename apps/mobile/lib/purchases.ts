@@ -104,7 +104,7 @@ export async function storeOffers(): Promise<{ trialPlans: string[]; packageIds:
 }
 
 /**
- * Map a Choply plan id → RevenueCat offering package and purchase it. Returns
+ * Map a Uneats plan id → RevenueCat offering package and purchase it. Returns
  * { ok:false, unavailable:true } when the SDK/store is absent so the caller can
  * fall back to the Razorpay hosted rail instead of dead-ending the upgrade.
  */

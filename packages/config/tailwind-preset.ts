@@ -1,42 +1,27 @@
-import { palette } from './src/theme/tokens';
+import { fontNames, themeColors } from './src/theme/tokens';
+
+// NativeWind/Tailwind view of the same theme. Colour names match the shadcn
+// tokens (`bg-background`, `text-muted-foreground`, ...); dark values are under
+// `dark-*` for `dark:` variants.
+const kebab = (name: string) => name.replace(/[A-Z0-9]+/g, (m) => `-${m.toLowerCase()}`);
+const colors = Object.fromEntries([
+  ...Object.entries(themeColors.light).map(([k, v]) => [kebab(k), v]),
+  ...Object.entries(themeColors.dark).map(([k, v]) => [`dark-${kebab(k)}`, v]),
+]);
 
 const preset = {
   darkMode: 'class',
   theme: {
     extend: {
-      colors: {
-        // semantic names; map dark variants via CSS variables or `dark:` classes
-        leaf: palette.green,
-        'leaf-dark': palette.greenDark,
-        'leaf-soft': palette.greenSoft,
-        mint: palette.mint,
-        'ai-purple': palette.purple,
-        'ai-purple-soft': palette.purpleSoft,
-        flour: palette.flour,
-        cream: palette.paperSurface,
-        muted: palette.paperMuted,
-        'cast-iron': palette.ink,
-        cocoa: palette.inkSecondary,
-        'border-warm': palette.hairline,
-        herb: palette.herb,
-        ghee: palette.ghee,
-        chili: palette.chili,
-        'steam-blue': palette.steamBlue,
-        // dark-only tokens
-        'dark-bg': palette.darkBg,
-        'dark-surface': palette.darkSurface,
-        'dark-elevated': palette.darkElevated,
-        'dark-primary': palette.darkPrimary,
-        'dark-ai': palette.darkAi,
-      },
-      borderRadius: { sm: '10px', md: '14px', card: '16px', sheet: '20px', chip: '999px' },
+      colors,
       fontFamily: {
-        sans: ['Inter_400Regular'],
-        'sans-md': ['Inter_500Medium'],
-        'sans-sb': ['Inter_600SemiBold'],
-        devanagari: ['Mukta_400Regular'],
+        sans: [fontNames.regular],
+        mono: [fontNames.regular],
+        'sans-sb': [fontNames.semibold],
+        'sans-b': [fontNames.bold],
       },
     },
+    borderRadius: { none: '0px', sm: '0px', DEFAULT: '0px', md: '0px', lg: '0px', xl: '0px', full: '0px' },
   },
 };
 

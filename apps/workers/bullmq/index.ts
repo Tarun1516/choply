@@ -9,7 +9,7 @@
 // (the push-dispatch Trigger cron is the primary delivery path) instead of
 // crashing on import.
 //
-// Run:  REDIS_URL=redis://… pnpm --filter @choply/workers start:bullmq
+// Run:  REDIS_URL=redis://… pnpm --filter @uneats/workers start:bullmq
 import { redisConfigured } from './connection';
 import { initWorkerSentry } from '../src/lib/sentry';
 

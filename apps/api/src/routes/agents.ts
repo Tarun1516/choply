@@ -2,14 +2,14 @@
 import { Hono } from 'hono';
 import { eq, inArray } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota, getCounterRow } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
-import { PLANS, createAgentRunSchema, confirmAgentRunSchema, pageEnvelope } from '@choply/shared';
+import { PLANS, createAgentRunSchema, confirmAgentRunSchema, pageEnvelope } from '@uneats/shared';
 import { z } from 'zod';
 
 // Apply takes the same shape as confirm but is only valid after approval.

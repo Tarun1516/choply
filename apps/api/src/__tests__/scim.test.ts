@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { scimRoutes, parseUserFilter, applyUserFilter, paginate, parseGroupFilter } from '../routes/scim';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
@@ -201,7 +201,7 @@ describe('SCIM Users provision/update/deprovision', () => {
         body: JSON.stringify({
           userName: 'new@acme.example',
           name: { givenName: 'New', familyName: 'Cook' },
-          'urn:choply:workspaceId': W1_ID,
+          'urn:uneats:workspaceId': W1_ID,
         }),
       },
       env,

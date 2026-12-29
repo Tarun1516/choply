@@ -1,8 +1,8 @@
-# Choply audit: missing and partially implemented features (2026-12-18)
+# Uneats audit: missing and partially implemented features (2026-12-18)
 
 **Question this answers:** going A-Z over the product, what is missing or only partly built, with accurate percentages?
 **Compared:** `requirements/plain_requirements.md` (12 features) ⇄ the `docs/` handbook (PRD `01-PRD.md` with 75 numbered requirements FR-x.y, plus 03–16, ADRs, CONTEXT) ⇄ the whole codebase (`apps/{api,mobile,workers}`, `packages/{ai,config,db,shared}`, `scripts/`).
-**How:** every figure below was re-derived in this session. No percentage is inherited from an earlier report (`IMPLEMENTATION_STATUS_REPORT.md`, `IMPLEMENTATION_COMPLETENESS_REPORT_2026-12-08.md`, `VERIFICATION_REPORT.md`, `specs/choply-gaps/`), and several of their claims were checked and found wrong in both directions (see §6).
+**How:** every figure below was re-derived in this session. No percentage is inherited from an earlier report (`IMPLEMENTATION_STATUS_REPORT.md`, `IMPLEMENTATION_COMPLETENESS_REPORT_2026-12-08.md`, `VERIFICATION_REPORT.md`, `specs/uneats-gaps/`), and several of their claims were checked and found wrong in both directions (see §6).
 
 ---
 
@@ -26,7 +26,7 @@ The area-completeness percentage I give is the code measure. The second number i
 
 | Check | Command | Result |
 |---|---|---|
-| Typecheck | `turbo run typecheck` | **FAIL** — `@choply/db`: `pg` has no type declarations (`@types/pg` missing), 10 errors in test files |
+| Typecheck | `turbo run typecheck` | **FAIL** — `@uneats/db`: `pg` has no type declarations (`@types/pg` missing), 10 errors in test files |
 | Unit/contract tests | per package `vitest run` | API **828/828**, mobile **222/222**, workers **247/247**, db **67/67**, shared **214/214** pass; **AI 74/76** (2 fail) |
 | Lint | `turbo run lint` | **FAIL** — api 53 errors, mobile 8, workers 8 |
 | RLS coverage gate | `pnpm check:rls` | **FAIL** — `e2e_keys`, `e2e_conversation_keys` have no RLS |
@@ -69,7 +69,7 @@ Monetization layer (PRD §8/§9): pricing constants **exactly match** the PRD (�
 ### Blocking a clean merge / deploy
 1. **Migration journal drift** — `0048`/`0049` SQL files are not in `_journal.json`; `drizzle-kit migrate` silently skips them on a fresh database, and CI's journal gate fails. *(packages/db/drizzle/meta/_journal.json)*
 2. **RLS gate fails** on `e2e_keys` and `e2e_conversation_keys` (no RLS enabled, no policies). These hold per-device public keys and sealed per-channel keys. *(packages/db/rls/, drizzle/0042_community_e2e.sql)*
-3. **Typecheck fails** in `@choply/db` — `@types/pg` missing. *(packages/db/__tests__/…)*
+3. **Typecheck fails** in `@uneats/db` — `@types/pg` missing. *(packages/db/__tests__/…)*
 4. **2 failing AI tests** — `modelRouting.suite.test.ts` still expects `gemini-2.5-pro`/`gemini-2.5-flash` while `modelRouting.ts` was repointed to `gemini-3.5-flash-lite` (with a code comment explaining the deployment probe). Code or test must be reconciled. *(packages/ai/src/modelRouting.ts:131-146)*
 5. **Lint fails** in api/mobile/workers (mostly unused vars, but one real finding: `apps/mobile/lib/mediaCache.ts:89` uses a bare `hit && (hit.at = Date.now())` expression).
 6. **Zod gate fails** on 5 raw bodies (`admin.ts:153`, `community.ts:1675/1756`, `e2e.ts:152`, `subscriptions.ts:137`).

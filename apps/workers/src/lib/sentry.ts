@@ -12,7 +12,7 @@
 //
 // Sentry must never break a job: every function swallows its own errors.
 
-import { scrubEvent } from '@choply/shared';
+import { scrubEvent } from '@uneats/shared';
 
 interface SentryScope {
   setTag(key: string, value: string): void;

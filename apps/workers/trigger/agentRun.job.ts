@@ -28,12 +28,13 @@ import {
   substitutions,
   teamTasks,
   workspaceMembers,
-} from '@choply/db';
-import { LIMITS } from '@choply/shared';
-import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
+} from '@uneats/db';
+import { LIMITS } from '@uneats/shared';
+import { trackEvent, ANALYTICS_EVENTS } from '@uneats/shared';
 import { db } from './_db';
 import { generateJson, usageCostUsd, type TokenUsage } from '../src/lib/gemini';
-import { routeModel } from '@choply/ai';
+import { routeModel } from '@uneats/ai';
+import { runOutcome } from '../src/lib/agentOutcome';
 
 type ToolCall = { tool: string; detail: string; at: string };
 
@@ -59,7 +60,7 @@ const MAX_MODEL_CALLS_BY_COST = Math.floor(LIMITS.maxAgentCostInr / (COST_PER_MO
 const agentTaskFor = (type: string): 'agent_cheap' | 'agent_complex' =>
   AGENT_TASK_BY_TYPE[type] ?? 'agent_cheap';
 
-const FOOD_ANALYST = 'You are Choply, a food-only assistant. Respond ONLY with compact JSON. No prose.';
+const FOOD_ANALYST = 'You are Uneats, a food-only assistant. Respond ONLY with compact JSON. No prose.';
 
 const SYSTEM_BY_TYPE: Record<string, string> = {
   nutrition: `${FOOD_ANALYST} You are a nutrition coach. Given recipe content or a food description, estimate calories and macros per serving and suggest at most 3 healthier swaps. JSON shape: {"perServing":{"kcal":number,"proteinG":number,"carbsG":number,"fatG":number},"notes":string,"swaps":[string]}`,
@@ -253,6 +254,8 @@ export async function runAgent(payload: { runId: string }) {
       // Undefined until the loop (or an apply phase) produces a final answer.
       let output: Record<string, unknown> | undefined;
       let requiresConfirmation = false;
+      // True once the model has actually produced a final answer.
+      let answered = false;
 
       if (isApplyPhase && type === 'kitchen_management') {
         // ── Kitchen apply: execute the team writes the user approved ──
@@ -746,6 +749,7 @@ export async function runAgent(payload: { runId: string }) {
 
           if (decision.action === 'final' && decision.output && typeof decision.output === 'object') {
             output = decision.output;
+            answered = true;
             break;
           }
           const tool = typeof decision.tool === 'string' ? decision.tool : '';
@@ -779,10 +783,11 @@ export async function runAgent(payload: { runId: string }) {
               log('gemini.finalize', `error: ${e instanceof Error ? e.message : String(e)}`);
             }
           }
+          answered = synthesized !== null;
           output =
             synthesized ??
             {
-              note: 'Run stopped at safety caps before producing a final answer.',
+              note: 'The AI did not answer, so this run was not counted.',
               capsHit: capsHit.length ? capsHit : ['tool_calls'],
               toolCallsUsed: executedTools,
             };
@@ -843,9 +848,12 @@ export async function runAgent(payload: { runId: string }) {
         }
       }
 
-      // Single status vocabulary (docs/05 §18 + @choply/shared AgentRunStatus):
+      // Single status vocabulary (docs/05 §18 + @uneats/shared AgentRunStatus):
       // queued|running|awaiting_confirm|completed|failed|cancelled.
-      const finalStatus = requiresConfirmation && !isApplyPhase ? 'awaiting_confirm' : 'completed';
+      const outcome = runOutcome({ isApplyPhase: Boolean(isApplyPhase), answered, requiresConfirmation });
+      const finalStatus = outcome.status;
+      // Nothing to approve when there is no answer.
+      if (finalStatus === 'failed') requiresConfirmation = false;
       // FR-4.9: real token totals ride the output so Run History shows them.
       if (output && (inTokens > 0 || outTokens > 0)) {
         output = { ...output, usage: { inTokens, outTokens, modelCalls } };
@@ -862,7 +870,7 @@ export async function runAgent(payload: { runId: string }) {
           // Previously this wrote the *routed* model regardless of what
           // generateJson did, and generateJson ignored the route entirely.
           modelChain: modelsUsed.length ? modelsUsed : [routeModel(agentTaskFor(type))],
-          error: null,
+          error: finalStatus === 'failed' ? { message: 'The AI did not answer.' } : null,
           confirmedAt: isApplyPhase ? run.confirmedAt : null,
         })
         .where(eq(agentRuns.id, run.id));
@@ -874,16 +882,18 @@ export async function runAgent(payload: { runId: string }) {
       // "any", so an untyped parameter there has no inferable type and
       // Postgres rejects the whole statement ("could not determine data type
       // of parameter $2") AFTER the run has already done its model work.
-      await d.execute(sql`
-        insert into usage_counters (user_id, period_kind, period_start, agent_runs)
-        values (${run.ownerId}::uuid, 'monthly', date_trunc('month', now()), jsonb_build_object(${type}::text, 1))
-        on conflict (user_id, period_start, period_kind) do update set
-          agent_runs = jsonb_set(
-            usage_counters.agent_runs,
-            array[${type}::text],
-            to_jsonb(coalesce((usage_counters.agent_runs ->> ${type}::text)::int, 0) + 1)
-          )
-      `);
+      if (outcome.meter) {
+        await d.execute(sql`
+          insert into usage_counters (user_id, period_kind, period_start, agent_runs)
+          values (${run.ownerId}::uuid, 'monthly', date_trunc('month', now()), jsonb_build_object(${type}::text, 1))
+          on conflict (user_id, period_start, period_kind) do update set
+            agent_runs = jsonb_set(
+              usage_counters.agent_runs,
+              array[${type}::text],
+              to_jsonb(coalesce((usage_counters.agent_runs ->> ${type}::text)::int, 0) + 1)
+            )
+        `);
+      }
 
       // FR-4.9 / PRD §11: every agent run is a first-class telemetry event.
       if (run.agentType === 'event_planning') {

@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, Alert, Linking } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
@@ -49,13 +49,13 @@ import {
   isCustomPriced, isSoldFor, listPrice, savingsPct, standingOf,
   type MatrixCell, type Term,
 } from '@/lib/plans';
-import type { PlanTier } from '@choply/shared';
+import type { PlanTier } from '@uneats/shared';
 
 interface Invoice { id: string; description: string; amountInr: number; status: string; createdAt: string }
 
 /** Enterprise is sold by contract; the sales thread starts from the support
  *  address the About page already publishes. */
-const SALES_MAILTO = 'mailto:support@choply.app?subject=Choply%20Enterprise';
+const SALES_MAILTO = 'mailto:support@uneats.app?subject=Uneats%20Enterprise';
 
 /** What a screen reader hears for a cell — the words, never the glyph. */
 function cellLabel(cell: MatrixCell): string {
@@ -195,7 +195,7 @@ export default function PricingScreen() {
   if (tier === null) {
     return (
       <Screen topInset={false}>
-        <ChoplyTopBar />
+        <UneatsTopBar />
         <Reveal>
           <View style={styles.header}>
             <AppText variant="display">{t('settings.pricingTitle')}</AppText>
@@ -219,7 +219,7 @@ export default function PricingScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.header}>
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   planCol: { width: 76, alignItems: 'center', gap: 2, paddingHorizontal: 2 },
   centered: { textAlign: 'center' },
   cellValue: { textAlign: 'center' },
-  currentDot: { width: 5, height: 5, borderRadius: 3 },
+  currentDot: { width: 5, height: 5, borderRadius: 0 },
   tableFoot: { padding: spacing[2], alignItems: 'center' },
 
   // The "identical everywhere" and fair-use notes

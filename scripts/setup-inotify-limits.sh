@@ -6,7 +6,7 @@
 # spends one watch per directory it crawls, and every other daemon on the
 # machine (VS Code's fileWatcher, docker, desktop indexers) spends from the
 # same pool. When the pool empties, `expo start` / `pnpm --filter
-# @choply/mobile start` dies with:
+# @uneats/mobile start` dies with:
 #
 #   Error: ENOSPC: System limit for number of file watchers reached
 #
@@ -55,5 +55,5 @@ echo "New limits:"
 echo "  fs.inotify.max_user_watches  = $(cat /proc/sys/fs/inotify/max_user_watches)"
 echo "  fs.inotify.max_user_instances = $(cat /proc/sys/fs/inotify/max_user_instances)"
 echo
-echo "Done — restart 'pnpm --filter @choply/mobile start' if it was already running."
+echo "Done — restart 'pnpm --filter @uneats/mobile start' if it was already running."
 echo "(No sudo? Install Watchman instead: sudo apt install watchman)"

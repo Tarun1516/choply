@@ -1,4 +1,4 @@
-// Choply shared enums — single source of truth.
+// Uneats shared enums — single source of truth.
 // Mirrors docs/05-Data-Model.md §18 and docs/01-PRD.md §9 entitlements.
 
 // ── Recipe & Import ──

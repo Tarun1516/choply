@@ -10,8 +10,8 @@
 // This module is the missing link: resolve a typed name to a canonical
 // ingredient, and let a user's own wording become a localized alias.
 import { and, ilike } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 
 /**
  * Normalise for matching: casefold, strip punctuation and collapse whitespace.

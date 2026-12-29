@@ -11,8 +11,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { connectionsRoutes } from '../routes/connections';
 import { decryptLinkedSecret } from '../lib/secrets';
 import { sendError, ApiError, err } from '../middleware/errors';
@@ -129,7 +129,7 @@ function consent(over: Record<string, any> = {}) {
     provider: 'swiggy',
     scopes: ['catalog.read', 'orders.write', 'history.read'],
     granted: null,
-    statement: 'Choply would like to connect to your Swiggy account.',
+    statement: 'Uneats would like to connect to your Swiggy account.',
     expiresAt: new Date(Date.now() + 5 * 60_000),
     decidedAt: null,
     createdAt: new Date(),
@@ -250,7 +250,7 @@ describe('POST /connections/:provider/authorize', () => {
     expect(body.data.consentId).toBe(CONSENT_ID);
     expect(body.data.provider).toBe('swiggy');
     expect(body.data.name).toBe('Swiggy');
-    expect(body.data.statement).toBe('Choply would like to connect to your Swiggy account.');
+    expect(body.data.statement).toBe('Uneats would like to connect to your Swiggy account.');
     expect(body.data.scopes).toHaveLength(3);
     const expiry = Date.parse(body.data.expiresAt);
     expect(expiry).toBeGreaterThan(before + 9 * 60_000);

@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { translateLiteral } from '@/lib/i18n';
 import { haptics } from '@/lib/haptics';
 import Icon from './Icon';
@@ -114,7 +114,7 @@ export default function UnitPicker({ value, onChange, label, accessibilityLabel,
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel={translateLiteral('Search or type a unit')}
-              style={[styles.search, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]}
+              style={[{ fontFamily: fontFamily.system }, [styles.search, { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text }]]}
             />
             <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
               {customIsNew ? (

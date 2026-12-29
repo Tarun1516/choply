@@ -1,8 +1,8 @@
-# Choply — Product Requirements Document (PRD)
+# Uneats — Product Requirements Document (PRD)
 
 | | |
 |---|---|
-| **Product** | Choply — Cooking Partner |
+| **Product** | Uneats — Cooking Partner |
 | **Version** | PRD v1.0 |
 | **Date** | July 26, 2026 |
 | **Status** | Approved for build |
@@ -13,7 +13,7 @@
 
 ## 1. Executive Summary
 
-Choply is an **AI recipe tracker branded as a Cooking Partner**. It is *not* a simple recipe-saving app. It has four pillars:
+Uneats is an **AI recipe tracker branded as a Cooking Partner**. It is *not* a simple recipe-saving app. It has four pillars:
 
 1. **Capture** — save any recipe (video, image, post) from any social media app (Instagram, X/Twitter, Pinterest, Reddit, TikTok, YouTube, blogs) via the OS share sheet; create recipes manually; dictate recipes by voice note.
 2. **Discover** — a food-only AI chat that fetches recipes from across the internet (blogs + social media) on demand and offers to file them into the user's library.
@@ -26,8 +26,8 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 ## 2. Vision & Positioning
 
-- **One-liner:** *"Choply is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you, watching and guiding, in your language."*
-- **Differentiation** (validated in `02-Market-Research.md`): no shipping competitor combines (a) social-media recipe capture, (b) a live voice+camera cooking companion grounded in the user's own recipe, (c) an agent layer incl. Indian quick-commerce, (d) B2B workspaces for professional kitchens, and (e) Indic-language AI. Each exists in isolation; Choply is the integration.
+- **One-liner:** *"Uneats is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you, watching and guiding, in your language."*
+- **Differentiation** (validated in `02-Market-Research.md`): no shipping competitor combines (a) social-media recipe capture, (b) a live voice+camera cooking companion grounded in the user's own recipe, (c) an agent layer incl. Indian quick-commerce, (d) B2B workspaces for professional kitchens, and (e) Indic-language AI. Each exists in isolation; Uneats is the integration.
 - **Design principle:** the app should feel like a *partner*, not a database. Every surface (AI chat, agents, partner sessions, memory) reinforces the "cooking partner" brand.
 
 ---
@@ -90,11 +90,11 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 ### F1 — Social Import, Manual Recipes & Voice Notes
 
-**Purpose.** From any app (Instagram, X, Pinterest, Reddit, TikTok, YouTube, Facebook, browser), the user taps the app's native **Share** button, picks **Choply** from the share sheet, and the post/video/image is saved to their account. Users can also author recipes manually and dictate them as voice notes.
+**Purpose.** From any app (Instagram, X, Pinterest, Reddit, TikTok, YouTube, Facebook, browser), the user taps the app's native **Share** button, picks **Uneats** from the share sheet, and the post/video/image is saved to their account. Users can also author recipes manually and dictate them as voice notes.
 
 **Functional requirements**
 
-- **FR-1.1 Share target.** Choply registers as a share target on both platforms: iOS Share Extension + Android `ACTION_SEND`/`ACTION_SEND_MULTIPLE` intent filters, accepting `text/plain` (URLs), `image/*`, and `video/*`. If the user is logged in, the shared item is enqueued for ingestion and saved to the database; confirmation toast + push when processed. If not logged in, the share is cached locally and processed after next login.
+- **FR-1.1 Share target.** Uneats registers as a share target on both platforms: iOS Share Extension + Android `ACTION_SEND`/`ACTION_SEND_MULTIPLE` intent filters, accepting `text/plain` (URLs), `image/*`, and `video/*`. If the user is logged in, the shared item is enqueued for ingestion and saved to the database; confirmation toast + push when processed. If not logged in, the share is cached locally and processed after next login.
 - **FR-1.2 Ingestion pipeline.** For a shared URL: resolve → fetch metadata (oEmbed/og-tags) → if video post, fetch the video via the ingestion service (yt-dlp/Apify class fetchers) → run the recipe extraction model (Gemini video understanding direct → structured `Recipe` JSON; audio transcription + on-screen text + frames handled natively) → save with **source attribution** (platform, author, original URL, thumbnail). For images/screenshots: vision-model OCR + structuring. For pure text posts: LLM structuring. See `09-AI-System-Design.md` §Recipe Extraction.
 - **FR-1.3 In-app review.** Saved items appear in **Library → Imports** with processing states (`queued / processing / ready / failed / not-a-recipe`). Failed items can be retried, edited manually, or saved as bookmark-with-notes.
 - **FR-1.4 Duplicates & re-import.** Same canonical URL re-shared by the same user → dedupe with a toast ("Already in your library"); different users get independent copies.
@@ -126,7 +126,7 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 - **FR-2.3 Proposal flow.** The AI composes a structured recipe from gathered sources (with citations) and presents a **proposal card**: "Add to your recipe list?" → `Add` writes it to the library (respecting import caps) with `source: ai-discovery` + citations; `No thanks` discards the card **but the chat remains accessible in AI chat history**. User can also ask for variants ("make it vegan") before deciding.
 - **FR-2.4 Chat history.** Full history with retention per plan (7d Free / 1yr Pro / unlimited AI Pro+); searchable; a discarded proposal can be added later from history.
 - **FR-2.5 Personalization.** The discovery AI reads the user's dietary prefs, cuisine prefs, skill level, and pantry context (with consent toggles) to rank proposals.
-- **FR-2.6 Entry points.** Home screen search bar ("Ask Choply"), dedicated AI tab, and "Find similar" on any recipe.
+- **FR-2.6 Entry points.** Home screen search bar ("Ask Uneats"), dedicated AI tab, and "Find similar" on any recipe.
 
 **Acceptance criteria**
 
@@ -220,11 +220,11 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 - **FR-6.1 Share links.** Any recipe → unique share link (`{APP_BASE_URL}/r/{token}`; locally `http://localhost:8081/r/{token}`). Recipient (given access) views the recipe in a read-only web/app view. Link states: active / revoked / expired. Free: 3 active links.
 - **FR-6.2 Cook together.** Link recipients with the app can join a **shared Cook Together session**: one host runs a Cooking Partner session; participants see the task list, timers, and step position live (Realtime) and can chat. (Full multi-user live AI co-presence is v1.5; v1 = shared task/timer/step state.)
-- **FR-6.3 E2E encryption (Vault).** Recipe content is end-to-end encrypted: per-collection DEKs (XChaCha20-Poly1305) wrapped by user keys; sharing re-encrypts the DEK to the recipient's public key (Curve25519 box). Server stores ciphertext only. Design in `10-Security-RBAC-E2E.md`. Rationale: recipes are commercial assets — the app will be used in **hotel kitchens**, so recipe IP must be protected even from Choply itself.
+- **FR-6.3 E2E encryption (Vault).** Recipe content is end-to-end encrypted: per-collection DEKs (XChaCha20-Poly1305) wrapped by user keys; sharing re-encrypts the DEK to the recipient's public key (Curve25519 box). Server stores ciphertext only. Design in `10-Security-RBAC-E2E.md`. Rationale: recipes are commercial assets — the app will be used in **hotel kitchens**, so recipe IP must be protected even from Uneats itself.
 - **FR-6.4 Access management.** Per-link permissions (view / cook-together), expiry, revoke; share to workspace = encrypt to workspace key.
 - **FR-6.5 Key recovery.** WhatsApp-style: recovery phrase / password-derived KEK backup; losing keys + recovery = unrecoverable by design (messaging to users must be explicit).
 
-**Acceptance criteria:** shared link opens for recipient without a Choply account (web view) when permitted; revoked link 403s; server DB dump contains no plaintext recipe bodies for vault-enabled recipes.
+**Acceptance criteria:** shared link opens for recipient without a Uneats account (web view) when permitted; revoked link 403s; server DB dump contains no plaintext recipe bodies for vault-enabled recipes.
 
 ---
 
@@ -301,7 +301,7 @@ Target users: home cooks, daily cooks, families, cloud kitchens, small hotels, r
 
 **Functional requirements**
 
-- **FR-12.1 Community page.** In-app forum where all Choply users can interact: feed of public posts (recipes, tips, photos), like/comment, follow creators.
+- **FR-12.1 Community page.** In-app forum where all Uneats users can interact: feed of public posts (recipes, tips, photos), like/comment, follow creators.
 - **FR-12.2 Channels.** Users create channels (topic/cuisine/community, e.g., "Chettinad Kitchen", "Hostel Cooking") with name, description, cover, public/private; channel owners moderate (pin, remove, ban). Join/leave freely (public) or by approval (private).
 - **FR-12.3 Recipe posts.** Posting a recipe to a channel creates a rich recipe card; any member can **"Add to my recipes"** (respecting their plan's import caps) and cook it (start a Partner session from it).
 - **FR-12.4 Safety.** Report/block, content moderation pipeline (auto + human review queue), community guidelines, NSFW/spam filters. Hotel/workspace content never appears in community by default.

@@ -76,8 +76,8 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
             backgroundColor: theme.surface,
             padding: 20,
             paddingBottom: 32,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
             gap: 12,
           }}
         >
@@ -95,7 +95,7 @@ export default function PartnerModeSheet({ visible, onChoose }: Props) {
               accessibilityLabel={`${t(opt.titleKey)}. ${minutesFor(opt.id)}`}
               style={{
                 padding: 16,
-                borderRadius: 16,
+                borderRadius: 0,
                 borderWidth: 1,
                 borderColor: theme.border,
                 backgroundColor: theme.surface,

@@ -46,9 +46,9 @@ export default function NotificationToast({
   const bg =
     tone === 'success' ? theme.success
     : tone === 'warning' ? theme.warning
-    : tone === 'error' ? theme.error
+    : tone === 'error' ? theme.destructive
     : theme.ai;
-  const fg = tone === 'warning' ? theme.onSecondary : theme.onAi;
+  const fg = tone === 'error' ? theme.onDestructive : theme.onAi;
   return (
     <Animated.View
       pointerEvents="none"
@@ -59,7 +59,7 @@ export default function NotificationToast({
         right: 16,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 10,
+        borderRadius: 0,
         backgroundColor: bg,
         opacity,
       }}

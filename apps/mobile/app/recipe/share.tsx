@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, ActivityIndicator, Platform, Share, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -128,7 +128,7 @@ export default function ShareScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.heading}>
           <AppText variant="display">{t('recipe.shareThisRecipe')}</AppText>

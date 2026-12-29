@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { accountName } from '@choply/shared';
+import { accountName } from '@uneats/shared';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Input from '@/components/Input';

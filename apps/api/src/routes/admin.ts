@@ -6,11 +6,11 @@
 import { Hono } from 'hono';
 import { eq, desc, sql, and, inArray } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
-import { PLANS } from '@choply/shared';
+import { PLANS } from '@uneats/shared';
 import { getPrivilegedDb } from '../db';
 
 export const adminRoutes = new Hono<{ Bindings: Env }>();

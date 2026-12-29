@@ -161,7 +161,7 @@ export default function MealSlotPicker({
         gridW.current = e.nativeEvent.layout.width;
         setGridH(e.nativeEvent.layout.height);
       }}
-      style={{ backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.border, padding: 8 }}
+      style={{ backgroundColor: theme.surface, borderRadius: 0, borderWidth: 1, borderColor: theme.border, padding: 8 }}
       accessibilityRole={'grid' as never}
       accessibilityLabel={t('calendar.title')}
       accessibilityHint={t('calendar.dragHint')}
@@ -201,7 +201,7 @@ export default function MealSlotPicker({
                   flex: 1,
                   margin: 4,
                   minHeight: 44,
-                  borderRadius: 8,
+                  borderRadius: 0,
                   backgroundColor: isHover ? theme.aiSoft : assigned ? theme.primarySoft : theme.surfaceMuted,
                   borderWidth: 1,
                   borderColor: isHover ? theme.ai : assigned ? theme.primary : theme.border,

@@ -12,7 +12,7 @@ import { Alert, FlatList, RefreshControl, View, StyleSheet } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import PaywallSheet from '@/components/PaywallSheet';
 import CreatorCard from '@/app/community/components/CreatorCard';
 import { listCreators, followCreator, unfollowCreator, isEntitlementError, type CreatorSummary } from '@/lib/communityApi';
@@ -78,7 +78,7 @@ export default function CreatorsDirectoryScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <LinearGradient
         colors={gradients(theme, theme.mode).page}
         {...gradientDirections.toBottom}

@@ -1,4 +1,4 @@
-// Join a channel by its unique invite link: choply://community/channel/<token>
+// Join a channel by its unique invite link: uneats://community/channel/<token>
 //
 // The token is the whole authority: the API resolves it (hashed) to the ONE
 // channel it was minted for — it can never join a different channel or
@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -60,7 +60,7 @@ export default function JoinChannelScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.card}>
         <View style={[styles.glyph, { backgroundColor: theme.surfaceMuted }]}>
           <Icon name={preview?.kind === 'group' ? 'users' : 'hash'} size={24} color={theme.text} />
@@ -98,6 +98,6 @@ export default function JoinChannelScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: spacing[3], alignItems: 'flex-start', marginTop: spacing[4] },
-  glyph: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  glyph: { width: 48, height: 48, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
 });

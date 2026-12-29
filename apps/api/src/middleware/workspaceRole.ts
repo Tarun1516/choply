@@ -3,7 +3,7 @@
 // means personal scope and this middleware passes through.
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { err } from './errors';
 
 declare module 'hono' {

@@ -5,7 +5,7 @@
 // writes the resulting level to community_members.trust_level, which the API
 // then enforces (TL0 posting cap, invite permissions, …).
 //
-// What each level means in Choply:
+// What each level means in Uneats:
 //   TL0  new          capped posts, no invites
 //   TL1  basic        normal posting            (read a little)
 //   TL2  member       can create invite links   (read + replied a while)

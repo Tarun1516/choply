@@ -6,7 +6,7 @@
 // voice — the product name in Fraunces over a quiet tagline — then the practical
 // rows below it, then the one-paragraph description as the footnote.
 import { View, StyleSheet, Linking, Image } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
@@ -23,7 +23,7 @@ export default function AboutScreen() {
   const theme = useTheme();
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <AppText variant="display">{t('settings.about')}</AppText>
       </Reveal>
@@ -46,14 +46,14 @@ export default function AboutScreen() {
       <Reveal index={2}>
         <Card padded={false}>
           <Row label={t('settings.about')} value={t('common.appName')} first />
-          <Row label="Support" value="support@choply.app" onPress={() => void Linking.openURL('mailto:support@choply.app')} />
-          <Row label="Web" value="choply.app" onPress={() => void Linking.openURL('https://choply.app')} />
+          <Row label="Support" value="support@uneats.app" onPress={() => void Linking.openURL('mailto:support@uneats.app')} />
+          <Row label="Web" value="uneats.app" onPress={() => void Linking.openURL('https://uneats.app')} />
         </Card>
       </Reveal>
 
       <Reveal index={3}>
         <AppText style={[typeScale.caption, styles.footnote, { color: theme.textSecondary }]}>
-          Choply is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you.
+          Uneats is the cooking partner that lives in your pocket — it saves every recipe you find, finds any recipe you want, and cooks with you.
         </AppText>
       </Reveal>
     </Screen>

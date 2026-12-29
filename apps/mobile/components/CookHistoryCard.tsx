@@ -52,7 +52,7 @@ export default function CookHistoryCard({ entry, onPress }: CookHistoryCardProps
         style={{
           width: 40,
           height: 40,
-          borderRadius: 20,
+          borderRadius: 0,
           backgroundColor: theme.surfaceMuted,
           alignItems: 'center',
           justifyContent: 'center',

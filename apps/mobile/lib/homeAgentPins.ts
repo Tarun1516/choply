@@ -4,7 +4,7 @@
 // the platform half (install prompt, share sheet) lives in homeAgents.ts.
 import { storageGet, storageSet } from './storage';
 
-const PIN_KEY = 'choply.homeAgents';
+const PIN_KEY = 'uneats.homeAgents';
 
 export type AgentPinDestination = 'home_page' | 'home_screen';
 

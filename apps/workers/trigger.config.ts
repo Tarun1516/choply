@@ -2,7 +2,7 @@
 import { defineConfig, type TriggerConfig } from '@trigger.dev/sdk/v3';
 
 export const config: TriggerConfig = {
-  project: process.env.TRIGGER_PROJECT_ID ?? 'choply-local',
+  project: process.env.TRIGGER_PROJECT_ID ?? 'uneats-local',
   dirs: ['./trigger'],
   maxDuration: 300,
   retries: {

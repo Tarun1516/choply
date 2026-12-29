@@ -45,7 +45,7 @@ export default function ChannelHeader({
         style={{
           width: 48,
           height: 48,
-          borderRadius: 10,
+          borderRadius: 0,
           backgroundColor: theme.primarySoft,
           alignItems: 'center',
           justifyContent: 'center',
@@ -76,7 +76,7 @@ export default function ChannelHeader({
           style={{
             paddingHorizontal: 12,
             paddingVertical: 8,
-            borderRadius: 999,
+            borderRadius: 0,
             backgroundColor: isMember ? theme.surfaceMuted : theme.primary,
             borderWidth: 1,
             borderColor: isMember ? theme.border : theme.primary,

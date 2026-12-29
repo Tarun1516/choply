@@ -1,9 +1,9 @@
-# Choply — Implementation Status Report
+# Uneats — Implementation Status Report
 
 **Date:** 2026-10-10
 **Scope:** `requirements/plain_requirements.md` (12 features) vs `docs/` handbook (15 numbered docs + 14 ADRs) vs the entire codebase
 **Method:** line-by-line read of all 26 API route modules, 9 middleware, 9 MCP modules, 68 mobile screens, 55 components, 30 mobile libs, 34 worker jobs, 14 DB schema files, 25 migrations, 20 AI-package files — plus forced-fresh execution of the full test suite, typecheck, and the repo's own coverage gates.
-**Note:** The `doc/` folder referenced in the request does not exist. The documented spec lives in `docs/`. `VERIFICATION_REPORT.md`, `14-VALIDATION-TODOS.md` and `specs/choply-gaps/` contain prior completion claims; **none were trusted**. Every number below is re-derived from source.
+**Note:** The `doc/` folder referenced in the request does not exist. The documented spec lives in `docs/`. `VERIFICATION_REPORT.md`, `14-VALIDATION-TODOS.md` and `specs/uneats-gaps/` contain prior completion claims; **none were trusted**. Every number below is re-derived from source.
 
 ---
 
@@ -34,12 +34,12 @@ $ npx turbo run typecheck --force
   Tasks: 7 successful, 7 total
 
 $ npx turbo run test --force --continue
-  @choply/api       44 files   504 / 504 passed
-  @choply/mobile    24 files   508 / 509 passed   <-- 1 failure
-  @choply/workers   19 files   227 / 227 passed
-  @choply/ai         6 files    76 /  76 passed
-  @choply/db         7 files    59 /  59 passed
-  @choply/shared     9 files   144 / 144 passed
+  @uneats/api       44 files   504 / 504 passed
+  @uneats/mobile    24 files   508 / 509 passed   <-- 1 failure
+  @uneats/workers   19 files   227 / 227 passed
+  @uneats/ai         6 files    76 /  76 passed
+  @uneats/db         7 files    59 /  59 passed
+  @uneats/shared     9 files   144 / 144 passed
   TOTAL            109 files 1518 / 1519
 
 $ pnpm check:rls      -> RLS-COVERAGE OK — 71 tables, all RLS enabled
@@ -48,7 +48,7 @@ $ pnpm check:zod      -> ZOD-COVERAGE OK — 0 unaccounted request bodies
 
 **The single test failure** is `apps/mobile/__tests__/gapReportAudit.test.ts` → *"34 docs are current"* → asserts `FINAL_STATUS.md` exists. It does not. This is a documentation-deliverable gap, not a product defect.
 
-**Prior-report reconciliation.** `docs/VERIFICATION_REPORT.md` contains six different API test totals (361, 370, 371, 375, 376, 379) and self-contradicts on vault migration status. `specs/choply-gaps/tasks.md` still shows the entire flagship Cooking Partner phase (T017–T022) unchecked while `14-VALIDATION-TODOS.md` claims it is built. All of those claims are stale in one direction or the other; this report ignores them. Two claims from `14-VALIDATION-TODOS.md` were tested and are **false**: V-7 ("import path does not yet accept an image upload") — image import *is* implemented at `apps/api/src/routes/imports.ts` + `extractRecipe.job.ts:78`; V-5 ("eval harness has placeholders") — 6 real eval suites with a live Gemini host and nightly cron exist.
+**Prior-report reconciliation.** `docs/VERIFICATION_REPORT.md` contains six different API test totals (361, 370, 371, 375, 376, 379) and self-contradicts on vault migration status. `specs/uneats-gaps/tasks.md` still shows the entire flagship Cooking Partner phase (T017–T022) unchecked while `14-VALIDATION-TODOS.md` claims it is built. All of those claims are stale in one direction or the other; this report ignores them. Two claims from `14-VALIDATION-TODOS.md` were tested and are **false**: V-7 ("import path does not yet accept an image upload") — image import *is* implemented at `apps/api/src/routes/imports.ts` + `extractRecipe.job.ts:78`; V-5 ("eval harness has placeholders") — 6 real eval suites with a live Gemini host and nightly cron exist.
 
 ---
 
@@ -217,7 +217,7 @@ Worth stating plainly, because the surrounding comments under-sell it:
 
 **Housekeeping:**
 11. Delete or wire the 41 dead components; create `components/ui/`
-12. Reconcile the stale status documents — `VERIFICATION_REPORT.md` self-contradicts, `specs/choply-gaps/tasks.md` marks the flagship phase unchecked, and two cited files (`COMPLETION_REPORT_2026-09-01.md`, `FEATURE_GAP_REPORT_VERIFIED.md`) do not exist
+12. Reconcile the stale status documents — `VERIFICATION_REPORT.md` self-contradicts, `specs/uneats-gaps/tasks.md` marks the flagship phase unchecked, and two cited files (`COMPLETION_REPORT_2026-09-01.md`, `FEATURE_GAP_REPORT_VERIFIED.md`) do not exist
 
 ---
 
@@ -232,4 +232,4 @@ Worth stating plainly, because the surrounding comments under-sell it:
 | The 92.3 % figure | Measures **code written**, not **code working** |
 | The ≈ 60 % figure | Measures **deployable today** given §5.1's migration state |
 
-**No percentage in this report was inherited from `VERIFICATION_REPORT.md`, `14-VALIDATION-TODOS.md`, or `specs/choply-gaps/`.** Where those documents assert completion, the assertion was independently reproduced or refuted.
+**No percentage in this report was inherited from `VERIFICATION_REPORT.md`, `14-VALIDATION-TODOS.md`, or `specs/uneats-gaps/`.** Where those documents assert completion, the assertion was independently reproduced or refuted.

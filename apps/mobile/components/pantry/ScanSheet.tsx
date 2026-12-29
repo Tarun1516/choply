@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   thumb: { width: '31%', aspectRatio: 1, borderRadius: radius.control, borderWidth: 1, overflow: 'hidden' },
   removeHit: { position: 'absolute', top: 0, right: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  removeDot: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  removeDot: { width: 24, height: 24, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   sweep: { position: 'absolute', left: 0, right: 0, height: 3 },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   result: { flexDirection: 'row', gap: spacing[3], padding: spacing[3], borderRadius: radius.card, borderWidth: 1 },

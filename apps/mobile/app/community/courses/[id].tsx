@@ -15,7 +15,7 @@ import { spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { getCourse, completeLesson, type LessonView } from '@/lib/endpoints';
 import { decryptMessage, getCachedConversationKey } from '@/lib/e2e';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -83,7 +83,7 @@ export default function CourseScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Reveal>
           <View style={styles.header}>
@@ -163,14 +163,14 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing[4], paddingBottom: spacing[10], gap: spacing[3] },
   header: { gap: spacing[3], paddingBottom: spacing[2] },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  titleGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  progressTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2 },
+  titleGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
+  progressTrack: { height: 4, borderRadius: 0, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 0 },
   // A lesson is an outline row: number/done mark, title, chevron; the opened
   // body hangs under it against a left rule, like a nested Slack message.
   lesson: { borderBottomWidth: StyleSheet.hairlineWidth },
   lessonHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minHeight: 48 },
-  lessonNumber: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  lessonNumber: { width: 24, height: 24, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   lessonTitle: { flex: 1 },
   lessonBody: { gap: spacing[3], paddingBottom: spacing[3], paddingLeft: spacing[6] + spacing[2] },
 });

@@ -44,7 +44,7 @@ function OfflineBanner() {
   const offline = useIsOffline();
   if (!offline) return null;
   return (
-    <View style={{ position: 'absolute', bottom: 76, left: 16, right: 16, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.warning, alignItems: 'center' }}>
+    <View style={{ position: 'absolute', bottom: 76, left: 16, right: 16, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: theme.warningSoft, borderWidth: 1, borderColor: theme.border, alignItems: 'center' }}>
       <AppText style={{ color: theme.text, fontSize: 12, fontWeight: '600' }}>
         Offline — showing what's cached; edits sync when you reconnect
       </AppText>
@@ -109,7 +109,7 @@ function Shell() {
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      <StatusBar style="dark" />
+      <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
       {/* Themed selection / caret / scrollbar on the web only. */}
       <WebDocumentStyles />
       {/* Crash safety: a render-time error in ANY screen used to take the whole
@@ -136,6 +136,10 @@ function Shell() {
         <Stack.Screen name="agents/[type]/index" options={{ headerShown: false }} />
         <Stack.Screen name="agents/kitchen" options={{ headerShown: false }} />
         <Stack.Screen name="agents/history" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/debrief" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/dinner" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/helpers" options={{ headerShown: false }} />
+        <Stack.Screen name="pantry/cook" options={{ headerShown: false }} />
         <Stack.Screen name="agents/run/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="inbox/index" options={{ headerShown: false }} />
         <Stack.Screen name="memory/index" options={{ headerShown: false }} />
@@ -264,7 +268,7 @@ function Gate() {
 
 function RootLayout() {
   // Hold the splash until the display face is registered, so the first screen
-  // never paints in the system font and then reflows into Fraunces.
+  // never paints in the system font and then reflows.
   const { ready: fontReady } = useDisplayFont();
   useEffect(() => {
     if (fontReady) void SplashScreen.hideAsync().catch(() => {});

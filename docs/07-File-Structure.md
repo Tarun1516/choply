@@ -1,6 +1,6 @@
-# Choply — Monorepo File Structure
+# Uneats — Monorepo File Structure
 
-> **Repo name:** `choply` · **Tooling:** Turborepo + pnpm workspaces · **Language:** TypeScript strict everywhere.
+> **Repo name:** `uneats` · **Tooling:** Turborepo + pnpm workspaces · **Language:** TypeScript strict everywhere.
 > This is the skeleton to scaffold. Every directory and key file carries a one-line purpose. Consistent with `01-PRD.md` (FR IDs), `03-Tech-Stack.md` (locked decisions D1–D12), `05-Data-Model.md` (table names), and `06-API-Specification.md` (routes/DTOs).
 
 ---
@@ -8,7 +8,7 @@
 ## 1. Complete annotated file tree
 
 ```
-choply/
+uneats/
 ├── turbo.json                          # Pipeline: build/lint/typecheck/test/dev with package deps + cache
 ├── pnpm-workspace.yaml                 # Workspace globs: apps/*, packages/*
 ├── package.json                        # Root scripts (dev, build, lint, db:*), turbo + prettier devDeps
@@ -30,7 +30,7 @@ choply/
 │
 ├── apps/
 │   ├── mobile/                         # ═══ Expo SDK 57 · Expo Router · RN New Architecture · TS strict ═══
-│   │   ├── app.json                    # Expo config: name "Choply", scheme choply://, universal links disabled until a domain exists,
+│   │   ├── app.json                    # Expo config: name "Uneats", scheme uneats://, universal links disabled until a domain exists,
 │   │   │                               # plugins: [expo-share-intent, expo-camera, expo-audio, expo-notifications,
 │   │   │                               # expo-background-task, @livekit/react-native, expo-keep-awake,
 │   │   │                               # react-native-libsodium, expo-router, expo-localization]
@@ -38,7 +38,7 @@ choply/
 │   │   ├── package.json                # RN/Expo deps (see 03-Tech-Stack §11 app-side libraries)
 │   │   ├── babel.config.js             # NativeWind + module-resolver aliases
 │   │   ├── metro.config.js             # Monorepo watchFolders + svg/binary asset handling
-│   │   ├── global.css                  # NativeWind entry (imports @choply/config tokens preset)
+│   │   ├── global.css                  # NativeWind entry (imports @uneats/config tokens preset)
 │   │   ├── +native-intent.ts           # expo-share-intent: maps iOS Share Extension / Android ACTION_SEND payloads
 │   │   │                               # → route into app/share-intent.tsx (FR-1.1)
 │   │   ├── index.ts                    # expo-router entry
@@ -59,7 +59,7 @@ choply/
 │   │   │   │
 │   │   │   ├── (tabs)/                 # Main tab navigator group
 │   │   │   │   ├── _layout.tsx         # 5 tabs: Home, Library, AI, Agents, Community (+ profile avatar)
-│   │   │   │   ├── home.tsx            # Feed: resume session card, ask-Choply search bar, planned meals, pantry alerts
+│   │   │   │   ├── home.tsx            # Feed: resume session card, ask-Uneats search bar, planned meals, pantry alerts
 │   │   │   │   ├── library.tsx         # Recipe library: search/tags/filters/sort/bulk (FR-1.7) + Imports tab
 │   │   │   │   ├── ai.tsx              # AI Discovery chat list + entry (F2)
 │   │   │   │   ├── agents.tsx          # Agent Hub: 7 agent cards with runs-remaining (F4)
@@ -158,7 +158,7 @@ choply/
 │   │   │   ├── session.tsx             # Clerk session provider + auth gate (adr/0012)
 │   │   │   ├── api.ts                  # Fetch wrapper: base URL, JWT, X-Workspace-Id, Idempotency-Key, error model
 │   │   │   ├── powersync.ts            # PowerSync client + schema + sync rules connector (offline-first, D4)
-│   │   │   ├── livekit.ts              # LiveKit RN room setup, data-channel codec (choply.control schemas)
+│   │   │   ├── livekit.ts              # LiveKit RN room setup, data-channel codec (uneats.control schemas)
 │   │   │   ├── crypto.ts               # libsodium: DEK/KEK Argon2id, XChaCha20-Poly1305, Curve25519 boxes (D8)
 │   │   │   ├── notifications.ts        # expo-notifications: local meal reminders, partner timers, push handler
 │   │   │   ├── shareIntent.ts          # expo-share-intent hook wrapper + offline share queue (FR-1.1)
@@ -168,7 +168,7 @@ choply/
 │   │   │   ├── i18n/                   # i18next init, locale detection, RTL handling
 │   │   │   │   └── index.ts
 │   │   │   └── theme/
-│   │   │       ├── tokens.ts           # GENERATED from @choply/config design tokens (do not hand-edit)
+│   │   │       ├── tokens.ts           # GENERATED from @uneats/config design tokens (do not hand-edit)
 │   │   │       └── ThemeProvider.tsx   # Light/dark + dynamic type provider
 │   │   │
 │   │   ├── assets/                     # App icons, splash, brand marks, illustration set, audio cues (tick sound)
@@ -205,9 +205,9 @@ choply/
 │   │   │   │   ├── rateLimit.ts        # Edge token buckets (KV), per-plan table §5.3
 │   │   │   │   ├── auth.ts             # Clerk JWT verify → c.var.user (adr/0012)
 │   │   │   │   ├── workspaceRole.ts    # X-Workspace-Id membership + permission check
-│   │   │   │   ├── entitlement.ts      # Plan gates + usage counters from @choply/shared constants
+│   │   │   │   ├── entitlement.ts      # Plan gates + usage counters from @uneats/shared constants
 │   │   │   │   ├── idempotency.ts      # Idempotency-Key store (KV, 24h) + replay
-│   │   │   │   ├── validate.ts         # Zod schema validator (@choply/shared/schemas)
+│   │   │   │   ├── validate.ts         # Zod schema validator (@uneats/shared/schemas)
 │   │   │   │   └── errors.ts           # RFC-9457 error envelope + Sentry capture
 │   │   │   │
 │   │   │   ├── services/               # Business logic; routes stay thin
@@ -267,7 +267,7 @@ choply/
 │
 ├── packages/
 │   ├── db/                             # ═══ Drizzle ORM schema — mirrors 05-Data-Model.md EXACTLY ═══
-│   │   ├── package.json                # @choply/db; drizzle-kit scripts (generate, migrate, studio)
+│   │   ├── package.json                # @uneats/db; drizzle-kit scripts (generate, migrate, studio)
 │   │   ├── drizzle.config.ts           # Points at Neon Postgres (DATABASE_URL)
 │   │   ├── drizzle/                    # Generated SQL migrations (checked in, reviewed)
 │   │   ├── schema/                     # One file per domain, each exports pgTable definitions
@@ -297,7 +297,7 @@ choply/
 │   │       ├── ingredients.ts          # Canonical ingredients with 10 Indic locales + en/es/fr/de/pt/ar/ja names
 │   │       └── plans.ts                # Static plans + add-ons rows (mirrors PRD §8)
 │   │
-│   ├── shared/                         # ═══ @choply/shared — types/schemas/constants used by ALL apps ═══
+│   ├── shared/                         # ═══ @uneats/shared — types/schemas/constants used by ALL apps ═══
 │   │   ├── package.json
 │   │   ├── types/
 │   │   │   ├── api.ts                  # API DTOs (Recipe, PantryItem, CalendarEntry, SessionTask, AgentRun…)
@@ -326,7 +326,7 @@ choply/
 │   │       ├── time.ts                 # RFC3339 helpers, period-reset math for usage counters
 │   │       └── result.ts               # Result/Either helpers shared by services
 │   │
-│   ├── ai/                             # ═══ @choply/ai — prompts, Mastra agents, tools, memory, evals ═══
+│   ├── ai/                             # ═══ @uneats/ai — prompts, Mastra agents, tools, memory, evals ═══
 │   │   ├── package.json
 │   │   ├── prompts/
 │   │   │   ├── discoverySystem.ts      # Food-only scoping + refusal redirect + citation rules (FR-2.1/2.2)
@@ -358,7 +358,7 @@ choply/
 │   │       ├── partner.eval.ts         # 5-recipe guided-cook suite, substitution replan coherence (FR-3 acceptance)
 │   │       └── scaling.eval.ts         # 50-recipe sane-quantity scaling suite (FR-10 acceptance)
 │   │
-│   └── config/                         # ═══ @choply/config — shared tooling presets ═══
+│   └── config/                         # ═══ @uneats/config — shared tooling presets ═══
 │       ├── package.json
 │       ├── eslint/                     # Flat config: ts strict, react-native, import-order, no-restricted-imports
 │       ├── tsconfig/                   # base.json, app.json (RN), node.json (api/workers)
@@ -388,18 +388,18 @@ choply/
 | Files (everything else) | kebab-case or camelCase per layer convention: routes/hooks/services camelCase, app routes Expo-Router style | `importPipeline.ts`, `[id].tsx` |
 | Env vars | SCREAMING_SNAKE_CASE | `GEMINI_API_KEY` |
 | FR traceability | Commit/PR titles reference FR IDs | `feat(partner): FR-3.7 task engine` |
-| Package names | `@choply/*` | `@choply/shared` |
+| Package names | `@uneats/*` | `@uneats/shared` |
 
 ### 2.2 Import aliases (module-resolver + tsconfig paths)
 | Alias | Resolves to | Rule |
 |---|---|---|
-| `@choply/shared` | `packages/shared` | The **only** source of DTOs, zod schemas, plan constants, error codes. Never redefine locally. |
-| `@choply/db` | `packages/db` | Used by `apps/api` + `apps/workers` only — **never** by `apps/mobile`. |
-| `@choply/ai` | `packages/ai` | Used by `apps/api` + `apps/workers` only. Prompts never live in app code. |
-| `@choply/config` | `packages/config` | Tooling presets only; no runtime imports except theme tokens. |
+| `@uneats/shared` | `packages/shared` | The **only** source of DTOs, zod schemas, plan constants, error codes. Never redefine locally. |
+| `@uneats/db` | `packages/db` | Used by `apps/api` + `apps/workers` only — **never** by `apps/mobile`. |
+| `@uneats/ai` | `packages/ai` | Used by `apps/api` + `apps/workers` only. Prompts never live in app code. |
+| `@uneats/config` | `packages/config` | Tooling presets only; no runtime imports except theme tokens. |
 | `@/*` (mobile) | `apps/mobile/*` | App-internal imports (`@/components/...`, `@/features/...`). No relative `../../..` beyond one level. |
 
-Hard rules enforced by ESLint `no-restricted-imports`: mobile cannot import `@choply/db` or `@choply/ai`; api/workers cannot import from `apps/mobile`; nothing imports generated `tokens.ts` by relative path.
+Hard rules enforced by ESLint `no-restricted-imports`: mobile cannot import `@uneats/db` or `@uneats/ai`; api/workers cannot import from `apps/mobile`; nothing imports generated `tokens.ts` by relative path.
 
 ### 2.3 "Where does new code go?" decision table
 
@@ -425,8 +425,8 @@ Hard rules enforced by ESLint `no-restricted-imports`: mobile cannot import `@ch
 # 0. Prereqs: node ≥ 20, pnpm 9, watchman (mac), wrangler, eas-cli, trigger.dev CLI
 
 # 1. Monorepo shell
-pnpm dlx create-turbo@latest choply --package-manager pnpm --skip-install
-cd choply
+pnpm dlx create-turbo@latest uneats --package-manager pnpm --skip-install
+cd uneats
 # prune the demo apps/packages, then create the workspace layout:
 mkdir -p apps/mobile apps/api apps/workers packages/db packages/shared packages/ai packages/config docs scripts
 # pnpm-workspace.yaml:
@@ -437,7 +437,7 @@ mkdir -p apps/mobile apps/api apps/workers packages/db packages/shared packages/
 # 2. Mobile app (Expo SDK 57, Expo Router, NativeWind)
 pnpm create expo-app@latest apps/mobile --template tabs   # then convert to the app/ tree in §1
 cd apps/mobile
-pnpm add @choply/shared # (workspace:*)
+pnpm add @uneats/shared # (workspace:*)
 pnpm add expo-share-intent expo-camera expo-audio expo-notifications expo-background-task \
          expo-keep-awake expo-localization expo-image expo-video \
          @livekit/react-native livekit-client react-native-webrtc \
@@ -449,12 +449,12 @@ cd ../..
 
 # 3. API (Hono on Cloudflare Workers)
 pnpm create hono@latest apps/api --template cloudflare-workers
-cd apps/api && pnpm add hono zod @hono/zod-validator drizzle-orm @choply/shared @choply/db @choply/ai \
+cd apps/api && pnpm add hono zod @hono/zod-validator drizzle-orm @uneats/shared @uneats/db @uneats/ai \
          @mastra/core @ai-sdk/google livekit-server-sdk @upstash/redis && cd ../..
 
 # 4. Workers (Trigger.dev + BullMQ)
 mkdir -p apps/workers && cd apps/workers
-pnpm init && pnpm add @trigger.dev/sdk bullmq @upstash/redis @choply/shared @choply/db @choply/ai
+pnpm init && pnpm add @trigger.dev/sdk bullmq @upstash/redis @uneats/shared @uneats/db @uneats/ai
 pnpm dlx trigger.dev@latest init
 cd ../..
 
@@ -464,7 +464,7 @@ cd packages/db && pnpm add drizzle-orm postgres && pnpm add -D drizzle-kit && cd
 cd packages/shared && pnpm add zod && cd ../..
 cd packages/ai && pnpm add @mastra/core @ai-sdk/google ai && cd ../..
 
-# 6. Wire workspace deps (in each consumer's package.json): "@choply/shared": "workspace:*" etc.
+# 6. Wire workspace deps (in each consumer's package.json): "@uneats/shared": "workspace:*" etc.
 # 7. Copy the 13 handbook docs into docs/; write root AGENTS.md (§4) and .env.example (§5)
 # 8. Configure turbo.json pipeline (build dependsOn ^build; db:generate; gen:theme)
 
@@ -487,7 +487,7 @@ pnpm dev          # turbo: expo start + wrangler dev + trigger dev + bullmq work
 ## 4. Root `AGENTS.md` (full suggested content — write verbatim into the repo)
 
 ```markdown
-# Choply repo rules for AI coding agents
+# Uneats repo rules for AI coding agents
 
 1. **Read first.** Before writing any code, read `/docs/01-PRD.md` and
    `/docs/03-Tech-Stack.md`. Follow `/docs/05-Data-Model.md` for all schema
@@ -517,9 +517,9 @@ pnpm dev          # turbo: expo start + wrangler dev + trigger dev + bullmq work
    - Colors/spacing → design tokens (`packages/config/design-tokens`), never
      hex literals.
 
-5. **Import boundaries** (ESLint-enforced): mobile never imports `@choply/db`
-   or `@choply/ai`; api/workers never import app code; cross-layer sharing
-   only via `@choply/shared`. Placement rules: see docs/07 §2.3 decision table.
+5. **Import boundaries** (ESLint-enforced): mobile never imports `@uneats/db`
+   or `@uneats/ai`; api/workers never import app code; cross-layer sharing
+   only via `@uneats/shared`. Placement rules: see docs/07 §2.3 decision table.
 
 6. **Security invariants.** Middleware order (requestId → rateLimit → authn →
    workspaceRole → entitlement → idempotency → validate → handler) is fixed.
@@ -571,7 +571,7 @@ API_BASE_URL=
 WEB_BASE_URL=
 # Cloudflare account (wrangler deploys)
 CF_ACCOUNT_ID=
-# choply-media — recipe images, PDF exports (15-min signed URLs)
+# uneats-media — recipe images, PDF exports (15-min signed URLs)
 R2_BUCKET=
 # R2 S3-compat credentials
 R2_ACCESS_KEY_ID=

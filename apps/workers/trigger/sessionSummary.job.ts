@@ -5,8 +5,8 @@
 // per CONTEXT §Contexts (post-cook decrement). Host's context only.
 import { task, tasks } from '@trigger.dev/sdk/v3';
 import { eq, sql } from 'drizzle-orm';
-import { partnerSessions, memories, recipes, recipeIngredients, inboxItems } from '@choply/db';
-import { PLANS } from '@choply/shared';
+import { partnerSessions, memories, recipes, recipeIngredients, inboxItems } from '@uneats/db';
+import { PLANS } from '@uneats/shared';
 import { db } from './_db';
 
 export const sessionSummary = task({
@@ -97,7 +97,7 @@ export const sessionSummary = task({
     // I've cooked" is one timeline. Workspace members get both records;
     // roster privacy — nobody is named but the owner.
     try {
-      const { cookTogetherSessions, cookTogetherParticipants } = await import('@choply/db');
+      const { cookTogetherSessions, cookTogetherParticipants } = await import('@uneats/db');
       const [ct] = await d.select().from(cookTogetherSessions).where(eq(cookTogetherSessions.partnerSessionId, session.id));
       if (ct) {
         const parts = await d.select().from(cookTogetherParticipants).where(eq(cookTogetherParticipants.sessionId, ct.id));

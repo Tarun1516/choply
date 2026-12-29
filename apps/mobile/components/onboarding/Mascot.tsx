@@ -1,4 +1,4 @@
-// Pip, Choply's mascot: a small cooking pot. Original artwork drawn here, so it
+// Pip, Uneats's mascot: a small cooking pot. Original artwork drawn here, so it
 // takes the theme's colours and can react to what the cook is doing.
 //
 // The mood is the only input. A change of mood hops the lid once; at rest the

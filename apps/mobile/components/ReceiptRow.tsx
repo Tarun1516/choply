@@ -69,7 +69,7 @@ export default function ReceiptRow({
           style={{
             width: 24,
             height: 24,
-            borderRadius: 10,
+            borderRadius: 0,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1,
@@ -78,7 +78,7 @@ export default function ReceiptRow({
           }}
         >
           {reviewed ? (
-            <Icon name="check" size={16} color={theme.text} />
+            <Icon name="check" size={16} color={theme.onInverseSurface} />
           ) : null}
         </Pressable>
       ) : null}

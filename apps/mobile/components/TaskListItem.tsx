@@ -47,7 +47,7 @@ export default function TaskListItem({ order, label, status, onToggle, onSkip }:
         alignItems: 'center',
         gap: 12,
         padding: 16,
-        borderRadius: 10,
+        borderRadius: 0,
         backgroundColor: theme.surface,
         borderWidth: 1,
         borderColor: status === 'active' ? theme.ai : theme.border,

@@ -2,9 +2,9 @@
 // gemini-embedding-001@3072 contract as apps/workers memoryEmbed.job so query
 // and document vectors share one space. Kept separate from lib/gemini.ts to
 // keep that file focused on chat/proposals.
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { sql } from 'drizzle-orm';
-import { RECALL_WEIGHTS } from '@choply/ai';
+import { RECALL_WEIGHTS } from '@uneats/ai';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const MODEL = 'gemini-embedding-001';

@@ -28,7 +28,7 @@ function escapeHtml(value: string): string {
 export async function sendEmail(env: Env, message: EmailMessage): Promise<EmailResult> {
   const apiKey = env.RESEND_API_KEY ?? process.env.RESEND_API_KEY;
   if (!apiKey) return { sent: false, reason: 'EMAIL_NOT_CONFIGURED' };
-  const from = env.EMAIL_FROM ?? process.env.EMAIL_FROM ?? 'Choply <no-reply@example.invalid>';
+  const from = env.EMAIL_FROM ?? process.env.EMAIL_FROM ?? 'Uneats <no-reply@example.invalid>';
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -70,7 +70,7 @@ export function workspaceInviteEmail(input: {
   };
   return {
     to: input.to,
-    subject: `${input.inviterName} invited you to ${input.workspaceName} on Choply`,
+    subject: `${input.inviterName} invited you to ${input.workspaceName} on Uneats`,
     text: `${input.inviterName} invited you to join ${input.workspaceName} as ${input.role}. Open ${link} to accept.`,
     html: `<p><strong>${safe.inviter}</strong> invited you to join <strong>${safe.workspace}</strong> as ${safe.role}.</p><p><a href="${safe.link}">Accept the invitation</a></p><p>This invite expires in 7 days.</p>`,
   };

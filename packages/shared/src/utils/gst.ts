@@ -1,18 +1,18 @@
 // GST math for Indian invoicing (M6) — pure, no network, paise-exact.
 // Rules encoded:
 //   - Default GST rate 18% (configurable per call), SAC 998315 ("Online
-//     Information & Database Access") for Choply subscriptions/add-ons.
+//     Information & Database Access") for Uneats subscriptions/add-ons.
 //   - Intra-state supply (seller state == customer GSTIN state) splits the
 //     tax 50/50 into CGST + SGST; inter-state bills it wholly as IGST.
 //   - All money is integer minor units (paise); splits use largest-remainder
 //     so cgst + sgst + igst === taxMinor exactly.
-//   - Invoice numbers follow `CHOPLY/<FY>/<SEQ>` with the Indian financial
-//     year (April–March), e.g. `CHOPLY/26-27/000123`.
+//   - Invoice numbers follow `UNEATS/<FY>/<SEQ>` with the Indian financial
+//     year (April–March), e.g. `UNEATS/26-27/000123`.
 
 /** Default GST rate for SaaS (18%). Overridable per invoice. */
 export const GST_DEFAULT_RATE = 0.18;
 
-/** SAC code for OIDAR-style online services billed by Choply. */
+/** SAC code for OIDAR-style online services billed by Uneats. */
 export const GST_SAC_OIDAR = '998315';
 
 /** GSTIN state codes (first two digits) — CBIC jurisdiction list. */
@@ -117,11 +117,11 @@ export function financialYearLabel(d: Date = new Date()): string {
   return `${String(start % 100).padStart(2, '0')}-${String(end).padStart(2, '0')}`;
 }
 
-/** `CHOPLY/<FY>/<zero-padded seq>` — deterministic given inputs. */
+/** `UNEATS/<FY>/<zero-padded seq>` — deterministic given inputs. */
 export function formatInvoiceNumber(seq: number | string, d: Date = new Date()): string {
   const n = typeof seq === 'string' ? Number.parseInt(seq.replace(/\D/g, '').slice(-6) || '0', 10) : seq;
   if (!Number.isInteger(n) || n < 0) throw new Error('seq must be a non-negative integer');
-  return `CHOPLY/${financialYearLabel(d)}/${String(n).padStart(6, '0')}`;
+  return `UNEATS/${financialYearLabel(d)}/${String(n).padStart(6, '0')}`;
 }
 
 export interface InvoicePreviewInput {
@@ -131,7 +131,7 @@ export interface InvoicePreviewInput {
   description: string;
   /** GST rate override (default 18%). */
   rate?: number;
-  /** Seller (Choply-registered) state code, e.g. `29` for Karnataka. */
+  /** Seller (Uneats-registered) state code, e.g. `29` for Karnataka. */
   sellerStateCode: string;
   /** Customer GSTIN — when absent/invalid the supply is intra-state B2C. */
   customerGstin?: string | null;

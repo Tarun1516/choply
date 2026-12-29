@@ -12,6 +12,7 @@ export const INDIAN_UNITS: Record<string, { type: 'volume' | 'mass'; ml?: number
   tsp: { type: 'volume', ml: 5 },
   tbsp: { type: 'volume', ml: 15 },
   cup: { type: 'volume', ml: 240 },
+  glass: { type: 'volume', ml: 250 },
 };
 
 /** Round a scaled quantity with unit-aware rules (FR-10.2). */
@@ -147,7 +148,7 @@ const MASS_TO_G: Record<string, number> = {
 };
 const VOLUME_TO_ML: Record<string, number> = {
   ml: 1, l: 1000, litre: 1000, liter: 1000, tsp: 5, tbsp: 15, cup: 240,
-  katori: 150, chatak: 50, 'fl oz': 29.5735, floz: 29.5735,
+  katori: 150, glass: 250, chatak: 50, 'fl oz': 29.5735, floz: 29.5735,
 };
 const COUNT_UNITS = new Set(['piece', 'pieces', 'pcs', 'pc', 'whole', 'egg', 'eggs', 'roti', 'rotis', 'clove', 'cloves', 'slice', 'slices']);
 
@@ -174,4 +175,12 @@ export function convertToUnit(value: number, fromUnit: string, toUnit: string): 
   const b = toBaseUnit(1, toUnit);
   if (!a || !b || a.kind !== b.kind) return null;
   return a.value / (b.value || 1);
+}
+/** "2 katori" → "≈ 300 ml", so a household measure stays visible beside it. */
+export function metricHint(quantity: number, unit: string | null | undefined): string | null {
+  const known = unit ? INDIAN_UNITS[unit.trim().toLowerCase()] : undefined;
+  // Spoons and cups are understood as they are.
+  if (!known || ['tsp', 'tbsp', 'cup'].includes(unit!.trim().toLowerCase())) return null;
+  const value = Math.round((known.ml ?? known.g ?? 0) * quantity);
+  return value > 0 ? `≈ ${value} ${known.type === 'volume' ? 'ml' : 'g'}` : null;
 }

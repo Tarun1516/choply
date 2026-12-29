@@ -76,6 +76,8 @@ export interface AudioBridgeOptions {
   token: string;
   /** Push one base64 PCM16 chunk into the Gemini socket. */
   onAudio: (dataB64: string) => void;
+  /** The same audio as samples, for on-server listening such as whistle counting. */
+  onPcm?: (samples: Int16Array) => void;
   /** Diagnostics. */
   onLog?: (msg: string, extra?: Record<string, unknown>) => void;
 }
@@ -139,6 +141,7 @@ export async function startAudioBridge(opts: AudioBridgeOptions): Promise<AudioB
           chunksForwarded += 1;
           bytesForwarded += bytes.byteLength;
           opts.onAudio(Buffer.from(bytes).toString('base64'));
+          opts.onPcm?.(new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2));
         }
       })().catch((e) => log('audio bridge stream ended', { error: e instanceof Error ? e.message : String(e) }));
     } catch (e) {

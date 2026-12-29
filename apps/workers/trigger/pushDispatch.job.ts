@@ -4,7 +4,7 @@
 // design: a row is only marked after its message is accepted by Expo.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, inArray } from 'drizzle-orm';
-import { devices, inboxItems } from '@choply/db';
+import { devices, inboxItems } from '@uneats/db';
 import { db } from './_db';
 
 interface ExpoMessage {
@@ -26,6 +26,7 @@ function routeFor(type: string): string {
     case 'import_failed': return '/library';
     case 'cart_ready': return '/shopping';
     case 'weekly_digest': return '/library';
+    case 'automation_ready': return '/agents';
     case 'price_drop': return '/shopping';
     case 'agent_confirmation': return '/agents/history';
     case 'payment_failed':
@@ -48,6 +49,8 @@ function copyFor(type: string): { title: string; body: string; channelId?: strin
       return { title: 'Pantry alert', body: 'Something in your pantry expires soon.', channelId: 'reminders' };
     case 'weekly_digest':
       return { title: 'What to cook this week', body: 'A few dishes picked from your library and pantry.', channelId: 'reminders' };
+    case 'automation_ready':
+      return { title: 'Ready for you', body: 'Uneats prepared something. Open it to approve.', channelId: 'reminders' };
     case 'price_drop':
       return { title: 'Price drop', body: 'An item in your shopping list got cheaper.', channelId: 'reminders' };
     case 'ws_invite':
@@ -88,7 +91,7 @@ function copyFor(type: string): { title: string; body: string; channelId?: strin
     case 'community_reply':
       return { title: 'New reply', body: 'Someone replied to your message.' };
     default:
-      return { title: 'Choply', body: 'You have a new update.' };
+      return { title: 'Uneats', body: 'You have a new update.' };
   }
 }
 

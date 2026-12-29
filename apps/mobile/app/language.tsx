@@ -3,7 +3,7 @@
 // Placed before authentication on purpose: the cook picks their language before
 // we ask them to create an account, so the sign-up form, the OTP messages and
 // the Cooking Partner's voice all arrive in a language they can read. Shown
-// once (tracked by the `choply.localeChosen` flag) and the choice is persisted.
+// once (tracked by the `uneats.localeChosen` flag) and the choice is persisted.
 // Each language renders in its OWN script (nativeLabel) — a cook who cannot
 // read the current language cannot use a search-by-alphabet picker either.
 //

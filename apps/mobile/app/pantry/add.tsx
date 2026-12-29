@@ -11,10 +11,10 @@
 // so nothing about a chosen quality has to be read from a colour.
 import { useState } from 'react';
 import { View, Pressable, Alert, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { addPantryItem, pantryFromVoice, type PantryInput } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -22,6 +22,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { elevation } from '@/lib/theme/surfaces';
 import ReceiptScanSheet from '@/components/ReceiptScanSheet';
+import { decideCard, sendReceipt } from '@/lib/automationsApi';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
@@ -72,7 +73,8 @@ export default function PantryAddScreen() {
   const [drafts, setDrafts] = useState<DraftItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   // FR-8.3 receipt-photo entry
-  const [receiptVisible, setReceiptVisible] = useState(false);
+  const { receipt } = useLocalSearchParams<{ receipt?: string }>();
+  const [receiptVisible, setReceiptVisible] = useState(receipt === '1');
   const [scanVisible, setScanVisible] = useState(false);
   // Per-field validation errors (checklist #8) — the field says what to fix.
   const [errors, setErrors] = useState<{ name?: string; quantity?: string; date?: string }>({});
@@ -186,22 +188,17 @@ export default function PantryAddScreen() {
   const acceptReceiptItems = async (items: DraftItem[]) => {
     setReceiptVisible(false);
     setBusy(true);
-    let added = 0;
     try {
-      for (const d of items) {
-        if (!d.name.trim()) continue;
-        await addPantryItem({
-          name: d.name.trim(),
-          quantity: d.quantity ?? 1,
-          unit: d.unit ?? 'pcs',
-        });
-        added++;
-      }
+      // The receipt agent adds estimated expiry dates and records the spend;
+      // the list was confirmed in the sheet, so it is applied at once.
+      const { card } = await sendReceipt(items);
+      if (!card) return;
+      if (card.status === 'pending') await decideCard(card.id, 'approve');
       track(ANALYTICS_EVENTS.inventoryAdded, { mode: 'receipt' });
-      Alert.alert(t('pantry.addedTitle'), t('pantry.receiptAdded'));
+      Alert.alert(t('pantry.addedTitle'), `${card.summary} You can undo this on the Agents screen.`);
       router.back();
     } catch (e) {
-      Alert.alert(t('pantry.partialSave'), t('pantry.partialSaveBody', { count: added, error: e instanceof Error ? e.message : t('library.unknownError') }));
+      Alert.alert(t('pantry.partialSave'), e instanceof Error ? e.message : t('library.unknownError'));
     } finally {
       setBusy(false);
     }
@@ -209,7 +206,7 @@ export default function PantryAddScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.heading}>
         <AppText variant="display">{t('pantry.addItemsTitle')}</AppText>
       </View>

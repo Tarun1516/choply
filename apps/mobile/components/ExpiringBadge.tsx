@@ -18,7 +18,7 @@ export default function ExpiringBadge({ daysLeft, size = 'md' }: ExpiringBadgePr
       style={{
         paddingHorizontal: size === 'sm' ? 6 : 8,
         paddingVertical: size === 'sm' ? 2 : 3,
-        borderRadius: 8,
+        borderRadius: 0,
         backgroundColor: tone,
         alignSelf: 'flex-start',
       }}

@@ -1,19 +1,9 @@
-// Theme provider (T009, docs/11-Design-System §2.6): consumes the LOCKED
-// semantic tokens from @choply/config — light/dark variants included — so no
-// screen ever hardcodes a hex. Live Partner sessions force dark at the screen
-// level via `useTheme().setMode('dark')` (docs/11 §7).
+// Theme provider. Light and dark come from the theme in @uneats/config; screens
+// read semantic tokens through useTheme() and never write a hex.
 //
-// The user's choice is PERSISTED. It used to be a plain `useState`, so the
-// selection was silently reset to 'system' on every app restart and the
-// Appearance screen's segmented control always re-rendered with "System"
-// highlighted regardless of the live mode.
-//
-// Default and pre-auth behaviour (task C6): the app now opens in LIGHT, and
-// stays light-only until the cook has authenticated. After sign-in the stored
-// preference takes over and the Appearance screen controls light/dark. The lock
-// is implemented here rather than per-screen so no screen can leak dark before
-// login, and so the very first paint is light rather than flashing the OS
-// scheme.
+// The preference is persisted and defaults to following the system.
+// `setTransientMode` lets a screen (the live cooking session) force a mode
+// without overwriting what the user picked.
 import {
   createContext,
   useCallback,
@@ -23,9 +13,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { light, type Theme } from './tokens';
+import { useColorScheme } from 'react-native';
+import { dark, light, type Theme } from './tokens';
 import { storageGet, storageSet } from '../storage';
-import { useOptionalSession } from '../session';
 import { useAccessibilityPrefs } from './useAccessibilityPrefs';
 
 export type { Theme };
@@ -33,7 +23,7 @@ export type { Theme };
 /** The tri-state the user picks; `mode` is the resolved light/dark. */
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-const THEME_KEY = 'choply.theme';
+const THEME_KEY = 'uneats.theme';
 
 interface ThemeContextValue extends Theme {
   mode: 'light' | 'dark';
@@ -48,14 +38,8 @@ interface ThemeContextValue extends Theme {
    * Pass null to release.
    */
   setTransientMode(mode: 'light' | 'dark' | null): void;
-  /** True until the persisted preference has been read back. */
+  /** True once the persisted preference has been read back. */
   hydrated: boolean;
-  /**
-   * True while the theme is pinned to light because there is no session yet
-   * (C6). The Appearance screen uses it to explain why the control cannot be
-   * changed yet, rather than silently ignoring taps.
-   */
-  themeLocked: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -65,11 +49,9 @@ const isPreference = (v: unknown): v is ThemePreference =>
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { highTextContrast } = useAccessibilityPrefs();
-  // ThemeProvider is mounted inside SessionProvider in app/_layout.tsx,
-  // but handles standalone / test mounts gracefully.
-  const session = useOptionalSession();
-  const signedIn = Boolean(session && !session.loading && session.user);
-  const [preference, setPreference] = useState<ThemePreference>('light');
+  const system = useColorScheme();
+  const [preference, setPreference] = useState<ThemePreference>('system');
+  const [transient, setTransientMode] = useState<'light' | 'dark' | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Read the persisted choice back on mount. The root layout already gates the
@@ -82,7 +64,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         const raw = await storageGet(THEME_KEY);
         if (!cancelled && isPreference(raw)) setPreference(raw);
       } catch {
-        /* keep 'system' */
+        /* keep following the system */
       } finally {
         if (!cancelled) setHydrated(true);
       }
@@ -93,37 +75,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setMode = useCallback((m: ThemePreference) => {
-    // Always persist the user's real choice. The pre-auth lock is applied only
-    // when resolving `mode`, so storing a preference while signed out is safe:
-    // it takes effect the moment they sign in, which is exactly the intent.
     setPreference(m);
     void storageSet(THEME_KEY, m).catch(() => undefined);
   }, []);
 
-  // v5: there is one theme. Paper.
-  //
-  // The dark theme is gone by product decision — its palette never settled and
-  // it was the source of every "this is invisible" report. `mode` stays in the
-  // context because ~40 call sites read it for `elevation()` and press states,
-  // and because the live cooking session still needs a *dark stage* for the
-  // camera (that is a screen treatment, not a theme). It is now always 'light'.
-  const mode = 'light' as const;
-
-  const setTransientMode = useCallback((_m: 'light' | 'dark' | null) => {
-    // Kept for API compatibility; a transient dark screen is handled by the
-    // session screen's own scrim, not by swapping the token set.
-  }, []);
+  const mode: 'light' | 'dark' =
+    transient ?? (preference === 'system' ? (system === 'dark' ? 'dark' : 'light') : preference);
 
   const value = useMemo<ThemeContextValue>(() => {
-    // One token set. `dark` is still exported for the tests that assert the
-    // two worlds cannot silently diverge, but nothing renders from it.
-    const tokens: Theme = light;
-    // §9: High Text Contrast — the muted secondary text is the one token that
-    // is deliberately lower contrast. Under the OS setting, promote it to the
-    // full-contrast primary text (castIron in light, near-white in dark).
+    const tokens = mode === 'dark' ? dark : light;
+    // High Text Contrast: promote the muted text to full-contrast primary text.
     const themed: Theme = highTextContrast ? { ...tokens, textSecondary: tokens.text } : tokens;
-    return { ...themed, mode, preference, setMode, setTransientMode, hydrated, themeLocked: !signedIn };
-  }, [mode, preference, setMode, setTransientMode, hydrated, signedIn, highTextContrast]);
+    return { ...themed, mode, preference, setMode, setTransientMode, hydrated };
+  }, [mode, preference, setMode, hydrated, highTextContrast]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
@@ -134,11 +98,10 @@ export function useTheme(): ThemeContextValue {
     return {
       ...light,
       mode: 'light',
-      preference: 'light',
+      preference: 'system',
       setMode: () => {},
       setTransientMode: () => {},
       hydrated: true,
-      themeLocked: false,
     };
   }
   return t;

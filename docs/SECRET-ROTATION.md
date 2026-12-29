@@ -37,7 +37,7 @@ Cloudflare Worker secrets.
 node scripts/check-env-layout.mjs
 
 # Production: push every backend secret (never commit them)
-pnpm --filter @choply/api exec wrangler secret put GEMINI_API_KEY
+pnpm --filter @uneats/api exec wrangler secret put GEMINI_API_KEY
 # …repeat for each key above; the deploy checklist tracks the full set
 ```
 

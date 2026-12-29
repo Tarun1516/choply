@@ -2,11 +2,11 @@
 import { Hono } from 'hono';
 import { eq, and, sql, desc, isNull, inArray } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
-import type { DbClient } from '@choply/db';
+import * as s from '@uneats/db';
+import type { DbClient } from '@uneats/db';
 import {
   pageEnvelope, registerDeviceSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { getCopyForType } from '../services/notificationTemplates';
 import { conversationFeed, markConversationsRead, unreadConversations } from '../services/conversationFeed';
 import { publicCook } from './communitySpaces';

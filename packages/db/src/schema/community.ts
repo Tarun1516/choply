@@ -318,8 +318,8 @@ export const notifications = pgTable('notifications', {
 
 // ── Phase 5: creator subscriptions ────────────────────────────────────────
 // A paid channel has one or more plans. The subscriber pays the sticker
-// price; Choply's fee and the gateway fee come out of it (see
-// @choply/shared splitCreatorPayment) and the creator's share is what a
+// price; Uneats's fee and the gateway fee come out of it (see
+// @uneats/shared splitCreatorPayment) and the creator's share is what a
 // payout owes them. provider_ref is unique so a replayed webhook cannot
 // double-credit.
 export const subscriptionPlans = pgTable('subscription_plans', {
@@ -328,7 +328,7 @@ export const subscriptionPlans = pgTable('subscription_plans', {
   creatorId: uuid('creator_id').notNull().references(() => creatorProfiles.id),
   name: text('name').notNull(),
   priceMinor: integer('price_minor').notNull(),
-  /** Choply's cut and the estimated gateway fee, basis points. */
+  /** Uneats's cut and the estimated gateway fee, basis points. */
   feeBps: integer('fee_bps').notNull().default(1000),
   gatewayBps: integer('gateway_bps').notNull().default(200),
   interval: varchar('interval', { length: 10 }).notNull().default('month'),

@@ -15,7 +15,7 @@ import { importSharedVideo } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { translateLiteral } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
-import { typeScale } from '@/lib/theme/type';
+import { typeScale, fontFamily } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
@@ -189,7 +189,7 @@ export default function ShareIntentScreen() {
           multiline
           placeholder="Paste a recipe link or text…"
           placeholderTextColor={theme.textSecondary}
-          style={{
+          style={[{ fontFamily: fontFamily.system }, {
             minHeight: 96,
             padding: spacing[3],
             borderRadius: radius.card,
@@ -198,7 +198,7 @@ export default function ShareIntentScreen() {
             backgroundColor: theme.surface,
             color: theme.text,
             textAlignVertical: 'top',
-          }}
+          }]}
         />
       )}
 

@@ -1,4 +1,4 @@
-# Choply — Market & Competitive Research
+# Uneats — Market & Competitive Research
 
 > Multi-source web research, July 2026. Every non-obvious claim carries an inline source. This document grounds the PRD (`01-PRD.md`) positioning and the tech bets in `03-Tech-Stack.md`.
 
@@ -82,7 +82,7 @@ Sources: [SousChefLive](https://github.com/QasimKhan5d/SousChefLive), [CookCam](
 **Early "AI sous chef" startups:** Sue: AI Sous Chef (iOS 2026 — imports TikTok/IG/YouTube/Pinterest/blogs, extracts recipes from videos without captions, voice-guided sessions, subscription); ChefTalk (voice-first proactive guidance, trusted sources only, $2.99/mo planned, TestFlight); AI Make Food (Gemini-3 "real eyes" visual coaching, waitlist); ChefVO (waitlist); Saucier (computational gastronomy); Mise (Gemini Live kitchen agent closing loop to shopping basket).
 Sources: [Sue](https://apps.apple.com/us/app/sue-ai-sous-chef/id6760098465), [ChefTalk](https://cheftalk.ai/), [AI Make Food](https://aimakefood.com/), [Saucier](https://getsaucier.app/), [Mise](https://charlescadbury.com/2026/03/16/building-mise-a-voice-first-kitchen-agent-with-gemini-live/)
 
-> **Conclusion: no shipping consumer app combines live multimodal voice+camera supervision of the actual cook + structured recipe state + a personal recipe box with social import.** This is Choply's blue-ocean wedge.
+> **Conclusion: no shipping consumer app combines live multimodal voice+camera supervision of the actual cook + structured recipe state + a personal recipe box with social import.** This is Uneats's blue-ocean wedge.
 
 ---
 
@@ -134,16 +134,16 @@ Sources: [Sue](https://apps.apple.com/us/app/sue-ai-sous-chef/id6760098465), [Ch
 - **No public/partner ordering APIs exist** for Blinkit, Zepto, Swiggy Instamart, BigBasket, or JioMart. Available third-party APIs are scraping-based **price/inventory data only, no cart writes** ([quickcommerceapi.com](https://quickcommerceapi.com/blog/track-grocery-prices-one-api), [foodspark.io](https://www.foodspark.io/understanding-quick-commerce-data-apis/)).
 - **ONDC** is the only programmatic ordering path; BigBasket is on ONDC (Blinkit/Zepto/Instamart are not). Buyer-app integration = Beckn protocol + network onboarding ([ONDC SDK](https://github.com/ONDC-Official/ondc-sdk), [Tech Quickstart](https://github.com/ONDC-Official/developer-docs/blob/main/Tech_Quickstart_Guide.md)).
 - **UPI Autopay** recurring mandates via Razorpay; **₹15,000/transaction cap** without additional authentication; 24–48h RBI pre-debit notification. [Razorpay docs](https://razorpay.com/docs/payments/subscriptions/)
-- **Choply path (phased):** v1 = smart cart draft + deep links to quick-commerce apps → v1.5 = ONDC buyer-side (BigBasket + kirana sellers) → v2 = auto-buy where rails allow, always user-confirmed (PRD FR-4.2).
+- **Uneats path (phased):** v1 = smart cart draft + deep links to quick-commerce apps → v1.5 = ONDC buyer-side (BigBasket + kirana sellers) → v2 = auto-buy where rails allow, always user-confirmed (PRD FR-4.2).
 
 ---
 
-## 6. Key Takeaways → Choply Strategy
+## 6. Key Takeaways → Uneats Strategy
 
-1. **Social import is table stakes, not differentiation.** Honeydew (4.8★), ReciMe, Flavorish, Pestle, Osta, RecipeBox all do it. Choply's must be best-in-class (video-transcription-without-captions is the current edge — only Sue and Honeydew claim it).
+1. **Social import is table stakes, not differentiation.** Honeydew (4.8★), ReciMe, Flavorish, Pestle, Osta, RecipeBox all do it. Uneats's must be best-in-class (video-transcription-without-captions is the current edge — only Sue and Honeydew claim it).
 2. **The live multimodal Cooking Partner is the moat.** Zero shipping consumer apps offer "watch me cook and coach me." Feasibility is proven (hackathon prototypes); the defensibility is engineering reliability (session resumption, context compaction, proactive-vision accuracy) + grounding in the user's own recipe box, pantry, and memory — which Gemini Live/ChatGPT structurally lack.
 3. **The agent layer is unclaimed.** Auto-grocery exists only as shallow add-to-cart. Budget/nutrition/learning/event/kitchen agents — especially on India's quick-commerce rails inside a $8.8B→$77.7B market (44.9% CAGR) — are open.
 4. **B2B workspaces + RBAC is empty.** No consumer competitor touches role-based team kitchens; India's cloud-kitchen market ($1.13B→$2.84B by 2030) validates the segment.
-5. **Indic-language AI is a structural gap.** 886M users, 55% rural, 60% citing language support as the #1 adoption barrier, and no cooking app offers vernacular AI voice. Voice-first vernacular guidance is Choply's strongest geographic wedge.
+5. **Indic-language AI is a structural gap.** 886M users, 55% rural, 60% citing language support as the #1 adoption barrier, and no cooking app offers vernacular AI voice. Voice-first vernacular guidance is Uneats's strongest geographic wedge.
 6. **Business-model lesson:** subscription fatigue is real (Paprika one-time $4.99 and AnyList $9.99/yr are beloved; Honeydew draws billing complaints). Generous free tier + fair INR pricing + no dark patterns is itself a differentiator.
 7. **Watch the real threats:** Pestle (on-device AI, SharePlay cook-together) and the AI-sous-chef startups (Sue, ChefTalk, AI Make Food) — they validate each piece of the thesis but none combines them, none is on Android, none touches India or B2B.

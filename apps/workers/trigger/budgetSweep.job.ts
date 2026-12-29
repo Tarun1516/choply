@@ -7,7 +7,7 @@
 // this job only ever notifies (docs/09 §7.3 guardrails).
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, gte, lt } from 'drizzle-orm';
-import { budgetEntries, budgetSettings, inboxItems } from '@choply/db';
+import { budgetEntries, budgetSettings, inboxItems } from '@uneats/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 

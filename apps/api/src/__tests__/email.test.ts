@@ -17,7 +17,7 @@ describe('sendEmail (FR-7.3)', () => {
   it('posts to Resend and reports success', async () => {
     const fetchMock = vi.fn(async () => new Response('{"id":"em_1"}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
-    const result = await sendEmail(env({ RESEND_API_KEY: 're_test', EMAIL_FROM: 'Choply <hi@choply.app>' }), {
+    const result = await sendEmail(env({ RESEND_API_KEY: 're_test', EMAIL_FROM: 'Uneats <hi@uneats.app>' }), {
       to: 'a@example.com',
       subject: 'Hi',
       html: '<p>Hi</p>',
@@ -46,11 +46,11 @@ describe('sendEmail (FR-7.3)', () => {
       inviterName: 'Asha & Co',
       role: 'member',
       inviteId: 'inv-1',
-      appBaseUrl: 'https://app.choply.app/',
+      appBaseUrl: 'https://app.uneats.app/',
     });
     expect(message.subject).toContain('Asha & Co');
     expect(message.html).toContain('Family &lt;Kitchen&gt;');
     expect(message.html).toContain('Asha &amp; Co');
-    expect(message.html).toContain('https://app.choply.app/invite/inv-1');
+    expect(message.html).toContain('https://app.uneats.app/invite/inv-1');
   });
 });

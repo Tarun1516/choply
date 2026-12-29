@@ -61,7 +61,7 @@ function Pill({ icon, label, filled, onPress }: { icon: IconName; label: string;
       ]}
     >
       <Icon name={icon} size={20} color={fg} />
-      <AppText variant="titleMedium" numberOfLines={1} style={{ color: fg, flexShrink: 1 }}>{label}</AppText>
+      <AppText variant="captionStrong" numberOfLines={2} style={{ color: fg, flexShrink: 1, textAlign: 'center' }}>{label}</AppText>
     </MotionPressable>
   );
 }

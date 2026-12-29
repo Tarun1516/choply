@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -64,7 +64,7 @@ export default function CommunityRulesScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {/* The header is Slack's details pane: a glyph tile, the title, one
           quiet line of meta, and at most one action. */}
       <View style={styles.head}>

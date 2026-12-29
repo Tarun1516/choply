@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 // CI guard: plans + pricing + error codes must never drift from the handbook.
 // Fails the build if docs/01-PRD.md §8/§9 diverge from packages/shared constants.
-// Run: pnpm --filter @choply/shared typecheck && tsx scripts/check-handbook-sync.ts
+// Run: pnpm --filter @uneats/shared typecheck && tsx scripts/check-handbook-sync.ts
 
 import { PRICING as PRICING_CONST, ADDONS } from '../packages/shared/src/constants/pricing';
 import { PLANS } from '../packages/shared/src/constants/plans';

@@ -84,7 +84,7 @@ async function main() {
   const stackLog = spawnStack(jwksUrl);
   try {
     await waitFor(`${API}/health`);
-    const token = await new SignJWT({ sub: USER_ID, email: 'probe@choply.test' })
+    const token = await new SignJWT({ sub: USER_ID, email: 'probe@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'probe-key' })
       .setIssuer(CLERK_ISSUER)
       .setIssuedAt()

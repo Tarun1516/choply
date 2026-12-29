@@ -6,11 +6,12 @@
 // steps numbered in a filled ink disc; meta as icon + label pairs. One filled
 // plate on the screen (Start Cooking Partner) — every other control is a paper
 // plate with a hairline or a rule.
+import { metricHint } from '@uneats/shared';
 import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable, Image } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import PlanMealSheet, { type SlotKey } from '@/components/calendar/PlanMealSheet';
@@ -117,9 +118,9 @@ export default function RecipeDetailScreen() {
     ]);
   }, [recipe]);
 
-  if (loading) return <Screen topInset={false}><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
+  if (loading) return <Screen topInset={false}><UneatsTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
   if (error || !recipe || !id) {
-    return <Screen topInset={false}><ChoplyTopBar /><LoadError message={error ?? 'Recipe not found'} onRetry={retry} /></Screen>;
+    return <Screen topInset={false}><UneatsTopBar /><LoadError message={error ?? 'Recipe not found'} onRetry={retry} /></Screen>;
   }
 
   const vaultLocked = Boolean((recipe as { vaultEncrypted?: boolean }).vaultEncrypted) && vaultLock !== null;
@@ -177,7 +178,7 @@ export default function RecipeDetailScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {stale ? <View style={styles.bannerWrap}><OfflineBanner cachedAt={cachedAt} onRetry={retry} /></View> : null}
 
       {/* Vault locked state (docs/10 §2.3): content is sealed on-device and this
@@ -341,6 +342,7 @@ export default function RecipeDetailScreen() {
                   <View style={styles.ledgerUnit}>
                     <UnitIcon unit={disp.unit} size={16} />
                     <Meta>{disp.unit}</Meta>
+                    {metricHint(disp.value as number, disp.unit) ? <Meta>{metricHint(disp.value as number, disp.unit)}</Meta> : null}
                   </View>
                 ) : null}
                 {!disp ? <Meta>to taste</Meta> : null}
@@ -386,7 +388,7 @@ export default function RecipeDetailScreen() {
           {(recipe.steps || []).map((s) => (
             <View key={s.position} style={[styles.stepRow, s.position > 1 && { borderTopWidth: 1, borderTopColor: theme.border }]}>
               <View style={[styles.stepDisc, { backgroundColor: theme.ink }]}>
-                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onFilled }]}>
+                <AppText style={[typeScale.captionStrong, styles.tabular, { color: theme.onInverseSurface }]}>
                   {s.position}
                 </AppText>
               </View>

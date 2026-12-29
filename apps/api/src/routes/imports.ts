@@ -7,7 +7,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { eq, type SQL } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
@@ -16,7 +16,7 @@ import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
 import { uploadVideoToGemini } from '../services/geminiFiles';
-import { PLANS, ANALYTICS_EVENTS, createImportSchema, pageEnvelope, type ImportStatus } from '@choply/shared';
+import { PLANS, ANALYTICS_EVENTS, createImportSchema, pageEnvelope, type ImportStatus } from '@uneats/shared';
 
 /**
  * FR-1.4 canonical URL normalization (B1.4).

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { t } from '@/lib/i18n';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -21,7 +21,7 @@ import {
 } from '@/lib/endpoints';
 import { encryptForChannel } from '@/lib/e2eSession';
 import { useSession } from '@/lib/session';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -188,7 +188,7 @@ export default function ClassroomScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Reveal>
           <View style={styles.header}>
@@ -372,7 +372,7 @@ export default function ClassroomScreen() {
                 {directory.map((m, i) => (
                   <View key={m.userId} style={[styles.rankRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}>
                     <View style={[styles.avatar, { backgroundColor: theme.ink }]}>
-                      <AppText style={[typeScale.captionStrong, { color: theme.onFilled }]}>{m.displayName.slice(0, 1).toUpperCase()}</AppText>
+                      <AppText style={[typeScale.captionStrong, { color: theme.onInverseSurface }]}>{m.displayName.slice(0, 1).toUpperCase()}</AppText>
                     </View>
                     <View style={styles.rowCopy}>
                       <AppText style={[typeScale.body, { color: theme.text }]}>{m.displayName}</AppText>
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { paddingHorizontal: spacing[4], paddingBottom: spacing[10], gap: spacing[4] },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  headerGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  headerGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   // Underline tabs: a row of labels on a shared rule, the active one inked.
   tabRail: { flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: StyleSheet.hairlineWidth },
   tab: {
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   rankRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },
   rankNumber: { width: 28, fontVariant: ['tabular-nums'] },
   tabular: { fontVariant: ['tabular-nums'] },
-  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 32, height: 32, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   joinButton: { borderWidth: 1, paddingHorizontal: spacing[3], minHeight: 44, justifyContent: 'center' },
   stretch: { alignSelf: 'stretch' },
 });

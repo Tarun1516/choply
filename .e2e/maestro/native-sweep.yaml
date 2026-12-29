@@ -1,7 +1,7 @@
 # Native sweep on the Pixel_10_Pro emulator against the local stack
 # (dev-token identity injected by Metro). Run:
 #   maestro test .e2e/maestro/native-sweep.yaml
-appId: app.choply
+appId: app.uneats
 ---
 - launchApp:
     clearState: true

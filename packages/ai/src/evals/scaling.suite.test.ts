@@ -4,7 +4,7 @@
 // scorer) must be updated deliberately.
 import { describe, it, expect } from 'vitest';
 import { SCALING_GOLDEN, runScalingEval } from './scaling.eval';
-import { scaleQuantity } from '@choply/shared';
+import { scaleQuantity } from '@uneats/shared';
 
 describe('scaling golden suite is self-consistent', () => {
   it('all cases pass through the real host (hand + generated)', () => {

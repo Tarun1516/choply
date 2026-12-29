@@ -94,6 +94,7 @@ export function routeFromNotification(data?: Record<string, unknown> | null): st
     case 'partner_timer': return data.sessionId ? `/partner/session/${String(data.sessionId)}` : null;
     case 'pantry_expiring': return '/pantry';
     case 'weekly_digest': return '/library';
+    case 'automation_ready': return '/agents';
     case 'price_drop': return '/shopping';
     case 'import_done':
     case 'import_failed': return '/library';

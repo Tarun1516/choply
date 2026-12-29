@@ -8,7 +8,7 @@
 // off" is a fact, not a judgement.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, gte, inArray, isNull, lt, ne } from 'drizzle-orm';
-import { agentSchedules, calendarEntries, inboxItems, pantryItems, recipes } from '@choply/db';
+import { agentSchedules, calendarEntries, inboxItems, pantryItems, recipes } from '@uneats/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 

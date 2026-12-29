@@ -5,7 +5,7 @@
 
 import { schedules, logger } from '@trigger.dev/sdk/v3';
 import { eq, sql } from 'drizzle-orm';
-import { workspaceMembers } from '@choply/db';
+import { workspaceMembers } from '@uneats/db';
 import { db } from './_db';
 
 export interface SsoScimOutput {

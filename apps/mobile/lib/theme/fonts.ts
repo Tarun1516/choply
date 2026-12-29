@@ -1,10 +1,8 @@
-// Font family policy — system face only (The Cook's Ledger, DESIGN.md).
-// iOS: San Francisco via `System`. Android: the platform system face.
-import { Platform } from 'react-native';
+import { fontNames } from '@uneats/config/theme';
 
-export const SYSTEM_FONT: string | undefined = Platform.OS === 'ios' ? 'System' : undefined;
+export const SYSTEM_FONT: string = fontNames.regular;
 
-/** Every weight uses the system face; hierarchy comes from size and color. */
-export function fontFamilyForWeight(_weight?: number | string): string | undefined {
-  return SYSTEM_FONT;
+export function fontFamilyForWeight(weight?: number | string): string {
+  const n = Number(weight ?? 400);
+  return n >= 700 ? fontNames.bold : n >= 500 ? fontNames.semibold : fontNames.regular;
 }

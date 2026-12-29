@@ -60,7 +60,7 @@ describe('Screen chrome', () => {
     const offenders: string[] = [];
     for (const file of files) {
       const source = code(file);
-      if (!source.includes('<ChoplyTopBar')) continue;
+      if (!source.includes('<UneatsTopBar')) continue;
       // Every <Screen> in such a file must opt out of the inset, because the
       // bar has already taken it.
       for (const tag of screenTags(source)) {
@@ -73,7 +73,7 @@ describe('Screen chrome', () => {
   it('gives every settings page a way back', () => {
     const settings = screenFiles('settings').filter((f) => !NO_BACK.has(f.split('/').pop()!));
     expect(settings.length).toBeGreaterThan(6);
-    const missing = settings.filter((f) => !read(f).includes('<ChoplyTopBar'));
+    const missing = settings.filter((f) => !read(f).includes('<UneatsTopBar'));
     expect(missing, 'settings page with no back affordance').toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe('Screen chrome', () => {
     for (const file of files) {
       const source = code(file);
       const screens = (source.match(/<Screen\b/g) ?? []).length;
-      const bars = (source.match(/<ChoplyTopBar\b/g) ?? []).length;
+      const bars = (source.match(/<UneatsTopBar\b/g) ?? []).length;
       if (screens > bars) offenders.push(`${file} (${screens} screens, ${bars} bars)`);
     }
     expect(offenders, 'a branch renders content without the bar').toEqual([]);
@@ -124,7 +124,7 @@ describe('The AI screens offer a way back', () => {
   const AI_SCREENS = ['(tabs)/ai.tsx', 'ai/history.tsx', 'ai/chat/[id].tsx'];
 
   it('renders the shared bar on every AI screen', () => {
-    const missing = AI_SCREENS.filter((f) => !read(f).includes('<ChoplyTopBar'));
+    const missing = AI_SCREENS.filter((f) => !read(f).includes('<UneatsTopBar'));
     expect(missing, 'AI screen with no top bar').toEqual([]);
   });
 
@@ -135,14 +135,14 @@ describe('The AI screens offer a way back', () => {
     expect(hidden, 'AI screen that hides its back button').toEqual([]);
   });
 
-  it('uses the Ask Choply mark for the assistant, not the agents mark', () => {
+  it('uses the Ask Uneats mark for the assistant, not the agents mark', () => {
     const chat = read('ai/chat/[id].tsx');
     // The assistant's mark was chosen by the product owner and is the same on
     // the home tile and both AI surfaces; "bot" belongs to the agents.
     expect(chat).not.toContain('Illustrations.stories');
-    expect(chat).toMatch(/<Icon name="ask-choply"/);
+    expect(chat).toMatch(/<Icon name="ask-uneats"/);
     expect(chat).not.toMatch(/<Icon name="bot"/);
-    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="ask-choply"/);
+    expect(read('(tabs)/ai.tsx')).toMatch(/<Icon name="ask-uneats"/);
     expect(read('(tabs)/ai.tsx')).not.toMatch(/<Icon name="bot"/);
   });
 });

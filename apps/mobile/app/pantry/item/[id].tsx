@@ -10,7 +10,7 @@
 // rule on the word alone). Destructive intent rides on the label, not on a hue.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, Alert, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams } from 'expo-router';
 import { listPantry, updatePantryItem, consumePantry, deletePantryItem, type PantryInput } from '@/lib/endpoints';
@@ -187,7 +187,7 @@ export default function PantryItemScreen() {
   if (!loaded) {
     return (
       <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
         <Skeleton width="45%" height={30} radius={radius.control} />
         <View style={styles.loadingRow}>
           <Skeleton height={48} radius={radius.control} style={styles.flex} />
@@ -202,7 +202,7 @@ export default function PantryItemScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.heading}>
         <AppText variant="display">{t('pantry.editItem')}</AppText>
         <Meta>{`${quantity} ${unit}${expiry ? `, ${t('pantry.expiryShort', { date: expiry })}` : ''}`}</Meta>

@@ -15,8 +15,8 @@
 // cache here is the *fallback* when SQLite is unavailable, e.g. Expo Go.
 import { storageGet, storageSet, storageDelete } from './storage';
 
-const CACHE_PREFIX = 'choply.offlineCache.';
-const LWW_QUEUE_KEY = 'choply.lww.queue';
+const CACHE_PREFIX = 'uneats.offlineCache.';
+const LWW_QUEUE_KEY = 'uneats.lww.queue';
 
 export interface CachedEntry<T> {
   data: T;

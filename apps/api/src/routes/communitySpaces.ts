@@ -16,12 +16,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { and, eq, isNull, or, ilike, inArray, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { mintInviteToken, rebuildInviteToken, sha256Hex } from '../lib/inviteTokens';
-import { createChannelSchema, createCommunitySchema, createGroupSchema, directMessageSchema, updateDmPolicySchema } from '@choply/shared';
+import { createChannelSchema, createCommunitySchema, createGroupSchema, directMessageSchema, updateDmPolicySchema } from '@uneats/shared';
 
 export const communitySpaceRoutes = new Hono<{ Bindings: Env }>();
 
@@ -78,7 +78,7 @@ async function mintChannelInvite(env: Env | undefined, db: DbClient, channelId: 
     await db.insert(s.channelInvites)
       .values({ id, channelId, tokenHash: await sha256Hex(token), createdBy })
       .onConflictDoNothing();
-    return `choply://community/join-channel/${token}`;
+    return `uneats://community/join-channel/${token}`;
   } catch {
     return null;
   }
@@ -117,7 +117,7 @@ export async function publicCook(
 
 /** Names the server invents when it has no real one (mirrors the mobile
  *  session's isPlaceholderName: provisioning writes the email local-part). */
-const PLACEHOLDER_NAMES = new Set(['', 'cook', 'choply cook', 'dev cook']);
+const PLACEHOLDER_NAMES = new Set(['', 'cook', 'uneats cook', 'dev cook']);
 
 function realDisplayName(displayName: unknown, username: unknown): string {
   const name = typeof displayName === 'string' ? displayName.trim() : '';
@@ -493,7 +493,7 @@ communitySpaceRoutes.post('/communities/:id/invites', validate(createInviteSchem
   return c.json({ id: row!.id, token, link: communityLink(token), expiresAt: expiresAt?.toISOString() ?? null, maxUses: body.maxUses ?? null }, 201);
 });
 
-const communityLink = (token: string) => `choply://community/join/${token}`;
+const communityLink = (token: string) => `uneats://community/join/${token}`;
 
 /** GET /communities/:id/invites — the log of active links: who made each one and
  *  how often it was used. In a public community every member may copy every
@@ -715,7 +715,7 @@ function sqlRows<T>(res: unknown): T[] {
  *  sorted pair key resolves to the same channel on every subsequent call.
  *
  *  Who may start one is the RECIPIENT's choice (user_settings.dm_policy):
- *    anyone  — any Choply cook
+ *    anyone  — any Uneats cook
  *    mutual  — only cooks sharing a community or a channel/group
  *    request — the first message becomes a request the recipient accepts,
  *              declines, or blocks (DM requests list + inbox)

@@ -1,4 +1,4 @@
-import { createDbClient } from '@choply/db';
+import { createDbClient } from '@uneats/db';
 
 /**
  * Shared DB handle for the Cooking Partner agents worker — service role,

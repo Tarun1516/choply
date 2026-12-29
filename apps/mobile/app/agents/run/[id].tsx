@@ -7,10 +7,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
+import { humanize, isFinished, readableOutput } from '@/lib/agentRunView';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -23,7 +24,7 @@ import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
 import Reveal from '@/lib/motion/Reveal';
 
-interface RunDetail { id: string; type: string; status: string; input: unknown; toolCalls: Array<{ name: string; args: unknown; resultSummary?: string; durationMs?: number }>; output?: unknown; costUsd: number; requiresConfirmation?: boolean | { action: string; summary: string }; createdAt: string }
+interface RunDetail { id: string; type: string; status: string; input: unknown; toolCalls: Array<{ tool: string; detail?: string; at?: string }>; output?: unknown; costUsd: number; requiresConfirmation?: boolean | { action: string; summary: string }; createdAt: string }
 
 interface ImprovementChange {
   section: 'ingredients' | 'steps' | 'title' | 'description';
@@ -61,7 +62,7 @@ export default function AgentRunScreen() {
   const trackedRun = useRef(false);
   useEffect(() => {
     if (trackedRun.current || !run) return;
-    if (run.status !== 'succeeded' && run.status !== 'failed' && run.status !== 'cancelled') return;
+    if (!isFinished(run.status)) return;
     trackedRun.current = true;
     track(ANALYTICS_EVENTS.agentRun, {
       agent: run.type,
@@ -98,7 +99,7 @@ export default function AgentRunScreen() {
 
   if (!run) return <LoadingScreen label={t('agents.loadingRun')} />;
 
-  const statusMark = run.status === 'succeeded'
+  const statusMark = run.status === 'completed'
     ? { icon: 'circle-check', tone: 'ok' } as const
     : run.status === 'failed'
       ? { icon: 'octagon-alert', tone: 'bad' } as const
@@ -108,13 +109,13 @@ export default function AgentRunScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {/* Run identity: what ran, how it ended, what it cost. */}
       <Reveal>
         <View style={styles.heading}>
-          <AppText variant="display">{run.type}</AppText>
+          <AppText variant="display">{humanize(run.type)}</AppText>
           <View style={styles.statusRow}>
-            <StatusPill icon={statusMark.icon} label={run.status} tone={statusMark.tone} />
+            <StatusPill icon={statusMark.icon} label={humanize(run.status)} tone={statusMark.tone} />
             <Meta>{new Date(run.createdAt).toLocaleString()}, ${run.costUsd.toFixed(3)}</Meta>
           </View>
         </View>
@@ -164,21 +165,17 @@ export default function AgentRunScreen() {
             <Card padded={false}>
               {(run.toolCalls ?? []).map((call, i) => (
                 <View
-                  key={`${call.name}-${i}`}
+                  key={`${call.tool}-${i}`}
                   style={[styles.toolRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }]}
                 >
                   <View style={styles.toolHead}>
                     <View style={[styles.mark, { backgroundColor: theme.surfaceMuted }]}>
                       <Icon name="sliders-horizontal" size={18} color={theme.text} />
                     </View>
-                    <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600', flex: 1 }]}>{call.name}</AppText>
-                    {call.durationMs != null ? <Meta tabular>{`${call.durationMs}ms`}</Meta> : null}
+                    <AppText style={[typeScale.body, { color: theme.text, fontWeight: '600', flex: 1 }]}>{humanize(call.tool)}</AppText>
                   </View>
-                  <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>
-                    {JSON.stringify(call.args).slice(0, 200)}
-                  </AppText>
-                  {call.resultSummary ? (
-                    <AppText style={[typeScale.caption, { color: theme.text }]}>{call.resultSummary}</AppText>
+                  {call.detail ? (
+                    <AppText style={[typeScale.caption, { color: theme.textSecondary }]}>{call.detail}</AppText>
                   ) : null}
                 </View>
               ))}
@@ -261,9 +258,12 @@ export default function AgentRunScreen() {
           <View style={styles.section}>
             <SectionHeader title={t('agents.output')} />
             <Card level={1} style={styles.plate}>
-              <AppText style={[typeScale.caption, { color: theme.text }]}>
-                {JSON.stringify(run.output, null, 2).slice(0, 2000)}
-              </AppText>
+              {readableOutput(run.output).map((section) => (
+                <View key={section.title} style={styles.answer}>
+                  <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>{section.title}</AppText>
+                  {section.lines.map((line, i) => <AppText key={i} variant="body">{line}</AppText>)}
+                </View>
+              ))}
             </Card>
           </View>
         </Reveal>
@@ -276,6 +276,7 @@ const styles = StyleSheet.create({
   heading: { gap: spacing[2] },
   statusRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing[2] },
   section: { gap: spacing[3] },
+  answer: { gap: spacing[1] },
   plate: { gap: spacing[3] },
   plateHead: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   actions: { flexDirection: 'row', gap: spacing[2] },

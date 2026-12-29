@@ -1,4 +1,4 @@
-# Choply — Complete File Structure
+# Uneats — Complete File Structure
 
 **Version:** 1.0  
 **Date:** July 24, 2026  
@@ -8,7 +8,7 @@
 ## 1. Monorepo Structure
 
 ```
-choply/
+uneats/
 │
 ├── 📁 apps/
 │   ├── 📁 mobile/                          # React Native + Expo application

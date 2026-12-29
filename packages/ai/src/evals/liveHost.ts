@@ -12,7 +12,7 @@
 import { DISCOVERY_SYSTEM_PROMPT } from '../prompts/discoverySystem.js';
 import { PARTNER_SYSTEM_PROMPT } from '../prompts/partnerSystem.js';
 import { EXTRACTION_PROMPT, EXTRACTION_SCHEMA, type ExtractionPayload } from '../prompts/extractionSchema.js';
-import { scaleQuantity } from '@choply/shared';
+import { scaleQuantity } from '@uneats/shared';
 import type { PartnerGolden } from './partner.eval.js';
 import type { ScalingGolden } from './scaling.eval.js';
 import { safetySystemInstruction, type SafetyGolden } from './safety.eval.js';

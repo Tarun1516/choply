@@ -103,7 +103,7 @@ notifications), post-visibility-scoped for mentions.
 
 ## Screens
 - Community settings: members, roles, invites (create/copy/revoke), rules.
-- Join-by-invite deep link `choply://community/join/<token>`.
+- Join-by-invite deep link `uneats://community/join/<token>`.
 - Message menu gains Save and Mute; vote buttons on each post; mention
   autocomplete in the composer; notification inbox with a badge.
 - Profile shows karma and trust level.

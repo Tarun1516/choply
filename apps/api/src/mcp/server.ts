@@ -1,5 +1,5 @@
 // MCP server (ADR-003 — the ONE tool layer for Gemini Live function-calling
-// and Mastra agents). This file wires the tool registry from @choply/ai to
+// and Mastra agents). This file wires the tool registry from @uneats/ai to
 // the live API surface. Each tool's handler dispatches to the corresponding
 // Hono route (apps/api/src/routes/*) — the route already enforces auth +
 // entitlement + RLS, so the MCP layer does not need to re-check.
@@ -24,7 +24,7 @@ import {
   memoryRecallSchema,
   memoryWriteSchema,
   importParseUrlSchema,
-} from '@choply/ai';
+} from '@uneats/ai';
 import type { Env } from '../env';
 
 export const mcpServer = new Hono<{ Bindings: Env }>();

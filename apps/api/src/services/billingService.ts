@@ -1,16 +1,16 @@
 // billingService — entitlement computation, usage counters, add-on crediting.
 // Mirrors docs/06-API-Specification.md §2.14. Reads the same typed constants
-// as the middleware (@choply/shared/constants/plans.ts). Works against the
+// as the middleware (@uneats/shared/constants/plans.ts). Works against the
 // real Drizzle tables (packages/db/src/schema/billing.ts).
 import { sql, and, eq, inArray } from 'drizzle-orm';
 import {
   PLANS, ADDONS, priceInrFor, nextBillingDate, type PlanTier, type AddonType, type SubscriptionTerm,
-} from '@choply/shared';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+} from '@uneats/shared';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { bindRlsUser } from '../db';
-import { periodStart, periodResetAt } from '@choply/shared';
+import { periodStart, periodResetAt } from '@uneats/shared';
 import { logAudit } from './auditLogger';
 import { notifyInbox } from './workspaceEvents';
 import { findEntitledSubscription, findLifetime, subscriptionGraceEnd } from './subscriptionAccess';
@@ -445,11 +445,11 @@ type RcEvent = {
 };
 
 const RC_PLAN_MAP: Record<string, PlanTier> = {
-  choply_pro_monthly: 'pro', choply_pro_yearly: 'pro',
-  choply_ai_pro_plus_monthly: 'ai_pro_plus', choply_ai_pro_plus_yearly: 'ai_pro_plus',
-  choply_team_monthly: 'team', choply_team_yearly: 'team',
-  choply_pro_weekly: 'pro', choply_ai_pro_plus_weekly: 'ai_pro_plus',
-  choply_pro_lifetime: 'pro', choply_pro_yearly_offer: 'pro',
+  uneats_pro_monthly: 'pro', uneats_pro_yearly: 'pro',
+  uneats_ai_pro_plus_monthly: 'ai_pro_plus', uneats_ai_pro_plus_yearly: 'ai_pro_plus',
+  uneats_team_monthly: 'team', uneats_team_yearly: 'team',
+  uneats_pro_weekly: 'pro', uneats_ai_pro_plus_weekly: 'ai_pro_plus',
+  uneats_pro_lifetime: 'pro', uneats_pro_yearly_offer: 'pro',
 };
 
 function termFromProduct(productId?: string): SubscriptionTerm {
@@ -625,7 +625,7 @@ export async function applyRazorpayEvent(
   }
 
   // Creator-subscription orders (Phase 5) are a different product from the
-  // Choply plan: their notes carry kind=creator_subscription and no planTier,
+  // Uneats plan: their notes carry kind=creator_subscription and no planTier,
   // so they used to fall through to `applied: false` and only the client's
   // verify call ever activated them. The webhook is the durable path when the
   // app never returns from checkout.

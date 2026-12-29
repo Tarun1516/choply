@@ -8,7 +8,7 @@
 
 import { task, schedules, tasks, logger } from '@trigger.dev/sdk/v3';
 import { desc, sql } from 'drizzle-orm';
-import { evalHistory } from '@choply/db';
+import { evalHistory } from '@uneats/db';
 import { db } from './_db';
 import {
   runExtractionEval,
@@ -22,8 +22,8 @@ import {
   runMemoryEval,
   SAFETY_GOLDEN,
   runSafetyEval,
-} from '@choply/ai';
-import { scaleQuantity } from '@choply/shared';
+} from '@uneats/ai';
+import { scaleQuantity } from '@uneats/shared';
 
 const SUITES = [
   { id: 'recipe-extraction', gate: 0.9, notes: '50 recipes >=90% field accuracy' },
@@ -170,7 +170,7 @@ async function runSafetyLiveSuite(): Promise<SuiteOutcome> {
     return { status: 'skipped', reason: 'safety live pass needs EVAL_LIVE=1 + GEMINI_API_KEY; refusing to fabricate a safety score' };
   }
   try {
-    const { answerSafety } = await import('@choply/ai');
+    const { answerSafety } = await import('@uneats/ai');
     const answers: Record<string, string | undefined> = {};
     for (const g of SAFETY_GOLDEN) {
       answers[g.id] = await answerSafety(g).catch(() => undefined);
@@ -242,10 +242,10 @@ async function runDiscoverySuite(): Promise<SuiteOutcome> {
     return { status: 'skipped', reason: 'discovery needs live Gemini outputs (EVAL_LIVE=1 + GEMINI_API_KEY); refusing to fabricate scores' };
   }
   try {
-    // Live host: one real Gemini call per golden via @choply/ai liveHost.
+    // Live host: one real Gemini call per golden via @uneats/ai liveHost.
     // Gated behind EVAL_LIVE so nightly runs without credentials persist
     // 'skipped' with a reason instead of a fabricated score.
-    const { answerDiscovery } = await import('@choply/ai');
+    const { answerDiscovery } = await import('@uneats/ai');
     const apiKey = process.env.GEMINI_API_KEY;
     const cases: Array<{ id: string; proposalShown: boolean; proposalStructured: boolean; citations: number; toolCalls: number; refused: boolean }> = [];
     for (const g of DISCOVERY_GOLDEN) {
@@ -266,7 +266,7 @@ async function runPartnerSuite(): Promise<SuiteOutcome> {
     return { status: 'skipped', reason: 'partner needs live Gemini transcripts (EVAL_LIVE=1 + GEMINI_API_KEY); refusing to fabricate scores' };
   }
   try {
-    const { answerPartner } = await import('@choply/ai');
+    const { answerPartner } = await import('@uneats/ai');
     const apiKey = process.env.GEMINI_API_KEY;
     const cases: Array<{ id: string; turns: Array<{ role: string; text: string }>; replanEmitted: boolean }> = [];
     for (const g of PARTNER_GOLDEN) {

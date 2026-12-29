@@ -126,7 +126,7 @@ describe('single-definition guard (changes.md §11)', () => {
     const consumers = sources.filter((f) => /quotaBurnFor\(|PARTNER_COST\b/.test(readFileSync(f, 'utf8')));
     expect(consumers.length).toBeGreaterThan(0);
     for (const f of consumers) {
-      const importsShared = /@choply\/shared/.test(readFileSync(f, 'utf8')) || /constants\/partnerCost/.test(f);
+      const importsShared = /@uneats\/shared/.test(readFileSync(f, 'utf8')) || /constants\/partnerCost/.test(f);
       expect(importsShared).toBe(true);
     }
   });

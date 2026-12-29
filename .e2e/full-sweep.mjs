@@ -1,4 +1,4 @@
-// Full screen + functionality sweep for Choply web.
+// Full screen + functionality sweep for Uneats web.
 //
 // Boots the isolated local stack (real Postgres + RLS, test-controlled JWKS),
 // the real Expo web app with a dev-token identity, then:
@@ -287,7 +287,7 @@ async function main() {
     await waitFor(`${API}/health`);
     console.log(`Stack up on ${API}`);
 
-    TOKEN = await new SignJWT({ sub: USER_ID, email: 'sweep@choply.test' })
+    TOKEN = await new SignJWT({ sub: USER_ID, email: 'sweep@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('2h')
       .sign(await importPKCS8(privateKeyPem, 'RS256'));
@@ -302,7 +302,7 @@ async function main() {
     const hook = await fetch(`${API}/billing/revenuecat/webhook`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-revenuecat-secret' },
-      body: JSON.stringify({ event: { id: `sweep-${Date.now()}`, type: 'INITIAL_PURCHASE', app_user_id: me.json.id, product_id: 'choply_pro_monthly' } }),
+      body: JSON.stringify({ event: { id: `sweep-${Date.now()}`, type: 'INITIAL_PURCHASE', app_user_id: me.json.id, product_id: 'uneats_pro_monthly' } }),
     });
     console.log(`RevenueCat webhook: ${hook.status}`);
     const meAfter = await apiCall('/me');

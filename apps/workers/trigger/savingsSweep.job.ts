@@ -14,7 +14,7 @@ import {
   partnerSessions,
   savingsSnapshots,
   dishCostSnapshots,
-} from '@choply/db';
+} from '@uneats/db';
 import { db } from './_db';
 
 /** Per-meal delivery baseline (₹) — MUST match apps/api savings route. */

@@ -58,7 +58,7 @@ export default function AreaChart({
 }: AreaChartProps) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const series = color ?? theme.secondary;
+  const series = color ?? theme.chart1;
   const [width, setWidth] = useState(0);
   // SVG gradient and clip ids are document-global: two charts on one screen
   // would otherwise both resolve to whichever rendered first. `useId` keeps them

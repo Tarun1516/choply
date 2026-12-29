@@ -3,7 +3,7 @@
 // (no DATABASE_URL, no network).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { shoppingCarts, shoppingCartItems } from '@choply/db';
+import { shoppingCarts, shoppingCartItems } from '@uneats/db';
 import { runOndcBuyer } from './ondcBuyer.job';
 
 const SAVED_ENV = { ...process.env };

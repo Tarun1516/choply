@@ -49,8 +49,8 @@ export default function PlatformPicker({
             right: 0,
             bottom: 0,
             backgroundColor: theme.bg,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
             padding: 20,
             gap: 8,
           }}
@@ -66,7 +66,7 @@ export default function PlatformPicker({
               disabled={busy}
               style={{
                 padding: 16,
-                borderRadius: 10,
+                borderRadius: 0,
                 backgroundColor: theme.surface,
                 borderWidth: 1,
                 borderColor: theme.border,

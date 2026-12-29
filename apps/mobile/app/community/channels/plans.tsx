@@ -19,7 +19,7 @@ import {
   listChannelPlansForOwner, createChannelPlan, updateChannelPlan,
   type ChannelPlan,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
@@ -116,7 +116,7 @@ export default function PlansScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.body}>
         <Reveal>
           <View style={styles.header}>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   body: { flex: 1, paddingHorizontal: spacing[5], paddingTop: spacing[3], gap: spacing[5] },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
-  headerGlyph: { width: 36, height: 36, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  headerGlyph: { width: 36, height: 36, borderRadius: 0, alignItems: 'center', justifyContent: 'center' },
   section: { gap: spacing[3] },
   plate: { gap: spacing[3] },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },

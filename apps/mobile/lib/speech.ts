@@ -1,5 +1,5 @@
 // Partner talkback (FR-3.2 + FR-9.2): speak every subtitle aloud in the
-// session language so the cook hears Choply from the phone speaker.
+// session language so the cook hears Uneats from the phone speaker.
 //
 import { storageGet, storageSet } from './storage';
 //
@@ -117,7 +117,7 @@ export async function stopPartnerVoice(): Promise<void> {
 }
 
 // Voice-enabled preference — on by default, persisted per device.
-const VOICE_STORE_KEY = 'choply.voiceEnabled';
+const VOICE_STORE_KEY = 'uneats.voiceEnabled';
 let voiceEnabledCache: boolean | null = null;
 
 export function getVoiceEnabledCached(): boolean {

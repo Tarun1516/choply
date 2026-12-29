@@ -3,7 +3,7 @@
 import { Hono } from 'hono';
 import { eq, and } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
@@ -13,7 +13,7 @@ import { triggerTask } from '../services/jobQueue';
 import { trackEvent } from '../lib/metrics';
 import {
   PLANS, LIMITS, cartDraftSchema, checkoutSchema, budgetEntrySchema, budgetSettingsSchema, ERROR_CODES, linkedAccountAuthSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const shoppingRoutes = new Hono<{ Bindings: Env }>();
 
@@ -258,7 +258,7 @@ shoppingRoutes.get('/carts/:id/export', async (c) => {
   if (!cart) throw err.notFound('Cart not found');
   const items = await db.query.shoppingCartItems.findMany({ where: (i, { eq }) => eq(i.cartId, cart.id) });
   const lines = items.map((i) => `• ${i.quantity} ${i.unit} ${i.name}${i.available === false ? ' (out of stock — substitute or skip)' : ''}`);
-  const text = `Choply shopping list (${items.length} items)\n${lines.join('\n')}`;
+  const text = `Uneats shopping list (${items.length} items)\n${lines.join('\n')}`;
   return c.json({ cartId: cart.id, itemCount: items.length, text }, 200);
 });
 

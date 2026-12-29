@@ -1,5 +1,5 @@
 {
-  "name": "@choply/mobile",
+  "name": "@uneats/mobile",
   "version": "0.1.0",
   "private": true,
   "main": "index.ts",
@@ -13,8 +13,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@choply/config": "workspace:*",
-    "@choply/shared": "workspace:*",
+    "@uneats/config": "workspace:*",
+    "@uneats/shared": "workspace:*",
     "@clerk/expo": "^4.6.6",
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo/metro-runtime": "~57.0.19",

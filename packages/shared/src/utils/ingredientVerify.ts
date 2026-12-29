@@ -8,7 +8,7 @@
 // which lines were inferred so an invented "2 tsp" cannot pass as the source's
 // own words.
 //
-// Lives in @choply/shared because both the import worker and the API draft
+// Lives in @uneats/shared because both the import worker and the API draft
 // endpoint must run the identical check.
 
 export interface VerifyLine {

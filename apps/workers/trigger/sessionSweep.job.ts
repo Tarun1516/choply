@@ -6,7 +6,7 @@
 //     aborted (app-kill without End Recipe), so minutes and history stay sane.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import { partnerSessions, sessionTimers, sessionTasks } from '@choply/db';
+import { partnerSessions, sessionTimers, sessionTasks } from '@uneats/db';
 import { db } from './_db';
 
 export const sessionSweep = schedules.task({

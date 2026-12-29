@@ -17,12 +17,7 @@ interface CardProps extends ViewProps {
 }
 
 /**
- * The surface plate.
- *
- * v2 gives it a real shadow ramp. Before this, a card and the page were the same
- * flat value separated by a hairline, which is why every screen read as a
- * wireframe. The hairline stays: it is what keeps the edge legible on the dark
- * stage, where shadows are nearly invisible.
+ * The surface plate: flat card colour, 1px border, hard offset shadow.
  */
 export default function Card({ style, elevated = false, padded = true, level, children, ...props }: CardProps) {
   const theme = useTheme();

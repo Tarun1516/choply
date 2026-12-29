@@ -1,4 +1,4 @@
-// "Share → Choply" from any app: when the native module reports something
+// "Share → Uneats" from any app: when the native module reports something
 // shared, open the share screen with it. Mounted once, beside the root Stack.
 import { useEffect } from 'react';
 import { useRouter } from 'expo-router';

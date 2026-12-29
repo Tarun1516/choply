@@ -9,7 +9,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
  *
  * `uri` is the provider photo — for a Google sign-in that is the Google account
  * picture, carried through Clerk's `user.imageUrl` and preferred over the stored
- * Choply avatar until the cook uploads their own (see lib/session.tsx).
+ * Uneats avatar until the cook uploads their own (see lib/session.tsx).
  *
  * When there is no photo the fallback is the cook's initials, not a generic
  * person outline: a monogram is what iOS draws for a contact, it survives a
@@ -25,7 +25,7 @@ export default function ProfileAvatar({ uri, size = 36, name }: { uri?: string |
     return (
       <Image
         source={{ uri }}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.surfaceMuted }}
+        style={{ width: size, height: size, borderRadius: 0, backgroundColor: theme.surfaceMuted }}
         resizeMode="cover"
         accessibilityIgnoresInvertColors
         onError={() => setFailed(true)}
@@ -42,7 +42,7 @@ export default function ProfileAvatar({ uri, size = 36, name }: { uri?: string |
 
   if (initials) {
     return (
-      <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.primarySoft }]}>
+      <View style={[styles.fallback, { width: size, height: size, borderRadius: 0, backgroundColor: theme.primarySoft }]}>
         <AppText
           style={{ color: theme.primaryText, fontSize: Math.round(size * 0.38), fontWeight: '700' }}
           allowFontScaling={false}
@@ -54,7 +54,7 @@ export default function ProfileAvatar({ uri, size = 36, name }: { uri?: string |
   }
 
   return (
-    <View style={[styles.fallback, { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.surfaceMuted }]}>
+    <View style={[styles.fallback, { width: size, height: size, borderRadius: 0, backgroundColor: theme.surfaceMuted }]}>
       <Icon name="circle" size={size * 0.62} color={theme.textSecondary} />
     </View>
   );

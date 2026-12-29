@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -97,15 +97,15 @@ export default function RecipeScaleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipe?.id]);
 
-  if (loading) return <Screen topInset={false}><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
-  if (error && !recipe) return <Screen topInset={false}><ChoplyTopBar /><LoadError message={error} onRetry={load} /></Screen>;
-  if (!recipe) return <Screen topInset={false}><ChoplyTopBar /><LoadError message={t('errors.unknown')} onRetry={load} /></Screen>;
+  if (loading) return <Screen topInset={false}><UneatsTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
+  if (error && !recipe) return <Screen topInset={false}><UneatsTopBar /><LoadError message={error} onRetry={load} /></Screen>;
+  if (!recipe) return <Screen topInset={false}><UneatsTopBar /><LoadError message={t('errors.unknown')} onRetry={load} /></Screen>;
 
   const factor = baseServings > 0 ? target / baseServings : 1;
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={{ gap: spacing[1], marginBottom: spacing[4] }}>
           <AppText variant="display">{t('recipe.scale')}</AppText>
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: 'transparent',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#E7E0D8',
+    borderColor: 'rgba(128,128,128,0.4)',
     minWidth: 72,
   },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },

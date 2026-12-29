@@ -80,7 +80,7 @@ because code exists.
   rewritten to do a real `/search` POST when both `ONDC_REGISTRY_URL`
   and `ONDC_SIGNING_KEY` are set. The cart short-circuits with a
   clear failure state otherwise.
-- **What needs validation**: A Choply-issued ONDC subscriber ID +
+- **What needs validation**: A Uneats-issued ONDC subscriber ID +
   signing key, plus a target BPP (e.g. a partnered grocery
   provider's Beckn endpoint). The flow must:
   1. Search for cart items
@@ -132,7 +132,7 @@ because code exists.
   frame-check (`/frame-check`), but the import path does not yet
   accept an image upload.
 - **What needs validation**: A user shares a screenshot of a recipe
-  from Instagram to Choply. The import flow must:
+  from Instagram to Uneats. The import flow must:
   1. Receive the image via the share intent
   2. POST it to Gemini vision with the extraction prompt
   3. Persist the structured recipe

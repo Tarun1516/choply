@@ -111,8 +111,9 @@ import { WarningOctagon } from 'phosphor-react-native/src/icons/WarningOctagon';
 export const ICON_STROKE = 1.75;
 
 /** `filled` is Phosphor's `fill` weight; otherwise weight follows size. */
+import { useTheme } from '@/lib/theme/ThemeProvider';
 import AiAgentsIcon from './AiAgentsIcon';
-import AskChoplyIcon from './AskChoplyIcon';
+import AskUneatsIcon from './AskUneatsIcon';
 import TextScanAiIcon from './TextScanAiIcon';
 const ICONS = {
   'alert-triangle': WarningOctagon,
@@ -157,7 +158,7 @@ const ICONS = {
   envelope: Envelope,
   flame: Flame,
   'fork-knife': ForkKnife,
-  'ask-choply': AskChoplyIcon,
+  'ask-uneats': AskUneatsIcon,
   'text-scan-ai': TextScanAiIcon,
   copy: Copy,
   flag: Flag,
@@ -231,7 +232,9 @@ interface Props {
   stroke?: number;
 }
 
-export default function Icon({ name, size = 20, color = '#14100F', filled = false, stroke }: Props) {
+export default function Icon({ name, size = 20, color: tint, filled = false, stroke }: Props) {
+  const { text } = useTheme();
+  const color = tint ?? text;
   const IconComponent = ICONS[name] ?? Sparkle;
   const snapped = SIZES.reduce((best, s) => (Math.abs(s - size) < Math.abs(best - size) ? s : best), SIZES[0]);
   // Weight tracks optical size, and an explicit `stroke` request or `filled`

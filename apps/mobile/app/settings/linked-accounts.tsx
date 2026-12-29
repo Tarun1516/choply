@@ -1,11 +1,11 @@
 // Connected apps: link the grocery and delivery apps a cook already uses, so
-// Choply can read a pantry-matched catalog and send an *approved* list to that
+// Uneats can read a pantry-matched catalog and send an *approved* list to that
 // app's cart.
 //
 // The old screen made you paste an "auth code" into a text field, which is an
 // OAuth developer flow leaking into the product — nobody has an auth code. A
 // connection is now a decision, so it is drawn as one: a grid of app tiles, and
-// a consent sheet that names the app, says exactly what Choply will be able to
+// a consent sheet that names the app, says exactly what Uneats will be able to
 // read and write, and requires an explicit Allow. Nothing is written until
 // Allow is pressed; the server records the consent (granted or denied) before it
 // stores anything.
@@ -15,7 +15,7 @@
 // than the screen's single primary action.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Modal, ScrollView } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
@@ -102,8 +102,8 @@ export default function ConnectedAppsScreen() {
       await api.post(`/connections/${provider}/consent`, { consentId: consent.consentId, granted });
       haptics.impact();
       setNotice(granted
-        ? `${name} is connected. Choply can now send approved items to its cart.`
-        : `You didn't allow Choply to connect to ${name}.`);
+        ? `${name} is connected. Uneats can now send approved items to its cart.`
+        : `You didn't allow Uneats to connect to ${name}.`);
       setConsent(null);
       await load();
     } catch (e) {
@@ -130,7 +130,7 @@ export default function ConnectedAppsScreen() {
     setBusy(provider);
     try {
       await api.del(`/connections/${provider}`);
-      setNotice(`${name} disconnected. Choply can no longer read or send anything to it.`);
+      setNotice(`${name} disconnected. Uneats can no longer read or send anything to it.`);
       await load();
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Could not disconnect');
@@ -145,18 +145,18 @@ export default function ConnectedAppsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">Linked apps</AppText>
-          <Meta>Link the apps you already order from. Choply only sends a cart after you confirm it.</Meta>
+          <Meta>Link the apps you already order from. Uneats only sends a cart after you confirm it.</Meta>
         </View>
       </Reveal>
 
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {notice ? (
         <Reveal>
-          <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.secondary }]}>
+          <View style={[styles.notice, { backgroundColor: theme.secondarySoft, borderColor: theme.border }]}>
             <Icon name="check-circle" size={18} color={theme.secondaryText} />
             <AppText style={[typeScale.caption, { color: theme.secondaryText, flex: 1 }]}>{notice}</AppText>
           </View>
@@ -217,7 +217,7 @@ export default function ConnectedAppsScreen() {
           <EmptyState
             icon="link"
             title="No apps connected yet"
-            body="Connect one below and Choply can check its prices and build a cart for you."
+            body="Connect one below and Uneats can check its prices and build a cart for you."
           />
         </Reveal>
       )}
@@ -266,7 +266,7 @@ export default function ConnectedAppsScreen() {
                     size={56}
                   />
                   <AppText variant="title" style={styles.sheetTitle}>
-                    Allow Choply to connect to {consent.name}?
+                    Allow Uneats to connect to {consent.name}?
                   </AppText>
                   <AppText style={[typeScale.caption, { color: theme.textSecondary, textAlign: 'center' }]}>
                     {consent.statement}
@@ -292,7 +292,7 @@ export default function ConnectedAppsScreen() {
                 <View style={[styles.assurance, { backgroundColor: theme.surfaceMuted }]}>
                   <Icon name="shield-check" size={18} color={theme.textSecondary} />
                   <AppText style={[typeScale.caption, { color: theme.textSecondary, flex: 1 }]}>
-                    Choply never places an order on its own. Every cart is shown to you for confirmation
+                    Uneats never places an order on its own. Every cart is shown to you for confirmation
                     first, and you can disconnect at any time.
                   </AppText>
                 </View>
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, maxHeight: '86%',
   },
   sheetBody: { padding: spacing[4], gap: spacing[3] },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginTop: spacing[2] },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 0, marginTop: spacing[2] },
   sheetHead: { alignItems: 'center', gap: spacing[2] },
   sheetTitle: { textAlign: 'center' },
   scopeList: { gap: spacing[2] },

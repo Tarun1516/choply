@@ -55,7 +55,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
         style={{
           width: 36,
           height: 36,
-          borderRadius: 18,
+          borderRadius: 0,
           backgroundColor: theme.surfaceMuted,
           alignItems: 'center',
           justifyContent: 'center',
@@ -75,8 +75,8 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
           style={{
             paddingHorizontal: 8,
             paddingVertical: 4,
-            borderRadius: 8,
-            backgroundColor: theme.warning,
+            borderRadius: 0,
+            backgroundColor: theme.warningSoft,
           }}
         >
           <AppText style={{ color: theme.text, ...typeScale.overline,}}>{t('pantry.expiring')}</AppText>
@@ -91,7 +91,7 @@ export default function PantryItemRow({ item, onPress, onAddPress }: PantryItemR
           style={{
             width: 32,
             height: 32,
-            borderRadius: 16,
+            borderRadius: 0,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: theme.primary,

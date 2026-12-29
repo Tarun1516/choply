@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable, Image, Modal, KeyboardAvoidingView, Platform, TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -77,7 +77,7 @@ export default function RecipeEditScreen() {
   // says WHAT is missing instead of leaving the button looking inert.
   const [saveIssues, setSaveIssues] = useState<{ title: boolean; ingredients: boolean; steps: boolean }>({ title: false, ingredients: false, steps: false });
   const [error, setError] = useState<string | null>(null);
-  // The AI sheet: paste a recipe, Choply writes the ingredient list.
+  // The AI sheet: paste a recipe, Uneats writes the ingredient list.
   const [aiOpen, setAiOpen] = useState(false);
   const [aiText, setAiText] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
@@ -308,7 +308,7 @@ export default function RecipeEditScreen() {
       const draft = captured.proposal?.recipe;
       const list = draft?.ingredients ?? [];
       if (!list.length) {
-        setAiError(translateLiteral('Choply could not turn that into a recipe. You can read the pasted lines directly instead.'));
+        setAiError(translateLiteral('Uneats could not turn that into a recipe. You can read the pasted lines directly instead.'));
         return;
       }
       const rows = list.map((ing) =>
@@ -369,7 +369,7 @@ export default function RecipeEditScreen() {
   useEffect(() => {
     if (editId) return;
     void (async () => {
-      const raw = await storageGet('choply.recipeDraft').catch(() => null);
+      const raw = await storageGet('uneats.recipeDraft').catch(() => null);
       if (!raw) return;
       try {
         const d = JSON.parse(raw) as Record<string, unknown>;
@@ -406,7 +406,7 @@ export default function RecipeEditScreen() {
     if (isEdit) return;
     if (!title.trim() && !ingredients.some((row) => row.name.trim()) && !methodText.trim()) return;
     const handle = setTimeout(() => {
-      void storageSet('choply.recipeDraft', JSON.stringify({
+      void storageSet('uneats.recipeDraft', JSON.stringify({
         title, description, servings, prepMinutes, cookMinutes, cuisine,
         ingredients: ingredients.map((row) => ({ name: row.name, quantity: row.quantity, unit: row.unit })),
         methodText, notes, dietTags, coverUrl, timers, stepMedia,
@@ -457,7 +457,7 @@ export default function RecipeEditScreen() {
         return;
       }
       setImportState('failed');
-      setImportNote('No extraction job found yet. Share the link to Choply from the source app to import it.');
+      setImportNote('No extraction job found yet. Share the link to Uneats from the source app to import it.');
     } catch (e) {
       setImportState('failed');
       setError(errorMessage(e));
@@ -582,7 +582,7 @@ export default function RecipeEditScreen() {
         router.replace(`/recipe/${editId}`);
       } else {
         const created = await createRecipe(payload);
-        await storageSet('choply.recipeDraft', '');
+        await storageSet('uneats.recipeDraft', '');
         // The recipe is saved by now: a folder that fails must not lose it or
         // invite a second Save, so say so and carry on to the recipe.
         try {
@@ -611,7 +611,7 @@ export default function RecipeEditScreen() {
   // user's text (found by the browser E2E — PATCH round-tripped 200 with the
   // OLD title because hydration landed after the field was filled).
   if (isEdit && hydrating) {
-    return <Screen topInset={false}><ChoplyTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
+    return <Screen topInset={false}><UneatsTopBar /><LoadingLine label="Loading recipe…" /></Screen>;
   }
 
   const toggleDiet = (tag: string) =>
@@ -622,7 +622,7 @@ export default function RecipeEditScreen() {
   return (
     <View style={styles.root}>
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <AppText variant="title" accessibilityRole="header">{isEdit ? t('recipe.editRecipe') : t('library.addRecipe')}</AppText>
       </Reveal>
@@ -825,10 +825,10 @@ export default function RecipeEditScreen() {
                         autoCapitalize="none"
                         autoCorrect={false}
                         accessibilityLabel={t('recipe.searchCanonical')}
-                        style={[
+                        style={[{ fontFamily: fontFamily.system }, [
                           styles.pickerInput,
                           { borderColor: theme.border, backgroundColor: theme.surfaceMuted, color: theme.text },
-                        ]}
+                        ]]}
                       />
                       {suggestions.length === 0 ? (
                         <AppText variant="caption" style={{ color: theme.textSecondary }}>{t('recipe.noCanonicalResults')}</AppText>
@@ -959,7 +959,7 @@ export default function RecipeEditScreen() {
     </Screen>
 
     {/* The AI button: small, bottom right, out of the way of the form. It
-        opens a sheet where the cook pastes a recipe and Choply writes the
+        opens a sheet where the cook pastes a recipe and Uneats writes the
         ingredient list for them. */}
     {(
       <MotionPressable
@@ -997,7 +997,7 @@ export default function RecipeEditScreen() {
             </View>
             <View style={styles.sheetCopy}>
               <AppText variant="titleMedium">{translateLiteral('Paste your recipe here')}</AppText>
-              <Meta>{translateLiteral('Paste the recipe text — Choply reads the ingredients and quantities for you.')}</Meta>
+              <Meta>{translateLiteral('Paste the recipe text — Uneats reads the ingredients and quantities for you.')}</Meta>
             </View>
           </View>
           <TextInput
@@ -1035,7 +1035,7 @@ export default function RecipeEditScreen() {
           <View style={styles.sheetActions}>
             <Button label="Cancel" variant="quiet" small hitSlop={4} onPress={() => setAiOpen(false)} />
             <Button
-              label={aiBusy ? translateLiteral('Choply is reading your recipe…') : translateLiteral('Extract with Choply')}
+              label={aiBusy ? translateLiteral('Uneats is reading your recipe…') : translateLiteral('Extract with Uneats')}
               variant="action"
               small
               loading={aiBusy}
@@ -1098,7 +1098,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  modalScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 10, 8, 0.48)' },
+  modalScrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
   sheet: { padding: spacing[5], gap: spacing[3], borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderWidth: 1 },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   sheetGlyph: { width: 36, height: 36, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center' },

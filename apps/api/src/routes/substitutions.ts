@@ -7,15 +7,15 @@
 import { Hono } from 'hono';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { trackEvent } from '../lib/metrics';
-import { PLANS, substitutionContributeSchema, substitutionStatusSchema, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, substitutionContributeSchema, substitutionStatusSchema, ANALYTICS_EVENTS } from '@uneats/shared';
 
 export const substitutionRoutes = new Hono<{ Bindings: Env }>();
 

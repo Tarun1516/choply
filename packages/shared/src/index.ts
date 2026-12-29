@@ -1,4 +1,4 @@
-// @choply/shared — barrel export. Single source of truth for DTOs, schemas,
+// @uneats/shared — barrel export. Single source of truth for DTOs, schemas,
 // plan constants, error codes, i18n, and utils. Used by ALL apps.
 
 // Types
@@ -38,3 +38,5 @@ export * from './utils/jsonLdRecipe';
 
 // i18n
 export * from './i18n';
+// Agent routines
+export * from './automations';

@@ -31,7 +31,7 @@ export default function StepRenderer({
         flexDirection: 'row',
         gap: 12,
         padding: 12,
-        borderRadius: 10,
+        borderRadius: 0,
         backgroundColor: theme.surface,
         borderWidth: 1,
         borderColor: theme.border,
@@ -47,7 +47,7 @@ export default function StepRenderer({
         style={{
           width: 28,
           height: 28,
-          borderRadius: 14,
+          borderRadius: 0,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: isCompleted ? theme.success : theme.surfaceMuted,
@@ -56,7 +56,7 @@ export default function StepRenderer({
         }}
       >
         {isCompleted ? (
-          <Icon name="check" size={16} color={theme.text} />
+          <Icon name="check" size={16} color={theme.onInverseSurface} />
         ) : (
           <AppText style={{ color: theme.text, ...typeScale.captionStrong }}>{index + 1}</AppText>
         )}

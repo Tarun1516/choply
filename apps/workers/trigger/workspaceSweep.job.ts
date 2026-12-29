@@ -10,7 +10,7 @@ import {
   recipeVersions, pantryItems, pantryTransactions, calendarEntries,
   calendarReminders, partnerSessions, sessionTasks, sessionTimers,
   sessionEvents, inboxItems, recipeKeyEnvelopes,
-} from '@choply/db';
+} from '@uneats/db';
 import { db } from './_db';
 
 const PURGE_AFTER_MS = 7 * 86_400_000;
