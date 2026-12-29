@@ -1,4 +1,4 @@
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 export interface SubscriptionAccessRow {
   status: string;
   currentPeriodEnd?: Date | null;

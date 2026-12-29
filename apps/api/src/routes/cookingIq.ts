@@ -5,11 +5,11 @@
 import { Hono } from 'hono';
 import { desc, eq } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
-import { PLANS } from '@choply/shared';
+import { PLANS } from '@uneats/shared';
 
 export const cookingIqRoutes = new Hono<{ Bindings: Env }>();
 

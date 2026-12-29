@@ -2,15 +2,15 @@
 import { Hono } from 'hono';
 import { eq, and, or, isNull, inArray, desc, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { ApiError, err } from '../middleware/errors';
 import { withDbForUser } from '../db';
 import { activeSanction } from './moderation';
 import { publicCook } from './communitySpaces';
 import { trackEvent } from '../lib/metrics';
-import { ANALYTICS_EVENTS } from '@choply/shared';
+import { ANALYTICS_EVENTS } from '@uneats/shared';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
@@ -18,7 +18,7 @@ import { assertPaidAccess } from '../services/subscriptions';
 import { mintInviteToken, sha256Hex } from '../lib/inviteTokens';
 import {
   PLANS, createChannelSchema, createPostSchema, reportSchema, pageEnvelope, followSchema, cookAlongSchema, LIMITS, commentCreateSchema, channelBanSchema, cookAlongJoinSchema, reportAppealSchema, editPostSchema, reactSchema, ERROR_CODES,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { screenText } from '../services/postScreening';
 
 export const communityRoutes = new Hono<{ Bindings: Env }>();
@@ -232,7 +232,7 @@ communityRoutes.post('/channels', validate(createChannelSchema), async (c) => {
       await db.insert(s.channelInvites)
         .values({ id: inviteId, channelId: row!.id, tokenHash: await sha256Hex(token), createdBy: user.id })
         .onConflictDoNothing();
-      inviteLink = `choply://community/join-channel/${token}`;
+      inviteLink = `uneats://community/join-channel/${token}`;
     } catch {
       inviteLink = null; // the link can be minted later from the channel settings
     }

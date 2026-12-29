@@ -5,7 +5,7 @@ export const SECRET = 'test-secret-32-chars-minimum!!';
 export const ISSUER = 'https://local-stack.clerk.test';
 export const CLERK_SUB = '11111111-1111-4111-8111-111111111111';
 
-export const token = () => new SignJWT({ email: 'chef@choply.test' })
+export const token = () => new SignJWT({ email: 'chef@uneats.test' })
   .setProtectedHeader({ alg: 'HS256' }).setSubject(CLERK_SUB)
   .setIssuer(ISSUER).setIssuedAt().setExpirationTime('2h')
   .sign(new TextEncoder().encode(SECRET));

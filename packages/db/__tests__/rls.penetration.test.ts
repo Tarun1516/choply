@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const dbDir = resolve(here, '..');
 const PORT = 55434;
-const DATA_DIR = '/tmp/choply_rls_pen';
+const DATA_DIR = '/tmp/uneats_rls_pen';
 const SUPER_URL = `postgres://postgres:postgres@localhost:${PORT}/postgres`;
 
 const USER_A = '00000000-0000-0000-0000-aaaaaaaaaaaa';
@@ -62,7 +62,7 @@ beforeAll(async () => {
     });
     await pg.initialise();
     await pg.start();
-    (globalThis as Record<string, unknown>).__choply_pen_pg = pg;
+    (globalThis as Record<string, unknown>).__uneats_pen_pg = pg;
 
     superPool = new PoolCtor!({ connectionString: SUPER_URL });
     // Stock-Postgres extensions the schema expects (managed Postgres pre-installs).
@@ -186,7 +186,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await superPool?.end().catch(() => undefined);
-  const pg = (globalThis as Record<string, unknown>).__choply_pen_pg as { stop(): Promise<void> } | undefined;
+  const pg = (globalThis as Record<string, unknown>).__uneats_pen_pg as { stop(): Promise<void> } | undefined;
   await pg?.stop().catch(() => undefined);
   rmSync(DATA_DIR, { recursive: true, force: true });
 }, 60000);

@@ -90,7 +90,7 @@ export interface GoalAnswer {
   routine?: { kind: string; label: string; weekday: number | null; hour: number };
 }
 
-export const askChoply = (text: string) =>
+export const askUneats = (text: string) =>
   api.post<GoalAnswer>('/automations/goal', { text, utcOffsetMinutes: utcOffsetMinutes() });
 
 export const sendDebrief = (body: { recipeId: string; rating?: number; changed?: string; servings?: number }) =>

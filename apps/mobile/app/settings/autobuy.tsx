@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { translateLiteral } from '@/lib/i18n';
 import { Screen, Meta } from '@/components/ui';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Icon from '@/components/Icon';
@@ -67,11 +67,11 @@ export default function AutobuySettingsScreen() {
     }
   };
 
-  if (loading) return <Screen topInset={false}><ChoplyTopBar /><LoadingLine /></Screen>;
+  if (loading) return <Screen topInset={false}><UneatsTopBar /><LoadingLine /></Screen>;
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <AppText variant="display">Auto-buy</AppText>
@@ -81,7 +81,7 @@ export default function AutobuySettingsScreen() {
         <Card level={1}>
           <View style={styles.notice}>
             <Icon name="lock" size={20} color={theme.text} />
-            <Meta>Choply can prepare and place grocery orders, but every order is confirmed by you before payment. This is a v1 safety rule, not a setting.</Meta>
+            <Meta>Uneats can prepare and place grocery orders, but every order is confirmed by you before payment. This is a v1 safety rule, not a setting.</Meta>
           </View>
         </Card>
       </Reveal>

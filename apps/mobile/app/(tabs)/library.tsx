@@ -13,7 +13,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, RefreshControl, Pressable, Alert, ScrollView, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Input from '@/components/Input';
 import Icon from '@/components/Icon';
@@ -135,7 +135,7 @@ export default function LibraryScreen() {
     <Screen topInset={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); retry(); setTimeout(() => setRefreshing(false), 200); }} tintColor={theme.primary} />}
           >
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       {stale ? (
         <View style={[styles.offlineBanner, { borderColor: theme.warning, backgroundColor: theme.warningSoft }]}>

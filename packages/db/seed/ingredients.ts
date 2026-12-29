@@ -1,6 +1,6 @@
 // Seed: canonical ingredients with localized names (FR-9.3).
 // ~500 ingredients × 16 locales. See README at the top of this file for the
-// contract. Run with `pnpm --filter @choply/db tsx seed/ingredients.ts`.
+// contract. Run with `pnpm --filter @uneats/db tsx seed/ingredients.ts`.
 
 import { Pool } from 'pg';
 
@@ -799,8 +799,8 @@ function buildExtra(def: typeof EXTRA_DEFS[number]): IngredientSeed {
     // Lazy require so missing file does not break the seed test
     // (the test inspects this file's source — not the runtime).
      
-    const json = (globalThis as { __choply_translations__?: Record<string, unknown> })
-      .__choply_translations__;
+    const json = (globalThis as { __uneats_translations__?: Record<string, unknown> })
+      .__uneats_translations__;
     const entry = json?.[def.canonicalKey];
     if (Array.isArray(entry)) {
       // translated-extras.json contract: 15-string arrays in
@@ -844,7 +844,7 @@ try {
   if (fs.existsSync(jsonPath)) {
     const raw = fs.readFileSync(jsonPath, 'utf8');
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    (globalThis as { __choply_translations__?: Record<string, unknown> }).__choply_translations__ = parsed;
+    (globalThis as { __uneats_translations__?: Record<string, unknown> }).__uneats_translations__ = parsed;
   }
 } catch {
   /* translations unavailable; buildExtra falls back to English */

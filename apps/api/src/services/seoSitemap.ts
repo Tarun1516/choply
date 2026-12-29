@@ -4,8 +4,8 @@
 // /sitemap.xml is composed by the marketing site.
 
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 
 const SITE_BASE = process.env.WEB_BASE_URL ?? 'http://localhost:8081';
 

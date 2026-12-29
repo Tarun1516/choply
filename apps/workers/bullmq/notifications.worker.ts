@@ -5,7 +5,7 @@
 // the case where BullMQ isn't deployed.
 import { Worker } from 'bullmq';
 import { inArray } from 'drizzle-orm';
-import { inboxItems, devices } from '@choply/db';
+import { inboxItems, devices } from '@uneats/db';
 import { db } from '../trigger/_db';
 import { redisConnection } from './connection';
 import { initWorkerSentry, captureWorkerError } from '../src/lib/sentry';
@@ -51,7 +51,7 @@ const worker = new Worker<NotificationJob>(
         const t = (row.type ?? '').replace(/_/g, ' ');
         messages.push({
           to: tk.token,
-          title: 'Choply',
+          title: 'Uneats',
           body: t,
           data: { kind: row.type, inboxId: row.id, ...((row.payload as Record<string, unknown>) ?? {}) },
         });

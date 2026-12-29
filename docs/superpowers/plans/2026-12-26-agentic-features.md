@@ -2,7 +2,7 @@
 
 > Execution: inline (superpowers `executing-plans`). The request was to plan, create tasks, then code.
 
-**Goal:** Eleven agent features in Choply that notice, prepare a card, and act only on Approve, with Undo.
+**Goal:** Eleven agent features in Uneats that notice, prepare a card, and act only on Approve, with Undo.
 
 **Architecture:** Pure decisions live in `packages/shared/src/automations` (tested without a database).
 Loading data and applying or undoing actions live in `packages/db/src/automations.ts`.

@@ -24,7 +24,7 @@ describe("The Cook's Ledger — the redesign contract", () => {
     // world); absence is the strongest form of this contract.
     expect(existsSync(resolve(mobileRoot, 'components/SvgIcons.tsx'))).toBe(false);
     const files = [
-      'app/(tabs)/_layout.tsx', 'components/ChoplyTopBar.tsx',
+      'app/(tabs)/_layout.tsx', 'components/UneatsTopBar.tsx',
       'components/ProfileAvatar.tsx',
     ];
     for (const path of files) {
@@ -109,7 +109,7 @@ describe("The Cook's Ledger — the redesign contract", () => {
   });
 
   it('keeps the top bar geometry and a 44px accessible avatar target', () => {
-    const src = read('components/ChoplyTopBar.tsx');
+    const src = read('components/UneatsTopBar.tsx');
     // v1 drew a 37x38 squircle from the SVG; v2 puts every chrome control on the
     // 44pt tap floor.
     expect(src).toContain('width: 44');

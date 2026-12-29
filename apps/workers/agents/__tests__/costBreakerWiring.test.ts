@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { SessionSupervisor, type SupervisorState, type SupervisorDeps } from '../sessionSupervisor';
 import { parseLiveMessage } from '../geminiLive';
-import { DEFAULT_THRESHOLDS } from '@choply/ai';
+import { DEFAULT_THRESHOLDS } from '@uneats/ai';
 
 // FR-3.4 / docs/09 §9.3. `costBreakers.ts` shipped as pure functions with unit
 // tests, but nothing in the runtime called it, so the whole ladder was dead code:

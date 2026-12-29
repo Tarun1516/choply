@@ -10,7 +10,7 @@
 // server event. `error` objects are reported with their API code as a tag.
 
 import { captureException, type CloudflareOptions } from '@sentry/cloudflare';
-import { scrubEvent } from '@choply/shared';
+import { scrubEvent } from '@uneats/shared';
 
 export function sentryOptions(env: { SENTRY_DSN?: string; ENVIRONMENT?: string }): CloudflareOptions {
   return {

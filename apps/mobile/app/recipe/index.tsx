@@ -4,7 +4,7 @@
 // other screens can link to.
 import { useCallback, useEffect, useState } from 'react';
 import { View, FlatList, RefreshControl, Pressable, TextInput } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router } from 'expo-router';
@@ -37,7 +37,7 @@ export default function RecipeIndexScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}

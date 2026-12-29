@@ -9,7 +9,7 @@
 // ONLY when real samples were actually transcribed via Sarvam STT
 // (SARVAM_API_KEY set). We never fake a pass.
 //
-// Run: pnpm --filter @choply/workers eval:wer
+// Run: pnpm --filter @uneats/workers eval:wer
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';

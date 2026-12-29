@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Choply",
-    "slug": "choply",
+    "name": "Uneats",
+    "slug": "uneats",
     "version": "0.1.0",
-    "scheme": "choply",
+    "scheme": "uneats",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -18,7 +18,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.choply",
+      "bundleIdentifier": "app.uneats",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -26,14 +26,14 @@
           "processing",
           "voip"
         ],
-        "NSCameraUsageDescription": "Choply uses the camera to scan receipts, show you what's in your kitchen during Cooking Partner sessions, and stream 1 FPS video frames to the AI cooking partner for real-time guidance.",
-        "NSMicrophoneUsageDescription": "Choply uses the microphone for Cooking Partner voice conversation and voice-note capture.",
-        "NSPhotoLibraryUsageDescription": "Choply can save recipe photos to your library and read receipt photos to add pantry items.",
-        "NSPhotoLibraryAddUsageDescription": "Choply can save recipe photos and session summaries to your library."
+        "NSCameraUsageDescription": "Uneats uses the camera to scan receipts, show you what's in your kitchen during Cooking Partner sessions, and stream 1 FPS video frames to the AI cooking partner for real-time guidance.",
+        "NSMicrophoneUsageDescription": "Uneats uses the microphone for Cooking Partner voice conversation and voice-note capture.",
+        "NSPhotoLibraryUsageDescription": "Uneats can save recipe photos to your library and read receipt photos to add pantry items.",
+        "NSPhotoLibraryAddUsageDescription": "Uneats can save recipe photos and session summaries to your library."
       }
     },
     "android": {
-      "package": "app.choply",
+      "package": "app.uneats",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#C8242B"

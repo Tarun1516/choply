@@ -22,7 +22,7 @@ const CSS = `
 export default function WebDocumentStyles() {
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    const id = 'choply-document-styles';
+    const id = 'uneats-document-styles';
     if (document.getElementById(id)) return;
     const style = document.createElement('style');
     style.id = id;

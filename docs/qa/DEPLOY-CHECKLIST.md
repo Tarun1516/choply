@@ -8,7 +8,7 @@ CI (`.github/workflows/api-deploy.yml`) enforces items 1–2. Items 3–6 are
 manual and must be evidenced before the first customer-facing deploy.
 
 1. **Database URL** — `DATABASE_URL` environment secret set. The workflow now
-   runs `drizzle-kit migrate` **and** `pnpm --filter @choply/db db:rls`. The RLS
+   runs `drizzle-kit migrate` **and** `pnpm --filter @uneats/db db:rls`. The RLS
    script is idempotent (drops/recreates each policy) and exits non-zero if an
    expected client table has no policy; intentionally deny-all service tables and
    audit-log partitions are logged, not treated as failures.

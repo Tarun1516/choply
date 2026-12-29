@@ -2,8 +2,8 @@
 // provider webhooks (API spec §2.14, §4).
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { eq, sql } from 'drizzle-orm';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
@@ -12,7 +12,7 @@ import {
   PRICING, ADDONS, PLANS, addonPurchaseSchema, type PlanTier, type BillingRail, checkoutOrderSchema,
   subscriptionCreateSchema, lifetimeCreateSchema, priceInrFor, closingOfferInr, TRIAL, CLOSING_OFFER,
   type SubscriptionTerm, type BillingTerm, nextBillingDate,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { findLifetime, hasSubscribedBefore } from '../services/subscriptionAccess';
 import { trackEvent } from '../lib/metrics';
 import { getPrivilegedDb, bindRlsUser } from '../db';
@@ -46,7 +46,7 @@ import {
   type AddonType,
   type PlanEntitlements,
   ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const billingRoutes = new Hono<{ Bindings: Env }>();
 export const billingPublicRoutes = new Hono<{ Bindings: Env }>();
@@ -184,10 +184,10 @@ async function resolveRazorpayPlanId(
         period: term,
         interval: 1,
         item: {
-          name: `Choply ${planTier} (${term})`,
+          name: `Uneats ${planTier} (${term})`,
           amount: amountMinor,
           currency: 'INR',
-          description: `Choply ${planTier} subscription — ${term}`,
+          description: `Uneats ${planTier} subscription — ${term}`,
         },
         notes: { planTier, term },
       }),
@@ -468,7 +468,7 @@ billingRoutes.post('/razorpay/order', validate(checkoutOrderSchema), async (c) =
     body: JSON.stringify({
       amount: priceInr * 100,
       currency: 'INR',
-      receipt: `choply:${parsed.data.planTier}:${parsed.data.term}`,
+      receipt: `uneats:${parsed.data.planTier}:${parsed.data.term}`,
       notes: { userId: user.id, planTier: parsed.data.planTier, term: parsed.data.term },
     }),
   });
@@ -535,7 +535,7 @@ billingRoutes.post('/razorpay/subscription', validate(subscriptionCreateSchema),
       quantity: 1,
       customer_notify: 1,
       ...(startAt ? { start_at: startAt } : {}),
-      ...(firstYearInr ? { addons: [{ item: { name: 'Choply Pro, first year', amount: firstYearInr * 100, currency: 'INR' } }] } : {}),
+      ...(firstYearInr ? { addons: [{ item: { name: 'Uneats Pro, first year', amount: firstYearInr * 100, currency: 'INR' } }] } : {}),
       notes: {
         userId: user.id, planTier: body.planTier, term: body.term,
         ...(startAt ? { kind: body.offer ? 'first_year' : 'trial', startAt: String(startAt) } : {}),
@@ -607,7 +607,7 @@ billingRoutes.post('/razorpay/lifetime', validate(lifetimeCreateSchema), async (
     body: JSON.stringify({
       amount: priceInr * 100,
       currency: 'INR',
-      description: 'Choply Pro, lifetime',
+      description: 'Uneats Pro, lifetime',
       notes: { userId: user.id, planTier, term: 'lifetime' },
     }),
   });
@@ -717,7 +717,7 @@ billingRoutes.get('/invoice/preview', async (c) => {
   const preview: InvoicePreview = buildInvoicePreview({
     amountMinor,
     quantity: Math.max(1, Number(c.req.query('quantity') ?? 1)),
-    description: c.req.query('description') ?? 'Choply subscription',
+    description: c.req.query('description') ?? 'Uneats subscription',
     rate: c.req.query('rate') ? Number(c.req.query('rate')) : GST_DEFAULT_RATE,
     sellerStateCode: c.req.query('sellerState') ?? sellerStateOf(c.env),
     customerGstin: gstin,
@@ -735,19 +735,19 @@ billingRoutes.get('/invoice/preview', async (c) => {
 
 /** Seller GSTIN/state come from env — never hardcoded (no fake GSTIN). */
 function sellerStateOf(env: Env): string {
-  return env.CHOPLY_SELLER_STATE ?? process.env.CHOPLY_SELLER_STATE ?? '29';
+  return env.UNEATS_SELLER_STATE ?? process.env.UNEATS_SELLER_STATE ?? '29';
 }
 
 function supplierOf(env: Env) {
-  const gstin = env.CHOPLY_GSTIN ?? process.env.CHOPLY_GSTIN;
+  const gstin = env.UNEATS_GSTIN ?? process.env.UNEATS_GSTIN;
   if (!gstin) {
     throw err.provider(
-      'GSTIN_NOT_CONFIGURED: seller GSTIN is not configured (set CHOPLY_GSTIN). ' +
+      'GSTIN_NOT_CONFIGURED: seller GSTIN is not configured (set UNEATS_GSTIN). ' +
         'Invoice issue is disabled until the production GSTIN is provisioned.',
     );
   }
   return {
-    legalName: 'Choply India Pvt Ltd',
+    legalName: 'Uneats India Pvt Ltd',
     gstin,
     state: sellerStateOf(env),
     sac: GST_SAC_OIDAR,
@@ -769,10 +769,10 @@ function seqForRunId(runId: string): number {
  *  written by the payment webhook is the single source of truth.
  *
  *  Indian GST rules: B2C invoices with a customer GSTIN are treated as
- *  B2B; the seller (Choply India Pvt Ltd) is the supplier, the supplied
+ *  B2B; the seller (Uneats India Pvt Ltd) is the supplier, the supplied
  *  service is "Online Information & Database Access" (SAC 998315) at
  *  18% IGST for inter-state or 9% CGST + 9% SGST for intra-state. We
- *  compute the split based on the Choply-registered state vs the
+ *  compute the split based on the Uneats-registered state vs the
  *  customer's GSTIN state.
  *
  *  The PDF is generated in-Worker by `services/pdf.ts` (no external
@@ -814,7 +814,7 @@ billingRoutes.get('/invoice/:runId', async (c) => {
   const preview: InvoicePreview = buildInvoicePreview({
     amountMinor,
     quantity: addon?.quantity ?? 1,
-    description: addon ? `Choply add-on: ${addon.addon}` : 'Choply subscription',
+    description: addon ? `Uneats add-on: ${addon.addon}` : 'Uneats subscription',
     rate: GST_DEFAULT_RATE,
     sellerStateCode: sellerStateOf(c.env),
     customerGstin: gstin,

@@ -1,4 +1,4 @@
-// MCP barrel — consumers should import from this file or @choply/ai.
+// MCP barrel — consumers should import from this file or @uneats/ai.
 export * from './server.js';
 export * from './recipeTools.js';
 export * from './pantryTools.js';

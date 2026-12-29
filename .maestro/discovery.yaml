@@ -1,10 +1,10 @@
 # AI Discovery chat — ask a known dish, expect a proposal with citation.
 # Asserts: source card visible, "Add to my recipes" CTA works.
-appId: app.choply
+appId: app.uneats
 ---
 - launchApp
 - tapOn: "AI"
-- tapOn: "Ask Choply"  # the home search bar
+- tapOn: "Ask Uneats"  # the home search bar
 - inputText: "How do I make paneer butter masala?"
 - tapOn: "Send"
 - assertVisible: "Source"

@@ -20,7 +20,7 @@
 //     AudioSource". That package does not exist on npm (404); AudioSource
 //     lives in `@livekit/rtc-node` (re-exported through `@livekit/agents`).
 //     We added `@livekit/rtc-node@^0.13.34` via
-//     `pnpm --filter @choply/workers add @livekit/rtc-node`.
+//     `pnpm --filter @uneats/workers add @livekit/rtc-node`.
 //
 // AUDIO FORMAT (declare correctly, don't guess):
 //   - Gemini Live native-audio output is base64 PCM16 mono at typically
@@ -276,7 +276,7 @@ export class NativeAudioPublisher {
     this.channels = opts.channels ?? GEMINI_NATIVE_CHANNELS;
     const frameMs = opts.frameMs ?? PUBLISH_FRAME_MS;
     this.frameSamples = frameSamplesFor(this.sampleRate, frameMs);
-    this.trackName = opts.trackName ?? 'choply-partner-voice';
+    this.trackName = opts.trackName ?? 'uneats-partner-voice';
     this.maxBufferedSamples = Math.round(this.sampleRate * (opts.maxBufferedSec ?? 10));
   }
 

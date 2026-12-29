@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { t } from '@/lib/i18n';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -21,7 +21,7 @@ import {
 } from '@/lib/endpoints';
 import { encryptForChannel } from '@/lib/e2eSession';
 import { useSession } from '@/lib/session';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -188,7 +188,7 @@ export default function ClassroomScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Reveal>
           <View style={styles.header}>

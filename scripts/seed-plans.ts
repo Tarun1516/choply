@@ -2,7 +2,7 @@
 // matrix is reproducible. Idempotent — ON CONFLICT DO NOTHING. Run after
 // `pnpm db:migrate`.
 //
-// Usage: pnpm --filter @choply/db exec tsx scripts/seed-plans.ts
+// Usage: pnpm --filter @uneats/db exec tsx scripts/seed-plans.ts
 import { plans } from '../packages/db/src/schema/billing';
 import { createDbClient } from '../packages/db/src/client';
 import { parseEnv } from './parse-env';

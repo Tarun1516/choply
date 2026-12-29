@@ -1,7 +1,7 @@
 // Workspaces (FR-7.1/7.4): list + create. Scope switch sets X-Workspace-Id.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, FlatList, RefreshControl, Alert, TextInput } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { listWorkspaces, createWorkspace, searchWorkspaces, requestJoinWorkspace, fetchEntitlements, type WorkspaceBrief } from '@/lib/endpoints';
@@ -110,7 +110,7 @@ export default function WorkspacesScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}

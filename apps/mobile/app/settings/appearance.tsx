@@ -8,7 +8,7 @@
 // extend THEME_OPTIONS again.
 import { useCallback } from 'react';
 import { View, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useTheme, type ThemePreference } from '@/lib/theme/ThemeProvider';
 import { spacing } from '@/lib/theme/tokens';
@@ -57,7 +57,7 @@ export default function AppearanceScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">{t('settings.appearance')}</AppText>

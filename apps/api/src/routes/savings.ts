@@ -1,4 +1,4 @@
-// Route domain: savings receipt (NF3, new_features.md §9.8) — what the Choply
+// Route domain: savings receipt (NF3, new_features.md §9.8) — what the Uneats
 // loop saved the user in real money, from pantry transactions + cook history.
 // The monthly rollup is computed by the savings-sweep worker; POST /refresh
 // recomputes the current month on demand (paywall + Home card read-through).
@@ -6,13 +6,13 @@
 import { Hono } from 'hono';
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
 import { renderSavingsPdf } from '../services/pdf';
-import { PLANS, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, ANALYTICS_EVENTS } from '@uneats/shared';
 
 export const savingsRoutes = new Hono<{ Bindings: Env }>();
 
@@ -224,6 +224,6 @@ savingsRoutes.get('/pdf', async (c) => {
   })));
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.savingsPdfExported, {});
   return new Response(pdf as unknown as BodyInit, {
-    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="choply-savings.pdf"' },
+    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="uneats-savings.pdf"' },
   });
 });

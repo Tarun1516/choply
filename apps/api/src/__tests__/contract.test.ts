@@ -20,7 +20,7 @@ import { auth } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { sendError, ApiError, err } from '../middleware/errors';
 
-const CLERK_ISSUER = 'https://clerk.test.choply.app';
+const CLERK_ISSUER = 'https://clerk.test.uneats.app';
 
 type JwkPublicKey = Awaited<ReturnType<typeof generateKeyPair>>['publicKey'];
 type JwkPrivateKey = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
@@ -180,15 +180,15 @@ describe('§1.2 Clerk JWT authn', () => {
   const app = buildApp();
 
   it('valid Clerk token (RS256, JWKS-resolved) → user context', async () => {
-    const token = await sign({ email: 'chef@choply.app', role: 'authenticated' }, { subject: 'user-abc' });
+    const token = await sign({ email: 'chef@uneats.app', role: 'authenticated' }, { subject: 'user-abc' });
     const res = await app.request('/secure/echo', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ email: 'chef@choply.app', qty: 2, nested: { k: 'ok' } }),
+      body: JSON.stringify({ email: 'chef@uneats.app', qty: 2, nested: { k: 'ok' } }),
     }, makeEnv());
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, any>;
-    expect(body.user).toEqual({ id: 'user-abc', email: 'chef@choply.app', emailVerified: false, role: 'authenticated', clerkSub: 'user-abc' });
+    expect(body.user).toEqual({ id: 'user-abc', email: 'chef@uneats.app', emailVerified: false, role: 'authenticated', clerkSub: 'user-abc' });
   });
 
   it('missing Clerk issuer → 500 CLERK_NOT_CONFIGURED (fail-closed)', async () => {
@@ -274,7 +274,7 @@ describe('Clerk sub → internal uuid JIT provisioning', () => {
     const rows = new Map<string, { id: string }>();
     const bound: string[] = [];
     const provisionApp = buildProvisionApp(stubDb(rows, { bound }));
-    const token = await sign({ email: 'new@choply.app' }, { subject: 'user_jit' });
+    const token = await sign({ email: 'new@uneats.app' }, { subject: 'user_jit' });
     const res = await provisionApp.request('/secure/whoami', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
@@ -290,7 +290,7 @@ describe('Clerk sub → internal uuid JIT provisioning', () => {
 
   it('DB failure stops authentication without exposing a raw-sub identity', async () => {
     const provisionApp = buildProvisionApp(stubDb(new Map(), { failReads: true, failWrites: true, bound: [] }));
-    const token = await sign({ email: 'x@choply.app' }, { subject: 'user_down' });
+    const token = await sign({ email: 'x@uneats.app' }, { subject: 'user_down' });
     const res = await provisionApp.request('/secure/whoami', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },

@@ -5,15 +5,15 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
-import * as s from '@choply/db';
-import { approveCard, dismissCard, loadAutomationContext, saveCard, undoCard, type DbClient } from '@choply/db';
+import * as s from '@uneats/db';
+import { approveCard, dismissCard, loadAutomationContext, saveCard, undoCard, type DbClient } from '@uneats/db';
 import {
   PLANS, ROUTINES, expandMeals, localDate, inferStep, parseRoutineRequest, scheduleMeal, suggestFromPantry,
   cookFromPantry, cooksNote, hostHelper, pantryKeeper, prepWatch, recipeInbox, replyCard,
   useItFirst, weekPlanner, weeklyRecap, requiredPermissions, canAutoApply, debrief, kitchenOps, moneyAndNutrition,
   parseGoal, planRules, planWeek, recallCooks, receiptCard, replan, shoppingAgent, skillCoach,
   type AutomationContext, type AutomationKind, type CardAction, type CardDraft, type Constraints,
-} from '@choply/shared';
+} from '@uneats/shared';
 import type { Env } from '../env';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';

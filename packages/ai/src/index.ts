@@ -1,4 +1,4 @@
-// @choply/ai — single source of truth for Choply AI:
+// @uneats/ai — single source of truth for Uneats AI:
 //   • prompts/    — system prompts and structured-output schemas
 //   • tools/      — MCP tool implementations (the one tool layer)
 //   • memory/     — pgvector retrieval + summarizers + context packer

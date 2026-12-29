@@ -1,4 +1,4 @@
-# Choply — security audit
+# Uneats — security audit
 
 **Date:** 3 December 2026 (round 4)
 **Scope:** full monorepo — API, mobile, workers, DB/RLS, configuration, CI, and

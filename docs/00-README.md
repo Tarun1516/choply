@@ -1,6 +1,6 @@
-# Choply — Cooking Partner · Engineering Handbook
+# Uneats — Cooking Partner · Engineering Handbook
 
-> **Choply** is an AI-native recipe tracker branded as a **Cooking Partner**: save any recipe from any social media app, discover recipes with a food-only AI, and cook with a live voice + camera AI assistant — backed by agentic shopping, pantry inventory, meal calendar, workspaces for homes/hotels/restaurants, and community channels.
+> **Uneats** is an AI-native recipe tracker branded as a **Cooking Partner**: save any recipe from any social media app, discover recipes with a food-only AI, and cook with a live voice + camera AI assistant — backed by agentic shopping, pantry inventory, meal calendar, workspaces for homes/hotels/restaurants, and community channels.
 
 This folder is the **complete build specification**. It is written so that AI coding agents (Cursor, Codex, Claude Code, Windsurf) can start implementing with zero additional context.
 
@@ -36,7 +36,7 @@ This folder is the **complete build specification**. It is written so that AI co
 
 ## Canonical decisions (do not relitigate)
 
-- **Product name:** Choply · tagline: *Cooking Partner*
+- **Product name:** Uneats · tagline: *Cooking Partner*
 - **Platforms:** iOS + Android (mobile-first), one React Native + Expo + TypeScript codebase
 - **Backend:** Neon (Postgres + Auth + Realtime + Storage + pgvector) + Hono API on Cloudflare Workers + BullMQ workers
 - **Live AI:** Gemini Live API (primary), OpenAI Realtime API (fallback)

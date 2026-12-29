@@ -10,7 +10,7 @@ import React from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { t } from '@/lib/i18n';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import { Screen, Meta } from '@/components/ui';
@@ -31,7 +31,7 @@ export default function SettingsScreen() {
   // PRD §11 settings_open — paywall-funnel context (which surfaces users visit).
   React.useEffect(() => { track(ANALYTICS_EVENTS.settingsOpen); }, []);
   const user = session.user;
-  // Never invent a name: the old fallback rendered the literal "Choply cook",
+  // Never invent a name: the old fallback rendered the literal "Uneats cook",
   // which is what the user saw instead of their own account. The email local
   // part is a real identifier, and when even that is missing the row says so.
   const name = user?.displayName || user?.email?.split('@')[0] || null;
@@ -44,7 +44,7 @@ export default function SettingsScreen() {
   const identityLine = [signedInWith, memberSince].filter(Boolean).join(', ');
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.heading}>
@@ -86,7 +86,7 @@ export default function SettingsScreen() {
           <SettingRow icon="sliders-horizontal" label={t('settings.usageLink')} detail={t('settings.usageLinkDesc')} onPress={() => router.push('/settings/usage')} />
           <SettingRow icon="languages" label="Language" detail="36 languages, RTL supported" onPress={() => router.push('/settings/language')} />
           <SettingRow icon="lock" label="Privacy & vault" detail="End-to-end encryption status" onPress={() => router.push('/settings/vault')} />
-          <SettingRow icon="shield-check" label="Security" detail="What Choply can and cannot see" onPress={() => router.push('/settings/security')} />
+          <SettingRow icon="shield-check" label="Security" detail="What Uneats can and cannot see" onPress={() => router.push('/settings/security')} />
           <SettingRow icon="sliders-horizontal" label="Privacy controls" detail="Memory, export and account deletion" onPress={() => router.push('/settings/privacy')} />
           <SettingRow icon="brain" label="Cooking memory" detail="Recall recipes from past sessions" onPress={() => router.push('/memory')} />
           <SettingRow icon="bell" label="Notifications" detail="Meal reminders and expiring stock" onPress={() => router.push('/settings/notifications')} />
@@ -103,7 +103,7 @@ export default function SettingsScreen() {
           <SettingRow icon="download" label="Imports" detail="Recipes processing from shares" onPress={() => router.push('/imports')} />
           <SettingRow icon="flame" label="Cooking IQ" detail="Skill insights from your sessions" onPress={() => router.push('/cooking-iq')} />
           <SettingRow icon="wallet" label="Savings" detail="Budget tracking and dish costs" onPress={() => router.push('/savings')} />
-          <SettingRow icon="info" label="About Choply" detail="Version, policies and support" onPress={() => router.push('/settings/about')} />
+          <SettingRow icon="info" label="About Uneats" detail="Version, policies and support" onPress={() => router.push('/settings/about')} />
         </Card>
       </Reveal>
 

@@ -5,8 +5,8 @@
 import { Hono } from 'hono';
 import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import { voiceNotes } from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import { voiceNotes } from '@uneats/db';
 import { err } from '../middleware/errors';
 import { signVoiceToken, verifyVoiceToken } from '../lib/mediaSign';
 

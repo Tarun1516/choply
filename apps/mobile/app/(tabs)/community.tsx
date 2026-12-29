@@ -12,7 +12,7 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -126,7 +126,7 @@ export default function CommunityScreen() {
     <Screen topInset={false}>
       {/* The back plate stays on the hub too: it is the one screen that can be
           reached from anywhere (a notification, a deep link). */}
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.head}>

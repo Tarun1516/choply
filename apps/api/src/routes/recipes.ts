@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { eq, and, asc, desc, inArray, isNull, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { structureTranscript } from '../lib/gemini';
 import { trackEvent } from '../lib/metrics';
@@ -17,7 +17,7 @@ import { resolveTier } from '../middleware/entitlement';
 import { idempotency } from '../middleware/idempotency';
 import { logAudit } from '../services/auditLogger';
 import { consumeQuota } from '../services/billingService';
-import { PLANS, createRecipeSchema, scaleRecipeSchema, pageEnvelope, scaleQuantity, batchingAdvice, predictServings, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, createRecipeSchema, scaleRecipeSchema, pageEnvelope, scaleQuantity, batchingAdvice, predictServings, ANALYTICS_EVENTS } from '@uneats/shared';
 import { requireProfile } from './me';
 
 export const recipeRoutes = new Hono<{ Bindings: Env }>();
@@ -727,7 +727,7 @@ recipeRoutes.post('/bulk', validate(bulkSchema), async (c) => {
       applied: ownedIds.size,
       skipped,
       export: {
-        format: 'choply-recipe-export-v1',
+        format: 'uneats-recipe-export-v1',
         exportedAt: new Date().toISOString(),
         recipes: full.map((r) => ({
           ...r,

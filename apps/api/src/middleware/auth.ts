@@ -3,7 +3,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { sql } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import type { Env } from '../env';
 import { ApiError, err } from './errors';
 import { bindRlsUser } from '../db';

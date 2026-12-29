@@ -57,7 +57,7 @@ export default function ActionCard({ card, onChange }: { card: AgentCardData; on
           <StatusPill
             icon="circle-check"
             tone="ok"
-            label={`${card.decidedBy === 'auto' ? 'Done by Choply' : 'Done'}${card.outcome?.verified ? ', checked' : ''}`}
+            label={`${card.decidedBy === 'auto' ? 'Done by Uneats' : 'Done'}${card.outcome?.verified ? ', checked' : ''}`}
           />
         ) : null}
         {card.status === 'approved' && card.outcome?.skipped.map((s) => <Meta key={s}>{s}</Meta>)}

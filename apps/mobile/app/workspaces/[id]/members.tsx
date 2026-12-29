@@ -7,7 +7,7 @@
 // only hides controls it cannot legally use, it never grants anything.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Pressable, TextInput, Alert, ActivityIndicator, ScrollView, Modal } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -138,7 +138,7 @@ export default function WorkspaceMembersScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView style={{ flex: 1, backgroundColor: theme.bg }} contentContainerStyle={{ padding: 16, gap: 12 }}>
         <AppText style={{ ...typeScale.title, color: theme.text }}>{t('workspaces.membersTitle')}</AppText>
 

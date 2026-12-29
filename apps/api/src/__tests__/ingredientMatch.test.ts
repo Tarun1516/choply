@@ -12,12 +12,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { rmSync } from 'node:fs';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { normalizeIngredientName, resolveIngredientId, attachIngredientId } from '../lib/ingredientMatch';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 
 const PORT = 55511;
-const DIR = '/tmp/choply_ingredient_match';
+const DIR = '/tmp/uneats_ingredient_match';
 const ONION = 'aaaaaaaa-0000-4000-8000-000000000001';
 const CHICKEN = 'aaaaaaaa-0000-4000-8000-000000000002';
 const CHILLI = 'aaaaaaaa-0000-4000-8000-000000000003';

@@ -57,7 +57,7 @@ export interface SessionUser {
   provider?: string | null;
   /** ISO date the account was created, so the UI can say "member since". */
   memberSince?: string | null;
-  /** The public Choply handle (profiles.username) used for discovery; falls
+  /** The public Uneats handle (profiles.username) used for discovery; falls
    *  back to Clerk's username only for accounts that predate 0050. */
   username?: string | null;
   workspaceMemberships: WorkspaceMembership[];
@@ -76,7 +76,7 @@ interface SessionState {
 
 const SessionContext = createContext<SessionState | null>(null);
 
-const STORAGE_KEY = 'choply.session.v1';
+const STORAGE_KEY = 'uneats.session.v1';
 
 // Session-expired flag: set when the API answers 401-class to a signed-in
 // request (expiry/revocation server-side — distinct from a deliberate local
@@ -239,7 +239,7 @@ async function loadMe(): Promise<SessionUser> {
  *  email local-part, which for social sign-ins is often just "cook"). */
 function isPlaceholderName(name: string | null | undefined): boolean {
   const n = (name ?? '').trim().toLowerCase();
-  return n === '' || n === 'cook' || n === 'choply cook' || n === 'dev cook';
+  return n === '' || n === 'cook' || n === 'uneats cook' || n === 'dev cook';
 }
 
 export function SessionProvider({ children, clerkAvailable = true }: { children: ReactNode; clerkAvailable?: boolean }) {
@@ -284,12 +284,12 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
         /* best-effort: the session still falls back to Clerk's name below */
       }
     }
-    // A Choply avatar is preferred, but social sign-in images (including
+    // A Uneats avatar is preferred, but social sign-in images (including
     // Google) remain available until the cook chooses a custom avatar.
     //
     // The same precedence applies to the NAME and EMAIL: `GET /me` returns the
     // stored profile, which is empty until the cook edits it, and an empty name
-    // used to fall through to a "Choply cook" placeholder in the UI. Clerk holds
+    // used to fall through to a "Uneats cook" placeholder in the UI. Clerk holds
     // the verified identity the cook actually signed in with, so use it
     // whenever the server row has no value of its own.
     // A server-side placeholder ("cook" from the email local-part) must never
@@ -305,7 +305,7 @@ export function SessionProvider({ children, clerkAvailable = true }: { children:
       avatarUrl: me.avatarUrl || p?.avatarUrl || null,
       provider: p?.provider ?? null,
       memberSince: p?.memberSince ?? null,
-      // The Choply handle (profiles.username) is the discoverable identity and
+      // The Uneats handle (profiles.username) is the discoverable identity and
       // wins over Clerk's; Clerk's is only a fallback for older accounts.
       username: me.username || p?.username || null,
     });

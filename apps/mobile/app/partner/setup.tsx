@@ -18,7 +18,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -158,7 +158,7 @@ export default function PartnerSetupScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.heading}>

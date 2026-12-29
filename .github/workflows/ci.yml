@@ -1,4 +1,4 @@
-# Choply CI — the M0 gate from docs/12-Development-Roadmap.md §2:
+# Uneats CI — the M0 gate from docs/12-Development-Roadmap.md §2:
 # typecheck, lint, unit tests, handbook-sync guard (plans/pricing/error codes
 # must never drift from docs/01-PRD.md §8/§9).
 name: ci

@@ -10,7 +10,7 @@ import { isoDay } from '@/lib/calendarView';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -79,7 +79,7 @@ export default function KitchenAgentsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <AppText variant="title" style={{ marginBottom: spacing[1] }}>{t('kitchen.title')}</AppText>
       <AppText variant="body" style={{ color: theme.textSecondary, marginBottom: spacing[3] }}>
         {t('kitchen.subtitle')}

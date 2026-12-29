@@ -25,7 +25,7 @@ function fakeDb(seed: { members?: unknown[]; pantry?: unknown[] }) {
 
 // Drizzle table objects expose their SQL name via getTableName on the symbol;
 // the fake db above only needs a stable marker, so match on the object identity.
-import * as schema from '@choply/db';
+import * as schema from '@uneats/db';
 const marker = (table: unknown) =>
   table === schema.workspaceMembers ? 'workspace_members' : table === schema.pantryItems ? 'pantry_items' : 'other';
 

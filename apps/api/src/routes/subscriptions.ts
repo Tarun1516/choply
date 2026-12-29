@@ -17,11 +17,11 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { validate } from '../middleware/validate';
-import { splitCreatorPayment, createPlanSchema, subscriptionCheckoutSchema, verifySubscriptionSchema, updatePlanSchema, DEFAULT_PLATFORM_FEE_BPS } from '@choply/shared';
+import { splitCreatorPayment, createPlanSchema, subscriptionCheckoutSchema, verifySubscriptionSchema, updatePlanSchema, DEFAULT_PLATFORM_FEE_BPS } from '@uneats/shared';
 import { verifyRazorpayPayment } from './../services/billingService';
 import { activateSubscription, cancelSubscription, createPlanOrder, expireOverdue, pendingPayoutMinor, serviceDb, subscriptionAccess, type PlanRow } from '../services/subscriptions';
 
@@ -36,7 +36,7 @@ async function myCreatorProfile(db: DbClient, userId: string) {
 }
 
 /** The paid-channel platform fee in basis points. An env override lets a
- *  deployment tune it; the default is the agreed 10% (@choply/shared). */
+ *  deployment tune it; the default is the agreed 10% (@uneats/shared). */
 function subscriptionFeeBps(env: Env): number {
   const value = env.SUBSCRIPTION_FEE_BPS?.trim();
   // Number('') is 0: an UNSET override must fall back to the default, not

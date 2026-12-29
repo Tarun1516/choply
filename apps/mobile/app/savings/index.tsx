@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { listSavings, refreshSavings, type SavingsSnapshot } from '@/lib/endpoints';
 import { api } from '@/lib/client';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -102,7 +102,7 @@ export default function SavingsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {/* ── Header ──────────────────────────────────────────────────────── */}
       <Reveal>
         <View style={styles.header}>

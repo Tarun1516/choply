@@ -105,7 +105,7 @@ async function main(): Promise<void> {
 
   // 3. Channel invite: a stranger joins ONLY that channel.
   const invite = await expectStatus(await call(`/channels/${channel.id}/invites`, aTok, 'POST', {}), 201, 'channel invite');
-  if (!invite.token || invite.link !== `choply://community/join-channel/${invite.token}`) throw new Error('invite must carry a token and a channel-only link');
+  if (!invite.token || invite.link !== `uneats://community/join-channel/${invite.token}`) throw new Error('invite must carry a token and a channel-only link');
   const preview = await expectStatus(await call(`/channel-invites/preview/${invite.token}`, cTok), 200, 'preview');
   if (preview.channelId !== channel.id) throw new Error('preview must resolve to the minted channel');
   const joined = await expectStatus(await call(`/channels/join/${invite.token}`, cTok, 'POST', {}), 200, 'accept invite');

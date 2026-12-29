@@ -1,5 +1,5 @@
 import { SignJWT } from 'jose';
-console.log(await new SignJWT({ email: 'chef@choply.test' })
+console.log(await new SignJWT({ email: 'chef@uneats.test' })
   .setProtectedHeader({ alg: 'HS256' })
   .setSubject('11111111-1111-4111-8111-111111111111')
   .setIssuer('https://local-stack.clerk.test')

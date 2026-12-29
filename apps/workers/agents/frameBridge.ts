@@ -1,7 +1,7 @@
 // A2 — LiveKit data-channel → Gemini Live video-in bridge.
 //
 // The mobile partner-session screen publishes 1-FPS JPEG camera frames over the
-// `choply.control` LiveKit data channel (see apps/mobile/lib/livekit.ts::publishFrame).
+// `uneats.control` LiveKit data channel (see apps/mobile/lib/livekit.ts::publishFrame).
 // This module joins the same LiveKit room as a second participant, listens for
 // `frame` payloads on that topic, and forwards them to the Gemini Live session
 // via `realtimeInput.mediaChunks` (native video-in — docs/09 §2.2, FR-3.4).
@@ -58,7 +58,7 @@ export class FrameBridge extends EventEmitter {
     this.room = room;
 
     room.on(rtc.RoomEvent.DataReceived, (payload: Uint8Array, _participant?: unknown, _kind?: unknown, topic?: string) => {
-      if (topic !== 'choply.control') return;
+      if (topic !== 'uneats.control') return;
       try {
         const json = JSON.parse(new TextDecoder().decode(payload));
         if (json?.type === 'frame' && typeof json.b64 === 'string' && typeof json.mime === 'string') {

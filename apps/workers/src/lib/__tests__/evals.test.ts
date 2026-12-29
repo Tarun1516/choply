@@ -5,8 +5,8 @@
 //   • 50-recipe scaling QA suite (FR-10.2 sanity contract)
 //   • memory recall ranking (FR-11.2 ordering guarantees)
 import { describe, it, expect } from 'vitest';
-import { extractionOutputSchema } from '@choply/shared';
-import { scaleQuantity, roundQuantity } from '@choply/shared';
+import { extractionOutputSchema } from '@uneats/shared';
+import { scaleQuantity, roundQuantity } from '@uneats/shared';
 
 describe('extraction golden set — schema gate (FR-1.2 ≥90% field accuracy precondition)', () => {
   const GOOD = [

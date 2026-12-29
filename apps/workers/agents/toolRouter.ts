@@ -3,13 +3,13 @@
 // Postgres so REST clients, cook-together viewers, and the live voice loop
 // all see one truth. Completion-confidence model: user=1.0, timer=0.9,
 // vision≥0.7 asks first, AI inference always confirms verbally.
-import { routeModel } from '@choply/ai';
+import { routeModel } from '@uneats/ai';
 import { and, desc, eq } from 'drizzle-orm';
-import { ingredientHits } from '@choply/shared';
+import { ingredientHits } from '@uneats/shared';
 import {
   partnerSessions, sessionTasks, sessionTimers, sessionEvents, memories, recipes, recipeIngredients,
   dietaryProfiles, shoppingCarts, shoppingCartItems, userSettings,
-} from '@choply/db';
+} from '@uneats/db';
 
 export interface ToolDeps {
   db: ReturnType<typeof import('./_db').db>;

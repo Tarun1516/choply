@@ -18,11 +18,11 @@ export type InstallOutcome = 'installed' | 'prompted' | 'instructions' | 'shortc
  * (`beforeinstallprompt` is captured below); otherwise explain the browser
  * menu step, since browsers only offer install on their own terms.
  * Android: for a DYNAMIC shortcut to one agent the platform API is required,
- * so the fallback shares the deep link (choply:///agents/<type>) the cook can
+ * so the fallback shares the deep link (uneats:///agents/<type>) the cook can
  * keep on their launcher.
  */
 export async function addAgentToHomeScreen(agent: { type: string; name: string }): Promise<InstallOutcome> {
-  const deepLink = `choply:///agents/${agent.type}`;
+  const deepLink = `uneats:///agents/${agent.type}`;
   if (Platform.OS === 'web') {
     const prompt = deferred;
     if (prompt) {

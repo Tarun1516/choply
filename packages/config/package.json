@@ -1,5 +1,5 @@
 {
-  "name": "@choply/config",
+  "name": "@uneats/config",
   "version": "0.1.0",
   "private": true,
   "main": "src/index.ts",

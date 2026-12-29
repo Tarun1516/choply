@@ -1,7 +1,7 @@
-# Choply — Completeness Audit (2026-12-02)
+# Uneats — Completeness Audit (2026-12-02)
 
 **Scope:** `requirements/plain_requirements.md` (12 features) + `docs/01-PRD.md` (75 FRs) vs the entire codebase.
-**Method:** each FR scored 1.0 / 0.5 / 0.25 / 0.0 (implemented / partial / impaired / absent) from a line-by-line read; F1, F2, F3, F5, F8 and the delivery gates re-checked by an independent adversarial pass that refuted several auditor claims in both directions. **Every figure is re-derived from source — the repo's own `IMPLEMENTATION_STATUS_REPORT.md`, `VERIFICATION_REPORT.md`, `VALIDATION-TODOS` and `specs/choply-gaps/*` were deliberately ignored.** Runtime correctness is not claimed (no credentials, device, or production DB).
+**Method:** each FR scored 1.0 / 0.5 / 0.25 / 0.0 (implemented / partial / impaired / absent) from a line-by-line read; F1, F2, F3, F5, F8 and the delivery gates re-checked by an independent adversarial pass that refuted several auditor claims in both directions. **Every figure is re-derived from source — the repo's own `IMPLEMENTATION_STATUS_REPORT.md`, `VERIFICATION_REPORT.md`, `VALIDATION-TODOS` and `specs/uneats-gaps/*` were deliberately ignored.** Runtime correctness is not claimed (no credentials, device, or production DB).
 
 ## Headline
 

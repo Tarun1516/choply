@@ -6,9 +6,9 @@
 // privacy toggles govern it exactly like every other memory.
 import { task, tasks } from '@trigger.dev/sdk/v3';
 import { and, desc, eq } from 'drizzle-orm';
-import { techniqueStats, memories, recipes, partnerSessions } from '@choply/db';
+import { techniqueStats, memories, recipes, partnerSessions } from '@uneats/db';
 import { db } from './_db';
-import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
+import { trackEvent, ANALYTICS_EVENTS } from '@uneats/shared';
 import { generateJson, usageCostUsd, type TokenUsage } from '../src/lib/gemini';
 
 const MIN_COOKS_FOR_INSIGHT = 3;
@@ -55,7 +55,7 @@ export const techniqueInsight = task({
         'Produce ONE personal insight comparing their cooks: what they did in the BEST-rated session that they skipped or changed in worse ones. Be specific and warm, one sentence insight + one sentence evidence. Never invent data you were not given.',
       ].join('\n'),
       systemInstruction:
-        'You are Choply, a food-only cooking coach. Respond ONLY with compact JSON: {"insight": string, "evidence": string}.',
+        'You are Uneats, a food-only cooking coach. Respond ONLY with compact JSON: {"insight": string, "evidence": string}.',
       onUsage: (u: TokenUsage) => { costUsd += usageCostUsd(u); },
     });
     if (!insight?.insight) return { skipped: 'model_returned_nothing' as const, costUsd };

@@ -1,4 +1,4 @@
-# Choply Domain Model — Glossary
+# Uneats Domain Model — Glossary
 
 > Canonical project vocabulary. No implementation details.
 
@@ -132,7 +132,7 @@ An external sharing artifact for a Recipe.
 - **Lifecycle:** `expiry` and `revoked_at` fields. Recipients added/removed by rotating the recipient list on `content_blob`.
 - **Three separate controls (the door, the door-keeper, the room):** (1) *Revoke the link* — stops new joins only; existing `participants[]` keep cooking. (2) *Remove a recipient from the link* — kills only that person's door; if they're in `participants[]` they're still in the session, and eviction requires removing them from `participants[]` and rotating the envelopes without them. (3) *End the session* (host-only) — the actual eviction of everyone. A combined "stop sharing and end session" affordance is UX wiring of two existing controls, not a new rule.
 - **`link_id` on the session is provenance, not a live dependency:** the session remembers which door it came through; revoking or expiring the link never aborts a live session.
-- **No Choply account:** recipient sees only the `preview_blob` + "Sign up to cook this" CTA.
+- **No Uneats account:** recipient sees only the `preview_blob` + "Sign up to cook this" CTA.
 - **Cook-together session:** one session shared by multiple participants, readable by each for the cook's duration. Cook-together is *always* link-scoped — one access vehicle, no second session type. A workspace invite is sugar over the same path: the host's client resolves the invitee's public key, materializes the same link-scoped session, and adds them to `participants[]`.
 
 ---

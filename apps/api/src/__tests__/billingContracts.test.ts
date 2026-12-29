@@ -10,8 +10,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { billingRoutes, billingPublicRoutes } from '../routes/billing';
 import { buildEntitlements } from '../services/billingService';
 import { sendError, ApiError, err } from '../middleware/errors';

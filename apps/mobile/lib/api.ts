@@ -1,6 +1,6 @@
 // Fetch wrapper: base URL, JWT, X-Workspace-Id, Idempotency-Key, error model.
 // Error envelope mirrors the API (§1.9): { error: { code, message, details, requestId } }.
-import { ERROR_CODES } from '@choply/shared';
+import { ERROR_CODES } from '@uneats/shared';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; details?: Record<string, unknown>; requestId: string };

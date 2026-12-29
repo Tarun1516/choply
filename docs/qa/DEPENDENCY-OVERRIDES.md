@@ -62,13 +62,13 @@ every dependency update.
 
 ```bash
 # Frozen install must still pass
-HOME=/home/tarun/choply/.pnpm-home PNPM_HOME=/home/tarun/choply/.pnpm-home \
-XDG_DATA_HOME=/home/tarun/choply/.pnpm-home/share \
-XDG_CACHE_HOME=/home/tarun/choply/.pnpm-home/cache \
-XDG_CONFIG_HOME=/home/tarun/choply/.pnpm-home/config \
-npm_config_store_dir=/home/tarun/choply/.pnpm-store \
-npm_config_cache=/home/tarun/choply/.npm-cache \
-NPM_CONFIG_CACHE=/home/tarun/choply/.npm-cache \
+HOME=/home/tarun/Uneats/.pnpm-home PNPM_HOME=/home/tarun/Uneats/.pnpm-home \
+XDG_DATA_HOME=/home/tarun/Uneats/.pnpm-home/share \
+XDG_CACHE_HOME=/home/tarun/Uneats/.pnpm-home/cache \
+XDG_CONFIG_HOME=/home/tarun/Uneats/.pnpm-home/config \
+npm_config_store_dir=/home/tarun/Uneats/.pnpm-store \
+npm_config_cache=/home/tarun/Uneats/.npm-cache \
+NPM_CONFIG_CACHE=/home/tarun/Uneats/.npm-cache \
 npx --yes pnpm@9.12.0 install --frozen-lockfile
 
 # Rescan

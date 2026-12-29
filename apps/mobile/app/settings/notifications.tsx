@@ -16,7 +16,7 @@
 // misaligned next to the rest of Settings.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, TextInput } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -170,7 +170,7 @@ export default function NotificationsSettingsScreen() {
   if (!loaded) {
     return (
       <Screen topInset={false}>
-        <ChoplyTopBar />
+        <UneatsTopBar />
         <Reveal>
           <AppText variant="display">{t('notifications.title')}</AppText>
         </Reveal>
@@ -191,7 +191,7 @@ export default function NotificationsSettingsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.header}>

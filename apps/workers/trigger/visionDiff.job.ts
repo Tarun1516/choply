@@ -17,7 +17,7 @@
 // this job is for the live supervisor (docs/09 §3 vision-diff ticker).
 import { task } from '@trigger.dev/sdk/v3';
 import { and, eq } from 'drizzle-orm';
-import { sessionEvents, partnerSessions, sessionTasks, recipeSteps, recipes } from '@choply/db';
+import { sessionEvents, partnerSessions, sessionTasks, recipeSteps, recipes } from '@uneats/db';
 import { db } from './_db';
 import { analyzeFrame } from '../src/lib/gemini';
 import { compareLiveFrameToReference } from '../src/lib/videoSegmenter';

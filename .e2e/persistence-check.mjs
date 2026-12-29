@@ -92,7 +92,7 @@ async function stopStack() {
 
 async function main() {
   const { srv, url: jwksUrl } = await startJwks();
-  const token = await new SignJWT({ sub: USER_ID, email: 'persist@choply.test' })
+  const token = await new SignJWT({ sub: USER_ID, email: 'persist@uneats.test' })
     .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
     .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('4h')
     .sign(await importPKCS8(privateKeyPem, 'RS256'));

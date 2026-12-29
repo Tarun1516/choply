@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet, RefreshControl, Image } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
@@ -24,7 +24,7 @@ const QUICK = [
   { label: 'Voice note', icon: 'mic' as const, route: '/recipe/voice' },
   { label: 'Import link', icon: 'link' as const, route: '/recipe/edit' },
   { label: 'AI agents', icon: 'bot' as const, route: '/agents' },
-  { label: 'Ask Choply', icon: 'ask-choply' as const, route: '/(tabs)/ai', ai: true },
+  { label: 'Ask Uneats', icon: 'ask-uneats' as const, route: '/(tabs)/ai', ai: true },
 ];
 
 /** "Today · dinner", or the weekday and date. */
@@ -86,7 +86,7 @@ export default function HomeScreen() {
         />
       }
           >
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       {error ? <LoadError message={error} onRetry={retry} /> : null}
       {loading ? <LoadingLine label="Loading your recipes…" /> : null}

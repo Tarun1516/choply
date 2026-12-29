@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err, ApiError } from '../middleware/errors';
 import { workspaceRole, BUILTIN_ROLE_PERMISSIONS, BUILTIN_ROLE_PERMISSIONS_KEYS } from '../middleware/workspaceRole';
@@ -17,7 +17,7 @@ import { trackEvent } from '../lib/metrics';
 import { verifyRecentClerkSession } from '../lib/clerk';
 import {
   PLANS, createWorkspaceSchema, updateWorkspaceSchema, inviteSchema, joinRequestSchema, createRoleSchema, roleChangeSchema, LIMITS, directInviteSchema, ownershipTransferSchema, deleteWorkspaceSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const workspaceRoutes = new Hono<{ Bindings: Env }>();
 
@@ -27,7 +27,7 @@ export const workspaceRoutes = new Hono<{ Bindings: Env }>();
  * :id param); without this, /invites/:id and /join-requests/:id were reachable
  * by any authenticated user who knew the resource UUID. */
 async function assertWorkspacePermission(
-  db: import('@choply/db').DbClient,
+  db: import('@uneats/db').DbClient,
   userId: string,
   workspaceId: string,
   permission: string,
@@ -52,7 +52,7 @@ async function assertWorkspacePermission(
  *  or add an owner — a privilege escalation the PATCH role-change path
  *  already blocks. Custom roles must also exist in the workspace. */
 async function assertRoleAssignable(
-  db: import('@choply/db').DbClient,
+  db: import('@uneats/db').DbClient,
   workspaceId: string,
   workspaceOwnerId: string,
   actorId: string,
@@ -301,7 +301,7 @@ workspaceRoutes.post('/:id/invites', workspaceRole({ permission: 'members.invite
 
   await audit(db, { workspaceId: wsId, actorId: user.id, action: 'invite.sent', target: { email: body.email, role: body.role } });
   // FR-7.3: the invitee receives push + inbox. If the email already belongs
-  // to a Choply account, write their inbox row now (type 'ws_invite' matches
+  // to a Uneats account, write their inbox row now (type 'ws_invite' matches
   // the push copy table); otherwise the row is written when they sign up
   // with this email (see POST /invites/:id/accept lookup + me.ts signup
   // backfill). Email delivery itself is handled out-of-band by the
@@ -332,7 +332,7 @@ workspaceRoutes.post('/:id/invites', workspaceRole({ permission: 'members.invite
     c.env,
     workspaceInviteEmail({
       to: body.email,
-      workspaceName: workspaceRow?.name ?? 'a Choply workspace',
+      workspaceName: workspaceRow?.name ?? 'a Uneats workspace',
       inviterName: inviter?.displayName ?? inviter?.email ?? 'A teammate',
       role: body.role,
       inviteId: invite!.id,
@@ -467,7 +467,7 @@ workspaceRoutes.post('/invites/:id/accept', async (c) => {
     // A pre-fix invite may carry role='owner'. Re-check at accept time so an
     // admin-created invite cannot mint a second owner.
     await assertRoleAssignable(
-      tx as unknown as import('@choply/db').DbClient,
+      tx as unknown as import('@uneats/db').DbClient,
       invite.workspaceId,
       ws.ownerId,
       invite.invitedBy,

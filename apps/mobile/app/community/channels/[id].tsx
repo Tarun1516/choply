@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 
@@ -470,7 +470,7 @@ export default function ChannelFeedScreen() {
   // Drafts are per conversation and stay on THIS device: a half-written
   // message is the most private text there is, so it is never sent to the
   // server. Restored when the channel reopens, cleared when it is sent.
-  const draftKey = useCallback((channelId: string) => `choply.draft.${viewerId}.${channelId}`, [viewerId]);
+  const draftKey = useCallback((channelId: string) => `uneats.draft.${viewerId}.${channelId}`, [viewerId]);
   useEffect(() => {
     if (!id || !viewerId) return;
     void storageGet(draftKey(id)).then((saved) => { if (saved) setDraft(saved); });
@@ -1043,7 +1043,7 @@ export default function ChannelFeedScreen() {
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <ChoplyTopBar channelId={id} communityId={channelDetail?.communityId ?? undefined} />
+      <UneatsTopBar channelId={id} communityId={channelDetail?.communityId ?? undefined} />
 
       {/* Channel head, Discord's way: # and the name on one line, the meta
           under it, and the channel tools as plain glyphs on the right. */}

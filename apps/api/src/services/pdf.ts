@@ -2,7 +2,7 @@
 // Pure TypeScript — no deps — safe for Cloudflare Workers CPU limits on
 // recipe-sized documents. Emits a single-page-per-section A4 document with
 // Helvetica base-14 fonts only.
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 
 interface PdfLine {
   text: string;
@@ -155,7 +155,7 @@ export function renderInvoicePdf(data: InvoicePdfData): Uint8Array {
     doc.line({ text: `  SGST: ${inr(data.taxBreakup.sgstMinor)}`, size: 10, bold: false });
   }
   doc.line({ text: `Total: ${inr(data.totalMinor)}`, size: 14, bold: true });
-  doc.line({ text: 'Choply India Pvt Ltd — SAC 998315 (OIDAR)', size: 9, bold: false });
+  doc.line({ text: 'Uneats India Pvt Ltd — SAC 998315 (OIDAR)', size: 9, bold: false });
   return doc.build();
 }
 
@@ -193,7 +193,7 @@ export function renderRecipePdf(data: RecipePdfData): Uint8Array {
   if (data.attributionUrl) {
     doc.line({ text: `Source: ${data.attributionUrl}`, size: 9, bold: false });
   }
-  doc.line({ text: 'Made with Choply — Cooking Partner', size: 9, bold: false });
+  doc.line({ text: 'Made with Uneats — Cooking Partner', size: 9, bold: false });
   return doc.build();
 }
 
@@ -230,7 +230,7 @@ export interface SavingsPdfRow {
 /** NF3 savings receipt — one page per month row the sweep produced. */
 export function renderSavingsPdf(rows: SavingsPdfRow[]): Uint8Array {
   const doc = new PdfDoc();
-  doc.line({ text: 'Your savings with Choply', size: 22, bold: true });
+  doc.line({ text: 'Your savings with Uneats', size: 22, bold: true });
   doc.line({ text: 'Pantry savings + waste avoided vs ordering in', size: 10, bold: false });
   doc.line({ text: 'Month        Cooked   vs ordering-in   Food saved   Waste lost', size: 10, bold: true });
   let totalSaved = 0;
@@ -243,7 +243,7 @@ export function renderSavingsPdf(rows: SavingsPdfRow[]): Uint8Array {
     });
   }
   doc.line({ text: `Total food saved: ${inr(totalSaved)}`, size: 14, bold: true });
-  doc.line({ text: 'Choply — Cooking Partner', size: 9, bold: false });
+  doc.line({ text: 'Uneats — Cooking Partner', size: 9, bold: false });
   return doc.build();
 }
 
@@ -270,6 +270,6 @@ export function renderOpsPdf(rows: OpsPdfRow[]): Uint8Array {
       size: 10, bold: false,
     });
   }
-  doc.line({ text: 'Choply — Cooking Partner', size: 9, bold: false });
+  doc.line({ text: 'Uneats — Cooking Partner', size: 9, bold: false });
   return doc.build();
 }

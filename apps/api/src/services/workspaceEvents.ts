@@ -2,8 +2,8 @@
 // an inbox row for each affected party AND an audit-log entry. Inbox rows are
 // created with push_sent=false — the push-dispatch cron fans out to devices,
 // so this module never needs Redis from the API runtime.
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 
 export type WorkspaceAuditAction =
   | 'ws.created'

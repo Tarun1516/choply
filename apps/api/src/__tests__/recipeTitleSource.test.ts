@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { recipeRoutes } from '../routes/recipes';
 import { importRoutes } from '../routes/imports';
 import { sendError, ApiError, err } from '../middleware/errors';

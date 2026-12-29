@@ -12,7 +12,7 @@ import { triggerTask } from '../services/jobQueue';
 import { validate } from '../middleware/validate';
 import {
   samlAssertionSchema, samlLogoutSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const samlRoutes = new Hono<{ Bindings: Env }>();
 
@@ -33,7 +33,7 @@ samlRoutes.get('/saml/initiate', async (c) => {
       'SAML_NOT_CONFIGURED: IdP single-sign-on URL is not configured (set SAML_IDP_SSO_URL).',
     );
   }
-  const entityId = envOf(c as never, 'SAML_SP_ENTITY_ID') ?? 'choply-sp';
+  const entityId = envOf(c as never, 'SAML_SP_ENTITY_ID') ?? 'uneats-sp';
   // Honest shape: we hand the caller the IdP URL + RelayState. The signed
   // AuthnRequest redirect is built during customer IdP onboarding (needs the
   // SP signing key); until then this endpoint documents what to configure.
@@ -151,7 +151,7 @@ samlRoutes.post('/saml/slo', validate(samlLogoutSchema), async (c) => {
     RelayState?: string;
   };
 
-  // SLO is only truthful with a verifiable IdP cert: Choply sessions are
+  // SLO is only truthful with a verifiable IdP cert: Uneats sessions are
   // stateless Clerk JWTs, so a logout that cannot be authenticated (or does
   // not match a known IdP config) must FAIL LOUDLY, not return Success.
   const idpCert = c.env.SAML_IDP_CERT;

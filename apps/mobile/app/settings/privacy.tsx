@@ -9,7 +9,7 @@
 // nobody lands on it while reaching for a toggle.
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { setAnalyticsConsent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -60,7 +60,7 @@ function consentLabel(key: ConsentKey): string {
 function consentDesc(key: ConsentKey): string {
   switch (key) {
     case 'memoryPersonalization': return t('memory.whySuggested');
-    case 'pantryContext': return t('memory.whatChoplyRemembers');
+    case 'pantryContext': return t('memory.whatUneatsRemembers');
   }
 }
 
@@ -145,7 +145,7 @@ export default function PrivacyScreen() {
         if (FS && Sharing && (FS as unknown as { writeAsStringAsync?: unknown }).writeAsStringAsync) {
           const fs = FS as unknown as { cacheDirectory: string; writeAsStringAsync: (uri: string, c: string) => Promise<void> };
           const sharing = Sharing as unknown as { shareAsync: (uri: string, o?: unknown) => Promise<void>; isAvailableAsync: () => Promise<boolean> };
-          const uri = `${fs.cacheDirectory ?? ''}choply-export-${Date.now()}.json`;
+          const uri = `${fs.cacheDirectory ?? ''}uneats-export-${Date.now()}.json`;
           await fs.writeAsStringAsync(uri, JSON.stringify(data, null, 2));
           if (await sharing.isAvailableAsync().catch(() => false)) {
             await sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('settings.exportData') });
@@ -166,11 +166,11 @@ export default function PrivacyScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">{t('settings.vaultPrivacy')}</AppText>
-          <Meta>{t('memory.whatChoplyRemembers')}</Meta>
+          <Meta>{t('memory.whatUneatsRemembers')}</Meta>
         </View>
       </Reveal>
 

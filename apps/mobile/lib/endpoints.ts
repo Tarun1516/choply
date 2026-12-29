@@ -1,6 +1,6 @@
 // Typed endpoint functions per API domain (docs/06-API-Specification.md §2).
 // Response shapes mirror apps/api route handlers.
-import type { RecipeInput } from '@choply/shared';
+import type { RecipeInput } from '@uneats/shared';
 import { api } from './client';
 import { newIdempotencyKey } from './idempotency';
 import { loadMigrationPayload, runVaultMigration } from './vaultMigration';
@@ -1105,7 +1105,7 @@ export interface PartnerSession {
   estimatedRealMinutesRemaining?: number;
   summary?: unknown;
   /** Present while the session is live — join the room for realtime audio +
-   * choply.control subtitles/task ticks (docs/06 §3.2). */
+   * uneats.control subtitles/task ticks (docs/06 §3.2). */
   livekit?: { url: string; roomName: string; participantToken: string } | null;
   gemini?: { model?: string; configured?: boolean } | null;
   tasks?: Array<{ id: string; position?: number; taskOrder?: number; label: string; status: string; kind?: string }>;
@@ -2494,7 +2494,7 @@ export function fetchChannelDirectory(channelId: string) {
 
 // ── Creator subscriptions / paid channels (Phase 5) ──────────────────────
 // The server owns the money: the client shows the itemized split it is given
-// (from @choply/shared on the API side) and can never activate a subscription
+// (from @uneats/shared on the API side) and can never activate a subscription
 // itself. Activation happens after Razorpay's checkout and the server's
 // signature + payment verification.
 

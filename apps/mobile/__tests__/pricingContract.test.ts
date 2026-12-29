@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PRICING, type PlanTier } from '@choply/shared';
+import { PRICING, type PlanTier } from '@uneats/shared';
 import { planPriceLabel } from '../lib/planPrice';
 
 const FORMAT = { custom: 'Custom', perMonth: '/mo', perYear: '/yr' };

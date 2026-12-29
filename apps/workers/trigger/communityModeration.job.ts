@@ -12,9 +12,9 @@
 
 import { task, logger } from '@trigger.dev/sdk/v3';
 import { and, eq, isNull } from 'drizzle-orm';
-import { posts, reports, inboxItems } from '@choply/db';
+import { posts, reports, inboxItems } from '@uneats/db';
 import { db } from './_db';
-import { routeModel } from '@choply/ai';
+import { routeModel } from '@uneats/ai';
 
 export const NSFW_KEYWORDS = [
   'nsfw', 'porn', 'xxx', 'gore', 'violence', 'hate', 'slur', 'explicit',
@@ -127,7 +127,7 @@ export async function classifyPostWithGemini(
   const parts: Array<Record<string, unknown>> = [
     {
       text:
-        'You are Choply\'s community moderator. Classify this post as NSFW/spam/clean. ' +
+        'You are Uneats\'s community moderator. Classify this post as NSFW/spam/clean. ' +
         'Respond ONLY with JSON {"verdict":"hide"|"flag"|"allow","confidence":number,"reason":string}. ' +
         'verdict=hide means NSFW/violent/hateful/explicit and must be removed; ' +
         'flag means likely spam/scam or borderline needing human review; allow means clean. ' +

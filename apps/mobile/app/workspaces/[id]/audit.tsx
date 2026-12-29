@@ -1,7 +1,7 @@
 // Audit log viewer (Team+ 30d, Enterprise 1-7yr FR-7.7)
 import { useCallback, useEffect, useState } from 'react';
 import { View, FlatList } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/client';
@@ -22,7 +22,7 @@ export default function AuditScreen() {
   useEffect(()=>{ void load(); }, [load]);
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={{ flex:1, backgroundColor:theme.bg, padding:16, gap:12 }}>
         <AppText style={{ ...typeScale.title,}}>{t('workspaces.auditLog')}</AppText>
         <AppText style={{ color:theme.textSecondary }}>{t('workspaces.auditSubtitle')}</AppText>

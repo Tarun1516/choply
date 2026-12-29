@@ -1,4 +1,4 @@
-// Choply Mobile — "Pantry Warmth" design tokens.
+// Uneats Mobile — "Pantry Warmth" design tokens.
 // Authority: apps/mobile/DESIGN.md (v4, warm paper + colour).
 //
 // ── The world ─────────────────────────────────────────────────────────────

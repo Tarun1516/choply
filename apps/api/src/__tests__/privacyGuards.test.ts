@@ -11,7 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { communityRoutes } from '../routes/community';
 import { sharingRoutes } from '../routes/sharing';
 import { sendError, ApiError, err } from '../middleware/errors';
@@ -49,7 +49,7 @@ function buildCommunityApp(db: DbClient) {
   const app = new Hono<{ Bindings: Env }>();
   app.use('*', requestId);
   app.use('*', async (c, next) => {
-    c.set('user', { id: ME, email: 'me@choply.app', role: 'authenticated' });
+    c.set('user', { id: ME, email: 'me@uneats.app', role: 'authenticated' });
     c.set('db', db);
     await next();
   });
@@ -123,7 +123,7 @@ function buildSharingApp(db: DbClient) {
   const app = new Hono<{ Bindings: Env }>();
   app.use('*', requestId);
   app.use('*', async (c, next) => {
-    c.set('user', { id: ME, email: 'me@choply.app', role: 'authenticated' });
+    c.set('user', { id: ME, email: 'me@uneats.app', role: 'authenticated' });
     c.set('db', db);
     await next();
   });

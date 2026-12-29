@@ -5,12 +5,12 @@
 // paper) rather than a tinted pill — the app has exactly one filled plate per
 // screen and this screen spends it on nothing else.
 //
-// Header: the shared <ChoplyTopBar /> (back plate included) inside
+// Header: the shared <UneatsTopBar /> (back plate included) inside
 // <Screen topInset={false}> — the bar already pads the status bar.
 import { useCallback, useEffect, useState } from 'react';
 import { View, Alert, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -72,7 +72,7 @@ export default function ChatHistoryScreen() {
 
   return (
     <Screen topInset={false} contentStyle={styles.content}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <AppText variant="display">{t('ai.history')}</AppText>

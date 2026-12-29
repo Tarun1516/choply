@@ -6,7 +6,7 @@
 
 adaptive
 
-Choply ships as one Expo app to iOS and Android. The visual world is shared (it
+Uneats ships as one Expo app to iOS and Android. The visual world is shared (it
 is derived from a single 402×874 iPhone frame), so the design language does not
 fork per OS; only the platform affordances do (system back gesture, share sheet,
 notifications, audio session).
@@ -48,7 +48,7 @@ re-searching for a recipe they already saved, and throws less food away.
 ## Positioning
 
 The loop is the product. Most recipe apps are a nicer web bookmark: they save
-and search. Choply connects the saved recipe to stock you actually have
+and search. Uneats connects the saved recipe to stock you actually have
 (pantry), to a slot in the week (calendar), and to a live session that reads the
 steps aloud — so the same data answers "what can I cook tonight", "what do I
 need to buy", and "what do I do next" without the cook re-entering anything.

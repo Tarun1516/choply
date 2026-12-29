@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { billingRoutes } from '../routes/billing';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
@@ -27,8 +27,8 @@ function buildApp(db: DbClient | null, env: Record<string, string> = {}) {
 function baseEnv(extra: Record<string, string> = {}) {
   return {
     R2_PUBLIC_BASE: 'https://r2.example',
-    CHOPLY_GSTIN: '29ABCDE1234F1Z5',
-    CHOPLY_SELLER_STATE: '29',
+    UNEATS_GSTIN: '29ABCDE1234F1Z5',
+    UNEATS_SELLER_STATE: '29',
     ...extra,
   } as unknown as Env;
 }
@@ -63,7 +63,7 @@ describe('GET /billing/invoice/preview (pure GST math, no DB)', () => {
     expect(body.taxMinor).toBe(1800);
     expect(body.totalMinor).toBe(11800);
     expect(body.breakup).toEqual({ cgstMinor: 900, sgstMinor: 900, igstMinor: 0, type: 'CGST+SGST' });
-    expect(body.invoiceNumber).toMatch(/^CHOPLY\/\d{2}-\d{2}\/000007$/);
+    expect(body.invoiceNumber).toMatch(/^UNEATS\/\d{2}-\d{2}\/000007$/);
   });
 
   it('inter-state GSTIN bills IGST', async () => {
@@ -90,15 +90,15 @@ describe('GET /billing/invoice/preview (pure GST math, no DB)', () => {
   it('missing seller GSTIN fails closed with GSTIN_NOT_CONFIGURED', async () => {
     const request = buildApp(null);
     const env = baseEnv();
-    delete (env as unknown as Record<string, string | undefined>).CHOPLY_GSTIN;
-    const saved = process.env.CHOPLY_GSTIN;
-    delete process.env.CHOPLY_GSTIN;
+    delete (env as unknown as Record<string, string | undefined>).UNEATS_GSTIN;
+    const saved = process.env.UNEATS_GSTIN;
+    delete process.env.UNEATS_GSTIN;
     try {
       const res = await request('/billing/invoice/preview?amountMinor=100', {}, env);
       expect(res.status).toBe(502);
       expect(((await res.json()) as Record<string, any>).error.message).toContain('GSTIN_NOT_CONFIGURED');
     } finally {
-      if (saved !== undefined) process.env.CHOPLY_GSTIN = saved;
+      if (saved !== undefined) process.env.UNEATS_GSTIN = saved;
     }
   });
 });
@@ -122,7 +122,7 @@ describe('GET /billing/invoice/:runId (ledger-backed, no live Razorpay)', () => 
     expect(body.totals.totalMinor).toBe(body.totals.subtotalMinor + body.totals.taxMinor);
     expect(body.supplier.gstin).toBe('29ABCDE1234F1Z5');
     expect(body.supplier.gstin).not.toBe('29AAACC1234E1Z9');
-    expect(body.invoiceNumber).toMatch(/^CHOPLY\//);
+    expect(body.invoiceNumber).toMatch(/^UNEATS\//);
   });
 
   it('unknown runId → 404', async () => {

@@ -1,4 +1,4 @@
-# Choply Mobile — Design System v5 · "Fresh Kitchen"
+# Uneats Mobile — Design System v5 · "Fresh Kitchen"
 
 The base file is `iPhone 17.svg`. Everything about surface, geometry, motion and
 density comes from it. What changed in v5 is colour: the brand moved from the
@@ -33,7 +33,7 @@ and its art speak the same colour language. Canonical values live in
 | AI purple | `#5B3FD4` | AI presence: assistant, agents, sparkles | as an ordinary action |
 | Deep purple | `#46308F` | AI pressed | as a soft fill |
 | Purple wash | `#ECE9FB` | AI soft: assistant bubbles, memory chips | as text on paper |
-| Brand red | `#C8242B` | the logo tile only (`Choply_logo.png`) | as UI colour inside the app |
+| Brand red | `#C8242B` | the logo tile only (`Uneats_logo.png`) | as UI colour inside the app |
 
 Four rules keep that from becoming a rainbow:
 
@@ -58,7 +58,7 @@ middle dots between facts, sparkles only as the assistant's own mark.
 
 The hand-drawn family is 20 pieces in `assets/illustrations/new/` (masters),
 bundled under `apps/mobile/assets/illustrations/` and mapped semantically in
-`lib/illustrations.ts`. Each piece is the "Choply cook" in the palette above,
+`lib/illustrations.ts`. Each piece is the "Uneats cook" in the palette above,
 on true transparency with a 10% clear margin, so it reads on both the light page
 and the dark live-session stage. Screens pick by meaning
 (`Illustrations.libraryEmpty`) and pass the source to `<EmptyState image={…}>`;
@@ -66,7 +66,7 @@ never reference a file number from a screen.
 
 ## Logo
 
-`assets/logo/Choply_logo.png` is the master: the cream Choply wordmark on the
+`assets/logo/Uneats_logo.png` is the master: the cream Uneats wordmark on the
 brand-red `#C8242B` tile. The launcher icon, adaptive foreground, splash,
 favicon and Play Store masters are all generated from it; `assets/logo-mark.png`
 is the mark alone, for the in-app lockup that already prints the wordmark in
@@ -178,7 +178,7 @@ whose series is `theme.border` is a chart with no line.
 plate per screen), `Card` (`level` 0–3), `Chip`/`Tag` (34pt visual, 44pt touch
 via slop), `SegmentedControl` (spring pill, cross-fading labels), `Input`,
 `AppText`, `EmptyState` (haloed mark, rises into place), `Skeleton`,
-`ChoplyTopBar` (glass, 44×44 targets), `FloatingDock` (the artwork's 340×60
+`UneatsTopBar` (glass, 44×44 targets), `FloatingDock` (the artwork's 340×60
 frosted pill and its five verbatim glyphs), `Screen`, `SectionHeader`,
 `StatusPill` (value-ranked: `bad` is the filled red pill, `ok` a green wash),
 `Meta`, `IconButton`, `ProfileAvatar` (provider photo, initials fallback).

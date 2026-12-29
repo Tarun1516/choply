@@ -4,7 +4,7 @@
 // decision logic is exercised without a live Postgres. The SQL-level race
 // guarantee itself is enforced by ON CONFLICT … WHERE in the database.
 import { describe, it, expect } from 'vitest';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { consumeQuota } from '../services/billingService';
 
 interface ChainState {

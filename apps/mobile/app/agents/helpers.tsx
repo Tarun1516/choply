@@ -2,7 +2,7 @@
 // message for whoever cooks, and their reply turned into a list.
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -44,7 +44,7 @@ export default function HelpersScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <AppText variant="display">Guests and cook</AppText>
 
       <Card>

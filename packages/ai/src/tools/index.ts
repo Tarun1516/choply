@@ -1,4 +1,4 @@
-// MCP tool layer (ADR-003) — single source of truth for Choply capabilities
+// MCP tool layer (ADR-003) — single source of truth for Uneats capabilities
 // exposed to BOTH Gemini Live function-calling (in-session) and Mastra agents
 // (background Agent Hub).
 //

@@ -1,5 +1,5 @@
 // MCP cart tools — proxies + descriptions.
-import { cartDraftSchema, cartPriceCompareSchema, cartCheckoutHandoffSchema } from '@choply/ai';
+import { cartDraftSchema, cartPriceCompareSchema, cartCheckoutHandoffSchema } from '@uneats/ai';
 
 export { cartDraftSchema, cartPriceCompareSchema, cartCheckoutHandoffSchema };
 export const CART_TOOL_DOCS = {

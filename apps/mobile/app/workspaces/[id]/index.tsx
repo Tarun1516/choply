@@ -2,7 +2,7 @@
 // delete (Owner + typed name confirmation, 7-day soft-delete).
 import { useCallback, useEffect, useState } from 'react';
 import { View, TextInput, Pressable, FlatList, RefreshControl, Alert } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { useLocalSearchParams, router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -107,7 +107,7 @@ export default function WorkspaceDetailScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}

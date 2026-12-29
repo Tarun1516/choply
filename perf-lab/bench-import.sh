@@ -1,7 +1,7 @@
 #!/bin/bash
 # Median wall time and peak RSS for importing a big trace, for a given binary.
 BIN="$1"; TRACE="$2"; ROUNDS="${3:-5}"
-cd /home/tarun/choply/perf-lab/app || exit 1
+cd /home/tarun/Uneats/perf-lab/app || exit 1
 times=(); rss=()
 for i in $(seq 1 "$ROUNDS"); do
   out=$(/usr/bin/time -f "%e %M" "$BIN" import perfetto --input "$TRACE" \

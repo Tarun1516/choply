@@ -19,7 +19,7 @@ import {
   listChannelPlansForOwner, createChannelPlan, updateChannelPlan,
   type ChannelPlan,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
@@ -116,7 +116,7 @@ export default function PlansScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.body}>
         <Reveal>
           <View style={styles.header}>

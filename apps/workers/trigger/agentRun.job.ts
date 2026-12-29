@@ -28,12 +28,12 @@ import {
   substitutions,
   teamTasks,
   workspaceMembers,
-} from '@choply/db';
-import { LIMITS } from '@choply/shared';
-import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
+} from '@uneats/db';
+import { LIMITS } from '@uneats/shared';
+import { trackEvent, ANALYTICS_EVENTS } from '@uneats/shared';
 import { db } from './_db';
 import { generateJson, usageCostUsd, type TokenUsage } from '../src/lib/gemini';
-import { routeModel } from '@choply/ai';
+import { routeModel } from '@uneats/ai';
 import { runOutcome } from '../src/lib/agentOutcome';
 
 type ToolCall = { tool: string; detail: string; at: string };
@@ -60,7 +60,7 @@ const MAX_MODEL_CALLS_BY_COST = Math.floor(LIMITS.maxAgentCostInr / (COST_PER_MO
 const agentTaskFor = (type: string): 'agent_cheap' | 'agent_complex' =>
   AGENT_TASK_BY_TYPE[type] ?? 'agent_cheap';
 
-const FOOD_ANALYST = 'You are Choply, a food-only assistant. Respond ONLY with compact JSON. No prose.';
+const FOOD_ANALYST = 'You are Uneats, a food-only assistant. Respond ONLY with compact JSON. No prose.';
 
 const SYSTEM_BY_TYPE: Record<string, string> = {
   nutrition: `${FOOD_ANALYST} You are a nutrition coach. Given recipe content or a food description, estimate calories and macros per serving and suggest at most 3 healthier swaps. JSON shape: {"perServing":{"kcal":number,"proteinG":number,"carbsG":number,"fatG":number},"notes":string,"swaps":[string]}`,
@@ -848,7 +848,7 @@ export async function runAgent(payload: { runId: string }) {
         }
       }
 
-      // Single status vocabulary (docs/05 §18 + @choply/shared AgentRunStatus):
+      // Single status vocabulary (docs/05 §18 + @uneats/shared AgentRunStatus):
       // queued|running|awaiting_confirm|completed|failed|cancelled.
       const outcome = runOutcome({ isApplyPhase: Boolean(isApplyPhase), answered, requiresConfirmation });
       const finalStatus = outcome.status;

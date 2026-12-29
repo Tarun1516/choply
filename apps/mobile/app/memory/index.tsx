@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, TextInput, FlatList, RefreshControl, Alert } from 'react-native';
 
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { listMemories, deleteMemory, pinMemory, updateMemory, updateMeSettings, fetchMe, recallMemories, wipeMemories, type MemoryItem } from '@/lib/endpoints';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -211,10 +211,10 @@ export default function MemoryScreen() {
       keyExtractor={(m) => m.id}
       ListHeaderComponent={
         <View style={styles.header}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
           <Reveal>
             <View style={styles.heading}>
-              <AppText variant="display">{t('memory.whatChoplyRemembers')}</AppText>
+              <AppText variant="display">{t('memory.whatUneatsRemembers')}</AppText>
               <Meta tabular>{count}</Meta>
             </View>
           </Reveal>

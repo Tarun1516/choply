@@ -4,7 +4,7 @@ import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 
 const MEDIA_MAX_BYTES = 25 * 1024 * 1024;
 
-/** Verify an R2 presigned signature (X-Choply-Sig = HMAC-SHA256 of key+expires). */
+/** Verify an R2 presigned signature (X-Uneats-Sig = HMAC-SHA256 of key+expires). */
 export function verifySignedUpload(key: string, expiresAt: string, signature: string): boolean {
   const secret = process.env.R2_SECRET_ACCESS_KEY;
   if (!secret) return false;

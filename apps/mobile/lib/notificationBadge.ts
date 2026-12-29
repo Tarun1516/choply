@@ -1,6 +1,6 @@
 // The unread badge behind the bell in the top bar.
 //
-// One module-level store, because the bell is rendered by ChoplyTopBar on
+// One module-level store, because the bell is rendered by UneatsTopBar on
 // every screen: a count read once per screen would go stale the moment a
 // notification is read on another one. Screens that change read state call
 // notifyBadgeChanged(); every mounted bell re-fetches the count and re-renders.

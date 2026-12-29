@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import { api } from '@/lib/client';
@@ -56,7 +56,7 @@ export default function AgentHistoryScreen() {
       keyExtractor={(r) => r.id}
       ListHeaderComponent={
         <View style={styles.header}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
           <Reveal>
             <View style={styles.heading}>
               <AppText variant="display">{t('agents.runHistoryTitle')}</AppText>

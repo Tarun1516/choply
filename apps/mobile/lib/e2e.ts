@@ -500,7 +500,7 @@ export async function decryptFile(
   };
 
   const magic = await take(2);
-  if (!magic || magic[0] !== 0x43 || magic[1] !== 0x32) throw new Error('Not a Choply attachment envelope');
+  if (!magic || magic[0] !== 0x43 || magic[1] !== 0x32) throw new Error('Not a Uneats attachment envelope');
   const frameSize = readU32(await take(4) ?? new Uint8Array(4), 0);
   const frameCount = readU32(await take(4) ?? new Uint8Array(4), 0);
   if (frameSize === 0 || frameCount === 0) throw new Error('Corrupt attachment header');

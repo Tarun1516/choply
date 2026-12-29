@@ -7,7 +7,7 @@
 //      ?output_format=mp3_44100_128   body { text, model_id, voice_settings }
 const API_BASE = 'https://api.elevenlabs.io';
 const MODEL_ID = 'eleven_multilingual_v3';
-// Choply house voice for the premium pack. Overridable per deployment via
+// Uneats house voice for the premium pack. Overridable per deployment via
 // ELEVENLABS_VOICE_ID so the dashboard voice can rotate without a code change.
 const DEFAULT_VOICE_ID = '9BWtsMINqrJLrR2Cq0Oq'; // "Rachel" — ElevenLabs default sample voice
 

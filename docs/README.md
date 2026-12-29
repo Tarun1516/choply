@@ -1,4 +1,4 @@
-# Choply — Complete Product Documentation
+# Uneats — Complete Product Documentation
 
 ## AI Cooking Partner | Cross-Platform Mobile Application
 
@@ -6,7 +6,7 @@
 
 ## 📋 Document Index
 
-This repository contains the complete technical and product documentation for Choply. Each document is designed to be independently consumable while referencing others for deeper context.
+This repository contains the complete technical and product documentation for Uneats. Each document is designed to be independently consumable while referencing others for deeper context.
 
 | # | Document | Purpose | Audience |
 |---|----------|---------|----------|
@@ -195,7 +195,7 @@ This documentation is proprietary and confidential. All rights reserved.
 
 ## 📞 Contact
 
-For questions about this documentation or the Choply project, please reach out to the product team.
+For questions about this documentation or the Uneats project, please reach out to the product team.
 
 ---
 

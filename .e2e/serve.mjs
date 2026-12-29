@@ -83,7 +83,7 @@ async function waitFor(url, timeoutMs = 180_000) {
 }
 
 await waitFor(`${API}/health`);
-const token = await new SignJWT({ sub: USER_ID, email: 'serve@choply.test' })
+const token = await new SignJWT({ sub: USER_ID, email: 'serve@uneats.test' })
   .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
   .setIssuer(CLERK_ISSUER).setIssuedAt().setExpirationTime('12h')
   .sign(await importPKCS8(privateKeyPem, 'RS256'));
@@ -91,7 +91,7 @@ const token = await new SignJWT({ sub: USER_ID, email: 'serve@choply.test' })
 await fetch(`${API}/billing/revenuecat/webhook`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-revenuecat-secret' },
-  body: JSON.stringify({ event: { type: 'INITIAL_PURCHASE', app_user_id: USER_ID, product_id: 'choply_pro_monthly', event_id: `serve-${Date.now()}` } }),
+  body: JSON.stringify({ event: { type: 'INITIAL_PURCHASE', app_user_id: USER_ID, product_id: 'uneats_pro_monthly', event_id: `serve-${Date.now()}` } }),
 });
 
 spawnLogged(process.execPath, ['node_modules/expo/bin/cli', 'start', NATIVE ? '--dev-client' : '--web', '--localhost', '--port', String(WEB_PORT)], {

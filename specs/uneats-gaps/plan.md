@@ -1,6 +1,6 @@
-# Choply — Close-the-Gaps Implementation Plan
+# Uneats — Close-the-Gaps Implementation Plan
 
-**Branch**: `choply-gaps` | **Date**: 2026-08-22 | **Spec**: `requirements/plain_requirements.md` + `docs/01-PRD.md` (75 FRs, 12 pillars)
+**Branch**: `uneats-gaps` | **Date**: 2026-08-22 | **Spec**: `requirements/plain_requirements.md` + `docs/01-PRD.md` (75 FRs, 12 pillars)
 
 **Input**: Gap report 2026-08-22 — **31.4% built / 68.6% missing** (23.5/75 FR-equivalents). 6 `typecheck` green, `7500 LOC` total, median mobile screen `10 LOC` placeholder.
 
@@ -22,7 +22,7 @@ On top of the 75 FRs the cross-cutting invariants are gating: **entitlement mete
 
 **Testing**: Vitest 2.1 (`packages/shared` 23 tests, `apps/api` 15 contract tests today), Maestro E2E (from M1), pgTAP RLS suite (from M5), AI eval golden sets `packages/ai/evals` (from M1)
 
-**Target Platform**: iOS 15+ / Android 10+ (single RN codebase), Hono edge API `api.choply.app`, Trigger/BullMQ workers
+**Target Platform**: iOS 15+ / Android 10+ (single RN codebase), Hono edge API `api.uneats.app`, Trigger/BullMQ workers
 
 **Project Type**: Mobile + API + workers (monorepo)
 
@@ -46,7 +46,7 @@ No constitution at `*.specify/memory/constitution.md` is populated — template 
 ### Documentation (this feature)
 
 ```text
-specs/choply-gaps/
+specs/uneats-gaps/
 ├── plan.md              # this file
 ├── tasks.md             # 72 tasks grouped by phase/story
 └── spec.md              # 12 pillars as user stories (P1-P3) — to be generated

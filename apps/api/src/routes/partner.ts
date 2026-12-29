@@ -5,8 +5,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
@@ -21,7 +21,7 @@ import {
   createSessionTimerSchema, patchSessionTimerSchema, sessionMessageSchema, replanSubstitutionSchema, frameCheckSchema, nextStepSchema,
   convertToUnit, ANALYTICS_EVENTS, quotaBurnFor, realMinutesFromQuota, PARTNER_COST,
   type FrameMode, type PartnerPhase, planPhase, videoSyncEventSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { resolvePartnerBudget, consumePartnerQuota, settlePartnerSessionReserve, quotaProjection, assertVisionEntitled, inrCostOf } from '../services/partnerMetering';
 
 export const partnerRoutes = new Hono<{ Bindings: Env }>();
@@ -704,7 +704,7 @@ partnerRoutes.post('/sessions/:id/end', validate(endPartnerSessionSchema), async
     summary: summaryCard,
     pantryDecrementProposal,
     // FR-3.13: every summary carries the uncertainty disclaimer.
-    disclaimer: 'Choply can make mistakes — verify quantities, doneness and food-safety guidance before serving.',
+    disclaimer: 'Uneats can make mistakes — verify quantities, doneness and food-safety guidance before serving.',
   });
 });
 

@@ -13,7 +13,7 @@
 // surface. NOTE: the driver ships native code, so the APK / dev-client must
 // be rebuilt (expo run / EAS build) after installing it; Expo Go can never
 // open the real DB.
-import { isServerOnlyTable } from '@choply/shared';
+import { isServerOnlyTable } from '@uneats/shared';
 
 // ── Bucket definitions (docs/05 §19 sketch, verbatim) ──
 
@@ -107,7 +107,7 @@ export function assertSyncableTable(table: string): void {
 // fall back to the stub client.
 
 /** On-device filename for the PowerSync SQLite database. */
-export const POWERSYNC_DB_FILENAME = 'choply.db';
+export const POWERSYNC_DB_FILENAME = 'uneats.db';
 
 /** SQLite driver module required by the installed PowerSync SDK version. */
 export const SQLITE_DRIVER_SPECIFIER = '@journeyapps/react-native-quick-sqlite';
@@ -361,15 +361,15 @@ async function getCachedFromSecureStore<T>(table: string, id: string): Promise<T
   try {
     const SecureStore = await import('expo-secure-store').catch(() => null);
     if (!SecureStore) return null;
-    const raw = await SecureStore.getItemAsync(`choply.cache.${table}.${id}`);
+    const raw = await SecureStore.getItemAsync(`uneats.cache.${table}.${id}`);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
-const QUEUE_KEY = 'choply.offline.writes';
-const SHARES_KEY = 'choply.offline.shares';
+const QUEUE_KEY = 'uneats.offline.writes';
+const SHARES_KEY = 'uneats.offline.shares';
 
 interface QueuedWrite {
   table: string;
@@ -687,7 +687,7 @@ export async function flushOfflineShares(apiBaseUrl: string, getToken: () => Pro
 
 // ── Active session resume (FR-3.10): "Resume session?" after app kill ──
 
-const ACTIVE_SESSION_KEY = 'choply.session.active';
+const ACTIVE_SESSION_KEY = 'uneats.session.active';
 
 /** Task-position snapshot: which step the cook was on when we last saw them. */
 export interface ActiveSessionSnapshot {
@@ -770,7 +770,7 @@ export async function clearActiveSession(): Promise<void> {
 
 // ── Offline read cache (FR-1.8): last-known library snapshot in SecureStore ──
 
-const RECIPE_CACHE_KEY = 'choply.offline.recipes';
+const RECIPE_CACHE_KEY = 'uneats.offline.recipes';
 const RECIPE_CACHE_MAX_BYTES = 400_000;
 
 export async function cacheRecipes(recipes: unknown[]): Promise<void> {
@@ -807,7 +807,7 @@ export async function getCachedRecipes<T>(): Promise<T[] | null> {
 // failed on the very screen that matters most. Keyed per id so one recipe's
 // snapshot does not evict another's.
 
-const RECIPE_DETAIL_KEY = (id: string) => `choply.offline.recipe.${id}`;
+const RECIPE_DETAIL_KEY = (id: string) => `uneats.offline.recipe.${id}`;
 const RECIPE_DETAIL_MAX_BYTES = 200_000;
 const RECIPE_DETAIL_MAX_ENTRIES = 40;
 
@@ -848,7 +848,7 @@ async function pruneRecipeDetailCache(SecureStore: {
   try {
     if (typeof (SecureStore as { getAllKeysAsync?: unknown }).getAllKeysAsync !== 'function') return;
     const keys = (await (SecureStore as unknown as { getAllKeysAsync(): Promise<string[]> }).getAllKeysAsync())
-      .filter((k) => k.startsWith('choply.offline.recipe.'));
+      .filter((k) => k.startsWith('uneats.offline.recipe.'));
     if (keys.length <= RECIPE_DETAIL_MAX_ENTRIES) return;
     const doomed = keys.slice(0, keys.length - RECIPE_DETAIL_MAX_ENTRIES);
     for (const k of doomed) await SecureStore.deleteItemAsync?.(k);
@@ -870,7 +870,7 @@ export async function purgeRecipeCaches(): Promise<void> {
     const gk = (SecureStore as unknown as { getAllKeysAsync?: () => Promise<string[]> }).getAllKeysAsync;
     if (typeof gk !== 'function') return;
     const keys = (await (SecureStore as unknown as { getAllKeysAsync(): Promise<string[]> }).getAllKeysAsync())
-      .filter((k) => k.startsWith('choply.offline.recipe.'));
+      .filter((k) => k.startsWith('uneats.offline.recipe.'));
     for (const k of keys) await SecureStore.deleteItemAsync(k);
   } catch {
     /* best-effort */

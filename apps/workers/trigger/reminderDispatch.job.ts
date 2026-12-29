@@ -5,9 +5,9 @@
 //   • schedules.task('reminder-dispatch-sweep') — cron every 5 min sweeps due
 import { schedules } from '@trigger.dev/sdk/v3';
 import { eq, lte, and } from 'drizzle-orm';
-import { calendarReminders, calendarEntries, inboxItems } from '@choply/db';
+import { calendarReminders, calendarEntries, inboxItems } from '@uneats/db';
 import { db } from './_db';
-import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
+import { trackEvent, ANALYTICS_EVENTS } from '@uneats/shared';
 
 async function dispatchOne(d: ReturnType<typeof db>, reminderId: string): Promise<boolean> {
   // Claim exactly once: the targeted task and the 5-min cron can both see the

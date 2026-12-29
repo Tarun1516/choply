@@ -13,7 +13,7 @@ import {
 import { router, useLocalSearchParams } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -222,7 +222,7 @@ export default function SharedMediaScreen() {
 
   return (
     <Screen scroll={false} topInset={false} contentStyle={styles.page}>
-      <ChoplyTopBar channelId={channelId} communityId={communityId} />
+      <UneatsTopBar channelId={channelId} communityId={communityId} />
       <View>
         <AppText variant="title" numberOfLines={1}>{t('community.mediaTitle')}</AppText>
         {name ? <Meta numberOfLines={1}>{name}</Meta> : null}

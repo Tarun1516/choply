@@ -1,4 +1,4 @@
-// Choply Design System v5.0 — the fresh-kitchen world.
+// Uneats Design System v5.0 — the fresh-kitchen world.
 // Cream paper ground, deep leaf-green primary, purple for AI presence. Card-based
 // plates with soft depth. Source of truth: Design-handoff-review (open-design export).
 export const palette = {

@@ -3,13 +3,13 @@
 # the API + Supabase local stack reachable. Run: maestro test .maestro/
 #
 # Flow 1 — login (email path; phone OTP needs an SMS provider in CI).
-appId: app.choply
+appId: app.uneats
 ---
 - launchApp
 - tapOn: "Log in"
 - tapOn:
     text: "Email"
-- inputText: "e2e@choply.test"
+- inputText: "e2e@uneats.test"
 - inputText: ${PASSWORD}
 - tapOn: "Log in"
 - assertVisible: "What's cooking"
@@ -31,8 +31,8 @@ appId: app.choply
     when:
       platform: Android
     commands:
-      - deepLink: "choply://share-intent?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
-- assertVisible: "Saving to Choply"
+      - deepLink: "uneats://share-intent?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+- assertVisible: "Saving to Uneats"
 
 # Flow 4 — partner session start (voice-only) → task list renders → end.
 ---

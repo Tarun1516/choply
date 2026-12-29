@@ -401,7 +401,7 @@ export async function guardedFetch(rawUrl: string, opts: GuardedFetchOptions = {
     try {
       const dispatcher = await makePinnedDispatcher(ips.map((i) => i.ip));
       const headers: Record<string, string> = {
-        'User-Agent': opts.userAgent ?? 'ChoplyBot/1.0 (+https://choply.app/bot)',
+        'User-Agent': opts.userAgent ?? 'UneatsBot/1.0 (+https://uneats.app/bot)',
         Accept: '*/*',
       };
       const init = { method: 'GET', headers, redirect: 'manual', signal: controller.signal, ...(dispatcher ? { dispatcher } : {}) } as RequestInit;

@@ -12,7 +12,7 @@
 
 import { task, logger } from '@trigger.dev/sdk/v3';
 import { eq } from 'drizzle-orm';
-import { shoppingCarts, shoppingCartItems } from '@choply/db';
+import { shoppingCarts, shoppingCartItems } from '@uneats/db';
 import { signBeckn, getOndcGatewayUrl, getOndcBapUri } from '../src/lib/fetchers';
 import { db } from './_db';
 
@@ -116,7 +116,7 @@ export async function runOndcBuyer(
   const gateway = getOndcGatewayUrl();
   const bppId = process.env.ONDC_DEFAULT_BPP_ID ?? null;
   const subscriberId = process.env.ONDC_SUBSCRIBER_ID ?? null;
-  const subscriberUrl = subscriberId ? getOndcBapUri(subscriberId) : 'https://bap.choply.app';
+  const subscriberUrl = subscriberId ? getOndcBapUri(subscriberId) : 'https://bap.uneats.app';
   const signingKey = process.env.ONDC_SIGNING_KEY?.trim() || null;
   const isDev = process.env.ONDC_DEV === '1';
   const transactionId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -190,7 +190,7 @@ export async function runOndcBuyer(
         order: {
           provider: { id: providerId },
           items: becknItems.map((i) => ({ id: i.itemId, quantity: { count: i.quantity } })),
-          billing: { name: 'Choply buyer' },
+          billing: { name: 'Uneats buyer' },
           fulfillment: { type: 'Delivery' },
         },
       },

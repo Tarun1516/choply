@@ -1,7 +1,7 @@
 // Brand assets: the app icon and the hand-drawn illustration family.
 //
 // Source art lives in /assets (repo root) — the display icon master is
-// assets/logo/Choply_logo.png and the illustration masters are
+// assets/logo/Uneats_logo.png and the illustration masters are
 // assets/illustrations/new/1.png … 20.png. The files under
 // apps/mobile/assets are bundle-optimized copies (max 720px, PNG with
 // transparency) generated from those masters; regenerate them when the
@@ -14,7 +14,7 @@
 // behind a key can be swapped without touching a screen.
 import type { ImageSourcePropType } from 'react-native';
 
-// Display icon (Play Store high-res icon + launcher): Choply_logo.png master.
+// Display icon (Play Store high-res icon + launcher): Uneats_logo.png master.
 export const AppIcon = {
   // 1024px launcher (expo `icon`)
   icon: require('../assets/icon.png') as ImageSourcePropType,

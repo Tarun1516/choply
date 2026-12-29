@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { updateMeSettings } from '@/lib/endpoints';
 import { SUPPORTED_LANGUAGES, setLanguage, useAppLanguage, t } from '@/lib/i18n';
 import { spacing } from '@/lib/theme/tokens';
@@ -61,7 +61,7 @@ export default function LanguageScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">{t('settings.languageUnits')}</AppText>

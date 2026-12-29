@@ -3,7 +3,7 @@
 // sheet actually appears. Does nothing on web or in a build without the module.
 import { storageGet, storageSet } from '@/lib/storage';
 
-const ASKED_KEY = 'choply.review.asked';
+const ASKED_KEY = 'uneats.review.asked';
 
 export async function askForReviewAfterCook(): Promise<void> {
   try {

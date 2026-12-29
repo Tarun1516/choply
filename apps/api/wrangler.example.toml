@@ -1,4 +1,4 @@
-# Choply API — Wrangler configuration TEMPLATE
+# Uneats API — Wrangler configuration TEMPLATE
 #
 # Copy to apps/api/wrangler.toml and replace every <PLACEHOLDER>:
 #   cp apps/api/wrangler.example.toml apps/api/wrangler.toml
@@ -12,7 +12,7 @@
 # (`wrangler kv namespace create ...`, `wrangler r2 bucket create ...`) and
 # put secret values with `wrangler secret put <NAME>`; never commit them here.
 
-name = "choply-api"
+name = "uneats-api"
 main = "src/worker.ts"
 compatibility_date = "2024-10-22"
 compatibility_flags = ["nodejs_compat"]

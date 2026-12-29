@@ -2,10 +2,10 @@
 // to populate the console dashboard. The numbers must equal what a finance
 // export would produce; do not invent convenience counters.
 import { sql, gte } from 'drizzle-orm';
-import { PLANS, PRICING, type PlanTier } from '@choply/shared';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
-import { periodStart } from '@choply/shared';
+import { PLANS, PRICING, type PlanTier } from '@uneats/shared';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
+import { periodStart } from '@uneats/shared';
 
 export interface AdminMetrics {
   totalUsers: number;

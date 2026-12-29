@@ -29,7 +29,7 @@ export function dockClearance(bottomInset: number, gap: number = DOCK_GAP): numb
 
 /** Screen scaffold: themed background, 16pt gutters, safe-area and dock clearance.
  *
- *  `topInset` — pass `false` when a `<ChoplyTopBar />` is the first child.
+ *  `topInset` — pass `false` when a `<UneatsTopBar />` is the first child.
  *  The top bar pads the status bar itself; padding here as well pushed every
  *  chrome screen ~44–47pt down on a notched device. */
 export function Screen({

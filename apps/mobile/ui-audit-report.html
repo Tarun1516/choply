@@ -1,4 +1,4 @@
-<title>Choply UI Audit</title>
+<title>Uneats UI Audit</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -123,7 +123,7 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
 <div class="wrap">
 
 <header class="hero">
-  <span class="eyebrow">design review · choply mobile · 30 Nov 2026</span>
+  <span class="eyebrow">design review · uneats mobile · 30 Nov 2026</span>
   <div class="hero-grid" style="margin-top:20px">
     <div style="display:flex;flex-direction:column;gap:14px">
       <h1>Your design system is good. Your screens don't use it.</h1>
@@ -166,7 +166,7 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
       <span class="sev crit">BLOCKER</span>
       <div>
         <h3>Dark-mode chrome is invisible</h3>
-        <p class="where">app/(tabs)/_layout.tsx:32,50 · components/ChoplyTopBar.tsx:21</p>
+        <p class="where">app/(tabs)/_layout.tsx:32,50 · components/UneatsTopBar.tsx:21</p>
         <p>The dock and top bar hard-code <span class="mono">palette.ink #170249</span> for active icons regardless of theme. Against the dark stage <span class="mono">#16110C</span> that is <b>1.02 : 1</b> — effectively black on black.</p>
         <p class="fix"><b>Fix:</b> active colour = <span class="mono">theme.mode==='dark' ? theme.primary (inkBright) : palette.ink</span>. Ink black is the light-mode lead; the light-ink token already exists.</p>
       </div>
@@ -193,9 +193,9 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
       <span class="sev crit">BLOCKER</span>
       <div>
         <h3>Double status-bar inset on all 13 top-bar screens</h3>
-        <p class="where">components/ui.tsx:21 · components/ChoplyTopBar.tsx:31 · app/(tabs)/library.tsx:141–144</p>
-        <p><span class="mono">Screen</span> pads <span class="mono">Math.max(insets.top,12)</span>, then <span class="mono">ChoplyTopBar</span> — rendered <i>inside</i> Screen — pads it again. Every screen with a top bar sits ~44–47px low on notched devices.</p>
-        <p class="fix"><b>Fix:</b> give <span class="mono">Screen</span> a <span class="mono">topInset={false}</span> prop and pass it when a <span class="mono">ChoplyTopBar</span> is the first child.</p>
+        <p class="where">components/ui.tsx:21 · components/UneatsTopBar.tsx:31 · app/(tabs)/library.tsx:141–144</p>
+        <p><span class="mono">Screen</span> pads <span class="mono">Math.max(insets.top,12)</span>, then <span class="mono">UneatsTopBar</span> — rendered <i>inside</i> Screen — pads it again. Every screen with a top bar sits ~44–47px low on notched devices.</p>
+        <p class="fix"><b>Fix:</b> give <span class="mono">Screen</span> a <span class="mono">topInset={false}</span> prop and pass it when a <span class="mono">UneatsTopBar</span> is the first child.</p>
       </div>
     </div>
     <div class="finding">
@@ -303,7 +303,7 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
 </section>
 
 <footer class="signature">
-  <span>choply · design review · 2026-11-30</span>
+  <span>uneats · design review · 2026-11-30</span>
   <span>sources: app/**, components/**, lib/theme/**, packages/shared/i18n/**</span>
 </footer>
 </div>

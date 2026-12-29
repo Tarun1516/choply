@@ -2,7 +2,7 @@
 // reachable (REDIS_URL / UPSTASH_REDIS_URL, or TEST_REDIS_URL), because the
 // queue workers are a deployment service, not something CI always has.
 //
-//   TEST_REDIS_URL=redis://localhost:6380 pnpm --filter @choply/workers test
+//   TEST_REDIS_URL=redis://localhost:6380 pnpm --filter @uneats/workers test
 //
 // Proves: enqueue through the queue registry → the real fanout worker consumes
 // the job → the completed event carries the worker's return value.

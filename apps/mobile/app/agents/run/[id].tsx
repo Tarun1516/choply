@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { t } from '@/lib/i18n';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
@@ -109,7 +109,7 @@ export default function AgentRunScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       {/* Run identity: what ran, how it ended, what it cost. */}
       <Reveal>
         <View style={styles.heading}>

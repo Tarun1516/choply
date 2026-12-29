@@ -7,7 +7,7 @@
 // keep them separate — different runtimes, different concerns.
 // Model ids resolve through the config-driven routing table (docs/09 §1) so a
 // deprecation or price change is a table edit / env override, not a release.
-import { routeModel, routeModelChain } from '@choply/ai';
+import { routeModel, routeModelChain } from '@uneats/ai';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 /** Resolved from the config-driven routing table (docs/09 §1) instead of a
@@ -47,19 +47,19 @@ export class GeminiProviderError extends Error {
 function providerFailure(status: number, detail: string, model: string): GeminiProviderError {
   if (status === 404) {
     return new GeminiProviderError(
-      `Choply's AI model (${model}) is no longer available — the deployment's model route needs updating.`,
+      `Uneats's AI model (${model}) is no longer available — the deployment's model route needs updating.`,
       status, model, detail,
     );
   }
   if (status === 429) {
     return new GeminiProviderError(
-      "Choply has hit the AI service's usage limit. Please try again in a minute.",
+      "Uneats has hit the AI service's usage limit. Please try again in a minute.",
       status, model, detail,
     );
   }
   if (status === 400 || status === 401 || status === 403) {
     return new GeminiProviderError(
-      "Choply's AI service rejected this deployment's credentials — the API key needs checking.",
+      "Uneats's AI service rejected this deployment's credentials — the API key needs checking.",
       status, model, detail,
     );
   }
@@ -87,7 +87,7 @@ export interface GroundedSource {
 }
 
 /** FR-2.1 food-scope: refuse off-topic in ONE turn, redirect to cooking. */
-export const DISCOVERY_SYSTEM_PROMPT = `You are Choply, a cooking and food assistant. You help users discover recipes, plan meals, understand techniques, ingredients, nutrition and kitchen shopping.
+export const DISCOVERY_SYSTEM_PROMPT = `You are Uneats, a cooking and food assistant. You help users discover recipes, plan meals, understand techniques, ingredients, nutrition and kitchen shopping.
 
 Rules:
 - Stay strictly on food/cooking/kitchen topics. If a request is unrelated (code, taxes, poems, general trivia), reply in one short turn refusing politely and offer a food-related suggestion instead. Do not use tools for such refusals.
@@ -269,7 +269,7 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<Strea
         // A transport failure is not per-model: say so once instead of
         // re-timing-out down the whole chain.
         throw new GeminiProviderError(
-          "Choply couldn't reach the AI service. Check your connection and try again.",
+          "Uneats couldn't reach the AI service. Check your connection and try again.",
           undefined,
           model,
           e instanceof Error ? e.message : String(e),
@@ -293,7 +293,7 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<Strea
       }
       if (sawText || sawSources) return;
       lastError = new GeminiProviderError(
-        'Choply got an empty answer from the AI service. Please try that again.',
+        'Uneats got an empty answer from the AI service. Please try that again.',
         200,
         model,
       );
@@ -482,7 +482,7 @@ export async function generatePartnerReply(
       systemInstruction: {
         parts: [{
           text:
-            'You are Choply, a Cooking Partner guiding a recipe in real time. ONE instruction at a time, at most two short sentences, numbers spoken, no markdown or lists — output is shown as live subtitles. Match the user language (' +
+            'You are Uneats, a Cooking Partner guiding a recipe in real time. ONE instruction at a time, at most two short sentences, numbers spoken, no markdown or lists — output is shown as live subtitles. Match the user language (' +
             opts.language +
             '), including Hinglish. Current task state:\n' +
             opts.taskContext,
@@ -532,7 +532,7 @@ export async function inferNextStep(
       systemInstruction: {
         parts: [{
           text:
-            'You are Choply\'s culinary inference engine for freeform home cooking. Given the ingredients present and the steps already done, predict the single most likely next action. Respond ONLY with JSON: {"guess":string,"confidence":number,"reasoning":string,"askFirst":boolean}. guess = one short imperative instruction (≤2 sentences, spoken style). confidence 0-1; set askFirst=true below ~0.6 so the partner confirms before guiding. Never invent ingredients that are not listed.',
+            'You are Uneats\'s culinary inference engine for freeform home cooking. Given the ingredients present and the steps already done, predict the single most likely next action. Respond ONLY with JSON: {"guess":string,"confidence":number,"reasoning":string,"askFirst":boolean}. guess = one short imperative instruction (≤2 sentences, spoken style). confidence 0-1; set askFirst=true below ~0.6 so the partner confirms before guiding. Never invent ingredients that are not listed.',
         }],
       },
       contents: [{
@@ -583,7 +583,7 @@ export async function checkFrame(
       systemInstruction: {
         parts: [{
           text:
-            'You are Choply\'s vision path-checker. Compare the cooktop frame against the expected state of the current cooking step. Respond ONLY with JSON: {"onPath":boolean,"confidence":number,"observation":string}. observation ≤ 12 words, kind and specific ("onions browning too fast"). If lighting is too poor to judge, set onPath=true with confidence 0.3 and say so.',
+            'You are Uneats\'s vision path-checker. Compare the cooktop frame against the expected state of the current cooking step. Respond ONLY with JSON: {"onPath":boolean,"confidence":number,"observation":string}. observation ≤ 12 words, kind and specific ("onions browning too fast"). If lighting is too poor to judge, set onPath=true with confidence 0.3 and say so.',
         }],
       },
       contents: [{

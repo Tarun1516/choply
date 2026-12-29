@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
@@ -70,7 +70,7 @@ export default function ChannelInfoScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar channelId={id} communityId={detail?.communityId ?? undefined} />
+      <UneatsTopBar channelId={id} communityId={detail?.communityId ?? undefined} />
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}
       {loading ? <SkeletonList rows={5} /> : null}
 

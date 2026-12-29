@@ -1,5 +1,5 @@
 {
-  "name": "@choply/workers",
+  "name": "@uneats/workers",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "eval:wer": "vitest run src/lib/__tests__/wer.eval.ts"
   },
   "dependencies": {
-    "@choply/ai": "workspace:*",
-    "@choply/db": "workspace:*",
-    "@choply/shared": "workspace:*",
+    "@uneats/ai": "workspace:*",
+    "@uneats/db": "workspace:*",
+    "@uneats/shared": "workspace:*",
     "@livekit/rtc-node": "^0.13.34",
     "@sentry/node": "^11.29.0",
     "@trigger.dev/sdk": "^4.5.11",

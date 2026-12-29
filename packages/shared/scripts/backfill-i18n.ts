@@ -3,7 +3,7 @@
 // fallback. This is the standard pattern for shipping a project with
 // English source-of-truth and per-locale translators filling in over time.
 //
-// Run: pnpm --filter @choply/shared tsx scripts/backfill-i18n.ts
+// Run: pnpm --filter @uneats/shared tsx scripts/backfill-i18n.ts
 // Idempotent: re-running on already-backfilled files is a no-op.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';

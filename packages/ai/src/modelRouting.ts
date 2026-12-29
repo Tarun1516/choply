@@ -176,7 +176,7 @@ const BY_TASK = new Map<ModelTask, ModelRoute>(MODEL_ROUTES.map((r) => [r.task, 
 /**
  * Resolve the primary model for a task.
  *
- * Env override: `CHOPLY_MODEL_<TASK>` wins, so an operator can repoint any
+ * Env override: `UNEATS_MODEL_<TASK>` wins, so an operator can repoint any
  * single task (e.g. during a deprecation window) without touching code.
  * Throws on an unknown task so a typo fails loudly instead of silently
  * falling back to some default model.
@@ -184,7 +184,7 @@ const BY_TASK = new Map<ModelTask, ModelRoute>(MODEL_ROUTES.map((r) => [r.task, 
 export function routeModel(task: ModelTask): string {
   const route = BY_TASK.get(task);
   if (!route) throw new Error(`no model route for task '${task}'`);
-  const override = process.env[`CHOPLY_MODEL_${task.toUpperCase()}`];
+  const override = process.env[`UNEATS_MODEL_${task.toUpperCase()}`];
   return override && override.trim() ? override.trim() : route.model;
 }
 
@@ -192,7 +192,7 @@ export function routeModel(task: ModelTask): string {
 export function routeModelChain(task: ModelTask): string[] {
   const route = BY_TASK.get(task);
   if (!route) throw new Error(`no model route for task '${task}'`);
-  const override = process.env[`CHOPLY_MODEL_${task.toUpperCase()}`];
+  const override = process.env[`UNEATS_MODEL_${task.toUpperCase()}`];
   const head = override && override.trim() ? [override.trim()] : [];
   return [...head, route.model, ...route.fallbacks].filter((m, i, a) => a.indexOf(m) === i);
 }

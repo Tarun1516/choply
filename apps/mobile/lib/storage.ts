@@ -21,7 +21,7 @@ function webStore(): Storage | null {
   try {
     if (!isWeb()) return null;
     // Probe: throws in some privacy modes.
-    localStorage.getItem('__choply_probe__');
+    localStorage.getItem('__uneats_probe__');
     return localStorage;
   } catch {
     return null;
@@ -147,16 +147,16 @@ export async function storageKeysWithPrefix(prefix: string): Promise<string[]> {
  *  preferences, not account data. */
 export async function clearAccountScopedStorage(): Promise<void> {
   const exact = [
-    'choply.offline.writes',
-    'choply.offline.shares',
-    'choply.offline.recipes',
-    'choply.lww.queue',
-    'choply.analytics.queue',
-    'choply.activeWorkspaceId',
-    'choply.lastActiveAt',
+    'uneats.offline.writes',
+    'uneats.offline.shares',
+    'uneats.offline.recipes',
+    'uneats.lww.queue',
+    'uneats.analytics.queue',
+    'uneats.activeWorkspaceId',
+    'uneats.lastActiveAt',
   ];
   for (const k of exact) await storageDelete(k);
-  for (const prefix of ['choply.offlineCache.', 'choply.offline.recipe.', 'choply.cache.', 'choply.lww.']) {
+  for (const prefix of ['uneats.offlineCache.', 'uneats.offline.recipe.', 'uneats.cache.', 'uneats.lww.']) {
     for (const k of await storageKeysWithPrefix(prefix)) await storageDelete(k);
   }
 }

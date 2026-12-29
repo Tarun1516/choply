@@ -1,5 +1,5 @@
 // "artificial intelligence 07" from Hugeicons (free set, MIT), via 21st.dev,
-// chosen by the product owner as the mark for Ask Choply.
+// chosen by the product owner as the mark for Ask Uneats.
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
 
@@ -9,7 +9,7 @@ const PATHS = [
   'M20.248 4.75L17.998 7h-2m3.5-2.25a.75.75 0 1 0 1.5 0a.75.75 0 0 0-1.5 0m.75 14.5L17.998 17h-2m3.5 2.25a.75.75 0 1 1 1.5 0a.75.75 0 0 1-1.5 0m.75-7.25h-4.25m3.5 0a.75.75 0 1 0 1.5 0a.75.75 0 0 0-1.5 0',
 ];
 
-export default function AskChoplyIcon({ size = 24, color = '#14100F' }: { size?: number | string; color?: string }) {
+export default function AskUneatsIcon({ size = 24, color = '#14100F' }: { size?: number | string; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {PATHS.map((d) => (

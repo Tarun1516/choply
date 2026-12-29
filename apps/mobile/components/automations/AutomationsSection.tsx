@@ -14,10 +14,10 @@ import { LoadError } from '@/components/LoadError';
 import { Meta, SectionHeader } from '@/components/ui';
 import ActionCard from './ActionCard';
 import {
-  askChoply, clock, getAutomations, runRoutine, saveRoutine,
+  askUneats, clock, getAutomations, runRoutine, saveRoutine,
   type AgentCardData, type Routine,
 } from '@/lib/automationsApi';
-import { ROUTINES } from '@choply/shared';
+import { ROUTINES } from '@uneats/shared';
 import { getWorkspaceIdSnapshot } from '@/lib/client';
 import { spacing } from '@/lib/theme/tokens';
 
@@ -78,7 +78,7 @@ export default function AutomationsSection() {
     setBusy('ask');
     setReply(null);
     try {
-      const res = await askChoply(text);
+      const res = await askUneats(text);
       if (res.routine) {
         const target = routines.find((r) => r.kind === res.routine!.kind);
         if (!target) return;
@@ -113,7 +113,7 @@ export default function AutomationsSection() {
       <Card>
         <View style={styles.block}>
           <Input
-            label="What should Choply do?"
+            label="What should Uneats do?"
             placeholder="Plan my week, veg, 30 min"
             value={ask}
             onChangeText={setAsk}

@@ -1,4 +1,4 @@
-// Middleware 7 — validate (spec §1.9/§5.1): zod schema from @choply/shared.
+// Middleware 7 — validate (spec §1.9/§5.1): zod schema from @uneats/shared.
 // On failure → 400 VALIDATION_FAILED with per-field issues in details.fields.
 import type { MiddlewareHandler } from 'hono';
 import type { z } from 'zod';

@@ -1,7 +1,7 @@
 // FR-11.1: embed a memory (text-embedding-3-large, 3072-d) → pgvector column.
 import { task } from '@trigger.dev/sdk/v3';
 import { eq, sql } from 'drizzle-orm';
-import { memories } from '@choply/db';
+import { memories } from '@uneats/db';
 import { db } from './_db';
 import { embedText } from '../src/lib/gemini';
 

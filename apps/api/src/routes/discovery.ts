@@ -2,18 +2,18 @@
 import { Hono } from 'hono';
 import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { DISCOVERY_MODEL, streamChat, generateRecipeProposal, extractRecipeFromText, isLikelyOffTopic, classifyFoodScope, OFF_TOPIC_REFUSAL, GeminiProviderError } from '../lib/gemini';
-import { verifyIngredientList } from '@choply/shared';
+import { verifyIngredientList } from '@uneats/shared';
 import { assertPublicHttpUrl, assertResolvesPublic } from '../lib/ssrf';
 import { trackEvent } from '../lib/metrics';
 import { withDbForUser } from '../db';
-import { PLANS, createChatSchema, sendMessageSchema, variantSchema, pageEnvelope, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, createChatSchema, sendMessageSchema, variantSchema, pageEnvelope, ANALYTICS_EVENTS } from '@uneats/shared';
 
 export const discoveryRoutes = new Hono<{ Bindings: Env }>();
 
@@ -283,7 +283,7 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
         // An unconfigured deployment is a deployment error, not an answer.
         // Reporting it on the error channel means the client shows its retry
         // banner instead of filing "set GEMINI_API_KEY" in the transcript as if
-        // Choply had said it — and no assistant row is written for the turn.
+        // Uneats had said it — and no assistant row is written for the turn.
         push({
           type: 'error',
           message: 'AI discovery is not configured on this deployment yet — set GEMINI_API_KEY to enable it.',
@@ -306,11 +306,11 @@ discoveryRoutes.post('/chats/:id/messages', validate(sendMessageSchema), async (
         } catch (e) {
           // A provider failure is reported as its own event, never as model
           // prose: writing "the AI hiccuped" into the assistant bubble made a
-          // broken deployment look like Choply's answer, and the client had no
+          // broken deployment look like Uneats's answer, and the client had no
           // way to offer a retry. Whatever text did stream stays in `full`.
           const message = e instanceof GeminiProviderError
             ? e.message
-            : 'Choply could not answer that just now. Please try again.';
+            : 'Uneats could not answer that just now. Please try again.';
           console.error('[discovery] chat stream failed', {
             message,
             status: e instanceof GeminiProviderError ? e.status : undefined,
@@ -735,7 +735,7 @@ async function webSearchTool(query: string, maxResults: number): Promise<Array<{
   // DuckDuckGo HTML lite (no key) — guard-profiled fetch.
   try {
     const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
-      headers: { 'User-Agent': 'Choply/1.0' },
+      headers: { 'User-Agent': 'Uneats/1.0' },
     });
     if (!res.ok) return [];
     const html = (await res.text()).slice(0, 200_000);

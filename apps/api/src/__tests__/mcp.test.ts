@@ -3,7 +3,7 @@
 // enumerates every tool with name + description + zod schema.
 import { describe, it, expect } from 'vitest';
 import { parseToolCall } from '../mcp/server.js';
-import { TOOL_REGISTRY } from '@choply/ai';
+import { TOOL_REGISTRY } from '@uneats/ai';
 
 describe('MCP server (ADR-003)', () => {
   it('catalog lists every tool with name + description', () => {

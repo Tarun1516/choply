@@ -1,5 +1,5 @@
 // MCP pantry tools — proxies + descriptions.
-import { pantryCheckSchema, pantryAddSchema, pantryConsumeSchema, pantryGetExpiringSchema } from '@choply/ai';
+import { pantryCheckSchema, pantryAddSchema, pantryConsumeSchema, pantryGetExpiringSchema } from '@uneats/ai';
 
 export { pantryCheckSchema, pantryAddSchema, pantryConsumeSchema, pantryGetExpiringSchema };
 export const PANTRY_TOOL_DOCS = {

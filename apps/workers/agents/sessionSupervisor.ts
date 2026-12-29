@@ -12,14 +12,14 @@
 //     mirrored to cook-together viewers via polling.
 //
 // Locale persona (FR-3.2 + FR-9.2):
-//   The partner speaks in the user's language via the @choply/ai persona
+//   The partner speaks in the user's language via the @uneats/ai persona
 //   bundle (partnerPersonaLocales.ts). The persona controls voice persona,
 //   politeness register, code-mix hints, and local recipe vocabulary.
 //   The base behavior in buildCookingPartnerPrompt() stays
 //   language-neutral; the locale-specific fragment is concatenated.
 import { EventEmitter } from 'node:events';
 import { GeminiLiveConnection, type LiveToolDeclaration } from './geminiLive';
-import { renderPersonaFragment, getPersona } from '@choply/ai';
+import { renderPersonaFragment, getPersona } from '@uneats/ai';
 import {
   evaluateCostBreaker,
   initialBreakerState,
@@ -28,7 +28,7 @@ import {
   FULL_VISION_FPS,
   type BreakerState,
   type BreakerDecision,
-} from '@choply/ai';
+} from '@uneats/ai';
 
 export interface SupervisorState {
   sessionId: string;
@@ -48,7 +48,7 @@ export interface SupervisorState {
 
 /** docs/09 §6.2 cooking-partner system prompt (normative source). */
 export function buildCookingPartnerPrompt(s: SupervisorState): string {
-  return `You are Choply, the user's Cooking Partner. You guide them through this recipe in real time, step by step.
+  return `You are Uneats, the user's Cooking Partner. You guide them through this recipe in real time, step by step.
 
 CURRENT STATE DOC:
 ${s.compressedState || '(fresh session)'}
@@ -128,7 +128,7 @@ export interface SupervisorDeps {
    *  broken. Also clears the mobile subtitle tail so captions match what is
    *  actually audible. */
   onBargeIn?(): void;
-  /** A2 — receives an incoming camera frame from the LiveKit `choply.control`
+  /** A2 — receives an incoming camera frame from the LiveKit `uneats.control`
    *  data channel (mobile's 1-FPS publish loop). The default implementation
    *  forwards to `supervisor.injectCameraFrame()` so the Gemini Live session
    *  gets native video-in. Override for testing. */
@@ -266,7 +266,7 @@ export class SessionSupervisor extends EventEmitter {
         if (this.charsSinceCompress >= CONTEXT_PRESSURE_CHARS && !this.state.ended) {
           void this.compressContext();
         }
-        // Subtitles ride the data channel live (docs/06 §3.2 choply.control).
+        // Subtitles ride the data channel live (docs/06 §3.2 uneats.control).
         this.deps.publishControl('subtitle.delta', { text: ev.delta });
         break;
       case 'turn_complete':
@@ -560,7 +560,7 @@ export class SessionSupervisor extends EventEmitter {
   /**
    * A2 — push a JPEG camera frame into the Gemini Live session as native
    * video-in. The mobile client's 1-FPS publish loop calls this through the
-   * LiveKit data channel (`choply.control` topic, `frame` type).
+   * LiveKit data channel (`uneats.control` topic, `frame` type).
    * See `geminiLive.ts::sendVideoFrame` for the wire format.
    */
   injectCameraFrame(jpegBase64: string): void {

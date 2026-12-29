@@ -10,11 +10,11 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { partnerRoutes } from '../routes/partner';
 import { sendError, ApiError, err } from '../middleware/errors';
 import { requestId } from '../middleware/requestId';
-import { PARTNER_COST } from '@choply/shared';
+import { PARTNER_COST } from '@uneats/shared';
 
 const USER = 'user-1';
 const RECIPE_ID = '123e4567-e89b-42d3-a456-426614174000';

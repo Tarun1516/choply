@@ -10,7 +10,7 @@ import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { listPantry, consumePantry, type PantryItem, type PantryView } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -108,7 +108,7 @@ export default function PantryScreen() {
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <FlatList
         style={styles.root}
         contentContainerStyle={[styles.content, { paddingTop: spacing[3], paddingBottom: dockClearance(insets.bottom) + PANTRY_ACTIONS_CLEARANCE }]}

@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Alert, Linking } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { api } from '@/lib/client';
 import { fetchUsage, fetchEntitlements } from '@/lib/endpoints';
 import { t } from '@/lib/i18n';
@@ -101,7 +101,7 @@ export default function UsageScreen() {
   if (loading) {
     return (
       <Screen topInset={false}>
-        <ChoplyTopBar />
+        <UneatsTopBar />
         <Reveal>
           <AppText variant="display">{t('usage.title')}</AppText>
         </Reveal>
@@ -119,7 +119,7 @@ export default function UsageScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <Reveal>
         <View style={styles.header}>

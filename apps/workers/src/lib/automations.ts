@@ -4,8 +4,8 @@
 import { and, eq, gte, inArray } from 'drizzle-orm';
 import {
   approveCard, automationRoutines, inboxItems, loadAutomationContext, saveCard, subscriptions, workspaceMembers, type DbClient,
-} from '@choply/db';
-import { ROUTINES, canAutoApply, expandMeals, isDue, localDate, type CardAction, type RoutineKind } from '@choply/shared';
+} from '@uneats/db';
+import { ROUTINES, canAutoApply, expandMeals, isDue, localDate, type CardAction, type RoutineKind } from '@uneats/shared';
 
 export async function runDueRoutines(db: DbClient, now: Date = new Date()) {
   // "Already ran today" is the cook's local day, so isDue decides it, not SQL.

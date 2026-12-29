@@ -4,8 +4,8 @@
 // (messageCount resets) so thread identity and proposals inbox stay browsable.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
-import { aiChatMessages, profiles } from '@choply/db';
-import { chatRetentionCutoff } from '@choply/shared';
+import { aiChatMessages, profiles } from '@uneats/db';
+import { chatRetentionCutoff } from '@uneats/shared';
 import { db } from './_db';
 
 const RETENTION_TIERS = [

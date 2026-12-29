@@ -15,7 +15,7 @@ import Button from './Button';
 import SheetClose from './SheetClose';
 import AppText from '@/components/AppText';
 
-/** Wire values must stay in lockstep with `reportSchema` in @choply/shared. */
+/** Wire values must stay in lockstep with `reportSchema` in @uneats/shared. */
 const REASONS = [
   { value: 'spam', labelKey: 'community.reasonSpam' },
   { value: 'nsfw', labelKey: 'community.reasonNsfw' },

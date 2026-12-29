@@ -7,12 +7,12 @@
 // after an expired token — the durable row is never lost).
 import { task } from '@trigger.dev/sdk/v3';
 import { eq } from 'drizzle-orm';
-import { heirloomRecordings } from '@choply/db';
+import { heirloomRecordings } from '@uneats/db';
 import { db } from './_db';
 import { generateJson, usageCostUsd, type TokenUsage } from '../src/lib/gemini';
 import { transcribeAudio } from '../src/lib/sarvam';
 
-const SYSTEM = `You are Choply, a food-only recipe structurer. The transcript is a home cook
+const SYSTEM = `You are Uneats, a food-only recipe structurer. The transcript is a home cook
 describing a family recipe in their own words (possibly with handfuls, approximations and
 side comments). Convert it into a REAL recipe draft. Preserve the speaker's own words for
 ingredient and step names, in THEIR language — never translate. Keep their timings and

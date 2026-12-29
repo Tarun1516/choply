@@ -4,7 +4,7 @@ import { palette, light, dark, spacing, radius } from './tokens';
 
 // Generates apps/mobile/lib/theme/tokens.ts from the locked design tokens.
 // This is the single source of truth — do not hand-edit the generated file.
-const generated = `// AUTO-GENERATED from @choply/config — do not hand-edit.
+const generated = `// AUTO-GENERATED from @uneats/config — do not hand-edit.
 // Run \`pnpm gen:theme\` at the repo root to regenerate.
 
 export const palette = ${JSON.stringify(palette, null, 2)} as const;

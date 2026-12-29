@@ -1,10 +1,10 @@
 // PostHog analytics (T010, PRD §11). The native SDK is optional at build time:
 // when posthog-react-native is installed we delegate to it; otherwise events
 // queue to SecureStore and flush on the next init with a provider available.
-// Event names come from @choply/shared ANALYTICS_EVENTS — never inline strings.
-import { ANALYTICS_EVENTS, CONSENT_GATED_EVENTS, type AnalyticsProps } from '@choply/shared';
+// Event names come from @uneats/shared ANALYTICS_EVENTS — never inline strings.
+import { ANALYTICS_EVENTS, CONSENT_GATED_EVENTS, type AnalyticsProps } from '@uneats/shared';
 
-const QUEUE_KEY = 'choply.analytics.queue';
+const QUEUE_KEY = 'uneats.analytics.queue';
 const MAX_QUEUE = 200;
 
 interface QueuedEvent {

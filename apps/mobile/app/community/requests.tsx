@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import EmptyState from '@/components/EmptyState';
@@ -70,7 +70,7 @@ export default function DmRequestsScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.head}>
         <AppText variant="display">{t('community.requestsTitle')}</AppText>
         <Meta>{rows.length ? `${rows.length}` : t('community.requestsEmpty')}</Meta>

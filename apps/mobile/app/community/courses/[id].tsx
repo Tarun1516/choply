@@ -15,7 +15,7 @@ import { spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
 import { getCourse, completeLesson, type LessonView } from '@/lib/endpoints';
 import { decryptMessage, getCachedConversationKey } from '@/lib/e2e';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Icon from '@/components/Icon';
@@ -83,7 +83,7 @@ export default function CourseScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Reveal>
           <View style={styles.header}>

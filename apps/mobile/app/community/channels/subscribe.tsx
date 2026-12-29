@@ -7,7 +7,7 @@
 // access by itself.
 //
 // Presentation: the price is the one display line; the split is a ruled ledger
-// (what you pay, what Choply keeps, what the creator receives) so the fee is
+// (what you pay, what Uneats keeps, what the creator receives) so the fee is
 // never hidden; status rides on an icon plus a word, never a colour alone.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable } from 'react-native';
@@ -22,7 +22,7 @@ import {
   cancelChannelSubscription, listMySubscriptions,
   type ChannelPlan, type SubscriptionItemization, type MySubscription,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -117,7 +117,7 @@ export default function SubscribeScreen() {
         key: order.keyId,
         amount: order.amountMinor,
         currency: 'INR',
-        name: 'Choply',
+        name: 'Uneats',
         description: plan.name,
         order_id: order.orderId,
       });
@@ -164,7 +164,7 @@ export default function SubscribeScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.body}>
         <Reveal>
           <View style={styles.header}>

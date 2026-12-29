@@ -1,4 +1,4 @@
-// Security model (Phase 8) — what Choply can and cannot see, in the product.
+// Security model (Phase 8) — what Uneats can and cannot see, in the product.
 //
 // This is the in-product counterpart of docs/10-Security-RBAC-E2E.md §2.9: the
 // honest version, including what is NOT protected. A security page that only
@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { t } from '@/lib/i18n';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Icon, { type IconName } from '@/components/Icon';
@@ -91,11 +91,11 @@ export default function SecurityScreen() {
   }, [loadDevices]);
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <AppText variant="display">Security</AppText>
-          <Meta>What Choply can see, and what it cannot</Meta>
+          <Meta>What Uneats can see, and what it cannot</Meta>
         </View>
       </Reveal>
       <Reveal index={1}>

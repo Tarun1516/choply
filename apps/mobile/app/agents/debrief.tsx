@@ -1,9 +1,9 @@
-// After a cook: which dish, how it went and what to change. Choply logs it,
+// After a cook: which dish, how it went and what to change. Uneats logs it,
 // takes the stock and keeps the lesson; all of it can be undone.
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -55,7 +55,7 @@ export default function DebriefScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <AppText variant="display">How did it go?</AppText>
 
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}

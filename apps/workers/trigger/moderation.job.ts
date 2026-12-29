@@ -8,7 +8,7 @@
 
 import { schedules, logger } from '@trigger.dev/sdk/v3';
 import { sql, eq } from 'drizzle-orm';
-import { reports, posts, channels, communityMembers } from '@choply/db';
+import { reports, posts, channels, communityMembers } from '@uneats/db';
 import { db } from './_db';
 import { nextLevel, type TrustActivity } from './trustLevels';
 

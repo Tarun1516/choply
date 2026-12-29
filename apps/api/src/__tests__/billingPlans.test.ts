@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { billingRoutes } from '../routes/billing';
 import { applyRazorpayEvent, applyRevenueCatEvent } from '../services/billingService';
 import { sendError, ApiError, err } from '../middleware/errors';
@@ -211,7 +211,7 @@ describe('webhooks', () => {
   it('turning off auto-renew in a store keeps access until the period ends', async () => {
     const { db, execs } = fakeDb([row({ rail: 'revenuecat', status: 'trialing' })]);
     const end = Date.now() + 3 * DAY * 1000;
-    await applyRevenueCatEvent(db, { type: 'CANCELLATION', app_user_id: USER, product_id: 'choply_pro_yearly', expiration_at_ms: end });
+    await applyRevenueCatEvent(db, { type: 'CANCELLATION', app_user_id: USER, product_id: 'uneats_pro_yearly', expiration_at_ms: end });
     const call = execs.find((e) => e.text.includes('transition_subscription_webhook'))!;
     expect(call.params).toEqual([USER, 'revenuecat', 'trialing', new Date(end).toISOString(), true]);
   });

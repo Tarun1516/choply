@@ -61,8 +61,8 @@ export async function extractReferenceFrame(
   segment: ReferenceSegment,
 ): Promise<{ bytes: Uint8Array; mime: 'image/jpeg'; width: number; height: number; timestampSec: number } | null> {
   const cap = await segmentCapFor(startSec(segment));
-  const inputPath = join(tmpdir(), `choply-src-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
-  const outputPath = join(tmpdir(), `choply-frame-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
+  const inputPath = join(tmpdir(), `uneats-src-${Date.now()}-${Math.random().toString(36).slice(2)}.mp4`);
+  const outputPath = join(tmpdir(), `uneats-frame-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
 
   try {
     // 1. Download (or reuse cached bytes if a caller hands them in via the
@@ -210,10 +210,10 @@ export async function cachedDownloadVideo(url: string): Promise<{ bytes: Uint8Ar
  * enforced by file mtime. Cheap to enable, free to disable.
  */
 export async function diskCachedDownloadVideo(url: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
-  if (!process.env.CHOPLY_VIDEO_CACHE_DIR) return cachedDownloadVideo(url);
+  if (!process.env.UNEATS_VIDEO_CACHE_DIR) return cachedDownloadVideo(url);
   const { createHash } = await import('node:crypto');
   const { stat: fsStat, mkdir: fsMkdir, writeFile: fsWrite, readFile: fsRead } = await import('node:fs/promises');
-  const dir = process.env.CHOPLY_VIDEO_CACHE_DIR;
+  const dir = process.env.UNEATS_VIDEO_CACHE_DIR;
   await fsMkdir(dir, { recursive: true }).catch(() => undefined);
   const key = createHash('sha256').update(url).digest('hex').slice(0, 32);
   const path = join(dir, `${key}.mp4`);

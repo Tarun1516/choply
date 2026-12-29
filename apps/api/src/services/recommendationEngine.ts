@@ -6,8 +6,8 @@
 // Score = Jaccard(recent-ingredient-bag ∪ pantry, recipe-ingredient-bag) ×
 // dietary-match bonus × recency-bonus. Top-N wins.
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 
 export interface RecommendedRecipe {
   id: string;

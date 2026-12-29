@@ -7,7 +7,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius } from '@/lib/theme/tokens';
 
-const DEMO = require('../../assets/video/choply-demo.mp4');
+const DEMO = require('../../assets/video/uneats-demo.mp4');
 
 export default function DemoVideo({ height, label }: { height: number; label: string }) {
   const theme = useTheme();

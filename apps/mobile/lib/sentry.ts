@@ -4,7 +4,7 @@
 // mobile stack trace joins to the server log line. Without a DSN the SDK is
 // never loaded and every export does nothing.
 import type { ComponentType } from 'react';
-import { scrubEvent } from '@choply/shared';
+import { scrubEvent } from '@uneats/shared';
 
 type SentryLike = {
   init(options: Record<string, unknown>): void;

@@ -3,8 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { inboxRoutes } from '../routes/inbox';
 import { meRoutes } from '../routes/me';
 import { sendError, ApiError, err } from '../middleware/errors';

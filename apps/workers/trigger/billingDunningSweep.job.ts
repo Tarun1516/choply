@@ -5,7 +5,7 @@
 // Runs hourly; every transition is conditional so overlapping runs are safe.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, inArray, isNull, lte, or } from 'drizzle-orm';
-import { inboxItems, subscriptions } from '@choply/db';
+import { inboxItems, subscriptions } from '@uneats/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 

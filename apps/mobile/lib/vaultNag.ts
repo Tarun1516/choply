@@ -18,7 +18,7 @@ export interface VaultNagState {
 
 const NAG_DAYS = [1, 3, 7];
 
-const key = (userId: string) => `choply.vaultNag.${userId}`;
+const key = (userId: string) => `uneats.vaultNag.${userId}`;
 
 export async function getVaultNagState(userId: string): Promise<VaultNagState> {
   try {

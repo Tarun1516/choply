@@ -3,7 +3,7 @@
 // same key + same body → original response + `Idempotency-Replayed: true`;
 // same key + different body → 409 IDEMPOTENCY_CONFLICT.
 import type { MiddlewareHandler } from 'hono';
-import { LIMITS } from '@choply/shared';
+import { LIMITS } from '@uneats/shared';
 import type { Env } from '../env';
 import { err } from './errors';
 

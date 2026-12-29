@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 import { savingsRoutes } from '../routes/savings';
 import { dietaryRoutes } from '../routes/dietary';
 import { substitutionRoutes } from '../routes/substitutions';

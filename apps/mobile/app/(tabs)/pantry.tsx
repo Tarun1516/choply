@@ -12,7 +12,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, RefreshControl, Pressable, Modal } from 'react-native';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
@@ -90,7 +90,7 @@ export default function PantryScreen() {
       }
       topInset={false}
     >
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       {stale ? <OfflineBanner cachedAt={cachedAt} onRetry={retry} /> : null}
       {error ? <LoadError message={error} onRetry={retry} /> : null}
@@ -238,7 +238,7 @@ function AddItemSheet({ visible, onClose, onAdded, onError }: {
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
           <View style={styles.sheetHead}>
             <AppText variant="title">Add to pantry</AppText>
-            <Meta>Name it once, then let Choply track expiry.</Meta>
+            <Meta>Name it once, then let Uneats track expiry.</Meta>
           </View>
           <Input placeholder="Item name" value={name} onChangeText={setName} accessibilityLabel="Item name" />
           <View style={styles.rowInputs}>

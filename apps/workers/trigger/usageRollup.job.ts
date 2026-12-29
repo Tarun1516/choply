@@ -5,7 +5,7 @@
 
 import { schedules, task, logger } from '@trigger.dev/sdk/v3';
 import { sql } from 'drizzle-orm';
-import { evalHistory } from '@choply/db';
+import { evalHistory } from '@uneats/db';
 import { db } from './_db';
 
 export interface UsageRollupOutput {
@@ -36,7 +36,7 @@ export const usageRollup = schedules.task({
     const t = ((totals as unknown as { rows?: Array<{ active_users: number; total_minutes: number; total_agent_runs: number; total_imports: number }> }).rows ?? [])[0] ?? { active_users: 0, total_minutes: 0, total_agent_runs: 0, total_imports: 0 };
 
     // usersOver80Pct — counts users whose monthly import cap or partner
-    // minutes are >80% consumed. PLANS lives in @choply/shared but we keep
+    // minutes are >80% consumed. PLANS lives in @uneats/shared but we keep
     // the check simple here (free plan: 30 imports, 30 min).
     const near = await d.execute(sql`
       select count(*) as n

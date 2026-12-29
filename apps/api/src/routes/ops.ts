@@ -7,15 +7,15 @@
 import { Hono } from 'hono';
 import { and, desc, eq, gte, lt } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { idempotency } from '../middleware/idempotency';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
 import { renderOpsPdf } from '../services/pdf';
-import { PLANS, createOrgSchema, orgOutletSchema, dishCostQuerySchema, ANALYTICS_EVENTS } from '@choply/shared';
+import { PLANS, createOrgSchema, orgOutletSchema, dishCostQuerySchema, ANALYTICS_EVENTS } from '@uneats/shared';
 
 export const opsRoutes = new Hono<{ Bindings: Env }>();
 
@@ -269,7 +269,7 @@ opsRoutes.get('/dish-costs.csv', async (c) => {
   }
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.opsReportExported, { format: 'csv' });
   return new Response(lines.join('\n'), {
-    headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="choply-dish-costs.csv"' },
+    headers: { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="uneats-dish-costs.csv"' },
   });
 });
 
@@ -299,6 +299,6 @@ opsRoutes.get('/dish-costs.pdf', async (c) => {
   })));
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.opsReportExported, { format: 'pdf' });
   return new Response(pdf as unknown as BodyInit, {
-    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="choply-dish-costs.pdf"' },
+    headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="uneats-dish-costs.pdf"' },
   });
 });

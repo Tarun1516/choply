@@ -58,7 +58,7 @@ function argURL(): string | undefined {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-const PLACEHOLDERS = new Set(['', 'cook', 'choply cook', 'dev cook']);
+const PLACEHOLDERS = new Set(['', 'cook', 'uneats cook', 'dev cook']);
 
 async function main(): Promise<void> {
   const url = argURL() ?? envValue('DATABASE_URL_OWNER') ?? envValue('DATABASE_URL');

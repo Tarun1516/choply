@@ -22,7 +22,7 @@
 /** English → Tamizh. Keys are exact, case-sensitive strings. */
 export const TAMIL_LITERALS: Record<string, string> = {
   // ── common ───────────────────────────────────────────────────────────────
-  'About Choply': 'சாப்லி பற்றி',
+  'About Uneats': 'Uneats பற்றி',
   'Account, cooking, privacy and billing': 'கணக்கு, சமையல், தனியுரிமை மற்றும் பில்லிங்',
   'Add item': 'பொருள் சேர்',
   'Add recipe or start a session': 'செய்முறை சேர் அல்லது அமர்வைத் தொடங்கு',
@@ -32,7 +32,7 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Agent hub': 'ஏஜெண்ட் மையம்',
   'AI agents': 'AI முகவர்கள்',
   Allow: 'அனுமதி',
-  'Ask Choply': 'சாப்லியிடம் கேள்',
+  'Ask Uneats': 'Uneats-இடம் கேள்',
   'Auto-buy': 'தானியாக வாங்கு',
   'Auto-buy settings': 'தானியாக வாங்கும் அமைப்புகள்',
   'Available apps': 'கிடைக்கும் செயலிகள்',
@@ -75,7 +75,7 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Metric (g, ml)': 'மெட்ரிக் (g, ml)',
   'Monthly ledger': 'மாதாந்திரப் பதிவேடு',
   'My workspaces': 'என் பணியிடங்கள்',
-  'Name it once, then let Choply track expiry.': 'ஒருமுறை பெயர் இடு, பின்னர் சாப்லி காலாவதியைக் கண்காணிக்கும்.',
+  'Name it once, then let Uneats track expiry.': 'ஒருமுறை பெயர் இடு, பின்னர் Uneats காலாவதியைக் கண்காணிக்கும்.',
   'New tag': 'புதிய குறிச்சொல்',
   'No apps connected yet': 'இன்னும் செயலிகள் இணைக்கப்படவில்லை',
   'No recipes to plan yet': 'திட்டமிட செய்முறைகள் இன்னும் இல்லை',
@@ -114,7 +114,7 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Use these first to cut down waste': 'வீணாகாத இவற்றை முதலில் பயன்படுத்து',
   'Voice note': 'குரல் குறிப்பு',
   Web: 'வெப்',
-  'Welcome to Choply': 'சாப்லிக்கு வரவேற்கிறோம்',
+  'Welcome to Uneats': 'Uneats-க்கு வரவேற்கிறோம்',
   'What’s cooking?': 'என்ன சமைக்கிறீர்கள்?',
   "What's cooking?": 'என்ன சமைக்கிறீர்கள்?',
   'Your library is empty': 'உங்கள் நூலகம் காலியாக உள்ளது',
@@ -165,14 +165,14 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Start cooking this recipe': 'இந்த செய்முறையைச் சமைத்தலைத் தொடங்கு',
   'Save this recipe': 'இந்த செய்முறையைச் சேமி',
   'Paste your recipe here': 'உங்கள் செய்முறையை இங்கே ஒட்டுங்கள்',
-  'Paste the recipe text — Choply reads the ingredients and quantities for you.':
-    'செய்முறை உரையை ஒட்டுங்கள் — சாப்லி மூலப்பொருட்களையும் அளவுகளையும் படிக்கிறது.',
-  'Extract with Choply': 'சாப்லியால் எடுக்கு',
-  'Choply is reading your recipe…': 'சாப்லி உங்கள் செய்முறையைப் படிக்கிறது…',
+  'Paste the recipe text — Uneats reads the ingredients and quantities for you.':
+    'செய்முறை உரையை ஒட்டுங்கள் — Uneats மூலப்பொருட்களையும் அளவுகளையும் படிக்கிறது.',
+  'Extract with Uneats': 'Uneats-ஆல் எடுக்கு',
+  'Uneats is reading your recipe…': 'Uneats உங்கள் செய்முறையைப் படிக்கிறது…',
   'Ingredients added': 'மூலப்பொருட்கள் சேர்க்கப்பட்டன',
   'Could not read the recipe': 'செய்முறையைப் படிக்க முடியவில்லை',
-  'Choply could not turn that into a recipe. Paste the ingredients as plain lines instead.':
-    'சாப்லி அதைச் செய்முறையாக மாற்ற முடியவில்லை. மூலப்பொருட்களை வெறும் வரிகளாக ஒட்டுங்கள்.',
+  'Uneats could not turn that into a recipe. Paste the ingredients as plain lines instead.':
+    'Uneats அதைச் செய்முறையாக மாற்ற முடியவில்லை. மூலப்பொருட்களை வெறும் வரிகளாக ஒட்டுங்கள்.',
   'Servings': 'பரிமாற்றங்கள்',
   'Start Cooking Partner': 'சமையல் துணையைத் தொடங்கு',
   'Start cooking': 'சமைத்தலைத் தொடங்கு',
@@ -181,8 +181,8 @@ export const TAMIL_LITERALS: Record<string, string> = {
   'Cooking this week': 'இந்த வாரம் சமைக்கவுள்ளன',
   'Every share lands here — watch it become a recipe':
     'ஒவ்வொரு பகிர்வும் இங்கே வரும் — அது செய்முறையாக மாறுவதைப் பாருங்கள்',
-  'Say your ingredients and method — Choply writes them down':
-    'உங்கள் மூலப்பொருட்களையும் முறையையும் சொல்லுங்கள் — சாப்லி எழுதித் தரும்',
+  'Say your ingredients and method — Uneats writes them down':
+    'உங்கள் மூலப்பொருட்களையும் முறையையும் சொல்லுங்கள் — Uneats எழுதித் தரும்',
   'Your recording will be transcribed and turned into a recipe draft.':
     'உங்கள் பதிவு எழுத்தாக்கப்பட்டு ஒரு செய்முறை வரைவாக மாற்றப்படும்.',
   'Requires AI Pro+ or Team. Orders still need confirmation.':

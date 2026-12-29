@@ -1,4 +1,4 @@
-// Requirement-driven browser E2E for Choply.
+// Requirement-driven browser E2E for Uneats.
 //
 // Boots an isolated local stack with a test-controlled RS256 JWKS, starts the
 // real Expo web app with a short-lived dev token, and drives the UI with
@@ -180,7 +180,7 @@ async function main() {
       return API;
     });
 
-    const token = await new SignJWT({ sub: USER_ID, email: 'browser@choply.test' })
+    const token = await new SignJWT({ sub: USER_ID, email: 'browser@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER)
       .setIssuedAt()
@@ -191,7 +191,7 @@ async function main() {
     await step('dev-token identity reaches GET /me', async () => {
       const me = await apiCall('/me', token);
       assert.equal(me.status, 200, JSON.stringify(me.json));
-      assert.equal(me.json.email, 'browser@choply.test');
+      assert.equal(me.json.email, 'browser@uneats.test');
       return `user ${me.json.id} / plan ${me.json.plan}`;
     });
 
@@ -204,7 +204,7 @@ async function main() {
           event: {
             type: 'INITIAL_PURCHASE',
             app_user_id: USER_ID,
-            product_id: 'choply_pro_monthly',
+            product_id: 'uneats_pro_monthly',
             event_id: `browser-e2e-${Date.now()}`,
           },
         }),
@@ -354,7 +354,7 @@ async function main() {
 
       await step('AI, agents, memory, inbox and imports screens render without crashing', async () => {
         const routes = [
-          ['/ai', /AI Discovery|Ask Choply/],
+          ['/ai', /AI Discovery|Ask Uneats/],
           ['/agents', /Agents|agent/i],
           ['/memory', /remember|memory/i],
           ['/inbox', /Inbox|caught up/i],

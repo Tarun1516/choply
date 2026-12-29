@@ -1,11 +1,11 @@
-# Choply — Design System
+# Uneats — Design System
 
 > **Mobile authority (2026-11-28):** the mobile app ships on the "Cook's Ledger" world documented in `apps/mobile/DESIGN.md` — ink `#170249` leads every ordinary action, saffron `#E85D04` is the single warm moment per screen (start-cooking CTA, End Recipe), teal `#0F766E` marks AI presence. The token tables below remain the brand baseline and the fallback for any new surface; where the two disagree on mobile, DESIGN.md wins.
 
 
 | | |
 |---|---|
-| **Product** | Choply — Cooking Partner |
+| **Product** | Uneats — Cooking Partner |
 | **Document** | 11 — Design System |
 | **Version** | v1.0 |
 | **Status** | Locked palette · implementation-ready |
@@ -18,7 +18,7 @@
 
 ## 1. Brand Principles
 
-Choply is a **cooking partner, not a database**. Every visual decision follows from that.
+Uneats is a **cooking partner, not a database**. Every visual decision follows from that.
 
 1. **Warm and appetizing.** Food looks better on cream than on cold white. Backgrounds are Warm Flour, not pure white; cards are Card Cream; the primary is Ember Saffron — the color of a hot tawa, not a corporate blue. UI should make the user hungry, not feel like accounting software.
 2. **Partner, not tool.** AI surfaces (chat, agents, live session) are visually distinct via Curry Leaf Teal — a second brand voice. When the app *acts* (agent runs, partner speaks, task auto-completes) the UI acknowledges it warmly: animation, haptic, Herb-green tick. The app celebrates with you.
@@ -104,7 +104,7 @@ Save as `packages/config/src/theme/tokens.ts`. Consumed by the NativeWind preset
 
 ```ts
 // packages/config/src/theme/tokens.ts
-// Choply Design System v1.0 — LOCKED brand tokens. Do not edit values.
+// Uneats Design System v1.0 — LOCKED brand tokens. Do not edit values.
 
 export const palette = {
   // Brand — light
@@ -446,7 +446,7 @@ Agent icons follow one construction: **40×40 rounded-square (radius-md), soft t
 | Primary (saffron) | `saffron` / pressed `tandoor-clay`; dark: `dark-primary` / pressed `#FDBA74` | white, 600 weight; dark: cast-iron | none | Main CTA, "Start Cooking Partner" |
 | Primary Gradient | `expo-linear-gradient` `#E85D04→#F4A261` (horizontal) | white 600 | none | Hero CTA only (recipe detail, paywall) — max 1 per screen |
 | Secondary (turmeric outline) | transparent / pressed `paprika-mist` | `tandoor-clay` (light) / `dark-primary` (dark) | 1.5 pt `turmeric` | Secondary actions, "Save for later" |
-| AI (teal) | `curry-teal` / pressed `#0B5E58`; dark: `dark-ai` / pressed `#5EEAD4` | white; dark: `dark-bg` | none | AI actions: "Ask Choply", "Run agent" |
+| AI (teal) | `curry-teal` / pressed `#0B5E58`; dark: `dark-ai` / pressed `#5EEAD4` | white; dark: `dark-bg` | none | AI actions: "Ask Uneats", "Run agent" |
 | Destructive (chili) | `chili` / pressed `#B91C1C` | white 600 | none | Delete, remove member (confirm sheet always follows) |
 | Ghost | transparent / pressed `muted` | `cocoa` | none | Tertiary, toolbar |
 
@@ -526,7 +526,7 @@ Card `radius-card`, p-4, cream bg. **Anatomy:** agent icon (40-pt rounded-square
 
 ### 6.12 ProposalCard (AI Discovery, FR-2.3)
 
-Appears inline in chat, full chat width. **Anatomy:** photo strip (h 120, full-bleed top, radius-card top) → AI badge (`Brain` + "Composed by Choply", teal Caption Strong) → title (Title M) → key facts row (Caption chips: time · servings · diet) → **source citations**: horizontal scroll of citation pills (favicon 16 + domain, Caption, `muted` bg, opens source) — FR-2.2 requires ≥1 working citation → action row: **Add to my recipes** (Primary AI-teal button, S) + **Dismiss** (Ghost). Added state: card collapses to `BookmarkCheck` herb + "Added to your library" + Undo (10 s). Variant chip "AI-created — original recipe" (ghee soft) when no source exists (FR-2.3 edge case).
+Appears inline in chat, full chat width. **Anatomy:** photo strip (h 120, full-bleed top, radius-card top) → AI badge (`Brain` + "Composed by Uneats", teal Caption Strong) → title (Title M) → key facts row (Caption chips: time · servings · diet) → **source citations**: horizontal scroll of citation pills (favicon 16 + domain, Caption, `muted` bg, opens source) — FR-2.2 requires ≥1 working citation → action row: **Add to my recipes** (Primary AI-teal button, S) + **Dismiss** (Ghost). Added state: card collapses to `BookmarkCheck` herb + "Added to your library" + Undo (10 s). Variant chip "AI-created — original recipe" (ghee soft) when no source exists (FR-2.3 edge case).
 
 ### 6.13 InventoryRow (F8)
 
@@ -570,7 +570,7 @@ RN `Switch` themed: track off `borderWarm` / on `curry-teal`; thumb white; iOS-s
 
 ### 6.23 SearchBar with mic
 
-Height 48, radius 999, `surfaceMuted` bg. Leading `Search` 20-pt cocoa → placeholder Body cocoa ("Search recipes or ask Choply…") → trailing **mic button** (`AudioLines` 20-pt teal in 36-pt `ai-soft` circle) — tapping starts **voice-note entry**: bar expands to recording state (teal ring pulse per §6.10, live transcript streaming in bar, tap to stop) → transcript either runs as search or routes to AI Discovery / recipe dictation depending on context (FR-1.6, FR-2.6). Focus state: 1.5-pt saffron border.
+Height 48, radius 999, `surfaceMuted` bg. Leading `Search` 20-pt cocoa → placeholder Body cocoa ("Search recipes or ask Uneats…") → trailing **mic button** (`AudioLines` 20-pt teal in 36-pt `ai-soft` circle) — tapping starts **voice-note entry**: bar expands to recording state (teal ring pulse per §6.10, live transcript streaming in bar, tap to stop) → transcript either runs as search or routes to AI Discovery / recipe dictation depending on context (FR-1.6, FR-2.6). Focus state: 1.5-pt saffron border.
 
 ### 6.24 BottomNav with center "Cook" FAB
 
@@ -601,7 +601,7 @@ Full-bleed warm food illustration + primary-gradient scrim bottom → Display XL
 
 ### 7.2 Home
 
-Greeting row (Display L "Good evening, Asha" + WorkspaceAvatar 40) → **SearchBar with mic** ("Ask Choply…") → quick actions row: 4 tonal IconButtons (Import `Camera`, Pantry `Refrigerator`, Agents `WandSparkles` teal, Discovery `Brain` teal) → "Cook tonight" section: horizontal RecipeCards from calendar/plan with **saffron "Start Cooking Partner" S-button overlay** → "Recently saved" 2-col RecipeCard grid → streak banner (turmeric soft, `Flame` + "5-day cooking streak"). BottomNav present. Tokens: flour bg, cream cards, saffron CTAs — per locked mapping.
+Greeting row (Display L "Good evening, Asha" + WorkspaceAvatar 40) → **SearchBar with mic** ("Ask Uneats…") → quick actions row: 4 tonal IconButtons (Import `Camera`, Pantry `Refrigerator`, Agents `WandSparkles` teal, Discovery `Brain` teal) → "Cook tonight" section: horizontal RecipeCards from calendar/plan with **saffron "Start Cooking Partner" S-button overlay** → "Recently saved" 2-col RecipeCard grid → streak banner (turmeric soft, `Flame` + "5-day cooking streak"). BottomNav present. Tokens: flour bg, cream cards, saffron CTAs — per locked mapping.
 
 ### 7.3 Library
 
@@ -660,7 +660,7 @@ Bottom sheet 65%/95% snap. Title L "Cooking Partner setup" → recipe mini-row (
 
 ### 7.7 AI Discovery chat
 
-Header (Title L "Ask Choply" + history IconButton) → message list: user bubbles right (saffron bg, white text — bold 14+, radius-card with 4-pt tail corner), **AI bubbles left (`ai-soft` bg, cast-iron text, `Brain` avatar ring teal)** → ProposalCards inline → citation pills → refusal pattern (FR-2.1) renders as AI bubble + gentle redirect + suggestion chips ("Quick paneer dinners", "Use my expiring spinach") → input bar: Input + send (teal) + mic (voice-note entry §6.23) → daily message meter (Caption: "12 / 15 free messages today" → ghee near cap → paywall at cap).
+Header (Title L "Ask Uneats" + history IconButton) → message list: user bubbles right (saffron bg, white text — bold 14+, radius-card with 4-pt tail corner), **AI bubbles left (`ai-soft` bg, cast-iron text, `Brain` avatar ring teal)** → ProposalCards inline → citation pills → refusal pattern (FR-2.1) renders as AI bubble + gentle redirect + suggestion chips ("Quick paneer dinners", "Use my expiring spinach") → input bar: Input + send (teal) + mic (voice-note entry §6.23) → daily message meter (Caption: "12 / 15 free messages today" → ghee near cap → paywall at cap).
 
 ### 7.8 Agent Hub
 

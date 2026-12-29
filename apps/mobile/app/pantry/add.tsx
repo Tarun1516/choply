@@ -11,7 +11,7 @@
 // so nothing about a chosen quality has to be read from a colour.
 import { useState } from 'react';
 import { View, Pressable, Alert, StyleSheet } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -206,7 +206,7 @@ export default function PantryAddScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.heading}>
         <AppText variant="display">{t('pantry.addItemsTitle')}</AppText>
       </View>

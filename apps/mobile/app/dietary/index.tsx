@@ -13,7 +13,7 @@ import {
   listDietaryProfiles, createDietaryProfile, deleteDietaryProfile, updateDietaryProfile, evaluateDietary,
   type DietaryProfile,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { track, ANALYTICS_EVENTS } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -124,7 +124,7 @@ export default function DietaryScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.header}>
           <View style={styles.headerCopy}>

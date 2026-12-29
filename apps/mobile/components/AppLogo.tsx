@@ -1,6 +1,6 @@
-// AppLogo: the Choply brand lockup. The mark is the stamped-disc icon
-// (assets/logo/Choply_logo.png master, bundled as assets/icon.png): a red tile
-// carrying the cream Choply wordmark. Next to it, a typographic wordmark.
+// AppLogo: the Uneats brand lockup. The mark is the stamped-disc icon
+// (assets/logo/Uneats_logo.png master, bundled as assets/icon.png): a red tile
+// carrying the cream Uneats wordmark. Next to it, a typographic wordmark.
 //
 // Type follows DESIGN.md: the scale caps at weight 600 and there are no
 // tracked display wordmarks, so the lockup is 600 with normal tracking. The
@@ -31,7 +31,7 @@ export default function AppLogo({ size = 'md', showWordmark = true, style }: App
     <View
       style={[{ flexDirection: 'row', alignItems: 'center', gap: s.gap }, style]}
       accessibilityRole="image"
-      accessibilityLabel="Choply"
+      accessibilityLabel="Uneats"
     >
       <Image
         source={AppIcon.logo}
@@ -40,7 +40,7 @@ export default function AppLogo({ size = 'md', showWordmark = true, style }: App
       />
       {showWordmark ? (
         <AppText style={{ color: theme.text, fontSize: s.font, fontWeight: '600' }}>
-          Choply
+          Uneats
         </AppText>
       ) : null}
     </View>

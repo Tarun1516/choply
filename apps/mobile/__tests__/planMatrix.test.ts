@@ -12,7 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PLANS, PRICING, type PlanEntitlements } from '@choply/shared';
+import { PLANS, PRICING, type PlanEntitlements } from '@uneats/shared';
 import {
   BEST_SAVINGS_PCT,
   IDENTICAL_ENTITLEMENTS,

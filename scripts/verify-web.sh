@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # Signed-out web smoke test only; does not establish authenticated UI coverage.
-# CHOPLY_SKIP_EXPORT=1 reuses a previous build for browser-only diagnosis.
-# CHOPLY_BROWSER_NO_SANDBOX=1 is opt-in for restricted Linux test hosts.
+# UNEATS_SKIP_EXPORT=1 reuses a previous build for browser-only diagnosis.
+# UNEATS_BROWSER_NO_SANDBOX=1 is opt-in for restricted Linux test hosts.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ARTIFACTS="$ROOT/.artifacts/web-smoke"
 EXPORT_DIR="$ARTIFACTS/export"
-PORT=${CHOPLY_WEB_PORT:-8090}
+PORT=${UNEATS_WEB_PORT:-8090}
 mkdir -p "$ARTIFACTS"
 LOG="$ARTIFACTS/run.log"
 : > "$LOG"
-export AGENT_BROWSER_SESSION="choply-verify-$$"
+export AGENT_BROWSER_SESSION="uneats-verify-$$"
 SERVER_PID=''
 cleanup() {
   agent-browser close >>"$LOG" 2>&1 || true
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
-if [ "${CHOPLY_SKIP_EXPORT:-0}" != 1 ]; then
+if [ "${UNEATS_SKIP_EXPORT:-0}" != 1 ]; then
   echo '[1/5] Exporting current web source'
   (cd "$ROOT/apps/mobile"; EXPO_PUBLIC_API_BASE_URL=http://localhost:8787/v1 CI=1 npx expo export --platform web --output-dir "$EXPORT_DIR") >>"$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 fi
@@ -46,7 +46,7 @@ done
 curl -sf "http://127.0.0.1:$PORT/" >/dev/null
 echo '[3/5] Opening named browser session'
 FLAGS=()
-if [ "${CHOPLY_BROWSER_NO_SANDBOX:-0}" = 1 ]; then FLAGS+=(--args '--no-sandbox'); fi
+if [ "${UNEATS_BROWSER_NO_SANDBOX:-0}" = 1 ]; then FLAGS+=(--args '--no-sandbox'); fi
 agent-browser "${FLAGS[@]}" open "http://127.0.0.1:$PORT/" >>"$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
 echo '[4/5] Waiting for rendered welcome controls'
 # Wait for a rendered, enabled auth control rather than a fixed sleep.

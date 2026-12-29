@@ -26,8 +26,8 @@
 import { Hono } from 'hono';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import {
@@ -35,7 +35,7 @@ import {
   channelMemberRoleUpdateSchema,
   communitySettingsSchema,
   removalRequestSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { publicCook } from './communitySpaces';
 import { mintInviteToken, rebuildInviteToken, sha256Hex } from '../lib/inviteTokens';
 
@@ -540,7 +540,7 @@ communityRolesRoutes.post('/channels/:id/invites', async (c) => {
   return c.json({ id: row.id, token, link: channelLink(token), expiresAt: null, maxUses: null }, 201);
 });
 
-const channelLink = (token: string) => `choply://community/join-channel/${token}`;
+const channelLink = (token: string) => `uneats://community/join-channel/${token}`;
 
 /** GET /channels/:id/invites — the log of this channel's active links: who made
  *  each one and how often it was used. In an open public channel every member

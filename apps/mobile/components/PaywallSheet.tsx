@@ -8,7 +8,7 @@
 // hosted pages. Webhooks grant the plan server-side.
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Pressable, ActivityIndicator, ScrollView, Linking } from 'react-native';
-import { priceInrFor, yearlySavingsPct, type BillingTerm } from '@choply/shared';
+import { priceInrFor, yearlySavingsPct, type BillingTerm } from '@uneats/shared';
 import { typeScale } from '@/lib/theme/type';
 import { radius, spacing } from '@/lib/theme/tokens';
 import {
@@ -30,7 +30,7 @@ import SheetClose from '@/components/SheetClose';
 import Mascot from '@/components/onboarding/Mascot';
 import { cellDisplay } from '@/components/planCell';
 
-const OFFER_SEEN_KEY = 'choply.closingOffer.seen';
+const OFFER_SEEN_KEY = 'uneats.closingOffer.seen';
 type PaidPlan = 'pro' | 'ai_pro_plus' | 'team';
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;

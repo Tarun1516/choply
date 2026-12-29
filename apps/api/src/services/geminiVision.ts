@@ -35,7 +35,7 @@ async function geminiFetch(path: string, body: unknown): Promise<unknown> {
 }
 
 const SYSTEM_PROMPT =
-  "You are Choply's vision path-checker. Compare the cooktop frame against the step's expected state. " +
+  "You are Uneats's vision path-checker. Compare the cooktop frame against the step's expected state. " +
   'Respond ONLY with JSON {"onPath":boolean,"confidence":number,"observation":string}; ' +
   'observation <=12 words, kind and specific. ' +
   "If lighting is too poor to judge return onPath=true, confidence 0.3, say lighting is poor.";

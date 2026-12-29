@@ -3,10 +3,10 @@
 // metering heartbeat, low-minutes banner, auto-end. REST polling is the
 // durable fallback; when @livekit/react-native + livekit-client are present
 // (EAS dev build) the screen joins the LiveKit room, publishes mic/camera,
-// and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
+// and consumes uneats.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { askForReviewAfterCook } from '@/lib/reviewPrompt';
-import { whistleMessage } from '@choply/shared';
+import { whistleMessage } from '@uneats/shared';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -36,7 +36,7 @@ import {
   type FrameMode,
   type PartnerPhase,
 } from '@/lib/endpoints';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import SubtitleOverlay from '@/components/SubtitleOverlay';
 import SessionCostHud from '@/components/SessionCostHud';
 import TimerPill from '@/components/TimerPill';
@@ -233,7 +233,7 @@ export default function PartnerSessionScreen() {
   }, []);
 
   // Talkback: speak every subtitle aloud in the session language so the
-  // cook hears Choply from the phone speaker (all 16 locales via OS TTS).
+  // cook hears Uneats from the phone speaker (all 16 locales via OS TTS).
   // Barge-in: a new line interrupts the previous one.
   useEffect(() => {
     if (!subtitle?.trim() || !voiceOn) return;
@@ -501,7 +501,7 @@ export default function PartnerSessionScreen() {
   // FR-3.2: join the LiveKit room when the backend minted creds are present.
   // Guarded dynamic import — returns a degraded no-op handle when the native
   // module is absent (Expo Go), so the screen never errors. Subtitles, task
-  // ticks, timer announcements and vision flags arrive over choply.control.
+  // ticks, timer announcements and vision flags arrive over uneats.control.
   useEffect(() => {
     const lk = (session as unknown as { livekit?: { url: string; participantToken: string } | null })?.livekit;
     if (!lk?.url || !lk?.participantToken || session?.state === 'ended') return;
@@ -519,7 +519,7 @@ export default function PartnerSessionScreen() {
             const topic = msg.topic;
             if (!payload) return;
             const type = (payload as { type?: string }).type ?? topic;
-            if (type === 'subtitle' || type === 'choply.control:subtitle') {
+            if (type === 'subtitle' || type === 'uneats.control:subtitle') {
               const text = (payload as { text?: string }).text;
               if (typeof text === 'string') setSubtitle(text);
             } else if (type === 'task.update' || type === 'task_update') {
@@ -553,7 +553,7 @@ export default function PartnerSessionScreen() {
                 void saveResumeToken(id, handle).catch(() => undefined);
               }
             } else if (typeof (payload as { text?: string }).text === 'string') {
-              // Fallback: any choply.control text frame → subtitle.
+              // Fallback: any uneats.control text frame → subtitle.
               setSubtitle((payload as { text: string }).text);
             }
           },
@@ -935,7 +935,7 @@ export default function PartnerSessionScreen() {
   if (error) {
     return (
       <View style={[styles.stateScreen, { backgroundColor: theme.bg }]}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
         <View style={[styles.stateCard, { backgroundColor: theme.surface, borderColor: theme.inkBorder }]}>
           <Icon name="octagon-alert" size={20} color={theme.text} />
           <AppText style={[typeScale.body, styles.flex, { color: theme.text }]}>{error}</AppText>

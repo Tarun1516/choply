@@ -7,7 +7,7 @@
 // screen reloads to pick up the re-quoted prices the server just refreshed.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Pressable, ScrollView, ActivityIndicator, RefreshControl, Alert, Linking } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router, useLocalSearchParams, Stack } from 'expo-router';
 import {
@@ -176,7 +176,7 @@ export default function CartDetailScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.bg }}
         contentContainerStyle={{ padding: 16, gap: 12 }}

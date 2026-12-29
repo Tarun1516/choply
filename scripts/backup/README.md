@@ -13,7 +13,7 @@ No row data is ever in these files — DDL, policies, functions, roles.
 The pre-repair dump (taken before anything was mutated):
 
 ```bash
-cd /home/tarun/choply
+cd /home/tarun/Uneats
 # Read DATABASE_URL with the repo's own .env parser (strips a trailing `# comment`):
 export DATABASE_URL="$(npx tsx -e 'import{parseEnv}from"./scripts/parse-env";import{readFileSync}from"node:fs";process.stdout.write(parseEnv(readFileSync(".env","utf8")).DATABASE_URL??"")')"
 mkdir -p scripts/backup

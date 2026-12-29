@@ -5,7 +5,7 @@
 // deleted for themselves, and ones hidden pending moderation. Message text is
 // end-to-end encrypted, so only the envelope is returned; the app opens it.
 import { sql, type SQL } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
+import type { DbClient } from '@uneats/db';
 
 const CONVERSATION_LIMIT = 30;
 

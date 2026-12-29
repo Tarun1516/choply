@@ -25,7 +25,7 @@ export const typeScale = {
   titleM: { fontSize: 20, lineHeight: 26, fontWeight: '600', letterSpacing: -0.4 },
   titleS: { fontSize: 17, lineHeight: 23, fontWeight: '600', letterSpacing: -0.34 },
   bodyL: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
-  // Handoff scale (choply-base.css): body = 17px, caption = 12px, foot = 13px.
+  // Handoff scale (uneats-base.css): body = 17px, caption = 12px, foot = 13px.
   body: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
   bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },

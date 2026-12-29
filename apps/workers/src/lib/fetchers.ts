@@ -292,7 +292,7 @@ export async function downloadVideo(url: string): Promise<{ bytes: Uint8Array; m
   // A private mkdtemp directory (mode 0700, unpredictable name) instead of a
   // predictable /tmp path: no pre-planted symlink can redirect the write and
   // no other local process can read the downloaded video.
-  const workDir = await mkdtemp(join(tmpdir(), 'choply-import-'));
+  const workDir = await mkdtemp(join(tmpdir(), 'uneats-import-'));
   const outPath = join(workDir, 'video.mp4');
   try {
     // No --no-download here: that flag means "write nothing", and with it this
@@ -421,7 +421,7 @@ export function getOndcBapUri(subscriberId: string): string {
   return (
     process.env.ONDC_SUBSCRIBER_URL ??
     process.env.ONDC_BAP_URI ??
-    `https://${subscriberId}.choply.app`
+    `https://${subscriberId}.uneats.app`
   );
 }
 
@@ -542,7 +542,7 @@ export async function ondcInit(params: OndcInitParams): Promise<{ messageId: str
       order: {
         provider: { id: params.providerId },
         items: params.items.map((i) => ({ id: i.itemId, quantity: { count: i.quantity } })),
-        billing: params.billing ?? { name: 'Choply buyer' },
+        billing: params.billing ?? { name: 'Uneats buyer' },
         fulfillment: params.fulfillment ?? { type: 'Delivery' },
         ...(params.bppId ? { bpp_id: params.bppId } : {}),
       },
@@ -596,7 +596,7 @@ export async function ondcStatus(params: { transactionId: string; orderId: strin
 export async function signBeckn(body: unknown): Promise<string> {
   const edKey = process.env.ONDC_SIGNING_KEY?.trim();
   if (edKey) {
-    const subscriberId = process.env.ONDC_SUBSCRIBER_ID ?? 'choply-bap-dev';
+    const subscriberId = process.env.ONDC_SUBSCRIBER_ID ?? 'uneats-bap-dev';
     const keyId = process.env.ONDC_UNIQUE_KEY_ID ?? '1';
     const data = typeof body === 'string' ? body : JSON.stringify(body);
     let digestB64: string;
@@ -618,10 +618,10 @@ export async function signBeckn(body: unknown): Promise<string> {
   }
   if (process.env.ONDC_DEV === '1') {
     // Explicit dev mode only — deterministic HMAC for mock gateways.
-    const subKey = process.env.ONDC_SIGNING_PRIVATE_KEY ?? 'choply-dev-key';
+    const subKey = process.env.ONDC_SIGNING_PRIVATE_KEY ?? 'uneats-dev-key';
     const data = typeof body === 'string' ? body : JSON.stringify(body);
     const sig = createHmac('sha256', subKey).update(data).digest('base64');
-    return `Signature keyId="${process.env.ONDC_SUBSCRIBER_ID ?? 'choply-bap-dev'}|${process.env.ONDC_UNIQUE_KEY_ID ?? '1'}",algorithm="hmac-sha256",signature="${sig}"`;
+    return `Signature keyId="${process.env.ONDC_SUBSCRIBER_ID ?? 'uneats-bap-dev'}|${process.env.ONDC_UNIQUE_KEY_ID ?? '1'}",algorithm="hmac-sha256",signature="${sig}"`;
   }
   throw new Error('ONDC signing key not configured (set ONDC_SIGNING_KEY)');
 }

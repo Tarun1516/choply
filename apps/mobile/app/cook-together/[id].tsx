@@ -16,7 +16,7 @@
 // later link into here via router.push(`/cook-together/${cookSessionId}`).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, FlatList, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import Icon from '@/components/Icon';
 import { useLocalSearchParams } from 'expo-router';
@@ -151,7 +151,7 @@ export default function CookTogetherChatScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: theme.bg }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

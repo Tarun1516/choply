@@ -79,7 +79,7 @@ export async function readChatStream(
   if (!res.ok) {
     // An HTTP failure carries the API error envelope, not a stream. Surface its
     // message — "Request failed with status 500" tells a cook nothing.
-    let message = `Choply could not be reached (${res.status}).`;
+    let message = `Uneats could not be reached (${res.status}).`;
     try {
       const body = (await res.json()) as { error?: { message?: string } };
       if (body.error?.message) message = body.error.message;
@@ -101,13 +101,13 @@ export async function readChatStream(
         state.text = body.reply;
       }
     } catch {
-      state.error = 'Choply sent an unreadable response. Please try again.';
+      state.error = 'Uneats sent an unreadable response. Please try again.';
     }
     return state;
   }
 
   if (!res.body) {
-    state.error = 'Choply sent an empty response. Please try again.';
+    state.error = 'Uneats sent an empty response. Please try again.';
     return state;
   }
 
@@ -141,7 +141,7 @@ export async function readChatStream(
         if (event.proposal) handlers.onProposal?.(event.proposal);
         break;
       case 'error':
-        state.error = event.message ?? 'Choply could not answer that. Please try again.';
+        state.error = event.message ?? 'Uneats could not answer that. Please try again.';
         break;
       case 'done':
         if (event.messageId) state.messageId = event.messageId;
@@ -173,7 +173,7 @@ export async function readChatStream(
     // The connection dropped mid-answer: keep what arrived, and say so.
     state.error = state.text
       ? 'The answer was cut off — tap to ask again.'
-      : `Choply could not be reached (${e instanceof Error ? e.message : 'network error'}).`;
+      : `Uneats could not be reached (${e instanceof Error ? e.message : 'network error'}).`;
   } finally {
     try {
       reader.releaseLock();

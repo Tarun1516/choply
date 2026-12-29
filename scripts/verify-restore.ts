@@ -12,10 +12,10 @@
 // compares them against a stored copy under /tmp.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { createDbClient } from '@choply/db';
+import { createDbClient } from '@uneats/db';
 
 const STAMP = new Date().toISOString().slice(0, 10);
-const SNAPSHOT_DIR = process.env.SNAPSHOT_DIR ?? '/tmp/choply-pitr';
+const SNAPSHOT_DIR = process.env.SNAPSHOT_DIR ?? '/tmp/uneats-pitr';
 const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/snapshot-${STAMP}.json`;
 
 async function main() {

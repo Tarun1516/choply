@@ -1,4 +1,4 @@
-// What a crash report may not carry off the device or server. Choply has
+// What a crash report may not carry off the device or server. Uneats has
 // capability links (recipe shares, channel and community invites, signed audio
 // URLs): anyone holding the token gets in, so it must never reach Sentry.
 

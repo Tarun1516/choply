@@ -46,11 +46,11 @@ samples per language are a QA device-farm job, docs/14 V-5). With no samples
 
 ```sh
 # Full suite (skips cleanly without key/samples):
-pnpm --filter @choply/workers test -- src/lib/__tests__/wer.eval.ts
+pnpm --filter @uneats/workers test -- src/lib/__tests__/wer.eval.ts
 
 # Dedicated entry:
-pnpm --filter @choply/workers eval:wer
+pnpm --filter @uneats/workers eval:wer
 
 # Live run (needs key + samples):
-SARVAM_API_KEY=... pnpm --filter @choply/workers eval:wer
+SARVAM_API_KEY=... pnpm --filter @uneats/workers eval:wer
 ```

@@ -1,7 +1,7 @@
-# Choply API — Hono on Cloudflare Workers
+# Uneats API — Hono on Cloudflare Workers
 # Implements docs/06-API-Specification.md. Secrets via `wrangler secret put`.
 
-name = "choply-api"
+name = "uneats-api"
 main = "src/worker.ts"
 compatibility_date = "2024-10-22"
 compatibility_flags = ["nodejs_compat"]
@@ -29,7 +29,7 @@ simple = { limit = 1200, period = 60 }
 
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"      # recipe covers, voice notes, receipts (signed URLs)
-bucket_name = "choply-media"
+bucket_name = "uneats-media"
 
 # ── Env [vars] ──
 # CLERK_ISSUER is NOT a secret: it is the public frontend API domain encoded in

@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createLocalKv } from '../../../../scripts/local-kv';
 import { Hono } from 'hono';
 import type { Env } from '../env';
-import type { PlanTier } from '@choply/shared';
+import type { PlanTier } from '@uneats/shared';
 import { requestId } from '../middleware/requestId';
 import { rateLimit } from '../middleware/rateLimit';
 import { idempotency } from '../middleware/idempotency';

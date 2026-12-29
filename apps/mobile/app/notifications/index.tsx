@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, RefreshControl, Alert, Pressable } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Icon, { type IconName } from '@/components/Icon';
 import Card from '@/components/Card';
@@ -156,7 +156,7 @@ export default function NotificationsScreen() {
       topInset={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} tintColor={theme.primary} />}
     >
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <AppText variant="display">{t('notifications.title')}</AppText>
 
       <SegmentedControl<Tab>

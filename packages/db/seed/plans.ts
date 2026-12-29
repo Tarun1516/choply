@@ -1,7 +1,7 @@
 // Seed: plans + add-ons — mirrors PRD §8 prices and §9 entitlements EXACTLY.
 // The entitlements here are the DB mirror of packages/shared/constants/plans.ts;
 // the CI guard scripts/check-handbook-sync.ts fails if they drift.
-import type { PlanTier } from '@choply/shared';
+import type { PlanTier } from '@uneats/shared';
 
 export const PLANS_SEED: Array<{
   tier: PlanTier;

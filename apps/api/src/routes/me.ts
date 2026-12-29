@@ -2,15 +2,15 @@
 import { Hono } from 'hono';
 import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import {
   patchProfileSchema, patchSettingsSchema, deleteAccountSchema, vaultMigrateSchema, ssoStartSchema, vaultRecoveryCheckSchema, vaultRegisterSchema, autobuySettingsSchema,
-} from '@choply/shared';
-import { LIMITS, PLANS, ANALYTICS_EVENTS, accountName } from '@choply/shared';
+} from '@uneats/shared';
+import { LIMITS, PLANS, ANALYTICS_EVENTS, accountName } from '@uneats/shared';
 import { trackEvent } from '../lib/metrics';
 
 export const meRoutes = new Hono<{ Bindings: Env }>();
@@ -386,7 +386,7 @@ meRoutes.get('/export', async (c) => {
     status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Content-Disposition': `attachment; filename="choply-data-export-${new Date().toISOString().slice(0, 10)}.json"`,
+      'Content-Disposition': `attachment; filename="uneats-data-export-${new Date().toISOString().slice(0, 10)}.json"`,
     },
   });
 });

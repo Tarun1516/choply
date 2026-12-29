@@ -1,5 +1,5 @@
 // Theme provider (T009, docs/11-Design-System §2.6): consumes the LOCKED
-// semantic tokens from @choply/config — light/dark variants included — so no
+// semantic tokens from @uneats/config — light/dark variants included — so no
 // screen ever hardcodes a hex. Live Partner sessions force dark at the screen
 // level via `useTheme().setMode('dark')` (docs/11 §7).
 //
@@ -33,7 +33,7 @@ export type { Theme };
 /** The tri-state the user picks; `mode` is the resolved light/dark. */
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-const THEME_KEY = 'choply.theme';
+const THEME_KEY = 'uneats.theme';
 
 interface ThemeContextValue extends Theme {
   mode: 'light' | 'dark';

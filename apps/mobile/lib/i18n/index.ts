@@ -9,20 +9,20 @@
 // visible — which is exactly the "settings language does not change the app"
 // bug this file now prevents.
 import React, { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LOCALES, AVAILABLE_LOCALES, translations, isRtl, type LocaleCode } from '@choply/shared';
-import type { I18nKey } from '@choply/shared/src/i18n/generated';
+import { LOCALES, AVAILABLE_LOCALES, translations, isRtl, type LocaleCode } from '@uneats/shared';
+import type { I18nKey } from '@uneats/shared/src/i18n/generated';
 import { storageGet, storageSet } from '../storage';
 import { translateLiteralIn } from './literals';
 
 export { SUPPORTED_LANGUAGES } from './languages';
 export type LanguageCode = LocaleCode;
 
-const STORE_KEY = 'choply.locale';
+const STORE_KEY = 'uneats.locale';
 /** Set once the user has actively picked a language on the first-run chooser.
  *  Tracked separately from the locale value so the chooser can be shown exactly
  *  once: a stored locale alone cannot distinguish "chose Tamil" from "never
  *  chose anything and fell back to the Tamil default". */
-const CHOSEN_KEY = 'choply.localeChosen';
+const CHOSEN_KEY = 'uneats.localeChosen';
 
 /** The language used before the cook has chosen one, and the fallback for any
  *  missing key. English leads the picker (product decision), so the pre-choice

@@ -1,5 +1,5 @@
 import re, pathlib
-root = pathlib.Path('/home/tarun/choply')
+root = pathlib.Path('/home/tarun/Uneats')
 calls = {}
 for f in (root/'apps/mobile').rglob('*.ts*'):
     if 'node_modules' in str(f): continue

@@ -4,8 +4,8 @@
 // code path; the type union in workspaceEvents.ts is extended here for the
 // admin actions that don't carry a workspaceId (e.g. user.suspend).
 import { eq, sql, and } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { audit as workspaceAudit } from './workspaceEvents';
 
 export type AuditAction =

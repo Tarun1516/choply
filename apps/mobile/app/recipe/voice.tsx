@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Image } from 'react-native';
 import { router } from 'expo-router';
 import { useAudioRecorder, RecordingPresets, requestRecordingPermissionsAsync } from 'expo-audio';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
@@ -68,11 +68,11 @@ export default function VoiceRecipeScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <Reveal>
         <View style={styles.heading}>
           <AppText variant="display">Voice note</AppText>
-          <Meta>Say your ingredients and method — Choply writes them down</Meta>
+          <Meta>Say your ingredients and method — Uneats writes them down</Meta>
         </View>
       </Reveal>
 

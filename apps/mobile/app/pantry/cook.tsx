@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -45,7 +45,7 @@ export default function CookFromPantryScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.header}>
         <AppText variant="display">Cook from pantry</AppText>
         <Meta>Dishes from your saved recipes that use what you already have. Food that expires soon comes first.</Meta>
@@ -55,7 +55,7 @@ export default function CookFromPantryScreen() {
       {!data && !error ? <SkeletonList rows={3} /> : null}
 
       {data && data.pantryCount === 0 ? (
-        <EmptyState icon="basket" title="Your pantry is empty" body="Add what you have and Choply will suggest dishes." actionLabel="Add to pantry" onAction={() => router.push('/pantry/add')} />
+        <EmptyState icon="basket" title="Your pantry is empty" body="Add what you have and Uneats will suggest dishes." actionLabel="Add to pantry" onAction={() => router.push('/pantry/add')} />
       ) : data && data.recipeCount === 0 ? (
         <EmptyState icon="book-open" title="No saved recipes yet" body="Save a few dishes and they will be matched against your pantry." actionLabel="Add a recipe" onAction={() => router.push('/recipe/edit')} />
       ) : data && data.dishes.length === 0 ? (

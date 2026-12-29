@@ -22,10 +22,10 @@
 import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
-import { providerConsentSchema } from '@choply/shared';
+import { providerConsentSchema } from '@uneats/shared';
 
 export const connectionsRoutes = new Hono<{ Bindings: Env }>();
 
@@ -169,7 +169,7 @@ const scopeKeys = (scopes: readonly ProviderScope[]): string[] => scopes.map((x)
 /** The sentence shown to the user at ask time. It names both parties, because
  *  "connect your account" is not informed consent if it does not say to whom. */
 function consentStatement(provider: CatalogProvider): string {
-  return `Choply would like to connect to your ${provider.name} account.`;
+  return `Uneats would like to connect to your ${provider.name} account.`;
 }
 
 /**

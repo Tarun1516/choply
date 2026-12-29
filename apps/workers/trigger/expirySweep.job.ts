@@ -6,7 +6,7 @@
 //     already 'expiring_soon' don't re-alert on consecutive sweeps)
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, gte, isNull, lt } from 'drizzle-orm';
-import { pantryItems, inboxItems, agentSchedules } from '@choply/db';
+import { pantryItems, inboxItems, agentSchedules } from '@uneats/db';
 import { db } from './_db';
 import { enqueueNotification } from '../bullmq/queues';
 

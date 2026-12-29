@@ -1,8 +1,8 @@
 // Creator subscriptions (Phase 5): Razorpay checkout, activation, the money
 // ledger, cancellation and expiry.
 //
-// The split is @choply/shared splitCreatorPayment (the checkout screen shows
-// the SAME numbers): the user pays the sticker price, Choply keeps feeBps and
+// The split is @uneats/shared splitCreatorPayment (the checkout screen shows
+// the SAME numbers): the user pays the sticker price, Uneats keeps feeBps and
 // the gateway's estimated bps, the creator gets the rest.
 //
 // All writes to the server-owned tables (subscriptions, payments) run on the
@@ -11,9 +11,9 @@
 // subscription and unlock a paid channel for free.
 import { sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
-import { splitCreatorPayment, ERROR_CODES } from '@choply/shared';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
+import { splitCreatorPayment, ERROR_CODES } from '@uneats/shared';
 import { ApiError, err } from '../middleware/errors';
 import { bindRlsUser, getPrivilegedDb } from '../db';
 

@@ -7,7 +7,7 @@
 // carries it.
 import { useState } from 'react';
 import { View, Pressable, Alert, StyleSheet, Image } from 'react-native';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { typeScale } from '@/lib/theme/type';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -79,7 +79,7 @@ export default function CreateChannelScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.heading}>
         <View style={[styles.headingGlyph, { backgroundColor: theme.surfaceMuted }]}>
           <Icon name="hash" size={20} color={theme.text} />

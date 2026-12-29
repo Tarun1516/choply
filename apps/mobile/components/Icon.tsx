@@ -112,7 +112,7 @@ export const ICON_STROKE = 1.75;
 
 /** `filled` is Phosphor's `fill` weight; otherwise weight follows size. */
 import AiAgentsIcon from './AiAgentsIcon';
-import AskChoplyIcon from './AskChoplyIcon';
+import AskUneatsIcon from './AskUneatsIcon';
 import TextScanAiIcon from './TextScanAiIcon';
 const ICONS = {
   'alert-triangle': WarningOctagon,
@@ -157,7 +157,7 @@ const ICONS = {
   envelope: Envelope,
   flame: Flame,
   'fork-knife': ForkKnife,
-  'ask-choply': AskChoplyIcon,
+  'ask-uneats': AskUneatsIcon,
   'text-scan-ai': TextScanAiIcon,
   copy: Copy,
   flag: Flag,

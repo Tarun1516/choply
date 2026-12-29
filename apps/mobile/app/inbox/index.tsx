@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl, Alert } from 'react-native';
 import { router } from 'expo-router';
 
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { radius, spacing } from '@/lib/theme/tokens';
 import { typeScale } from '@/lib/theme/type';
@@ -99,7 +99,7 @@ export default function InboxScreen() {
       keyExtractor={(i) => i.id}
       ListHeaderComponent={
         <View style={styles.header}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
           <View style={styles.heading}>
             <AppText variant="display">{t('inbox.title')}</AppText>
             <Meta tabular>{items.length}</Meta>

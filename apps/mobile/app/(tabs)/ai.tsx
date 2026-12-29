@@ -1,10 +1,10 @@
-// Ask Choply (AI tab) — the inline Discovery chat.
+// Ask Uneats (AI tab) — the inline Discovery chat.
 //
 // "Paper & Ink": the page carries the fixed wash, the top bar is floating
 // glass, the two speakers are told apart by material — the assistant is a paper
 // plate with a hairline, the cook is a block of ink with paper type.
 //
-// The header is the shared <ChoplyTopBar /> with its back plate visible: the
+// The header is the shared <UneatsTopBar /> with its back plate visible: the
 // tab used to render `showBack={false}`, which left the screen with no way back
 // at all. <Screen topInset={false}> is required because the bar pads the status
 // bar itself (see __tests__/chrome.test.ts).
@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, Linking, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Tag from '@/components/Tag';
 import Icon from '@/components/Icon';
@@ -199,12 +199,12 @@ export default function AiScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen topInset={false} scroll={false} contentStyle={styles.page}>
-        <ChoplyTopBar />
+        <UneatsTopBar />
 
         <View style={styles.heading}>
           <View style={styles.headingCopy}>
             <View style={styles.titleRow}>
-              <AppText variant="display">{t('ai.askChoply')}</AppText>
+              <AppText variant="display">{t('ai.askUneats')}</AppText>
             </View>
             <Meta>{t('ai.chatSubtitle')}</Meta>
           </View>
@@ -278,8 +278,8 @@ export default function AiScreen() {
                   >
                     {!mine ? (
                       <View style={styles.aiLabel}>
-                        <Icon name="ask-choply" size={14} color={theme.textSecondary} />
-                        <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
+                        <Icon name="ask-uneats" size={14} color={theme.textSecondary} />
+                        <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Uneats</AppText>
                       </View>
                     ) : null}
                     <AppText style={[typeScale.body, { color: mine ? theme.onInverseSurface : theme.text }]}>
@@ -311,8 +311,8 @@ export default function AiScreen() {
             {sending ? (
               <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <View style={styles.aiLabel}>
-                  <Icon name="ask-choply" size={14} color={theme.textSecondary} />
-                  <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
+                  <Icon name="ask-uneats" size={14} color={theme.textSecondary} />
+                  <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Uneats</AppText>
                 </View>
                 {streaming ? (
                   <AppText style={[typeScale.body, { color: theme.text }]}>{streaming}</AppText>
@@ -428,7 +428,7 @@ export default function AiScreen() {
           ]}
         >
           <View style={[styles.composerGlyph, { backgroundColor: theme.aiSoft }]}>
-            <Icon name="ask-choply" size={16} color={theme.ai} />
+            <Icon name="ask-uneats" size={16} color={theme.ai} />
           </View>
           <TextInput
             ref={inputRef}

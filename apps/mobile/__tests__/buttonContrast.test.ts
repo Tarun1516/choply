@@ -78,7 +78,7 @@ describe('one theme', () => {
     const files = [
       'app/_layout.tsx',
       'app/(tabs)/_layout.tsx',
-      'components/ChoplyTopBar.tsx',
+      'components/UneatsTopBar.tsx',
       'components/ui.tsx',
       'components/Button.tsx',
     ];

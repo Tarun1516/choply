@@ -1,4 +1,4 @@
-# Choply — requirement-driven test execution report
+# Uneats — requirement-driven test execution report
 
 **Date:** 3 December 2026
 **Requirement baseline:** `docs/01-PRD.md` (F1–F12, §9 entitlements, §10 NFR)
@@ -42,7 +42,7 @@ GRADLE_RO_DEP_CACHE=$HOME/.gradle/caches/modules-2 \
 ```
 
 Result: `apps/mobile/android/app/build/outputs/apk/release/app-release.apk`
-(215,084,991 bytes; sha256 `4fdd3b9b5bb53734c7a74b955ac241c02c0251eb33ba97290ed04e807b9b06a3`), package `app.choply`, versionName `0.1.0`, min SDK 24,
+(215,084,991 bytes; sha256 `4fdd3b9b5bb53734c7a74b955ac241c02c0251eb33ba97290ed04e807b9b06a3`), package `app.uneats`, versionName `0.1.0`, min SDK 24,
 target SDK 36, v2 signature. Static checks: no `network_security_config.xml`
 (pinning is disabled), and no backend secret names in `assets/index.android.bundle`.
 The signer is `CN=Android Debug`, so this APK is **test-only**; CI was changed to

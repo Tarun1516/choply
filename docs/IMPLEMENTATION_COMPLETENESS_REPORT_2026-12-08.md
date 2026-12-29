@@ -1,8 +1,8 @@
-# Implementation Completeness Report — Choply
+# Implementation Completeness Report — Uneats
 
 **Date:** 2026-12-08
 **Baseline compared:** `requirements/plain_requirements.md` (12 features) ⇄ `docs/` engineering handbook (00–16 + 14 ADRs) ⇄ full codebase
-**Method:** line-by-line reading of the handbook, then verification of every feature area in `apps/api` (145 TS files, 30 route modules), `apps/mobile` (241 files, 77 screens), `apps/workers` (78 files, 34 jobs), `packages/{db,ai,shared}` — **plus fresh execution** of typecheck, all test suites, the live-stack E2E journey, and every repo guard script. No completion percentage was inherited from any prior report (`VERIFICATION_REPORT.md`, `IMPLEMENTATION_STATUS_REPORT.md`, `specs/choply-gaps/` — all treated as stale until independently reproduced or refuted).
+**Method:** line-by-line reading of the handbook, then verification of every feature area in `apps/api` (145 TS files, 30 route modules), `apps/mobile` (241 files, 77 screens), `apps/workers` (78 files, 34 jobs), `packages/{db,ai,shared}` — **plus fresh execution** of typecheck, all test suites, the live-stack E2E journey, and every repo guard script. No completion percentage was inherited from any prior report (`VERIFICATION_REPORT.md`, `IMPLEMENTATION_STATUS_REPORT.md`, `specs/uneats-gaps/` — all treated as stale until independently reproduced or refuted).
 
 ---
 
@@ -45,7 +45,7 @@ The Oct-10 status report's "≈60 % verified-shippable" delivery drag is **large
 | Discovery SSRF denylist (localhost only) | **Fixed** — full private-IP/metadata-profile guard with post-redirect re-checks (`assertPublicHttpUrl`) |
 | Offline reads degraded to a stub with no LWW | **Partially fixed** — per-field LWW queue + conflict resolver implemented (`offline.ts`); the PowerSync native driver remains optional (Expo Go degrades to SecureStore stub — by design, dev builds ship the driver) |
 | Channel cover picker was a fake `Alert.alert` | **Fixed** — real image picker with graceful degrade |
-| 23 of 39 analytics events absent; zero server emission | **Fixed** — `@choply/shared` `trackEvent` catalog-validated, 51 emission call sites across API routes, workers, jobs |
+| 23 of 39 analytics events absent; zero server emission | **Fixed** — `@uneats/shared` `trackEvent` catalog-validated, 51 emission call sites across API routes, workers, jobs |
 | Workspace ownership transfer unreachable | **Verified fixed** — Clerk-native recent-session re-auth on `POST /workspaces/:id/members/:userId/transfer-owner` |
 
 ---

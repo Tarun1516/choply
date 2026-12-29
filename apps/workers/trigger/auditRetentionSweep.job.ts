@@ -4,9 +4,9 @@
 // on workspace_audit_log even when the workspace itself is still live.
 import { schedules } from '@trigger.dev/sdk/v3';
 import { and, eq, lt } from 'drizzle-orm';
-import { workspaces, workspaceAuditLog } from '@choply/db';
+import { workspaces, workspaceAuditLog } from '@uneats/db';
 import { db } from './_db';
-import { PLANS } from '@choply/shared';
+import { PLANS } from '@uneats/shared';
 
 export const auditRetentionSweep = schedules.task({
   id: 'audit-retention-sweep',

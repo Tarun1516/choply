@@ -1,7 +1,7 @@
 // MCP recipe tools — thin proxies that re-export the schema + descriptions.
 // The actual handlers live in apps/api/src/mcp/server.ts; the per-domain
 // files here are documentation surfaces for the model and humans.
-import { recipeReadSchema, recipeSearchSchema, recipeScaleSchema, recipeVersionDiffSchema } from '@choply/ai';
+import { recipeReadSchema, recipeSearchSchema, recipeScaleSchema, recipeVersionDiffSchema } from '@uneats/ai';
 
 export { recipeReadSchema, recipeSearchSchema, recipeScaleSchema, recipeVersionDiffSchema };
 export const RECIPE_TOOL_DOCS = {

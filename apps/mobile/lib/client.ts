@@ -13,7 +13,7 @@ let workspaceId: string | null = null;
 let requestId: string | null = null;
 let workspaceScopeLoaded = false;
 
-const SCOPE_KEY = 'choply.activeWorkspaceId';
+const SCOPE_KEY = 'uneats.activeWorkspaceId';
 
 export function setSessionToken(token: string | null) {
   sessionToken = token;

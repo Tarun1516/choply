@@ -1,5 +1,5 @@
 // MCP memory tools — proxies + descriptions.
-import { memoryRecallSchema, memoryWriteSchema } from '@choply/ai';
+import { memoryRecallSchema, memoryWriteSchema } from '@uneats/ai';
 
 export { memoryRecallSchema, memoryWriteSchema };
 export const MEMORY_TOOL_DOCS = {

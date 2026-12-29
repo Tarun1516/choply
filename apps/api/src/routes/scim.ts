@@ -1,6 +1,6 @@
 // SCIM v2 (RFC 7644 subset) — M6 enterprise provisioning.
 //
-// Choply exposes a SCIM 2.0 endpoint for IdPs (Okta, Entra ID, Google
+// Uneats exposes a SCIM 2.0 endpoint for IdPs (Okta, Entra ID, Google
 // Workspace) to provision, update, and deprovision workspace members
 // automatically. Auth uses a per-workspace shared secret (the same
 // SSO_SECRET used for SAML HMAC) passed in the Authorization header.
@@ -44,8 +44,8 @@ import { err } from '../middleware/errors';
 import { rateLimit } from '../middleware/rateLimit';
 import { validate } from '../middleware/validate';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { getPrivilegedDb } from '../db';
 
 export const scimRoutes = new Hono<{ Bindings: Env }>();
@@ -127,10 +127,10 @@ const scimUserSchema = z.object({
     .array(z.object({ value: z.string().email(), primary: z.boolean().optional() }))
     .optional(),
   active: z.boolean().optional(),
-  // Choply extension: workspace id (the IdP must specify which Choply
+  // Uneats extension: workspace id (the IdP must specify which Uneats
   // workspace the user belongs to). This is non-standard but every IdP
   // we have seen supports passing extension attributes.
-  'urn:choply:workspaceId': z.string().uuid().optional(),
+  'urn:uneats:workspaceId': z.string().uuid().optional(),
 });
 
 const scimPatchSchema = z.object({
@@ -150,8 +150,8 @@ const scimGroupSchema = z.object({
   members: z
     .array(z.object({ value: z.string().uuid(), display: z.string().optional() }))
     .optional(),
-  // Choply extension: workspace type for newly provisioned groups.
-  'urn:choply:type': z.enum(['home', 'cloud_kitchen', 'hotel', 'restaurant']).optional(),
+  // Uneats extension: workspace type for newly provisioned groups.
+  'urn:uneats:type': z.enum(['home', 'cloud_kitchen', 'hotel', 'restaurant']).optional(),
 });
 
 const listQuerySchema = z.object({
@@ -325,7 +325,7 @@ scimRoutes.post('/v2/Users', validate(scimUserSchema), async (c) => {
   if (!db) throw err.provider('Database unavailable');
   const workspaceId = boundWorkspace(c);
   const body = c.get('validated') as z.infer<typeof scimUserSchema>;
-  if (body['urn:choply:workspaceId'] && body['urn:choply:workspaceId'] !== workspaceId) {
+  if (body['urn:uneats:workspaceId'] && body['urn:uneats:workspaceId'] !== workspaceId) {
     throw err.forbidden('SCIM token is scoped to a different workspace');
   }
 
@@ -489,7 +489,7 @@ scimRoutes.get('/v2/Groups/:id', async (c) => {
 
 /** POST /scim/v2/Groups — rejected: a tenant token cannot create tenancy. */
 scimRoutes.post('/v2/Groups', validate(scimGroupSchema), async () => {
-  throw err.forbidden('SCIM tenant tokens cannot create workspaces; provision the workspace in Choply first');
+  throw err.forbidden('SCIM tenant tokens cannot create workspaces; provision the workspace in Uneats first');
 });
 
 /** PATCH /scim/v2/Groups/:id — rename / add-remove members of the bound workspace. */

@@ -1,5 +1,5 @@
 // Reading what a routine needs, and applying or reversing an approved card.
-// The deciding lives in @choply/shared; nothing here chooses what to suggest.
+// The deciding lives in @uneats/shared; nothing here chooses what to suggest.
 // Every query is scoped by user id so it is safe for the job runner, which is
 // not restricted by row level security.
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';

@@ -7,8 +7,8 @@ describe('what a crash report may carry', () => {
       'https://api.example.com/v1/public/r/abc123XYZ/view',
       '/v1/share-links/abc123XYZ',
       '/v1/channels/join/abc123XYZ',
-      'choply://community/join/abc123XYZ',
-      'choply://community/join-channel/abc123XYZ',
+      'uneats://community/join/abc123XYZ',
+      'uneats://community/join-channel/abc123XYZ',
       '/v1/channel-invites/preview/abc123XYZ',
       '/v1/public/voice/9/audio?token=abc123XYZ&x=1',
     ]) {

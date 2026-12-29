@@ -5,14 +5,14 @@
 import { Hono } from 'hono';
 import { eq, desc, sql, and } from 'drizzle-orm';
 import type { Env } from '../env';
-import * as s from '@choply/db';
+import * as s from '@uneats/db';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { logAudit } from '../services/auditLogger';
 import { validate } from '../middleware/validate';
 import {
   auditRetentionSchema,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const auditRoutes = new Hono<{ Bindings: Env }>();
 

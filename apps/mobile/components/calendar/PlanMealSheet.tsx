@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { materializeOccurrences } from '@choply/shared';
+import { materializeOccurrences } from '@uneats/shared';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import CalendarPicker from '@/components/CalendarPicker';

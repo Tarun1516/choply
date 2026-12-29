@@ -3,16 +3,16 @@
 import { Hono } from 'hono';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
-import { RECALL_WEIGHTS } from '@choply/ai';
+import { RECALL_WEIGHTS } from '@uneats/ai';
 import {
   recallSchema, wipeMemorySchema, memoryRetentionCutoff, pageEnvelope, memoryPatchSchema, memoryCreateSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const memoryRoutes = new Hono<{ Bindings: Env }>();
 

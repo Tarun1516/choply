@@ -9,7 +9,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider';
  *
  * `uri` is the provider photo — for a Google sign-in that is the Google account
  * picture, carried through Clerk's `user.imageUrl` and preferred over the stored
- * Choply avatar until the cook uploads their own (see lib/session.tsx).
+ * Uneats avatar until the cook uploads their own (see lib/session.tsx).
  *
  * When there is no photo the fallback is the cook's initials, not a generic
  * person outline: a monogram is what iOS draws for a contact, it survives a

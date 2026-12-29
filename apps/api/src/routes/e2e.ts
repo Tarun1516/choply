@@ -15,11 +15,11 @@
 import { Hono } from 'hono';
 import { sql } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
-import { registerE2eDeviceSchema, grantConversationKeySchema } from '@choply/shared';
+import { registerE2eDeviceSchema, grantConversationKeySchema } from '@uneats/shared';
 
 export const e2eRoutes = new Hono<{ Bindings: Env }>();
 

@@ -1,4 +1,4 @@
-# Choply — Implementation Guide for AI Coding Agents
+# Uneats — Implementation Guide for AI Coding Agents
 
 **Version:** 1.0  
 **Date:** July 24, 2026  
@@ -29,8 +29,8 @@ When implementing a feature:
 
 ```bash
 # Clone and setup
-npx create-expo-app choply --template blank-typescript
-cd choply
+npx create-expo-app uneats --template blank-typescript
+cd uneats
 
 # Install core dependencies
 npx expo install expo-router expo-secure-store expo-sqlite
@@ -75,9 +75,9 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 EXPO_PUBLIC_GEMINI_API_KEY=your-gemini-key
 
 # App
-EXPO_PUBLIC_APP_NAME=Choply
+EXPO_PUBLIC_APP_NAME=Uneats
 EXPO_PUBLIC_API_URL=https://your-api.com
-EXPO_PUBLIC_DEEP_LINK_SCHEME=choply
+EXPO_PUBLIC_DEEP_LINK_SCHEME=uneats
 ```
 
 ---
@@ -632,7 +632,7 @@ export function useCookingPartner() {
 }
 
 function getCookingSystemPrompt(recipeId: string): string {
-  return `You are Choply, an expert cooking assistant. You are guiding the user through a recipe.
+  return `You are Uneats, an expert cooking assistant. You are guiding the user through a recipe.
 Your role:
 1. Guide step-by-step through the recipe
 2. Monitor their cooking via camera
@@ -887,7 +887,7 @@ describe('Encryption', () => {
 
 ```yaml
 # .maestro/recipe-import.yaml
-appId: com.choply.app
+appId: com.uneats.app
 ---
 - launchApp
 - tapOn: "Recipes"

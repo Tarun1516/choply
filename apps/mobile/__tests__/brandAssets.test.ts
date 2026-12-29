@@ -6,10 +6,10 @@ const root = resolve(__dirname, '..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
 
 describe('brand assets', () => {
-  it('launcher config uses the new Choply red tile, not a superseded world', () => {
+  it('launcher config uses the new Uneats red tile, not a superseded world', () => {
     const app = JSON.parse(read('app.json')).expo;
     // Adaptive icons composite the foreground over this colour; it must match
-    // the red field of the Choply_logo.png master (assets/logo/), because the
+    // the red field of the Uneats_logo.png master (assets/logo/), because the
     // foreground mark is cut from that same file.
     expect(app.android.adaptiveIcon.backgroundColor).toBe('#C8242B');
     expect(app.splash.backgroundColor).toBe('#FFF6F6');

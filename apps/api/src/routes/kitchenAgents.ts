@@ -10,15 +10,15 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import type { Env } from '../env';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { consumeQuota } from '../services/billingService';
 import { triggerTask } from '../services/jobQueue';
-import { PLANS } from '@choply/shared';
+import { PLANS } from '@uneats/shared';
 import { generateJsonAcrossChain, isLikelyOffTopic, OFF_TOPIC_REFUSAL } from '../lib/gemini';
 import { normalizeKey } from './substitutions';
 import {
@@ -423,7 +423,7 @@ kitchenAgentRoutes.post('/substitutions', validate(substitutionAgentSchema), asy
         + memoryBlock(profile);
       const out = await askJson(
         c.env.GEMINI_API_KEY,
-        'You are Choply, a food-only substitution expert. Respond ONLY with JSON: {"swaps":[{"name":string,"ratio":string,"tasteImpact":string,"confidence":number}]}. Give at most 4 ranked, cookable swaps for Indian home cooking. Never suggest anything unsafe.',
+        'You are Uneats, a food-only substitution expert. Respond ONLY with JSON: {"swaps":[{"name":string,"ratio":string,"tasteImpact":string,"confidence":number}]}. Give at most 4 ranked, cookable swaps for Indian home cooking. Never suggest anything unsafe.',
         prompt,
       );
       const swaps = Array.isArray(out.swaps) ? (out.swaps as Array<Record<string, unknown>>) : [];
@@ -543,7 +543,7 @@ kitchenAgentRoutes.post('/leftovers', validate(leftoverSchema), async (c) => {
         + memoryBlock(profile);
       const out = await askJson(
         c.env.GEMINI_API_KEY,
-        'You are Choply, a food-only assistant. Respond ONLY with JSON: {"title":string,"why":string,"steps":[string]}. Suggest ONE dish for tomorrow built from the leftover ingredient list. Keep it under 20 minutes of prep.',
+        'You are Uneats, a food-only assistant. Respond ONLY with JSON: {"title":string,"why":string,"steps":[string]}. Suggest ONE dish for tomorrow built from the leftover ingredient list. Keep it under 20 minutes of prep.',
         prompt,
       );
       if (typeof out.title === 'string') suggestion = String(out.title) + ' — ' + String(out.why ?? '');
@@ -568,7 +568,7 @@ const proposePlanSchema = z.object({
   goal: z.string().min(3).max(600),
 });
 
-const PLAN_SYSTEM = 'You are Choply, a food-only kitchen agent. Respond ONLY with JSON: {"steps":[{"kind":"add_recipe"|"schedule_meal"|"order_items"|"deduct_pantry","title":string,"detail":string,"payload":object}]}. Rules: at most 6 steps. Every step must change the cook library, calendar, pantry or shopping cart - never a read. Keep titles under 60 characters. For add_recipe put {title, servings, ingredients:[{name,quantity,unit}], steps:[{position,text}]} in payload. For schedule_meal put {recipeId, date, slot, servings}. For order_items put {items:[{name,quantity,unit}]}. For deduct_pantry put {ingredient, quantity, unit}.';
+const PLAN_SYSTEM = 'You are Uneats, a food-only kitchen agent. Respond ONLY with JSON: {"steps":[{"kind":"add_recipe"|"schedule_meal"|"order_items"|"deduct_pantry","title":string,"detail":string,"payload":object}]}. Rules: at most 6 steps. Every step must change the cook library, calendar, pantry or shopping cart - never a read. Keep titles under 60 characters. For add_recipe put {title, servings, ingredients:[{name,quantity,unit}], steps:[{position,text}]} in payload. For schedule_meal put {recipeId, date, slot, servings}. For order_items put {items:[{name,quantity,unit}]}. For deduct_pantry put {ingredient, quantity, unit}.';
 
 kitchenAgentRoutes.post('/plans', validate(proposePlanSchema), async (c) => {
   const user = c.get('user');

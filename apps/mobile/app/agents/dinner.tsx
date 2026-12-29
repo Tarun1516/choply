@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
@@ -77,10 +77,10 @@ export default function DinnerScreen() {
 
   return (
     <Screen topInset={false}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
       <View style={styles.block}>
         <AppText variant="display">Dinner at 8</AppText>
-        <Meta>Choose up to five dishes and when you want to eat. Choply works out what to start and when.</Meta>
+        <Meta>Choose up to five dishes and when you want to eat. Uneats works out what to start and when.</Meta>
       </View>
 
       {error ? <LoadError message={error} onRetry={() => void load()} /> : null}

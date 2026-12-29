@@ -1,4 +1,4 @@
-// "What should Choply do?" → the capability and its limits. The cook never has
+// "What should Uneats do?" → the capability and its limits. The cook never has
 // to know which agent to pick.
 import type { Constraints } from './planner';
 import { addDays } from './stock';

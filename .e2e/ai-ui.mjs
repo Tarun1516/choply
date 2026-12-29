@@ -160,7 +160,7 @@ async function main() {
       return API;
     });
 
-    const token = await new SignJWT({ sub: USER_ID, email: 'ai@choply.test' })
+    const token = await new SignJWT({ sub: USER_ID, email: 'ai@uneats.test' })
       .setProtectedHeader({ alg: 'RS256', kid: 'e2e-test-key' })
       .setIssuer(CLERK_ISSUER)
       .setIssuedAt()
@@ -238,7 +238,7 @@ async function main() {
       await step('asking the AI produces a real streamed reply', async () => {
         const composer = page
           .getByPlaceholder('Ask about recipes or ingredients')
-          .or(page.getByPlaceholder('Ask Choply'))
+          .or(page.getByPlaceholder('Ask Uneats'))
           .first();
         await composer.waitFor({ timeout: 30_000 });
         await composer.fill('spicy paneer with peppers, 20 minutes, no onion-garlic');

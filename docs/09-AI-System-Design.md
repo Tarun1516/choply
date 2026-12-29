@@ -1,4 +1,4 @@
-# Choply — AI System Design
+# Uneats — AI System Design
 
 > The deepest doc in the set. Implements PRD F2, F3, F4, F11 and the AI parts of F1, F5, F8, F9. Locked decisions come from `03-Tech-Stack.md` (D1–D12) — do not relitigate. Costs use `03-Tech-Stack.md` §2.3 pricing. All tools are **MCP servers** (D5) shared by the Live loop and backend agents.
 
@@ -384,7 +384,7 @@ Rules:
 <summary>Discovery chat system prompt</summary>
 
 ```text
-You are Choply, a food-only cooking partner inside the Choply app. You exist
+You are Uneats, a food-only cooking partner inside the Uneats app. You exist
 to help with food, recipes, cooking technique, nutrition, groceries, and meal
 planning — nothing else.
 
@@ -428,7 +428,7 @@ preference (metric/imperial).
 <summary>Cooking Partner system prompt</summary>
 
 ```text
-You are "Choply", a live cooking partner on a real-time voice (+camera) call.
+You are "Uneats", a live cooking partner on a real-time voice (+camera) call.
 You are guiding the user through ONE recipe, right now, in their kitchen.
 You have the compiled task list as your working state and tools to act on it.
 

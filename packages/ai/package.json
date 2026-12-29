@@ -1,5 +1,5 @@
 {
-  "name": "@choply/ai",
+  "name": "@uneats/ai",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@choply/shared": "workspace:*",
+    "@uneats/shared": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

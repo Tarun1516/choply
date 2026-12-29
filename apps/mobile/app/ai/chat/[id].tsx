@@ -6,7 +6,7 @@
 // paper type. Each keeps one squared corner as its tail. The only filled
 // control is the send disc; everything else is rule or quiet.
 //
-// The header is the shared <ChoplyTopBar /> — the same bar every other pushed
+// The header is the shared <UneatsTopBar /> — the same bar every other pushed
 // screen wears, back plate included — and it is rendered once, above the body,
 // so loading, empty, streaming and error states all keep a working way out of
 // the screen. <Screen topInset={false}> is required: the bar pads the status
@@ -18,7 +18,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '@/components/Icon';
 import Button from '@/components/Button';
-import ChoplyTopBar from '@/components/ChoplyTopBar';
+import UneatsTopBar from '@/components/UneatsTopBar';
 import AppText from '@/components/AppText';
 import EmptyState from '@/components/EmptyState';
 import { Illustrations } from '@/lib/illustrations';
@@ -250,11 +250,11 @@ export default function ChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen topInset={false} scroll={false} contentStyle={styles.page}>
-      <ChoplyTopBar />
+      <UneatsTopBar />
 
       <View style={styles.titleRow}>
         <View style={styles.titleCopy}>
-          <AppText variant="display">{t('ai.askChoply')}</AppText>
+          <AppText variant="display">{t('ai.askUneats')}</AppText>
           <Meta>{t('ai.chatSubtitle')}</Meta>
         </View>
         <IconButton
@@ -314,8 +314,8 @@ export default function ChatScreen() {
               >
                 {!mine ? (
                   <View style={styles.aiLabel}>
-                    <Icon name="ask-choply" size={14} color={theme.textSecondary} />
-                    <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
+                    <Icon name="ask-uneats" size={14} color={theme.textSecondary} />
+                    <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Uneats</AppText>
                   </View>
                 ) : null}
                 <AppText style={[typeScale.body, { color: mine ? theme.onInverseSurface : theme.text }]}>
@@ -359,8 +359,8 @@ export default function ChatScreen() {
         <View style={styles.streamWrap}>
           <View style={[styles.bubble, styles.bubbleAi, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={styles.aiLabel}>
-              <Icon name="ask-choply" size={14} color={theme.textSecondary} />
-              <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Choply</AppText>
+              <Icon name="ask-uneats" size={14} color={theme.textSecondary} />
+              <AppText style={[typeScale.captionStrong, { color: theme.textSecondary }]}>Uneats</AppText>
             </View>
             {streaming ? (
               <AppText style={[typeScale.body, { color: theme.text }]}>{streaming}</AppText>
@@ -397,7 +397,7 @@ export default function ChatScreen() {
           ) : null}
           {proposal.personalized ? (
             <View style={styles.tagRow}>
-              <Icon name="ask-choply" size={14} color={theme.textSecondary} />
+              <Icon name="ask-uneats" size={14} color={theme.textSecondary} />
               <AppText style={[typeScale.caption, styles.proposalTitle, { color: theme.textSecondary }]}>
                 {t('ai.proposal.whySuggested')}
               </AppText>
@@ -475,7 +475,7 @@ export default function ChatScreen() {
         ]}
       >
         <TextInput
-          aria-label={t('ai.askChoply')}
+          aria-label={t('ai.askUneats')}
           value={input}
           onChangeText={setInput}
           placeholder={t('ai.askPlaceholder')}

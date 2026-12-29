@@ -6,8 +6,8 @@
 // A continuous session burns 1.6 quota units per real minute, ondemand 0.7.
 // That is what keeps the margin ceiling identical across capture modes.
 import { and, eq, sql } from 'drizzle-orm';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import {
   PLANS,
   FREE_VISION_TRIAL_MINUTES,
@@ -16,7 +16,7 @@ import {
   quotaBurnFor,
   type FrameMode,
   type PlanTier,
-} from '@choply/shared';
+} from '@uneats/shared';
 import { err } from '../middleware/errors';
 import { consumePartnerMinutes } from './billingService';
 

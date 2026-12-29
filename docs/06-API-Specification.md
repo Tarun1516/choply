@@ -1,4 +1,4 @@
-# Choply — API Specification
+# Uneats — API Specification
 
 > **Base URL (local):** `http://localhost:8790/v1` · **Deep links / public web (local):** `http://localhost:8081` (e.g. `http://localhost:8081/r/{token}`)
 > **Stack binding:** Hono on Cloudflare Workers with Neon Postgres + pgvector, Clerk auth and R2 storage. Long pipelines on Trigger.dev; fan-out on BullMQ. Live sessions over LiveKit + Gemini Live. See `03-Tech-Stack.md`.
@@ -642,7 +642,7 @@ Channel-like keys are `{domain}:{scopeId}` where scopeId = `user:{userId}` (pers
 Note: PowerSync handles offline-first table sync for recipes/pantry/calendar; the Realtime channels above are for **live collaboration hints** (presence-style freshness), not the source of truth.
 
 ### 3.2 LiveKit data channel (in-session, FR-3.x)
-Topic `choply.control` on the session room; JSON messages:
+Topic `uneats.control` on the session room; JSON messages:
 
 ```jsonc
 // server → client

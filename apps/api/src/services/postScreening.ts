@@ -1,6 +1,6 @@
 // Automatic safety check for plaintext community posts. "Could not check" is
 // its own answer, so an outage never passes a post through unscreened.
-import { routeModelChain } from '@choply/ai';
+import { routeModelChain } from '@uneats/ai';
 
 export type Screening = 'safe' | 'unsafe' | 'unchecked';
 

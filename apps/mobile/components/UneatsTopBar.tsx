@@ -17,7 +17,7 @@ import MotionPressable from '@/lib/motion/MotionPressable';
 import { useUnreadNotificationCount } from '@/lib/notificationBadge';
 import { t } from '@/lib/i18n';
 
-interface ChoplyTopBarProps {
+interface UneatsTopBarProps {
   onBack?: () => void;
   showBack?: boolean;
   /** The channel this bar sits over, so the sidebar can mark it as current. */
@@ -39,7 +39,7 @@ function isCommunityRoute(pathname: string): boolean {
 }
 
 /** SVG-derived chrome: 37x38 squircle, 88x40 frosted pill, 36x36 avatar. */
-export default function ChoplyTopBar({ onBack, showBack = true, channelId, communityId, showSidebar }: ChoplyTopBarProps) {
+export default function UneatsTopBar({ onBack, showBack = true, channelId, communityId, showSidebar }: UneatsTopBarProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { user } = useSession();

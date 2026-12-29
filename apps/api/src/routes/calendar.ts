@@ -3,15 +3,15 @@ import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
 import { and, eq, gte, lte, isNotNull, isNull, or } from 'drizzle-orm';
 import type { Env } from '../env';
-import type { DbClient } from '@choply/db';
-import * as s from '@choply/db';
+import type { DbClient } from '@uneats/db';
+import * as s from '@uneats/db';
 import { validate } from '../middleware/validate';
 import { err } from '../middleware/errors';
 import { resolveTier } from '../middleware/entitlement';
 import { trackEvent } from '../lib/metrics';
 import {
   PLANS, createCalendarEntrySchema, moveCalendarEntrySchema, remindersSchema, calendarExceptionSchema, materializeOccurrences, parseRrule, convertToUnit, calendarEntryPatchSchema, ANALYTICS_EVENTS,
-} from '@choply/shared';
+} from '@uneats/shared';
 
 export const calendarRoutes = new Hono<{ Bindings: Env }>();
 
