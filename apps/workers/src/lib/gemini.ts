@@ -147,6 +147,7 @@ export async function extractRecipeFromPayload(input: { kind: string; raw: strin
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
               'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
               'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
+              'Write the description and steps in your own plain words rather than copying the creator’s text. ' +
               'Extract ONLY what is shown/said/on-screen — never invent. If the payload is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { text: `payloadKind: ${input.kind}\n${input.raw.slice(0, 60_000)}` },
@@ -192,6 +193,7 @@ export async function extractRecipeFromImage(imageBase64: string, mimeType = 'im
               'steps:[{index, text, timerSec?, expectedState?, startSec?, endSec?}], isRecipe, confidence(0-1), ' +
               'sourceAttribution:{platform?, author?, originalUrl?, thumbnailUrl?}, ' +
               'fieldConfidence:{title?, ingredients?, steps?, servings?, timing?}(0-1 each, how sure you are per section). ' +
+              'Write the description and steps in your own plain words rather than copying the creator’s text. ' +
               'Read ONLY what is visible on screen — never invent. If the image is not a recipe set isRecipe=false with confidence>=0.9.',
           },
           { inlineData: { mimeType, data: b64 } },

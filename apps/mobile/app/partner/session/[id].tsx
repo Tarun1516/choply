@@ -6,6 +6,7 @@
 // and consumes choply.control subtitles + task ticks in realtime (docs/09 §3).
 // Live sessions force DARK per docs/11 §7 (kitchen/night cook default).
 import { askForReviewAfterCook } from '@/lib/reviewPrompt';
+import { whistleMessage } from '@choply/shared';
 import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Pressable, FlatList, Alert, ActivityIndicator, TextInput, Modal, AppState, Image } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -191,6 +192,10 @@ export default function PartnerSessionScreen() {
   const hideToast = useCallback(() => setToast(null), []);
   const cameraRef = useRef<{ takePictureAsync: (o: Record<string, unknown>) => Promise<{ base64?: string }> } | null>(null);
   const liveHandleRef = useRef<RoomHandle | null>(null);
+  // The room listener is set up once, so it reads the steps through a ref.
+  const tasksRef = useRef<typeof tasks>([]);
+  tasksRef.current = tasks;
+  const whistleRef = useRef({ step: -2, from: 0 });
   const endedRef = useRef(false);
   // FR-3.10 reconnect UX pill (spec §3.1: "Reconnecting…" after media loss;
   // local task list + timers keep running meanwhile).
@@ -528,6 +533,15 @@ export default function PartnerSessionScreen() {
               if (tm) {
                 setTimers((prev) => [...prev.filter((x) => x.id !== tm.id), tm]);
                 void scheduleTimerAlarm(tm.id, tm.label, tm.endsAt ?? new Date(Date.now() + 5 * 60000), id);
+              }
+            } else if (type === 'cooker.whistle') {
+              const total = (payload as { count?: number }).count;
+              if (typeof total === 'number') {
+                // Counted per step: a new step starts again from one.
+                const step = tasksRef.current.find((x) => x.status === 'active');
+                const key = step?.taskOrder ?? -1;
+                if (whistleRef.current.step !== key) whistleRef.current = { step: key, from: total - 1 };
+                setSubtitle(whistleMessage(total - whistleRef.current.from, step?.label ?? null));
               }
             } else if (type === 'vision.flag' || type === 'vision_flag') {
               const m = (payload as { message?: string }).message ?? (payload as { observation?: string }).observation;
@@ -1343,6 +1357,18 @@ export default function PartnerSessionScreen() {
                   <AppText style={{ color: theme.textSecondary, ...typeScale.caption, fontStyle: 'italic' }}>{summaryDisclaimer}</AppText>
                 ) : null}
               </>
+            ) : null}
+            {session?.recipeId && summaryCard && summaryCard.tasksCompleted > 0 ? (
+              <Button
+                label="Update pantry and keep notes"
+                variant="support"
+                onPress={() => {
+                  if (summaryCard.rating) void rateSession(id, summaryCard.rating);
+                  setSummaryCard(null);
+                  router.replace({ pathname: '/agents/debrief', params: { recipeId: session.recipeId } });
+                }}
+                style={styles.wide}
+              />
             ) : null}
             <Button
               label={t('common.done')}

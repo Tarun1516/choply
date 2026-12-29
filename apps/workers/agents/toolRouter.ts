@@ -3,8 +3,13 @@
 // Postgres so REST clients, cook-together viewers, and the live voice loop
 // all see one truth. Completion-confidence model: user=1.0, timer=0.9,
 // vision≥0.7 asks first, AI inference always confirms verbally.
-import { and, eq } from 'drizzle-orm';
-import { partnerSessions, sessionTasks, sessionTimers, sessionEvents, memories, recipes, recipeIngredients } from '@choply/db';
+import { routeModel } from '@choply/ai';
+import { and, desc, eq } from 'drizzle-orm';
+import { ingredientHits } from '@choply/shared';
+import {
+  partnerSessions, sessionTasks, sessionTimers, sessionEvents, memories, recipes, recipeIngredients,
+  dietaryProfiles, shoppingCarts, shoppingCartItems, userSettings,
+} from '@choply/db';
 
 export interface ToolDeps {
   db: ReturnType<typeof import('./_db').db>;
@@ -26,7 +31,59 @@ export function makeToolRouter(deps: ToolDeps) {
     await db.insert(sessionEvents).values({ sessionId, kind, payload: payload as never });
   }
 
+  async function sessionOwner() {
+    const [session] = await db.select().from(partnerSessions).where(eq(partnerSessions.id, sessionId));
+    return session?.ownerId ? { userId: session.ownerId, workspaceId: session.workspaceId ?? null } : null;
+  }
+
   return {
+    /** addToShoppingList — hands-free; refuses food someone is allergic to unless the cook insists. */
+    async addToShoppingList(args: { name?: string; quantity?: number; unit?: string; confirmed?: boolean }): Promise<Record<string, unknown>> {
+      const name = String(args.name ?? '').trim().slice(0, 200);
+      const owner = await sessionOwner();
+      if (!name || !owner) return { error: 'name required' };
+      const diets = await db.select().from(dietaryProfiles)
+        .where(and(eq(dietaryProfiles.userId, owner.userId), eq(dietaryProfiles.active, true)));
+      const hits = ingredientHits(name, diets.map((d) => ({ member: d.memberName, allergens: d.allergens, conditions: d.conditions, severity: d.severity })));
+      if (hits.length && !args.confirmed) {
+        return { added: false, warning: `${name} is not safe for ${hits.map((h) => h.member).join(', ')}. Ask the cook, then call again with confirmed: true only if they say yes.` };
+      }
+      let [cart] = await db.select().from(shoppingCarts)
+        .where(and(owner.workspaceId ? eq(shoppingCarts.workspaceId, owner.workspaceId) : eq(shoppingCarts.ownerId, owner.userId), eq(shoppingCarts.state, 'draft')))
+        .orderBy(desc(shoppingCarts.createdAt))
+        .limit(1);
+      if (!cart) {
+        [cart] = await db.insert(shoppingCarts)
+          .values({ ownerId: owner.workspaceId ? null : owner.userId, workspaceId: owner.workspaceId, state: 'draft' })
+          .returning();
+      }
+      const quantity = Number.isFinite(args.quantity) && args.quantity! > 0 ? args.quantity! : 1;
+      await db.insert(shoppingCartItems).values({ cartId: cart!.id, name, quantity: String(quantity), unit: args.unit?.slice(0, 30) || 'pc' });
+      await logEvent('shopping_add', { name, quantity });
+      return { added: true, name, quantity };
+    },
+
+    /** noteForNextTime — "half the chilli next time" reaches the next plan and cook. */
+    async noteForNextTime(args: { note?: string }): Promise<Record<string, unknown>> {
+      const note = String(args.note ?? '').trim().slice(0, 300);
+      const owner = await sessionOwner();
+      if (!note || !owner) return { error: 'note required' };
+      const [settings] = await db.select({ toggles: userSettings.memoryToggles }).from(userSettings).where(eq(userSettings.userId, owner.userId));
+      if ((settings?.toggles as { preferences?: boolean } | null)?.preferences === false) {
+        return { saved: false, reason: 'The cook has switched preference memory off.' };
+      }
+      const [recipe] = await db.select({ title: recipes.title }).from(recipes).where(eq(recipes.id, recipeId));
+      await db.insert(memories).values({
+        ownerId: owner.userId,
+        kind: 'preference',
+        content: `For ${recipe?.title ?? 'this recipe'}: ${note}`,
+        structured: { recipeId, note, sessionId, source: 'partner' } as never,
+        occurredAt: new Date(),
+      });
+      await logEvent('note_saved', { note });
+      return { saved: true };
+    },
+
     /** getCurrentStep — current active task + progress counts. */
     async getCurrentStep(): Promise<Record<string, unknown>> {
       const tasks = await db.query.sessionTasks.findMany({
@@ -125,7 +182,7 @@ export function makeToolRouter(deps: ToolDeps) {
       const apiKey = process.env.GEMINI_API_KEY;
       if (apiKey && affected.length > 0) {
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${routeModel('agent_cheap')}:generateContent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({

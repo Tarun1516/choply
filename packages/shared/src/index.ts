@@ -38,3 +38,5 @@ export * from './utils/jsonLdRecipe';
 
 // i18n
 export * from './i18n';
+// Agent routines
+export * from './automations';

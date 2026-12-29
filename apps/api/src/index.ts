@@ -24,6 +24,7 @@ import { discoveryRoutes } from './routes/discovery';
 import { partnerRoutes } from './routes/partner';
 import { agentRoutes } from './routes/agents';
 import { kitchenAgentRoutes } from './routes/kitchenAgents';
+import { automationRoutes } from './routes/automations';
 import { shoppingRoutes } from './routes/shopping';
 import { connectionsRoutes } from './routes/connections';
 import { pantryRoutes } from './routes/pantry';
@@ -177,6 +178,7 @@ api.use('*', rateLimit({ stage: 'post' }));
 // 600-1200 rpm ceiling and exhaust provider quota or storage.
 api.use('/v1/ai/*', rateLimit({ bucket: 'ai', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
 api.use('/v1/partner/*', rateLimit({ bucket: 'partner', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
+api.use('/v1/automations/*', rateLimit({ bucket: 'automations', stage: 'post', perPlanRpm: { free: 60, pro: 120, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
 api.use('/v1/agents/*', rateLimit({ bucket: 'agents', stage: 'post', perPlanRpm: { free: 20, pro: 40, ai_pro_plus: 80, team: 80, enterprise: 80 } }));
 api.use('/v1/voice-notes/*', rateLimit({ bucket: 'voice', stage: 'post', perPlanRpm: { free: 30, pro: 60, ai_pro_plus: 120, team: 120, enterprise: 120 } }));
 api.use('/v1/imports/*', rateLimit({ bucket: 'imports', stage: 'post', perPlanRpm: { free: 10, pro: 20, ai_pro_plus: 40, team: 40, enterprise: 40 } }));
@@ -196,6 +198,8 @@ api.route('/partner', partnerRoutes);
 api.route('/agents', kitchenAgentRoutes);
 api.route('/agents', agentRoutes);
 api.route('/shopping', shoppingRoutes);
+// Agent routines: approve-first cards with undo.
+api.route('/automations', automationRoutes);
 // Consent-gated delivery provider connections (Zepto/Blinkit/Instamart/Swiggy/
 // Zomato). Mounted at '/connections' because its route paths are '/providers',
 // '/', '/:provider/authorize' — matching the mobile client's '/connections' base.

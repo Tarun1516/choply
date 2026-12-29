@@ -19,6 +19,7 @@ import { mintInviteToken, sha256Hex } from '../lib/inviteTokens';
 import {
   PLANS, createChannelSchema, createPostSchema, reportSchema, pageEnvelope, followSchema, cookAlongSchema, LIMITS, commentCreateSchema, channelBanSchema, cookAlongJoinSchema, reportAppealSchema, editPostSchema, reactSchema, ERROR_CODES,
 } from '@choply/shared';
+import { screenText } from '../services/postScreening';
 
 export const communityRoutes = new Hono<{ Bindings: Env }>();
 
@@ -736,19 +737,20 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
   // screening them would only ever produce a false negative. Their safety
   // comes from report/block (which carry the decrypted context the reporter
   // saw) and from membership control of the conversation.
-  const flagged = body.ciphertext ? false :
-    NSFW_RE.test(body.text ?? '') ||
-    (c.env.GEMINI_API_KEY ? await classifyPostUnsafe(c.env.GEMINI_API_KEY, body.text ?? '').catch(() => false) : false);
-  if (flagged) {
-    await db.update(s.posts).set({ nsfwFlag: true }).where(eq(s.posts.id, row!.id));
-    await db.insert(s.reports).values({
-      reporterId: user.id,
-      targetType: 'post',
-      targetId: row!.id,
-      reason: 'nsfw',
-      details: 'auto-flagged by screening pipeline',
-      state: 'open',
-    });
+  const screening = body.ciphertext ? 'safe'
+    : NSFW_RE.test(body.text ?? '') ? 'unsafe'
+    : c.env.GEMINI_API_KEY ? await screenText(c.env.GEMINI_API_KEY, body.text ?? '')
+    : 'safe';
+  const flagged = screening === 'unsafe';
+  // A post that could not be checked waits, hidden, for a moderator.
+  const held = screening === 'unchecked';
+  if (flagged || held) {
+    await db.update(s.posts).set(flagged ? { nsfwFlag: true } : { hiddenByFlags: true }).where(eq(s.posts.id, row!.id));
+    // submit_report() is the only write path row level security allows here.
+    await db.execute(sql`select public.submit_report(
+      'post', ${row!.id}::uuid, ${flagged ? 'nsfw' : 'other'},
+      ${flagged ? 'auto-flagged by screening pipeline' : 'held: the safety check could not run'}
+    )`);
   }
   // Mentions: ids arrive beside the ciphertext (the server cannot parse the
   // text). Only channel members are accepted, so a mention cannot leak a
@@ -780,7 +782,7 @@ communityRoutes.post('/channels/:id/posts', validate(createPostSchema), async (c
     }
   }
   trackEvent(c.env, user.id, ANALYTICS_EVENTS.channelPostAdded, { kind: body.kind });
-  return c.json({ id: row!.id, flagged }, 201);
+  return c.json({ id: row!.id, flagged, held }, 201);
 });
 
 /** PATCH /posts/:id — the AUTHOR edits their message.
@@ -1161,22 +1163,6 @@ async function enforcePostCap(db: DbClient, channelId: string, userId: string): 
   if (today.length >= cap) {
     throw err.rateLimited(86_400);
   }
-}
-
-async function classifyPostUnsafe(apiKey: string, text: string): Promise<boolean> {
-  if (!text.trim()) return false;
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: 'You are a content moderator for a cooking community. Respond ONLY with JSON {"unsafe": boolean}. Unsafe = sexual, hateful, dangerous, or spam content.' }] },
-      contents: [{ role: 'user', parts: [{ text: text.slice(0, 2000) }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-    }),
-  });
-  if (!res.ok) return false;
-  const out = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-  return Boolean(JSON.parse(out.candidates?.[0]?.content?.parts?.[0]?.text ?? '{"unsafe":false}').unsafe);
 }
 
 /** POST /posts/:id/add-to-library — copies the post's recipe into the caller's

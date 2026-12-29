@@ -131,6 +131,8 @@ beforeAll(async () => {
       // files (which guard on to_regclass but need the tables to test the new
       // policies against real rows).
       'drizzle/0050_community_roles_dm_privacy.sql',
+      // 0057 creates the automation tables personal.sql writes policies for.
+      'drizzle/0057_automations.sql',
     ];
     for (const f of files) {
       await superPool.query(patchSql(sqlFile(resolve(dbDir, f))));

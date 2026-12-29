@@ -125,5 +125,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[3], gap: spacing[2],
   },
   icon: { alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, height: '100%', ...typeScale.body },
+  input: { flex: 1, minWidth: 0, height: '100%', ...typeScale.body },
 });

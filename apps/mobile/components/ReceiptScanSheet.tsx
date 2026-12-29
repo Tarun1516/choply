@@ -27,6 +27,7 @@ interface ReceiptItem {
   name: string;
   quantity: number | null;
   unit: string | null;
+  priceInr?: number | null;
 }
 
 interface Props {

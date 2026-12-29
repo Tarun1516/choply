@@ -24,6 +24,7 @@ const TABLE: Record<string, NotificationCopy> = {
   meal_reminder: { title: 'Cook reminder', body: 'A meal on your calendar is coming up.', channelId: CH.reminders },
   pantry_expiring: { title: 'Pantry alert', body: 'Something in your pantry expires soon.', channelId: CH.reminders },
   weekly_digest: { title: 'What to cook this week', body: 'A few dishes picked from your library and pantry.', channelId: CH.reminders },
+  automation_ready: { title: 'Ready for you', body: 'Choply prepared something. Open it to approve.', channelId: CH.reminders },
   price_drop: { title: 'Price drop', body: 'An item in your shopping list got cheaper.', channelId: CH.reminders },
   ws_invite: { title: 'Workspace invite', body: 'You have been invited to join a workspace.' },
   ws_join_request: { title: 'Join request', body: 'Someone asked to join your workspace.' },

@@ -63,8 +63,8 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'vision_diff',
-    model: 'gemini-2.5-flash',
-    fallbacks: ['gemini-2.5-flash-lite'],
+    model: 'gemini-3.5-flash',
+    fallbacks: ['gemini-3.5-flash-lite'],
     approxCostUsd: '~$0.14 / 10 min session',
     note: 'Async compare runs outside the Live session; nudges injected back.',
   },
@@ -137,7 +137,7 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
     // The lite model leads so an agent run actually executes; the stronger
     // models stay as fallbacks for keys that can use them.
     model: 'gemini-3.5-flash-lite',
-    fallbacks: ['gemini-3.5-flash', 'gemini-2.5-flash'],
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '$0.005–0.02 / run',
     note: 'Tool-heavy, schema-constrained: shopping, budget, nutrition, kitchen.',
   },
@@ -157,15 +157,15 @@ export const MODEL_ROUTES: readonly ModelRoute[] = [
   },
   {
     task: 'summarize',
-    model: 'gemini-2.5-flash-lite',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '<$0.001 / summary',
     note: 'Session supervisor compression + memory write path.',
   },
   {
     task: 'moderation',
-    model: 'gemini-2.5-flash-lite',
-    fallbacks: ['gemini-2.5-flash'],
+    model: 'gemini-3.5-flash-lite',
+    fallbacks: ['gemini-3.5-flash'],
     approxCostUsd: '<$0.001 / post',
     note: 'Community NSFW/spam auto-screen.',
   },

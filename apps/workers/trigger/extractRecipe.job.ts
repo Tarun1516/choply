@@ -19,7 +19,7 @@ import { db } from './_db';
 import type { ExtractedRecipe } from '../src/lib/gemini';
 import { extractRecipeFromPayload, extractRecipeFromVideo, extractRecipeFromUploadedVideo, extractRecipeFromImage, isImagePayload, resolveImageBytes, bytesToBase64 } from '../src/lib/gemini';
 import { fetchShareable, downloadVideo, socialHost, VideoTooLongError } from '../src/lib/fetchers';
-import { predictServings, chooseTitle, extractRecipeFromJsonLd, type JsonLdRecipe } from '@choply/shared';
+import { predictServings, chooseTitle, extractRecipeFromJsonLd, dietTagsFor, type JsonLdRecipe } from '@choply/shared';
 import { trackEvent, ANALYTICS_EVENTS } from '@choply/shared';
 
 /** Prefix of an import whose payload is a shared video file already uploaded
@@ -205,7 +205,13 @@ export async function runExtractRecipe(payload: { importId: string }) {
           cookMinutes: extracted.cookMinutes,
           cuisine: extracted.cuisine,
           course: extracted.course,
-          dietTags: extracted.dietTags,
+          // Diets are also read off the ingredient list, only when the reading is sure.
+          dietTags: confidence >= 0.85
+            ? [...new Set([...(extracted.dietTags ?? []), ...dietTagsFor({
+              id: '', title: titled.title ?? '', servings: null, createdAt: '', steps: [],
+              ingredients: extracted.ingredients.map((i) => ({ name: i.name, quantity: null, unit: null })),
+            })])]
+            : extracted.dietTags,
           thumbnailUrl,
           language: extracted.language,
           confidence: String(confidence),

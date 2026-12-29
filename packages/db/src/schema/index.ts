@@ -23,3 +23,4 @@ export * from './knowledge';
 export * from './creator';
 export * from './b2b';
 export * from './heirloom';
+export * from './automations';

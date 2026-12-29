@@ -26,6 +26,7 @@ import Skeleton from '@/components/Skeleton';
 import { LoadError } from '@/components/LoadError';
 import { Meta, Screen, SectionHeader, StatusPill } from '@/components/ui';
 import MotionPressable from '@/lib/motion/MotionPressable';
+import AutomationsSection from '@/components/automations/AutomationsSection';
 import Reveal from '@/lib/motion/Reveal';
 import { Illustrations } from '@/lib/illustrations';
 
@@ -62,6 +63,7 @@ export default function AgentsHubScreen() {
   const [error, setError] = useState<string | null>(null);
   const [pinned, setPinned] = useState<PinnedAgent[]>([]);
   const [homeRequest, setHomeRequest] = useState<HomeAgentRequest | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => { void readPinnedAgents().then(setPinned); }, []);
 
@@ -101,6 +103,12 @@ export default function AgentsHubScreen() {
         </View>
       </Reveal>
 
+      <AutomationsSection />
+
+      <Button label={showAll ? 'Hide single tools' : 'More single tools'} variant="quiet" small inline onPress={() => setShowAll(!showAll)} />
+
+      {showAll ? (
+      <>
       {/* NF11–NF16 — the kitchen agents share one workspace because they hand
           work to each other: the plan builds the week, the week builds the
           shopping list, the list opens the cart. */}
@@ -210,6 +218,9 @@ export default function AgentsHubScreen() {
             </View>
           </View>
         </Reveal>
+      ) : null}
+
+      </>
       ) : null}
 
       <AddAgentToHomeSheet

@@ -21,6 +21,7 @@ import { partnerSessions, sessionTasks, recipes, recipeIngredients } from '@chop
 import { FrameBridge } from './frameBridge';
 import { NativeAudioPublisher } from './nativeAudio';
 import { startAudioBridge, type AudioBridge } from './audioBridge';
+import { createWhistleDetector } from '@choply/shared';
 import { maybeEnqueueVisionDiff, resetVisionTicker } from './visionTicker';
 import { startNudgeWatcher, resetNudgeWatcher } from './nudgeWatcher';
 import { routeModel } from '@choply/ai';
@@ -365,10 +366,16 @@ async function superviseSession(sessionId: string): Promise<void> {
   // heard the user and barge-in could not work. Skipped silently when LiveKit
   // credentials are absent (subtitles + TTS still work).
   if (livekitUrl && livekitKey && livekitSecret && agentToken) {
+    const whistles = createWhistleDetector();
+    let whistleCount = 0;
     audioBridge = await startAudioBridge({
       url: livekitUrl,
       token: agentToken,
       onAudio: (chunkB64) => supervisor.injectAudioChunk(chunkB64),
+      onPcm: (samples) => {
+        const heard = whistles.push(samples);
+        if (heard > 0) depsPublish('cooker.whistle', { count: (whistleCount += heard) });
+      },
       onLog: (msg, extra) => console.warn(`[audio-in] ${sessionId} ${msg}`, extra ?? ''),
     });
   }

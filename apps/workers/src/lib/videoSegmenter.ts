@@ -12,7 +12,7 @@
 //   4. Ask Gemini for an `onPath` verdict + observation.
 //
 // This is the **frame-to-frame** comparison the prior report flagged as
-// missing. It requires ffmpeg + the gemini-2.5-flash image model.
+// missing. It requires ffmpeg + the vision_diff model.
 //
 // Degradation policy (matches docs/09 §2):
 //   - ffmpeg not installed → return null from `extractReferenceFrame` and let
@@ -139,7 +139,7 @@ export async function compareLiveFrameToReference(args: {
   stepOrder: number;
   referenceSec: number;
   userFrameBase64: string;
-  /** Optional model override — defaults to GEMINI_COMPARE_MODEL or 'gemini-2.5-flash'. */
+  /** Optional model override — defaults to GEMINI_COMPARE_MODEL or the vision_diff route. */
   model?: string;
   apiKey: string;
 }): Promise<ReferenceVerdict> {

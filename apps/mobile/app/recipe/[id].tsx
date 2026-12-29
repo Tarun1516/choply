@@ -6,6 +6,7 @@
 // steps numbered in a filled ink disc; meta as icon + label pairs. One filled
 // plate on the screen (Start Cooking Partner) — every other control is a paper
 // plate with a hairline or a rule.
+import { metricHint } from '@choply/shared';
 import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, Alert, Pressable, Image } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -341,6 +342,7 @@ export default function RecipeDetailScreen() {
                   <View style={styles.ledgerUnit}>
                     <UnitIcon unit={disp.unit} size={16} />
                     <Meta>{disp.unit}</Meta>
+                    {metricHint(disp.value as number, disp.unit) ? <Meta>{metricHint(disp.value as number, disp.unit)}</Meta> : null}
                   </View>
                 ) : null}
                 {!disp ? <Meta>to taste</Meta> : null}

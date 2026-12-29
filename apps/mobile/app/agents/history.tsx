@@ -40,7 +40,7 @@ export default function AgentHistoryScreen() {
 
   const statusMark = (status: string) => {
     switch (status) {
-      case 'succeeded': return { icon: 'circle-check', tone: 'ok' } as const;
+      case 'completed': return { icon: 'circle-check', tone: 'ok' } as const;
       case 'failed': return { icon: 'octagon-alert', tone: 'bad' } as const;
       case 'cancelled': return { icon: 'x', tone: 'neutral' } as const;
       case 'running': return { icon: 'loader-2', tone: 'ai' } as const;

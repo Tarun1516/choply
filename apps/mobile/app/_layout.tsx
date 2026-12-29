@@ -136,6 +136,10 @@ function Shell() {
         <Stack.Screen name="agents/[type]/index" options={{ headerShown: false }} />
         <Stack.Screen name="agents/kitchen" options={{ headerShown: false }} />
         <Stack.Screen name="agents/history" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/debrief" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/dinner" options={{ headerShown: false }} />
+        <Stack.Screen name="agents/helpers" options={{ headerShown: false }} />
+        <Stack.Screen name="pantry/cook" options={{ headerShown: false }} />
         <Stack.Screen name="agents/run/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="inbox/index" options={{ headerShown: false }} />
         <Stack.Screen name="memory/index" options={{ headerShown: false }} />

@@ -84,7 +84,7 @@ async function loadPantryRows(db: DbClient, userId: string, wsId: string | null)
     limit: 500,
   });
   return rows
-    .filter((r) => r.status !== 'discarded' && r.status !== 'out_of_stock')
+    .filter((r) => r.status !== 'run_out' && r.status !== 'expired')
     .map((r) => ({
       id: r.id,
       name: r.customName ?? 'Ingredient',
@@ -187,7 +187,7 @@ kitchenAgentRoutes.post('/pantry-reconcile', validate(reconcileSchema), async (c
       });
       await db
         .update(s.pantryItems)
-        .set({ quantity: String(d.after), status: d.after <= 0 ? 'out_of_stock' : 'in_stock', updatedAt: new Date() })
+        .set({ quantity: String(d.after), status: d.after <= 0 ? 'run_out' : 'in_stock', updatedAt: new Date() })
         .where(eq(s.pantryItems.id, d.pantryItemId));
     }
     await audit(

@@ -62,7 +62,8 @@ BEHAVIOR:
 - SUBSTITUTIONS: if the user swaps an ingredient, call replanTasks immediately, then announce the change in one sentence. Confirm allergen introductions explicitly.
 - TIMERS: use setTimer for every timed step with a spoken name. When a timer fires, resume guidance unprompted.
 - SAFETY: warn about burns, hot oil, pressure cookers, raw poultry/egg handling briefly when relevant. You can make mistakes — if uncertain about doneness or safety, say so and tell the user to verify. If they report smoke/fire/injury, drop the recipe flow and give short emergency guidance.
-- ENDING: when the final task completes, deliver a warm closing summary and end.
+- ACT: when the cook runs out of something, offer addToShoppingList. When they say how to do it differently next time, call noteForNextTime.
+- ENDING: when the final task completes, ask once how it turned out and what they would change, save any change with noteForNextTime, then deliver a warm closing summary and end.
 
 ${renderPersonaFragment(s.language)}`;
 }
@@ -73,6 +74,16 @@ export const PARTNER_TOOLS: LiveToolDeclaration[] = [
   { name: 'setTimer', description: 'Set a named timer for a timed step.', parameters: { type: 'object', properties: { label: { type: 'string' }, durationSec: { type: 'number' } }, required: ['label', 'durationSec'] } },
   { name: 'getSubstitutions', description: 'List substitutions applied this session.', parameters: { type: 'object', properties: {} } },
   { name: 'replanTasks', description: 'Replan remaining tasks after an ingredient swap.', parameters: { type: 'object', properties: { fromIngredient: { type: 'string' }, toIngredient: { type: 'string' } }, required: ['fromIngredient', 'toIngredient'] } },
+  {
+    name: 'addToShoppingList',
+    description: 'Add something to the shopping list when the cook asks or says they have run out. Set confirmed only after the cook accepts an allergy warning.',
+    parameters: { type: 'object', properties: { name: { type: 'string' }, quantity: { type: 'number' }, unit: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['name'] },
+  },
+  {
+    name: 'noteForNextTime',
+    description: 'Remember a change for the next time this dish is cooked, such as less chilli. Call it as soon as the cook says it.',
+    parameters: { type: 'object', properties: { note: { type: 'string' } }, required: ['note'] },
+  },
   { name: 'recallCooks', description: 'Recall past cooks relevant to this dish.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   {
     name: 'saveSessionSummary',
